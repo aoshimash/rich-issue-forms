@@ -6,11 +6,9 @@ Statements are marked **Verified** (confirmed by prototype or by primary documen
 
 ## 1. Problem
 
-Several repositories accept requests through GitHub Issue Forms (YAML issue templates). The issue is not the goal: a later automated step turns it into a pull request.
+GitHub Issue Forms (YAML issue templates) are a common way to collect structured requests, in particular when automation consumes the resulting issue. As an input form they have three limitations:
 
-Issue Forms fall short in three ways:
-
-- **Weak validation while typing.** Requesters learn about a policy violation only after the issue exists, then re-enter the request. Mistakes are common and rework is costly.
+- **Weak validation while typing.** A requester learns that an input is invalid only after the issue exists, and has to enter the request again.
 - **No branching.** "If A is chosen, B cannot be chosen" or "if A is chosen, do not show C" cannot be expressed, so forms cannot reduce what the requester has to read and fill in.
 - **No input assistance.** Without completion or automatic fill, complex input is impractical.
 
@@ -19,7 +17,7 @@ The preferred order of defenses is:
 1. A wrong input cannot be entered at all.
 2. The requester is told the moment an input becomes wrong.
 3. The requester is told on submit.
-4. The requester is told after the issue is created (today's situation).
+4. The requester is told after the issue is created (what Issue Forms offer).
 
 ## 2. Goal
 
@@ -58,7 +56,7 @@ Forms must support:
 ### Out of scope
 
 - Turning an issue into a pull request. Each repository implements this freely.
-- Policy tests on artifacts generated from the input (Terraform plans, rendered manifests, and so on). Downstream uses a mix of Rego, conftest, scripts, Sentinel, and others; this project depends on no policy engine.
+- Policy tests on artifacts generated from the input (Terraform plans, rendered manifests, and so on). Repositories use different policy tools (Rego, conftest, scripts, Sentinel, and others); this project depends on none of them.
 - Deciding what happens when a check fails (comment, label, close, block). The check reports; the adopting repository decides how to react.
 - Requesters without a GitHub account.
 - Treating issue authors differently by permission level. See [section 10](#10-trust-permissions-and-visibility).
@@ -70,17 +68,17 @@ Forms must support:
 
 ## 6. Decisions
 
-These are agreed. A proposal to overturn one must be raised separately from this document, with reasons.
+Each decision is listed with its reason.
 
 1. **The issue stays as the intermediate format.** Only people who can create issues can file requests, the author is reliably identified by their GitHub account, and no relay server is needed. This makes it easier to decide how much automation to allow afterward.
 2. **Requesters have GitHub accounts.** The requester creates the issue with their own account by opening a prefilled new-issue page. No server and no token management are needed.
 3. **Responsibility ends at "the issue exists" plus "the issue can be checked".** See [Scope](#5-scope).
 4. **Form rules cover input values and reference data only.** Front-end validation is not the final policy decision; it prevents common mistakes while typing. Downstream policy has the final say. Duplicating rules between form and policy is accepted. What is shared is data (allow lists, naming patterns), not rules.
 5. **The Pages form is not the only way to create an issue.** Issues also come from the normal issue screen, AI agents, and the `gh` command. Therefore:
-   - The human-readable part of the issue body follows the format GitHub Issue Forms produce (a heading and a value per field, in Markdown), so every issue can be read the same way whatever its entry point. See decision 19 for the machine-readable part.
+   - The human-readable part of the issue body follows the format GitHub Issue Forms produce (a heading and a value per field, in Markdown), so every issue can be read the same way whatever its entry point. See decision 18 for the machine-readable part.
    - The body is written in the form's default language, regardless of display language.
    - The same rules can check an issue before creation (command) and after creation (automation).
-6. **One file per form is the single source of truth.** Layering rules on top of an Issue Template YAML was rejected: with pages, branching, languages, and annotations, nearly every field would be written twice. Only two things live outside the definition: code for checks that expressions cannot express, and reference data.
+6. **One file per form is the single source of truth.** Rules are not layered on top of an Issue Template YAML: with pages, branching, languages, and annotations, nearly every field would be written twice. Only two things live outside the definition: code for checks that expressions cannot express, and reference data.
 7. **Issue Template output is chosen per form (emit / do nothing).** The default is "do nothing". The emitted template is a reduced version: pages, branching, conditional requirement, languages, rules, and completion are dropped. This limitation is shown to the form author.
 8. **Distribution is an Agent Skill.** Adopting repositories receive plain files, have no runtime dependency on this project, and need not follow updates.
    - The form page, the checker, and the workflows are fixed, tested files bundled with the skill and copied as they are. The agent writes only form definitions, custom check code, and reference data. This prevents per-repository drift in the issue body format and the return of known defects.
@@ -88,17 +86,14 @@ These are agreed. A proposal to overturn one must be raised separately from this
 9. **Helping the form author write the form is the skill's main value.** Writing the definition is the largest cost. The skill covers gathering requirements, generating the definition, mechanical checking, and confirming behavior.
 10. **Rendering and rule evaluation use SurveyJS Form Library, and its definition format is used unchanged.** No custom definition format. The official documentation and examples apply directly. SurveyJS Form Library is MIT licensed (**Verified**); the proprietary SurveyJS products (Survey Creator, PDF Generator, Dashboard) are not used.
 
-Decided while preparing this document:
-
 11. **Definitions are written in YAML**, with the same structure as the library's JSON definition. YAML allows comments and readable multi-line text.
 12. **The default language is set per form**, inside the definition file.
 13. **The guaranteed feature set is an explicit subset.** Body output, browserless checking, and Issue Template output are guaranteed only for a listed set of question types and features. A mechanical check warns about anything outside it.
 14. **Reference data is files in the repository, nothing else.** How a file is produced (by hand or generated) is the adopting repository's business.
 15. **The skill is not tied to one agent product**, unless live preview turns out to need a product-specific feature. Product-specific abilities (for example, an agent driving a browser to confirm behavior) are used when available and never required.
 16. **All three repository situations are supported**: private with restricted Pages, private with public Pages, and public.
-17. **This project will be published as open source.** Documents are written in English and contain no organization-specific names. The license is chosen at publication.
-18. **A form can carry fixed values.** Besides what the requester enters, a definition can set values that are fixed by the form and written into the issue without being asked. The form's identity is such a value, and it is how an issue is matched to its form. Issue labels are not used for this, because adopting repositories need labels for their own purposes.
-19. **The issue body has two parts.** A human-readable part (heading and value per field), and a machine-readable part that holds the same input as JSON, collapsed by default so it does not get in a reader's way.
+17. **A form can carry fixed values.** Besides what the requester enters, a definition can set values that are fixed by the form and written into the issue without being asked. The form's identity is such a value, and it is how an issue is matched to its form. Issue labels are not used for this, because adopting repositories need labels for their own purposes.
+18. **The issue body has two parts.** A human-readable part (heading and value per field), and a machine-readable part that holds the same input as JSON, collapsed by default so it does not get in a reader's way.
 
 ## 7. Flows
 
@@ -178,7 +173,7 @@ The fixed components are copied unchanged and are the only place where the issue
 
 - The checker takes an issue (or a draft body) and returns pass or fail, a list of violations that identifies the field and the rule, and the normalized input values.
 - It runs in two places: as a command before creation, and in automation after creation or edit.
-- The checker finds the issue's form from the fixed value that carries the form's identity (decision 18). An issue whose form cannot be identified is reported as such, not silently passed.
+- The checker finds the issue's form from the fixed value that carries the form's identity (decision 17). An issue whose form cannot be identified is reported as such, not silently passed.
 - The checker compensates for constraints that only take effect on screen (see [section 11](#11-known-constraints-and-pitfalls)).
 
 ### 9.4 Downstream
@@ -195,14 +190,13 @@ The fixed components are copied unchanged and are the only place where the issue
 
 ## 11. Known constraints and pitfalls
 
-Found by prototype (**Verified**):
+Confirmed by prototype (**Verified**):
 
 - **"Cannot select" constraints only work on screen.** A disabled choice passes a browserless evaluation untouched. The checker must cover these separately.
 - **Cross-field rules written as errors can flag untouched fields.** Writing the rule as "disable the choice" or "select it automatically" matches the intent better. The skill prefers these forms.
 - A six-field form produced a 725-character new-issue URL.
 - The following worked in one definition: conditional choices, mutual exclusion, conditional fields, filtered selection, drafts derived from other fields, errors while typing, multi-field conditions, blocking submission while errors remain, page-level branching, and translation of labels, annotations, choices, and page titles. Input values do not depend on display language.
 - The same definition can be evaluated against sample input in Node, without a browser.
-- No established open-source project covers the same combination. The closest ones (Wafir, IssueForms, BugDrop) aim elsewhere or have little adoption.
 
 From documentation (**Verified**):
 
@@ -213,7 +207,7 @@ From documentation (**Verified**):
 By design:
 
 - The emitted Issue Template is a reduced form (decision 7).
-- The body carries the input twice (decision 19), which lengthens the prefilled URL and lets the two parts drift apart when someone edits the issue.
+- The body carries the input twice (decision 18), which lengthens the prefilled URL and lets the two parts drift apart when someone edits the issue.
 - Rules exist in both the form and downstream policy (decision 4).
 - Reference data is as fresh as the last commit (decision 14).
 
@@ -273,7 +267,7 @@ Maintainer:
 
 Candidate, pending verification:
 
-- Repeating rows. Requested for v1, but depends on the verification in section 12. If it does not hold, it moves to "later".
+- Repeating rows. Part of v1 if the verification in section 12 holds; otherwise it moves to "later".
 
 v1 is complete when a sample form in this repository runs through every flow in section 7: adopt, author with live preview, file a request, check before and after creation, emit an Issue Template, and take an update.
 
@@ -287,9 +281,9 @@ v1 is complete when a sample form in this repository runs through every flow in 
 
 ## 14. Success
 
-This project is a skill, not a service tied to particular repositories, so it does not measure outcomes itself.
+The project ships as files copied into repositories and collects no data, so it does not measure outcomes itself.
 
-An adopting repository that wants a number can use the share of issues that fail the post-creation check, split by entry point if it can tell them apart. The current baseline is not measured anywhere.
+A repository that wants a number can track the share of issues that fail the post-creation check, split by entry point where it can tell them apart.
 
 ## 15. References
 
