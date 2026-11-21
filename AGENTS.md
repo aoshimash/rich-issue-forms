@@ -10,6 +10,7 @@ Rules for agents and contributors working in this repository.
 ## Where things go
 
 - **SPEC.md** states what the project provides. Write it as a description of the product for a reader who knows nothing about how it came to be. No history, no rejected alternatives, no arguments, no circumstances of any particular user or repository.
+- **SPEC.md is read by AI agents as well as people.** Use the established technical term where one exists, use the terms defined in its Terminology section with exactly that meaning, and state requirements with RFC 2119 key words. Do not paraphrase a defined term. Why: plain paraphrases leave room for more than one interpretation.
 - **docs/decisions.md** holds technology choices and the reasons for them.
 - Implementation details (file layout, function names, library APIs, workflow syntax) belong in neither.
 
@@ -20,7 +21,7 @@ Rules for agents and contributors working in this repository.
 - **Check facts about external software against primary sources** (official documentation, actual source files) before writing them into a document, issue, or pull request. Search snippets, blog posts, and model memory are leads, not evidence.
 - **The issue is the product.** The project ends when the issue exists and can be checked. Do not add anything that acts on issues afterward.
 - **Do not start greedy.** Before adding a feature, option, or recurring cost (CI job, scheduled run, maintained file), state who needs it and how often the problem has actually occurred. If it has not been counted, say "not measured".
-- **The issue format is implemented in one place.** The fixed files bundled with the skill (form site, checker, workflows) are the only implementation; repositories copy them unchanged. Why: per-repository variation makes issues from different repositories unreadable by the same tools.
+- **The issue format is implemented in one place.** The vendored files bundled with the skill (form site, issue check, workflows) are the only implementation; repositories copy them unchanged. Why: per-repository variation makes issues from different repositories unreadable by the same tools.
 - **No organization-specific names** in any file.
 
 ## Conventions

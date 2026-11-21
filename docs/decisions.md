@@ -34,7 +34,7 @@ Same structure as the library's JSON definition, written as YAML.
 
 ## 5. Distribution as an Agent Skill that copies fixed files
 
-**Why.** A repository receives ordinary files, has no runtime dependency on this project, and can ignore updates. The form site, checker, and workflows are copied unchanged, rather than written by the agent per repository, so that the issue format cannot drift between repositories and known defects do not come back.
+**Why.** A repository receives ordinary files, has no runtime dependency on this project, and can ignore updates. The form site, issue check, and workflows are copied unchanged, rather than written by the agent per repository, so that the issue format cannot drift between repositories and known defects do not come back.
 
 ## 6. Form identity is a fixed value, not a label
 
@@ -42,15 +42,15 @@ Same structure as the library's JSON definition, written as YAML.
 
 ## 7. Two-part issue body; disagreement is a violation
 
-**Why.** People read the heading-and-value part; machines read the JSON without parsing Markdown. Because an issue can be edited, the two parts can drift apart; the checker reports that instead of choosing a side.
+**Why.** People read the heading-and-value part; machines read the JSON without parsing Markdown. Because an issue can be edited, the two parts can drift apart; the issue check reports that instead of choosing a side.
 
 ## 8. Reference data is files only
 
-**Why.** Fetching data at input time, for example a list of teams, would need the requester's token and conflict with decision 4. Files also give the form site and the checker the same data.
+**Why.** Fetching data at input time, for example a list of teams, would need the requester's token and conflict with decision 4. Files also give the form site and the issue check the same data.
 
 ## 9. An explicit supported subset of the library
 
-**Why.** The issue format, the browserless check, and the Issue Template output have to be defined for each question type and feature. The prototype showed that a "cannot select" constraint is applied only on screen and passes a browserless evaluation, so each feature needs deliberate handling in the checker.
+**Why.** The issue body format, the issue check, and the issue template output have to be defined for each question type and feature. The prototype showed that a "cannot select" constraint is applied only on screen and passes a browserless evaluation, so each feature needs deliberate handling in the issue check.
 
 ## 10. Issue Template output is per form and off by default
 
