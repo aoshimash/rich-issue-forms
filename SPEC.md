@@ -16,7 +16,9 @@ rich-issue-forms lets a repository offer input forms with more expressive power 
 
 A form is served as a static site on GitHub Pages. It performs client-side validation on every value change, so the input is valid before the issue is created. The requester then creates the issue with their own GitHub account.
 
-In addition to client-side validation, the skill can generate a GitHub Actions workflow that validates issues in CI against the same rules ([issue check](#64-issue-check)). Installing it is optional.
+In addition to client-side validation, the same rules can validate issues in CI, through a GitHub Actions workflow ([issue check](#64-issue-check)). Installing this workflow is optional.
+
+rich-issue-forms is distributed as an Agent Skill ([6.6](#66-agent-skill)). A coding agent runs the skill to set up the form site in a repository and to write form definitions.
 
 ## 3. Problem
 
@@ -44,6 +46,7 @@ rich-issue-forms provides forms expressive enough to keep the requester's cognit
 | Default locale | The locale, declared per form, in which the issue body's human-readable part is written |
 | Display locale | The locale in which the form site renders a form for a given requester |
 | Issue check | Evaluation of a form's rules against an issue or a draft, without a browser |
+| Skill | The Agent Skill through which rich-issue-forms is distributed. A coding agent runs it to set up, update, and author forms |
 | Vendored files | Files copied from the skill into the repository and committed there, not edited per repository |
 | Requester, form author, maintainer, issue consumer | The roles in [section 5](#5-users) |
 
