@@ -72,7 +72,9 @@ A static site, served by GitHub Pages from the repository. It MUST render the na
 
 - The navigation pages MUST form a tree rooted at the top page. A navigation page has a title, a description, and an ordered list of choices. Each choice has a label, an optional description, and exactly one target: a navigation page or a form.
 - A form MAY be the target of more than one choice.
-- Every navigation page and every form MUST have a stable URL, so that it can be linked to directly.
+- Every navigation page MUST have its own URL, whose path reflects the page's position in the tree. Opening that URL MUST show that navigation page directly, so that a person can be pointed to a point partway through the navigation.
+- Every form MUST have one canonical URL, independent of the choices that lead to it.
+- These URLs MUST be stable: they are derived from identifiers declared in the site definition and form definitions, not from labels or display order, and do not depend on the display locale.
 - Navigation pages are localized in the same way as forms.
 - A choice made on a navigation page only determines the next page. It MUST NOT be written into the issue or passed to the form as a value.
 
@@ -103,7 +105,7 @@ If the prefilled URL would exceed the usable length, the site MUST still let the
 **Site definition.**
 
 - A repository MUST have exactly one site definition. The form site's navigation MUST be derived from it.
-- It declares the navigation pages, their choices, and the translations of their text. It refers to forms by form ID.
+- It declares the navigation pages, an identifier for each that is used in its URL path, their choices, and the translations of their text. It refers to forms by form ID.
 - A linter MUST report a choice whose target does not exist, and SHOULD report a form that no choice targets.
 - It MUST be editable by hand, without the skill.
 
