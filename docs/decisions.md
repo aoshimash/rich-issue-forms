@@ -67,3 +67,19 @@ Same structure as the library's JSON definition, written as YAML.
 Form rules cover input values and reference data. They are not generated from, or exported to, any policy engine. Evaluating Rego in the browser was considered and left out.
 
 **Why.** Repositories that also enforce policy elsewhere use different tools. What can be shared between a form and such a policy is data (allow lists, naming patterns), not rules.
+
+## 13. Site definition: one nested tree, URLs from identifiers
+
+The site definition nests each navigation page inside the choice that leads to it and refers to forms by form ID. A navigation page's URL path is the chain of page identifiers from the top page; a form's URL path is `forms/<form-id>/`. Navigation text uses the form library's localizable strings. The format and the URL rule are in [site-definition.md](site-definition.md).
+
+**Why.**
+
+- *Nesting instead of a flat list of pages that refer to each other.* SPEC 6.1 requires a tree. With nesting, the file cannot express a page with two parents, a cycle, an unreachable page, or a reference to a missing page, so a linter has none of these to report and a hand edit cannot introduce them. The cost is indentation, which grows by six spaces per level; navigation is expected to be a few levels deep (not measured).
+- *Identifiers declared on pages, not derived from labels.* SPEC 6.1 forbids URLs that depend on labels, display order, or the display locale. An identifier is unique only among its siblings, because the path above it already distinguishes it.
+- *Forms under a fixed `forms/` prefix, not under a navigation page.* SPEC 6.1 requires one canonical URL per form, independent of the choices that lead to it; a form under a navigation path would have one URL per choice. The prefix keeps form paths apart from navigation paths at the cost of one reserved identifier.
+- *A restricted identifier pattern* (lowercase ASCII letters, digits, single hyphens). It needs no percent-encoding, means the same on case-insensitive file systems, and cannot produce `.`, `..`, or a leading `_`, which leaves those names free for the form site's own files.
+- *The form library's localizable strings* (a plain string, or a mapping from locale code to text with a `default` key). SPEC 6.1 requires navigation pages to be localized the same way as forms, so one way of writing translations serves both files. The library does not record which locale the `default` text is in, so the site definition adds `defaultLocale`.
+
+**Considered and left out.** A flat mapping of pages by identifier, with choices naming a page: easier to reorder by hand, but it needs a linter to prove the result is a tree. Identifiers on choices instead of pages: the identifier names the page, not the way to it. A locale segment in URLs: SPEC 6.1 makes URLs independent of the display locale.
+
+**Revisit if** navigation pages need to be reachable from more than one parent, or a form definition's way of declaring its default locale and translations turns out to differ from the form library's localizable strings.
