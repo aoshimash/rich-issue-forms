@@ -16,7 +16,7 @@ rich-issue-forms lets a repository offer input forms with more expressive power 
 
 A form is served as a static site on GitHub Pages. It performs client-side validation on every value change, so the input is valid before the issue is created. The requester then creates the issue with their own GitHub account.
 
-As a supplement, a form's rules can be evaluated against an existing issue ([issue check](#64-issue-check)). The issue check is optional.
+In addition to client-side validation, the skill can generate a GitHub Actions workflow that validates issues in CI against the same rules ([issue check](#64-issue-check)). Installing it is optional.
 
 ## 3. Problem
 
