@@ -10,7 +10,9 @@ Statements that depend on GitHub's behavior are marked **Verified** (confirmed a
 
 rich-issue-forms lets a repository offer input forms that are richer than GitHub Issue Forms, and creates GitHub issues from them.
 
-A form is published as a static site on GitHub Pages. The requester fills it in and creates the issue with their own GitHub account. The project also provides an optional checker that tells whether an issue violates the rules of its form.
+A form is published as a static site on GitHub Pages. It validates the input while the requester fills it in, so the request is already correct before the issue is created. The requester then creates the issue with their own GitHub account.
+
+As a supplement, a form's rules can also be applied to an existing issue (4.4). This is optional, and is meant for issues that did not come through the form.
 
 ## 2. Why
 
@@ -70,7 +72,7 @@ The form site and the pre-creation command (4.4) write both parts. An issue crea
 
 The form's identity in the fixed values is what ties an issue to its form. Issue labels are not used for this; they stay free for the repository's own use.
 
-### 4.4 Checker
+### 4.4 Issue check (optional)
 
 An issue created through the form site already follows the form's rules and needs no further check. The checker is for the other cases: an issue created another way (GitHub's issue screen, the `gh` command, AI agents, the API), an issue edited after creation, or a repository that wants a safeguard. Using it is optional.
 
