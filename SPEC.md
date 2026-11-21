@@ -10,17 +10,15 @@ Statements that depend on GitHub's behavior are marked **Verified** (confirmed a
 
 rich-issue-forms lets a repository offer input forms that are richer than GitHub Issue Forms, and creates GitHub issues from them.
 
-A form is published as a static site on GitHub Pages. The requester fills it in and creates the issue with their own GitHub account. The project also provides a checker that applies a form's rules to an issue, however the issue was created.
+A form is published as a static site on GitHub Pages. The requester fills it in and creates the issue with their own GitHub account. The project also provides an optional checker that tells whether an issue violates the rules of its form.
 
 ## 2. Why
 
-GitHub Issue Forms have three limitations as input forms:
+GitHub Issue Forms have limited expressive power. When a request becomes complex, the form cannot absorb the complexity, and it falls on the person filling the form in: more to read, more to keep in mind, and more ways to get it wrong.
 
-- **Weak validation while typing.** A requester learns that an input is invalid only after the issue exists.
-- **No branching.** "If A is chosen, B cannot be chosen" or "if A is chosen, do not show C" cannot be expressed.
-- **No input assistance.** There is no completion and no automatic fill.
+For example, an Issue Form cannot validate input while the requester is typing, cannot branch ("if A is chosen, do not show C"), and cannot assist input with completion or automatic fill.
 
-rich-issue-forms aims to make an invalid input impossible to enter, and where that is not possible, to report it while the requester is still typing.
+rich-issue-forms provides forms expressive enough to keep that load low as requests become complex.
 
 ## 3. Users
 
@@ -29,7 +27,7 @@ rich-issue-forms aims to make an invalid input impossible to enter, and where th
 | Requester | Someone with a GitHub account who creates an issue through a form | To create a correct issue on the first try, reading and typing as little as possible |
 | Form author | Someone who adds or changes a form, usually working with a coding agent | To change a form by editing one file, and to see the form while editing |
 | Maintainer | Someone who sets up rich-issue-forms in a repository and keeps it current | Setup and update without a runtime dependency or a server to operate |
-| Issue consumer | A person or automation that reads the created issues | A stable issue format and a way to check any issue against its form |
+| Issue consumer | A person or automation that reads the created issues | A stable issue format and, if wanted, a check that an issue follows its form's rules |
 
 ## 4. What the project provides
 
@@ -45,9 +43,9 @@ A form supports:
 - Multiple pages, with branching between pages
 - Multiple display languages, chosen from the browser's language setting, with a manual switch
 - Per-field annotations
-- Blocking submission while errors remain
+- No way to finish the form while errors remain
 
-On submit, the site opens GitHub's new-issue page with the title and body prefilled. The requester reviews it and creates the issue with their own account. The site needs no server and handles no tokens.
+When the requester finishes the form, the site opens GitHub's new-issue page with the title and body prefilled. The requester reviews it and creates the issue with their own account. The site needs no server and handles no tokens.
 
 If the input is too long for a prefilled URL, the requester can still create the issue without losing the input.
 
@@ -74,15 +72,17 @@ The form's identity in the fixed values is what ties an issue to its form. Issue
 
 ### 4.4 Checker
 
-Issues can be created without the form site (GitHub's issue screen, the `gh` command, AI agents, the API) and can be edited afterward. The checker applies a form's rules to an issue regardless of its origin.
+An issue created through the form site already follows the form's rules and needs no further check. The checker is for the other cases: an issue created another way (GitHub's issue screen, the `gh` command, AI agents, the API), an issue edited after creation, or a repository that wants a safeguard. Using it is optional.
 
+- It checks one thing: whether an issue violates the rules written in its form's definition.
 - Input: an issue, or a draft before creation.
-- Output: pass or fail; the list of violations, each naming the field and the rule; and the input values in normalized form.
-- It runs as a command before creation and in automation after an issue is created or edited.
+- Output: pass or fail, and the list of violations, each naming the field and the rule.
+- It can be run as a command, for example before creating an issue with `gh`.
+- The skill can generate a GitHub Actions workflow that runs it when an issue is created or edited. The maintainer turns this workflow on or off.
 - It reads whichever parts of the body exist. If both exist and disagree, that is a violation.
 - If it cannot tell which form an issue belongs to, it reports that; it does not pass the issue.
 - It enforces constraints that the form site applies only visually, such as disabled choices.
-- It reports. Reacting to a result (commenting, labeling, closing) is left to the repository.
+- It reports. Reacting to a result (commenting, labeling, closing) is left to the repository, and the project provides no other CI.
 
 ### 4.5 Issue Template output
 
@@ -95,7 +95,7 @@ A form can opt in to emitting a GitHub Issue Template, so that the same request 
 
 rich-issue-forms is distributed as an Agent Skill.
 
-- **Setup.** The skill copies the form site, the checker, and the workflows into the repository as fixed files, unchanged, and records their version. The repository then has no runtime dependency on this project.
+- **Setup.** The skill copies the form site, the checker, and the workflow that publishes the site into the repository as fixed files, unchanged, and records their version. The workflow that checks issues (4.4) is added only if the maintainer wants it. The repository then has no runtime dependency on this project.
 - **Update.** Re-running the skill replaces the fixed files and leaves definitions, check code, and reference data untouched. Updating is optional.
 - **Authoring.** The skill gathers requirements, writes the definition, runs the mechanical checks, and confirms behavior. While a form is being written, the author can see it locally, and changes to the definition appear without a manual rebuild.
 - **Mechanical checks.** The definition stays within the supported list; sample inputs give the expected results; the emitted Issue Template agrees with the form site's output.
@@ -109,7 +109,7 @@ The skill works with more than one agent product. Product-specific abilities, su
 
 1. Open the repository's form site and choose a form.
 2. Fill it in. Irrelevant fields and pages are not shown, invalid choices cannot be selected, and errors appear while typing.
-3. Submit. GitHub's new-issue page opens, prefilled.
+3. Finish the form. GitHub's new-issue page opens, prefilled.
 4. Review and create the issue.
 
 ### 5.2 Add or change a form (form author)
@@ -130,10 +130,10 @@ The skill works with more than one agent product. Product-specific abilities, su
 1. Re-run the skill.
 2. Review what the mechanical checks report for the existing forms.
 
-### 5.5 Read issues (issue consumer)
+### 5.5 Check issues (optional)
 
-1. Run the checker when an issue is created or edited.
-2. Use the result: pass or fail, violations, and normalized values.
+1. Turn on the checking workflow, or run the checker as a command.
+2. Use the result: pass or fail, and the violations.
 
 ## 6. Trust and visibility
 
