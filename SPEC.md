@@ -1,0 +1,267 @@
+# rich-issue-forms — Specification
+
+Status: draft (v1 scope).
+
+This document defines what the project provides, for whom, and where it stops. Technology choices and their reasons are in [docs/decisions.md](docs/decisions.md). Implementation details (file layout, function names, workflow syntax) are not specified.
+
+## 1. Conventions
+
+The key words MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY are to be interpreted as described in RFC 2119.
+
+Statements that depend on GitHub's behavior are marked **Verified** (confirmed against the sources in [References](#13-references)) or **Unverified**. Unverified items are listed in [Open questions](#12-open-questions) with a way to verify each.
+
+## 2. Overview
+
+rich-issue-forms lets a repository offer input forms with more expressive power than GitHub issue forms, and creates GitHub issues from them.
+
+Forms are served as a static site on GitHub Pages. The site leads the requester from its top page, through navigation pages, to the right form. A form performs client-side validation on every value change, so the input is valid before the issue is created. The requester then creates the issue with their own GitHub account.
+
+In addition to client-side validation, the same rules can validate issues in CI, through a GitHub Actions workflow ([issue check](#64-issue-check)). Installing this workflow is optional.
+
+rich-issue-forms is distributed as an Agent Skill ([6.6](#66-agent-skill)). A coding agent runs the skill to set up the form site in a repository and to write form definitions.
+
+## 3. Problem
+
+GitHub issue forms have limited expressive power. When a request becomes complex, the form cannot absorb the complexity, and the cognitive load falls on the requester: more to read, more to keep in mind, and more ways to enter something invalid.
+
+For example, a GitHub issue form cannot express cross-field validation, conditional logic ("if A is selected, hide C"), autocomplete, or computed default values.
+
+rich-issue-forms provides forms expressive enough to keep the requester's cognitive load low as requests become complex.
+
+## 4. Terminology
+
+| Term | Definition |
+| --- | --- |
+| GitHub issue form | An issue template written in GitHub's YAML form schema |
+| Repository | A GitHub repository in which rich-issue-forms is set up |
+| Form | One input form offered by a repository |
+| Form definition | The single file that defines one form. It is the single source of truth for that form |
+| Form ID | A string that identifies a form, unique within the repository |
+| Field | One input element of a form. It has a stable, locale-independent name and yields one value |
+| Fixed value | A name–value pair that the form definition sets and the requester cannot edit. It is written into the issue |
+| Rule | A validation rule or a piece of conditional logic declared in a form definition |
+| Custom check | Code, outside the form definition, for a rule that the definition's expression language cannot express |
+| Reference data | Data files in the repository that supply choice lists and allow lists to forms |
+| Form site | The static site, served by GitHub Pages, that renders the repository's navigation pages and forms. A repository has one form site |
+| Navigation page | A page of the form site that presents choices. Each choice leads to another navigation page or to a form |
+| Top page | The navigation page at the root of the form site |
+| Site definition | The single file, one per repository, that defines the navigation pages. It is the single source of truth for the form site's navigation |
+| Default locale | The locale, declared per form, in which the issue body's human-readable part is written |
+| Display locale | The locale in which the form site renders a form for a given requester |
+| Issue check | Evaluation of a form's rules against an issue or a draft, without a browser |
+| Skill | The Agent Skill through which rich-issue-forms is distributed. A coding agent runs it to set up, update, and author forms |
+| Vendored files | Files copied from the skill into the repository and committed there, not edited per repository |
+| Requester, form author, maintainer, issue consumer | The roles in [section 5](#5-users) |
+
+## 5. Users
+
+| Role | Who | What they need |
+| --- | --- | --- |
+| Requester | A person with a GitHub account who creates an issue through a form | To create a valid issue on the first attempt, with low cognitive load |
+| Form author | A person who adds or changes a form, usually working with a coding agent | To change a form by editing one file, with a live preview |
+| Maintainer | A person who sets up rich-issue-forms in a repository and updates it | Setup and update with no runtime dependency and no server to operate |
+| Issue consumer | A person or automation that reads the created issues | A stable issue body format; optionally, the issue check |
+
+## 6. What the project provides
+
+### 6.1 Form site
+
+A static site, served by GitHub Pages from the repository. It MUST render the navigation pages declared in the site definition and every form of the repository.
+
+**Navigation.**
+
+- The navigation pages MUST form a tree rooted at the top page. A navigation page has a title, a description, and an ordered list of choices. Each choice has a label, an optional description, and exactly one target: a navigation page or a form.
+- A form MAY be the target of more than one choice.
+- Every navigation page MUST have its own URL, whose path reflects the page's position in the tree. Opening that URL MUST show that navigation page directly, so that a person can be pointed to a point partway through the navigation.
+- Every form MUST have one canonical URL, independent of the choices that lead to it.
+- These URLs MUST be stable: they are derived from identifiers declared in the site definition and form definitions, not from labels or display order, and do not depend on the display locale.
+- Navigation pages are localized in the same way as forms.
+- A choice made on a navigation page only determines the next page. It MUST NOT be written into the issue or passed to the form as a value.
+
+**Base path.** The form site MUST work both at the root of a Pages site and under any sub-path. Combining it with other content on the same Pages site is the maintainer's responsibility.
+
+**Forms.**
+
+A form MUST support:
+
+- **Client-side validation** evaluated on every value change, not only on completion. This includes cross-field validation (a rule over the values of two or more fields).
+- **Conditional logic** on fields, choices, and pages: conditional visibility, conditional enablement (a disabled choice or a read-only field), and conditional requiredness.
+- **Mutually exclusive choices** within a multi-select field.
+- **Choice lists populated from reference data**, with type-ahead filtering, and **dependent choices** (the choice list of one field filtered by the value of another).
+- **Computed default values**: a field's initial value derived from other fields' values. The requester can overwrite it.
+- **Multi-page forms** with conditional page visibility (skip logic).
+- **Localization.** The display locale is selected from the browser's preferred languages and can be switched manually. If no translation matches, the default locale is used.
+- **Help text** per field.
+- **Completion gating.** A form MUST NOT be completable while any validation error remains.
+
+When the requester completes a form, the site MUST open the repository's new-issue URL with the `title` and `body` query parameters set. The requester reviews the prefilled issue on GitHub and creates it with their own account.
+
+The site MUST NOT require a server-side component, and MUST NOT obtain, store, or transmit any access token.
+
+If the prefilled URL would exceed the usable length, the site MUST still let the requester create the issue without re-entering the input.
+
+### 6.2 Site definition and form definitions
+
+**Site definition.**
+
+- A repository MUST have exactly one site definition. The form site's navigation MUST be derived from it.
+- It declares the navigation pages, an identifier for each that is used in its URL path, their choices, and the translations of their text. It refers to forms by form ID.
+- A linter MUST report a choice whose target does not exist, and SHOULD report a form that no choice targets.
+- It MUST be editable by hand, without the skill.
+
+**Form definition.**
+
+- Each form MUST be defined by exactly one form definition. The form site, the issue check, and the issue template output MUST all be derived from it.
+- A form definition declares: the form ID, fields, pages, rules, translations, help text, the default locale, fixed values, and the issue title.
+- Custom checks and reference data are the only inputs to a form that live outside its form definition.
+- Reference data MUST be files in the repository. The form site MUST NOT call any API to obtain reference data at input time.
+- The supported field types and features MUST be enumerated. A linter MUST report any use of an unsupported field type or feature in a form definition.
+- A form definition MUST be editable by hand, without the skill.
+
+### 6.3 Issue body format
+
+The issue body consists of two parts.
+
+- **Human-readable part.** For each field, one Markdown heading containing the field's label, followed by its value, in the layout that GitHub issue forms produce. Labels and choice labels MUST be in the form's default locale, independent of the display locale.
+- **Data block.** A JSON object containing every field's name and value and every fixed value, including the form ID. It MUST be placed inside an HTML `<details>` element so that GitHub renders it collapsed by default. Its content MUST be locale-independent.
+
+The form site and the issue check's draft mode (6.4) MUST write both parts. An issue created from an emitted issue template (6.5), or written by hand, has only the human-readable part.
+
+The form ID in the data block is what associates an issue with its form. Issue labels MUST NOT be used for this association; they remain available for the repository's own use.
+
+### 6.4 Issue check
+
+An issue created through the form site already satisfies the form's rules, so the issue check is not required. A repository MAY use it as a safeguard for every issue, whatever its origin: the form site, GitHub's web UI, the GitHub CLI (`gh`), AI agents, or the REST or GraphQL API, and whether or not the issue was edited after creation.
+
+- **Scope.** It determines whether an issue violates the rules declared in its form's definition, including custom checks. It checks nothing else.
+- **Input.** An issue body, or a set of field values for an issue that does not exist yet (draft mode). In draft mode it also outputs the issue body in the format of 6.3.
+- **Output.** A pass or fail result, and a list of violations. Each violation identifies the field name and the rule.
+- **Command-line interface.** It MUST be runnable as a command, without a browser.
+- **GitHub Actions workflow.** The skill MAY generate a workflow that runs the issue check when an issue is opened or edited. The maintainer chooses whether the workflow is installed.
+- **Body parts.** It reads whichever parts of the body are present. If both are present and their values differ, that is a violation.
+- **Unidentified form.** If the form ID cannot be determined, it MUST report that as a distinct result and MUST NOT report a pass.
+- **Client-only constraints.** It MUST enforce constraints that the form site applies only in the UI. A disabled choice, for example, MUST be rejected as a value.
+- **No side effects.** It only reports. It MUST NOT comment on, label, close, or otherwise modify the issue. The project provides no other CI.
+
+### 6.5 Issue template output
+
+A form MAY opt in to emitting a GitHub issue form, so that the same request can be created from GitHub's web UI. The default is not to emit.
+
+- The emitted issue form is a lossy projection of the form definition. Pages, conditional logic, conditional requiredness, translations, validation rules other than `required`, and reference-data features are dropped. The skill MUST tell the form author about this loss when the option is enabled.
+- For every field that a GitHub issue form can represent, the same value MUST produce the same human-readable part as the form site does.
+
+### 6.6 Agent Skill
+
+rich-issue-forms is distributed as an Agent Skill.
+
+- **Setup.** The skill copies the form site, the issue check, and the workflow that deploys the form site into the repository as vendored files, and records their version. After setup, the repository MUST have no runtime dependency on this project. The workflow that runs the issue check (6.4) is installed only if the maintainer chooses it.
+- **Update.** Re-running the skill replaces the vendored files. It MUST NOT modify the site definition, form definitions, custom checks, or reference data. Updating is optional.
+- **Authoring.** The skill elicits requirements, writes the form definition, adds the form to the site definition, runs the verification below, and confirms the behavior. During authoring, the form author MUST be able to view the form site in a local preview that reloads when the site definition or a form definition changes.
+- **Verification.** (a) Lint: the site definition is consistent (6.2), and each form definition uses only supported field types and features. (b) Fixture tests: given sample inputs, the rules produce the expected results. (c) Parity test: for a form that emits an issue form, both paths produce the same human-readable part.
+- **Warnings.** At setup, and whenever reference data is added, the skill MUST warn that a publicly accessible Pages site exposes the site definition, form definitions, and reference data. At setup, if the repository already deploys a Pages site, the skill MUST warn that a repository has one Pages site and that the form site has to share it.
+
+The skill SHOULD work with more than one agent product. Product-specific capabilities, such as browser automation to confirm behavior, MAY be used when available and MUST NOT be required.
+
+## 7. Flows
+
+### 7.1 Create an issue (requester)
+
+1. Open the repository's form site and follow the navigation pages to a form, or open a form's URL directly.
+2. Fill it in. Fields and pages whose visibility condition is false are not rendered, disabled choices cannot be selected, and validation errors appear on value change.
+3. Complete the form. GitHub's new-issue page opens with the title and body prefilled.
+4. Review and create the issue.
+
+### 7.2 Add or change a form (form author)
+
+1. Ask the agent, through the skill, for a new form or a change.
+2. Watch the local preview while the form definition is written and the form is added to the site definition.
+3. Let the skill run the verification.
+4. Commit. The deploy workflow publishes the form site.
+
+### 7.3 Set up (maintainer)
+
+1. Run the skill in the repository.
+2. Confirm the visibility of the Pages site when the skill warns about it.
+3. Choose whether to install the issue check workflow.
+4. Create the first form (7.2).
+
+### 7.4 Update (maintainer)
+
+1. Re-run the skill.
+2. Review the verification results for the existing forms.
+
+### 7.5 Check issues (optional)
+
+1. Install the issue check workflow, or run the issue check as a command.
+2. Use the result: pass or fail, and the violations.
+
+## 8. Trust and visibility
+
+- **An issue is untrusted input.** It can be written or edited without the form site, so client-side validation can be bypassed. The issue check MUST treat the issue body as data. It MUST NOT evaluate or execute any part of it. Issue consumers SHOULD do the same.
+- **A pass concerns the input, not the author.** It means the values satisfy the form's rules. The issue check does not consider the author's repository permission; in a public repository anyone can create an issue.
+- **No permission-gated query parameters.** The form site MUST NOT set new-issue query parameters that require a repository permission, such as `labels`. A URL containing a parameter the requester lacks permission for returns HTTP 404 (**Verified**).
+- **Pages visibility is the maintainer's responsibility.** The site definition, form definitions, and reference data are served by the form site. Access control for a Pages site requires GitHub Enterprise Cloud (**Verified**). Without it, the site SHOULD be assumed publicly accessible, even when the repository is private (**Unverified**). The project warns about this and guarantees nothing.
+
+## 9. Non-goals
+
+- Anything that happens after the issue exists, other than the issue check
+- Requesters without a GitHub account
+- Fetching reference data from an API at input time
+- Generating or refreshing reference data
+- File attachments
+- Telemetry or usage metrics
+
+## 10. Constraints
+
+- A constraint that only disables a choice has no effect outside the form site. The issue check enforces it separately (6.4).
+- A cross-field validation rule can display an error on a field the requester has not interacted with yet. Expressing the same constraint as conditional enablement or as a computed default value avoids this, and the skill SHOULD prefer those.
+- A repository has one Pages site. The form site shares it with any other content the repository publishes (6.1).
+- A new-issue URL that exceeds GitHub's server limit returns HTTP 414. GitHub documents no numeric limit (**Verified**).
+- The issue body carries every value twice (6.3), which increases the length of the prefilled URL.
+- `markdown` elements in a GitHub issue form are rendered but not submitted (**Verified**), so an emitted issue form cannot add a data block to the body.
+- GitHub does not document the Markdown layout that issue forms produce (heading level, placeholder for an empty value, checkbox layout) (**Verified** that it is undocumented). The layout has to be captured from real issues and pinned by test fixtures.
+- GitHub issue forms are in public preview and may change (**Verified**).
+- Reference data is as current as the last commit that changed it.
+
+## 11. Scope by version
+
+### v1
+
+Everything in section 6.
+
+Repeating groups (a set of fields that the requester can add and remove as rows) are part of v1 if the corresponding open question is answered positively; otherwise they move to "Later".
+
+v1 is complete when a sample form in this repository passes through every flow in section 7, including issue template output.
+
+### Later
+
+- Persisting partial input across browser sessions
+- Prefilling a form's fields from URL query parameters or from choices made on navigation pages
+- Editing an existing issue through the form
+
+## 12. Open questions
+
+| Question | How to answer it |
+| --- | --- |
+| Maximum usable length of a prefilled new-issue URL, and the fallback beyond it | Open URLs of increasing length against a test repository in the major browsers; record where HTTP 414 appears; then choose the fallback |
+| How much the data block adds to the URL length | Measure with a sample form |
+| Exact Markdown layout that GitHub issue forms produce for each element type | Create issues from an issue form covering every element type and empty values; keep the bodies as test fixtures |
+| Representation, in both body parts, of a field whose visibility condition is false | Decide once the layout above is captured |
+| How an issue created from an emitted issue form carries the form ID | Try the available element types in a test issue form; if none fits, decide how the issue check determines the form |
+| Whether the `template` and `body` query parameters can be combined | Try it against a test repository |
+| How GitHub renders a `<details>` element containing JSON, and whether it survives editing in the web editor | Create and edit a test issue containing one |
+| Whether a Pages site of a private repository is publicly accessible without access control, and on which plans Pages is available for private repositories | Read GitHub's plan documentation; confirm with a test repository |
+| Display locale selection from the browser's preferred languages in real browsers | Open a form with different browser language settings |
+| Repeating groups: rules across rows, and a body layout with no GitHub issue form equivalent | Prototype one repeating group with a cross-row rule |
+| Local preview with reload, without product-specific agent capabilities | Prototype it and use it from two different agent products |
+
+## 13. References
+
+- RFC 2119, "Key words for use in RFCs to Indicate Requirement Levels": https://www.rfc-editor.org/rfc/rfc2119
+
+GitHub documentation, read on 2026-11-22:
+
+- GitHub Docs, "Creating an issue" (section on URL queries): https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-an-issue
+- GitHub Docs, "Changing the visibility of your GitHub Pages site": https://docs.github.com/en/enterprise-cloud@latest/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site
+- GitHub Docs, "Syntax for issue forms": https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms
+- GitHub Docs, "Syntax for GitHub's form schema": https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-githubs-form-schema
