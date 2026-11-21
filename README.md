@@ -9,7 +9,7 @@ Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue For
 - A static form site, published with GitHub Pages from your repository.
 - The requester fills in a form and creates the issue with their own GitHub account. No server, no tokens.
 - The issue body has a human-readable part in the format GitHub Issue Forms produce, plus the same input as JSON in a collapsed block.
-- An optional checker tells whether an issue violates its form's rules, for issues created some other way or edited later.
+- An optional check tells whether an issue violates its form's rules.
 - Each form is one definition file.
 
 ## How it will be distributed

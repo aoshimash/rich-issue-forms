@@ -12,7 +12,7 @@ rich-issue-forms lets a repository offer input forms that are richer than GitHub
 
 A form is published as a static site on GitHub Pages. It validates the input while the requester fills it in, so the request is already correct before the issue is created. The requester then creates the issue with their own GitHub account.
 
-As a supplement, a form's rules can also be applied to an existing issue (4.4). This is optional, and is meant for issues that did not come through the form.
+As a supplement, a form's rules can also be applied to an existing issue (4.4). This is optional.
 
 ## 2. Why
 
@@ -74,7 +74,7 @@ The form's identity in the fixed values is what ties an issue to its form. Issue
 
 ### 4.4 Issue check (optional)
 
-An issue created through the form site already follows the form's rules and needs no further check. The checker is for the other cases: an issue created another way (GitHub's issue screen, the `gh` command, AI agents, the API), an issue edited after creation, or a repository that wants a safeguard. Using it is optional.
+An issue created through the form site already follows the form's rules, so the check is not required. A repository can use it as a safeguard for every issue, whatever its origin: the form site, GitHub's issue screen, the `gh` command, AI agents, or the API, and whether or not the issue was edited after creation.
 
 - It checks one thing: whether an issue violates the rules written in its form's definition.
 - Input: an issue, or a draft before creation.
