@@ -10,7 +10,7 @@ The site definition is one YAML file. Its root is a mapping with these keys:
 
 | Key | Required | Value |
 | --- | --- | --- |
-| `defaultLocale` | Yes | The locale code of the text under the `default` key of every localizable string in the file (see [Translations](#translations)). The form site uses it to match the requester's preferred languages and to name the default text in the locale switcher |
+| `defaultLocale` | Yes | The locale code of the text under the `default` key of every localizable string in the file (see [Translations](#translations)). When the display locale is this locale, the form site shows the `default` text; the locale switcher names the `default` text with it. It applies to navigation pages only and is distinct from the default locale of [SPEC section 4](../SPEC.md#4-terminology), which each form declares |
 | `top` | Yes | The top page, a [navigation page](#navigation-page) without `id` |
 
 ### Navigation page
@@ -44,18 +44,18 @@ A navigation page identifier MUST be a string that matches `^[a-z0-9]+(-[a-z0-9]
 
 A form ID MUST also match this pattern, because it is a segment of the form's URL path. Form IDs are declared in form definitions; they are unique within the repository ([SPEC section 4](../SPEC.md#4-terminology)).
 
-A YAML parser MAY read some unquoted values that match the pattern, such as `no`, `off`, or `2024`, as booleans or numbers. Quote such an identifier (`id: "no"`). The same applies to locale codes used as keys, such as `no` (Norwegian).
+A YAML parser may read some unquoted values that match the pattern as booleans or numbers: `no` and `off` under YAML 1.1, `2024` under any version. Quote such an identifier (`id: "no"`). The same applies to locale codes used as keys, such as `no` (Norwegian).
 
 ### Translations
 
 Every `title`, `description`, and `label` is a localizable string, written the way the form library writes one:
 
-- **A plain string.** The text in the default locale, with no translations.
-- **A mapping from locale code to text.** The key `default` holds the text in the default locale and MUST be present. Every other key is a locale code, and its value is the translation for that locale. A translation MAY be omitted for any string.
+- **A plain string.** The text in the `defaultLocale` locale, with no translations.
+- **A mapping from locale code to text.** The key `default` holds the text in the `defaultLocale` locale and MUST be present. Every other key is a locale code, and its value is the translation for that locale. This document does not restrict locale codes further. A translation MAY be omitted for any string.
 
 When a string has no translation for the display locale, the form site shows the text for the locale's base language if one is present (`pt` for `pt-BR`), and otherwise the `default` text.
 
-This mirrors the form library's own localizable strings: a plain string or an object keyed by locale code, with the `default` key as the fallback, and the same fallback from a regional locale to its base language. Checked against the library's [localization documentation](https://github.com/surveyjs/survey-library/blob/12123f42f38d113258d785cb42c7da49f0ee8abe/docs/survey-localization.md) and the `pureText` getter in its [`localizablestring.ts`](https://github.com/surveyjs/survey-library/blob/12123f42f38d113258d785cb42c7da49f0ee8abe/packages/survey-core/src/localizablestring.ts) (commit `12123f4`, read 2026-11-22). The library does not declare which locale the `default` text is in; the site definition does, with `defaultLocale`.
+This mirrors the form library's own localizable strings: a plain string or an object keyed by locale code, with the `default` key as the fallback, and the same fallback from a regional locale to its base language. Checked against the library's [localization documentation](https://github.com/surveyjs/survey-library/blob/12123f42f38d113258d785cb42c7da49f0ee8abe/docs/survey-localization.md) and the `pureText` getter in its [`localizablestring.ts`](https://github.com/surveyjs/survey-library/blob/12123f42f38d113258d785cb42c7da49f0ee8abe/packages/survey-core/src/localizablestring.ts) (commit `12123f4`, read 2026-11-22). A form library definition has no property that names the locale of the `default` text; the library's fallback locale is a global setting in code (`surveyLocalization.defaultLocale`, documented in the same file). The site definition names it in the file, with `defaultLocale`.
 
 ## URLs
 
@@ -64,7 +64,7 @@ Every URL below is relative to the form site's base URL, written `<base>/`: the 
 | Page | URL path |
 | --- | --- |
 | Top page | `<base>/` |
-| Navigation page | `<base>/<id-1>/<id-2>/…/<id-n>/`, where `<id-1>` is the identifier of the page's ancestor that is a child of the top page, and `<id-n>` is the page's own identifier |
+| Navigation page | `<base>/<id-1>/<id-2>/…/<id-n>/`, where `<id-1>` is the identifier of the child of the top page that is the page itself or its ancestor, and `<id-n>` is the page's own identifier |
 | Form | `<base>/forms/<form-id>/` |
 
 - A navigation page's URL path is the sequence of identifiers from the top page down to that page. It does not depend on labels, choice order, or the display locale.
@@ -85,7 +85,7 @@ A linter can check the following from the site definition and the set of form ID
 - An identifier or form ID that does not match the pattern, or is not a string.
 - Two children of the same page with the same identifier, or a child of the top page with the identifier `forms`.
 - A localizable string written as a mapping without the `default` key.
-- A missing required key, or a key not listed in this document.
+- A missing required key, or a key not listed in this document. Keys of a localizable-string mapping other than `default` are locale codes and are not reported.
 
 A target that is a navigation page always exists, because it is written inline.
 
