@@ -159,7 +159,7 @@ The fixed components are copied unchanged and are the only place where the issue
 - **Machine-readable part**: the input values and the form's fixed values (including the form's identity) as JSON, inside a block that is collapsed by default. Values in it do not depend on any language.
 - The Pages form and the pre-creation command write both parts. An issue created from the emitted Issue Template or typed by hand has only the human-readable part; whether and how such an issue carries fixed values is undecided (see [section 12](#12-unverified-items)).
 - The same input values yield the same human-readable part whether the issue came from the Pages form or from the emitted Issue Template, for every feature the Issue Template can express.
-- Either part may have been edited after creation. The checker reads whichever parts exist and returns one normalized set of values (9.3). When both exist and disagree, the checker reports it as a violation. (Proposed rule; not yet confirmed.)
+- Either part may have been edited after creation. The checker reads whichever parts exist and returns one normalized set of values (9.3). When both exist and disagree, the checker reports it as a violation.
 - Hidden fields (not shown because of a condition) have a defined representation. Which one is undecided.
 - The exact rendering GitHub uses (heading level, empty-value placeholder, checkbox and multi-select layout) is not described in GitHub's documentation (**Verified** that it is not documented). It must be captured from real issues and pinned by fixtures; see [section 12](#12-unverified-items).
 
