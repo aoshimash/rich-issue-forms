@@ -4,21 +4,27 @@ Rules for agents and contributors working in this repository.
 
 ## Read first
 
-[SPEC.md](SPEC.md) is the source of truth for scope and decisions. Read it before proposing or changing anything.
+- [SPEC.md](SPEC.md): what the project provides, for whom, and where it stops.
+- [docs/decisions.md](docs/decisions.md): technology choices and their reasons.
+
+## Where things go
+
+- **SPEC.md** states what the project provides. Write it as a description of the product for a reader who knows nothing about how it came to be. No history, no rejected alternatives, no arguments, no circumstances of any particular user or repository.
+- **docs/decisions.md** holds technology choices and the reasons for them.
+- Implementation details (file layout, function names, library APIs, workflow syntax) belong in neither.
 
 ## Rules
 
-- **Do not overturn a decision in SPEC.md section 6 silently.** If you think one is wrong, say so separately, with reasons, and wait for agreement. Why: each decision records a rejected alternative; re-deriving it wastes a round trip.
-- **Keep "Verified" and "Unverified" apart.** Never write an unverified claim as fact. When you verify an item from SPEC.md section 12, move it and record how it was verified. Why: several design choices depend on GitHub behavior that is not documented.
+- **Do not overturn an entry in docs/decisions.md silently.** If you think one is wrong, say so separately, with reasons, and wait for agreement. Why: each entry records a reason; re-deriving it wastes a round trip.
+- **Keep "Verified" and "Unverified" apart.** Never write an unverified claim as fact. When you answer an item under "Open questions" in SPEC.md, remove it from the table and record the result and how it was verified. Why: several parts of the design depend on GitHub behavior that is not documented.
 - **Check facts about external software against primary sources** (official documentation, actual source files) before writing them into a document, issue, or pull request. Search snippets, blog posts, and model memory are leads, not evidence.
-- **Stay within scope.** Work ends at "the issue exists" and "the issue can be checked". Do not add issue-to-pull-request automation, policy engines, or reactions to check results.
+- **The issue is the product.** The project ends when the issue exists and can be checked. Do not add anything that acts on issues afterward.
 - **Do not start greedy.** Before adding a feature, option, or recurring cost (CI job, scheduled run, maintained file), state who needs it and how often the problem has actually occurred. If it has not been counted, say "not measured".
-- **The issue body format is implemented in one place.** The fixed files bundled with the skill (form page, checker, workflows) are the only implementation; adopting repositories copy them unchanged. Why: per-repository variation breaks downstream parsers.
-- **No organization-specific names.** This repository will be published as open source.
+- **The issue format is implemented in one place.** The fixed files bundled with the skill (form site, checker, workflows) are the only implementation; repositories copy them unchanged. Why: per-repository variation makes issues from different repositories unreadable by the same tools.
+- **No organization-specific names** in any file.
 
 ## Conventions
 
 - Documents, issues, pull requests, and code comments: English.
 - Commit messages: [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`).
 - Pull request titles: no Conventional Commits prefix.
-- SPEC.md describes what and for whom. Implementation details (file layout, function names, library APIs, workflow syntax) do not belong there.
