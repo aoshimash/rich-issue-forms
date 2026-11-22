@@ -28,8 +28,9 @@ The repository contains a sample site definition and form definition in [sample/
 
 ```sh
 npm ci
-npm run build    # the form site runtime and the site generator, into dist/
-npm run sample   # the sample form site, into dist/sample-site/
+npm run build        # the form site runtime, the site generator, and the linter, into dist/
+npm run lint-sample  # lint the sample definitions (docs/lint-rules.md)
+npm run sample       # the sample form site, into dist/sample-site/
 ```
 
 Serve `dist/sample-site/` with any static file server, at the root or under a sub-path, for example `python3 -m http.server -d dist/sample-site`.

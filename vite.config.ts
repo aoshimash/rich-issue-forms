@@ -1,13 +1,19 @@
 import { defineConfig } from "vitest/config";
 
+// The Node.js programs, each built as one self-contained script into dist/.
+const NODE_PROGRAMS: Record<string, string> = {
+  generator: "src/generate-site.ts",
+  linter: "src/lint-definitions.ts",
+};
+
 // `vite build` builds the form site runtime for the browser into
-// dist/form-site/. `vite build --mode generator` builds the site generator, a
-// self-contained Node.js script, into dist/, next to the runtime it copies.
+// dist/form-site/. `vite build --mode generator` builds the site generator
+// into dist/, next to the runtime it copies; `--mode linter` the linter.
 export default defineConfig(({ mode }) =>
-  mode === "generator"
+  NODE_PROGRAMS[mode] !== undefined
     ? {
         build: {
-          ssr: "src/generate-site.ts",
+          ssr: NODE_PROGRAMS[mode],
           outDir: "dist",
           emptyOutDir: false,
           target: "node26",
