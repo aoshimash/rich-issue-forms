@@ -48,7 +48,7 @@ const validProduction = {
   zone: "east-1",
   services: ["database", "public-endpoint"],
   databaseSize: "small",
-  instances: 3,
+  instances: "3",
   approver: "approver-1",
   justification: "Customer traffic.",
 };
@@ -110,10 +110,21 @@ describe("sample form", () => {
     expect(endpoint()?.isEnabled).toBe(true);
   });
 
+  it("drops the public endpoint when the stage changes to development", () => {
+    form.setValue("stage", "staging");
+    form.setValue("services", ["cache", "public-endpoint"]);
+    form.setValue("stage", "development");
+    expect(form.getValue("services")).toEqual(["cache"]);
+  });
+
   it("lets None exclude every other service", () => {
     const services = question("services") as QuestionCheckboxModel;
     form.setValue("services", ["database", "cache"]);
-    services.clickItemHandler(services.noneItem, true);
+    const none = services.visibleChoices.find(
+      (choice) => choice.value === "none",
+    );
+    if (none === undefined) throw new Error("no none choice");
+    services.clickItemHandler(none, true);
     expect(form.getValue("services")).toEqual(["none"]);
 
     const cache = services.visibleChoices.find(
@@ -126,7 +137,7 @@ describe("sample form", () => {
 
   it("evaluates the cross-field rule over the stage and the instance count", () => {
     form.setValue("stage", "production");
-    form.setValue("instances", 1);
+    form.setValue("instances", "1");
     expect(errors("instances")).toEqual([
       "A production environment needs at least 2 instances.",
     ]);
@@ -136,7 +147,7 @@ describe("sample form", () => {
     expect(question("instances").validate(false)).toBe(true);
 
     form.setValue("stage", "production");
-    form.setValue("instances", 2);
+    form.setValue("instances", "2");
     expect(question("instances").validate(false)).toBe(true);
   });
 
@@ -153,13 +164,13 @@ describe("sample form", () => {
     surveyLocalization.defaultLocale = definition.defaultLocale;
     const plain = new Model(definition);
     plain.checkErrorsMode = "onValueChanged";
-    plain.data = { ...validProduction, instances: 1 };
+    plain.data = { ...validProduction, instances: "1" };
     plain.currentPage = plain.visiblePages[plain.visiblePages.length - 1];
     expect(plain.completeLastPage()).toBe(true);
   });
 
   it("cannot be completed while an error remains", () => {
-    form.data = { ...validProduction, instances: 1 };
+    form.data = { ...validProduction, instances: "1" };
     form.currentPage = form.visiblePages[form.visiblePages.length - 1];
     expect(form.completeLastPage()).toBe(false);
     expect(form.state).toBe("running");
@@ -185,7 +196,7 @@ describe("sample form", () => {
     ).toBe("本番");
     expect(form.data).toEqual(english);
 
-    form.setValue("instances", 1);
+    form.setValue("instances", "1");
     expect(errors("instances")).toEqual([
       "本番環境には 2 つ以上のインスタンスが必要です。",
     ]);
