@@ -4,7 +4,9 @@ import { fileURLToPath } from "node:url";
 import type { FormDefinition } from "./form";
 import { lintDefinitions } from "./lint";
 
-export const sampleDir = fileURLToPath(new URL("../sample", import.meta.url));
+export const sampleDir = fileURLToPath(
+  new URL("../rich-issue-forms", import.meta.url),
+);
 
 export function sampleDefinition(): FormDefinition {
   const { findings, forms } = lintDefinitions(sampleDir);

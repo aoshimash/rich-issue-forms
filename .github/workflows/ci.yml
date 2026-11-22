@@ -19,6 +19,24 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # The committed vendored files are the build of this source, and the
+      # version record lists them and the vendored workflows (decision 31).
+      - name: Compare the vendored files with the build
+        run: |
+          git status --porcelain --untracked-files=all -- .github/rich-issue-forms
+          test -z "$(git status --porcelain --untracked-files=all -- .github/rich-issue-forms)"
+      # A pull request that changes the skill's assets is a release: they must
+      # be a copy of the vendored files committed with them (decision 31).
+      - name: Compare a release with the vendored files
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          if git diff --quiet "$BASE" HEAD -- skills/rich-issue-forms/assets; then
+            echo "The skill's assets are unchanged."
+          else
+            npm run check-release
+          fi
       - run: npm run lint-sample
       - run: npm run check-sample
       - run: npm run test-sample-cases

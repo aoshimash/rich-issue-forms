@@ -1,6 +1,6 @@
 # Sample form bodies
 
-Full issue bodies ([SPEC 6.3](../../SPEC.md#63-issue-body-format)) for the sample form, [`sample/forms/new-environment.yaml`](../../sample/forms/new-environment.yaml). [`src/issue-body.test.ts`](../../src/issue-body.test.ts) writes a body from each case's values and compares it with the file byte for byte, then reads the file back and compares the result with the values.
+Full issue bodies ([SPEC 6.3](../../SPEC.md#63-issue-body-format)) for the sample form, [`rich-issue-forms/forms/new-environment.yaml`](../../rich-issue-forms/forms/new-environment.yaml). [`src/issue-body.test.ts`](../../src/issue-body.test.ts) writes a body from each case's values and compares it with the file byte for byte, then reads the file back and compares the result with the values.
 
 Unlike [`fixtures/github-issue-forms/`](../github-issue-forms/), these files are not GitHub output. They state what SPEC 6.3 requires, and were checked against it by reading them. Change one only when SPEC 6.3 or the sample form changes, and check the new bytes the same way. `.gitattributes` and `biome.json` exclude them from line-ending conversion and formatting. None ends with a line break.
 

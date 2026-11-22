@@ -7,7 +7,13 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["**", "!**/*.md", "!fixtures/github-issue-forms"]
+    "includes": [
+      "**",
+      "!**/*.md",
+      "!fixtures/github-issue-forms",
+      "!.github/rich-issue-forms",
+      "!skills/rich-issue-forms/assets"
+    ]
   },
   "formatter": {
     "enabled": true,
