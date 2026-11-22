@@ -2,7 +2,7 @@
 
 Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue Forms cannot express: validation while typing, branching, completion, multiple pages, and multiple languages.
 
-> **Status: early implementation.** The form site renders navigation pages and forms from their definitions, and completing a form opens the repository's new-issue page with the title and body filled in. See [SPEC.md](SPEC.md).
+> **Status: v1.** Every feature of [SPEC.md](SPEC.md) section 6 is implemented, and every flow of its section 7 passed the v1 acceptance ([docs/acceptance/v1.md](docs/acceptance/v1.md)). What has not been tried is listed there and in [SPEC.md](SPEC.md#12-open-questions).
 
 ## What it is
 
@@ -17,12 +17,12 @@ Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue For
 rich-issue-forms is distributed as an Agent Skill: the directory [`skills/rich-issue-forms/`](skills/rich-issue-forms) of a release tag. Copy it, unchanged, to where your coding agent loads skills. For Claude Code, that is `~/.claude/skills/` for every project on your machine:
 
 ```sh
-git clone --depth 1 --branch v0.2.0 https://github.com/aoshimash/rich-issue-forms.git /tmp/rich-issue-forms
+git clone --depth 1 --branch v1.0.0 https://github.com/aoshimash/rich-issue-forms.git /tmp/rich-issue-forms
 mkdir -p ~/.claude/skills
 cp -R /tmp/rich-issue-forms/skills/rich-issue-forms ~/.claude/skills/
 ```
 
-Claude Code also loads skills from a repository's `.claude/skills/`; setup and update were verified with the skill there (kept out of git), not yet from `~/.claude/skills/`. To install a newer release later, replace the directory with the one from the newer tag.
+Claude Code also loads skills from a repository's `.claude/skills/` (kept out of git); setup and update were verified from both directories, and authoring from `~/.claude/skills/`. To install a newer release later, replace the directory with the one from the newer tag.
 
 You need Node.js and git where the agent runs. Nothing is installed in your repository from a package registry, and after setup it has no runtime dependency on this project.
 
@@ -36,7 +36,7 @@ In your repository, ask the agent to set up rich-issue-forms (in Claude Code, `/
 
 The skill carries the format references of its release in `references/`, which the agent reads while writing definitions; they are the files in [docs/](docs) of the same tag.
 
-Verified with Claude Code on macOS. Other agent products, other operating systems, and Claude Code's personal skills directory have not been tried ([decision 36](docs/decisions.md#36-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form), [decision 39](docs/decisions.md#39-the-skill-carries-a-byte-identical-copy-of-the-format-references-and-authoring-runs-the-vendored-commands)).
+Verified with Claude Code on macOS. Other agent products and other operating systems have not been tried ([decision 36](docs/decisions.md#36-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form), [decision 39](docs/decisions.md#39-the-skill-carries-a-byte-identical-copy-of-the-format-references-and-authoring-runs-the-vendored-commands)).
 
 ## Before you adopt
 

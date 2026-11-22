@@ -262,7 +262,9 @@ Every value appears in both parts, so each character entered costs its percent-e
 - URL fits: completing the sample form opened `https://github.com/aoshimash/rich-issue-forms/issues/new` in a new tab with the title prefilled and the body field equal to `writeIssue`'s output for the same values, compared in the page.
 - URL too long (9,133 bytes with the body): the page opened in a new tab with the title only and the body field empty, and the form site reported the body as copied. Pasting into the body field gave text equal to `writeIssue`'s output for the same values, compared in the page.
 
-**Unverified:** the completion rows above for Safari and Firefox, and in Chrome a clipboard write that the browser itself refuses (the refusal was simulated); an issue created from the deployed site and read back (issues were created and read back only from the local build, in the test repository); the limit for a repository whose owner and name have a different length.
+**Verified in the v1 acceptance** on 2026-11-23 in Chrome 157 on macOS ([acceptance/v1.md](acceptance/v1.md#71-create-an-issue)): issues created from this repository's deployed form site on both paths (#78, URL fits; #79, a 12,388-byte URL handed over through the clipboard and pasted) and read back through the REST API are byte-identical to `writeIssue`'s output for the values entered.
+
+**Unverified:** the completion rows above for Safari and Firefox, and in Chrome a clipboard write that the browser itself refuses (the refusal was simulated); the limit for a repository whose owner and name have a different length.
 
 **Revisit if** a browser fails below 8,192 bytes (the threshold becomes the lowest limit measured), a major browser does not allow the clipboard write on completion, or GitHub changes the limit.
 
@@ -624,7 +626,9 @@ A file is vendored if and only if the version record lists it. The version recor
 
 **Verified** on 2026-11-22 with Claude Code: the skill directory copied unchanged into a repository's `.claude/skills/rich-issue-forms/` was loaded and used for setup and update, and the files it placed from `assets/` had the SHA-256 that the release records (decision 36).
 
-**Unverified:** installing the skill with any second agent product, from Claude Code's personal skills directory, or as a Claude Code plugin; whether every installer copies the skill's files unchanged (Claude Code's documentation does not say how it treats dotfiles; the skill's `assets/` therefore holds the files under names without a leading dot, and the skill places them). The deploy workflow in a repository that holds only the vendored files and definitions is verified in decision 14.
+**Verified in the v1 acceptance** on 2026-11-23 ([acceptance/v1.md](acceptance/v1.md#73-set-up)): Claude Code loads the skill copied unchanged into its personal skills directory `~/.claude/skills/`, and setup and update run from there.
+
+**Unverified:** installing the skill with any second agent product, or as a Claude Code plugin; whether every installer copies the skill's files unchanged (Claude Code's documentation does not say how it treats dotfiles; the skill's `assets/` therefore holds the files under names without a leading dot, and the skill places them). The deploy workflow in a repository that holds only the vendored files and definitions is verified in decision 14.
 
 **Revisit if** a repository needs its definitions at another path, an agent product cannot install a skill directory of this size, the build stops being reproducible across machines, or the committed bundles grow the repository much faster than measured above.
 
@@ -699,7 +703,7 @@ The vendored workflow `.github/workflows/rich-issue-forms-issue-check.yml` (deci
 - With only `contents: read`, the body was read from the payload.
 - Creating an issue through the REST API with a body of 65,537 characters was refused with HTTP 422, "body is too long (maximum is 65536 characters)"; the summary's bound on its size rests on that limit. After each run, the issue's title, body, state, labels, assignees, comment count, and timeline were the same as before it.
 
-**Unverified:** who receives the notification of a failed run started by an `issues` event when the issue author is not a collaborator; a repository whose default branch is not `main`.
+**Unverified:** who receives the notification of a failed run started by an `issues` event when the issue author is not a collaborator (in a private repository only collaborators can open issues, and every test repository is private; left untested in the v1 acceptance by the maintainer's choice); a repository whose default branch is not `main`.
 
 **Verified with custom checks** (decision 30) on 2026-11-22 in the same test repository, with the vendored files of issue #60 and a check that writes its `value` and `values` with `console.log` and `console.error`: an issue whose network range was `::error title=injected::from the issue ##[warning]legacy` started a run whose log shows those lines, each starting with `::error`, between `::stop-commands::***` and `::***::`. The run's only annotation was "Process completed with exit code 1."; the job summary showed "Fail" with the one `check` finding. An issue with a valid network range passed. The job kept `contents: read`, no secrets, and its 10-minute limit.
 
@@ -735,7 +739,9 @@ A form opts in with `emitIssueForm: true`, a fifth survey property registered li
 
 **Verified** on 2026-11-22 in a private test repository owned by a personal account: the sample's emitted issue form was offered in the template chooser as "Request a new environment" and submitted through the web UI in Chrome; the body read back ends with the form ID section `### Form ID` / `new-environment` and has no data block (`fixtures/github-issue-forms/issue-template-output/`). Required single-selection `dropdown` elements were shown with their first option selected.
 
-**Unverified:** that `required` and the rest of the issue form behave the same in a public repository (GitHub applies `required` only there); GitHub's behavior when an emitted issue form has the same `name` as a template the repository wrote itself; the words GitHub forbids in labels, which it does not list.
+**Verified in the v1 acceptance** on 2026-11-23 ([acceptance/v1.md](acceptance/v1.md#71-create-an-issue)): in this repository (private), an issue created from the emitted issue form through the web UI in Chrome ends with the form ID section and passes the issue check workflow (#80).
+
+**Unverified:** that `required` and the rest of the issue form behave the same in a public repository (GitHub applies `required` only there; every repository used is private, and the v1 acceptance left it untested by the maintainer's choice); GitHub's behavior when an emitted issue form has the same `name` as a template the repository wrote itself; the words GitHub forbids in labels, which it does not list.
 
 **Revisit if** GitHub can offer an issue form from somewhere other than a file in the repository, an outdated emitted file is found in a repository, or GitHub changes its validation of issue forms.
 
@@ -775,7 +781,7 @@ The skill (`skills/rich-issue-forms/`, decision 31) has a `SKILL.md` with the in
 - *Update.* Newer releases were simulated by building the release commit with the version `0.1.1` (a changed comment in the deploy workflow) and then `0.1.2` (a changed line in every emitted issue form), each followed by `copy-release`, and replacing the installed skill directory. With one line appended to the installed `generate-site.js`, Claude Code, asked to update, reported the modified file and asked before overwriting, with nothing written; after the answer it ran `update --overwrite-modified` and reported "from 0.1.0 to 0.1.1". For `0.1.2` it reported "from 0.1.1 to 0.1.2", wrote the emitted issue form again with the changed line, ran the linter and the 16 cases, and confirmed that only `.github/` changed. The SHA-256 of every file under `rich-issue-forms/`, the custom check included, was the same before and after both updates, and each push of an update redeployed the site.
 - The script's behavior, including the refusals and the record path check, is covered by `src/skill-script.test.ts`, which runs it against the skill's own assets.
 
-**Unverified:** setup and update from an agent product other than Claude Code (SPEC 12); Claude Code loading the skill from the personal directory `~/.claude/skills/` (the project directory was used) or from a plugin; Windows and Linux as the maintainer's machine; Node.js versions other than 25.8.1 (local) and 26 (the tests in CI) for the script.
+**Unverified:** setup and update from an agent product other than Claude Code (SPEC 12); Claude Code loading the skill from a plugin (the personal directory `~/.claude/skills/` was verified in the v1 acceptance, [acceptance/v1.md](acceptance/v1.md#73-set-up)); Windows and Linux as the maintainer's machine; Node.js versions other than 25.8.1 (local) and 26 (the tests in CI) for the script.
 
 **Revisit if** a second agent product cannot run a Node.js script from a skill, maintainers need to add or remove the issue check workflow after setup, or vendored files edited in repositories turn out to be common.
 
@@ -865,7 +871,9 @@ What the agent got wrong, and the instruction that was changed for each:
 - *Cases that the emitted issue form cannot be given.* Following the instruction to write a failing case for each required field, the agent wrote cases leaving required single-choice fields empty; once the form emitted an issue form, the parity test reported them, because GitHub shows such a `dropdown` with its first option selected (parity-test.md). The agent stopped and asked rather than guessing. The case step now says not to write such cases for a form that emits an issue form and to remove them when it starts to; in a new session with that instruction, the agent proposed removing the three cases together with the list of losses, and the parity test passed.
 - *The preview stopped by a time limit on background commands* in the first session. The agent noticed and restarted it on a new port; the instructions now say to do so.
 
-**Unverified:** authoring from an agent product other than Claude Code (SPEC 12); the deploy of the form written in this check (the push to the test repository was not made in this check); an agent product that cannot run a command in the background, for which the instructions give the form author the command to run.
+**Verified in the v1 acceptance** on 2026-11-23 ([acceptance/v1.md](acceptance/v1.md#72-add-or-change-a-form)): a form authored through the skill's Authoring steps, then changed to emit an issue form, passed LINT, CASES, and PARITY, was pushed, deployed by the vendored deploy workflow, and created an issue that passed the issue check workflow. (The form written in the check above was not pushed.)
+
+**Unverified:** authoring from an agent product other than Claude Code (SPEC 12); an agent product that cannot run a command in the background, for which the instructions give the form author the command to run.
 
 **Revisit if** an agent product does not install a skill's `references/`, an agent needs a target of an outward link to author a form, or adopters ask for the references in their repository.
 
