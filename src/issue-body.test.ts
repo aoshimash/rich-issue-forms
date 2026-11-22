@@ -8,11 +8,14 @@ import {
   compareParts,
   type DataBlock,
   type FieldValue,
+  FORM_ID_HEADING,
   readBody,
+  readFormIdSection,
   readSections,
   UnwritableValueError,
   writeIssue,
 } from "./issue-body";
+import { FORM_ID_LABEL } from "./issue-form";
 import { sampleDefinition } from "./sample-definition";
 
 const sample = sampleDefinition();
@@ -979,5 +982,50 @@ describe("included fields", () => {
         { x: "1", y: "2" },
       ),
     ).toContain('"fields":{"x":null,"y":null}');
+  });
+});
+
+describe("the form ID section", () => {
+  it("has the heading of the emitted issue form's last element", () => {
+    expect(FORM_ID_HEADING).toBe(`### ${FORM_ID_LABEL}`);
+  });
+
+  it("is read from the last line `### Form ID` to the end, trimmed", () => {
+    expect(
+      readFormIdSection("### A\n\n### Form ID\n\nx\n\n### Form ID\n\n y \n"),
+    ).toEqual({ value: "y", sectionsPart: "### A\n\n### Form ID\n\nx\n" });
+    expect(readFormIdSection("### Form ID")).toEqual({
+      value: "",
+      sectionsPart: "",
+    });
+  });
+
+  it("is absent without a line that is exactly `### Form ID`", () => {
+    for (const text of [
+      "",
+      "### Form ID x",
+      " ### Form ID",
+      "text ### Form ID",
+    ]) {
+      expect(readFormIdSection(text)).toBeNull();
+    }
+  });
+});
+
+describe("text before the sections", () => {
+  const definition = {
+    formId: "f",
+    defaultLocale: "en",
+    issueTitle: "t",
+    pages: [{ name: "p", elements: [{ type: "text", name: "a", title: "A" }] }],
+  } as unknown as FormDefinition;
+
+  it("is reported when it is not only white space", () => {
+    expect(readSections(definition, "Hi\n\n### A\n\nx").leadingText).toBe(
+      "Hi\n",
+    );
+    expect(readSections(definition, "Hi").leadingText).toBe("Hi");
+    expect(readSections(definition, " \n\n### A\n\nx").leadingText).toBeNull();
+    expect(readSections(definition, "").leadingText).toBeNull();
   });
 });

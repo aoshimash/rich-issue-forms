@@ -116,6 +116,14 @@ describe("formatJobSummary", () => {
     });
     expect(unknown).toContain("(`unknown-form`). Form: &#34;&#60;x&#62;&#34;.");
     expect(unknown).toContain("it is not a pass");
+    expect(
+      formatJobSummary({
+        result: "unidentified-form",
+        form: null,
+        reason: "invalid-form-id-section",
+        findings: [],
+      }),
+    ).toContain("**Unidentified form** (`invalid-form-id-section`)");
   });
 
   it("states why the check could not run, with the lint errors", () => {
