@@ -217,6 +217,7 @@ The skill SHOULD work with more than one agent product. Product-specific capabil
 - A cross-field validation rule can display an error on a field the requester has not interacted with yet. Expressing the same constraint as conditional enablement or as a computed default value avoids this, and the skill SHOULD prefer those.
 - A repository has one Pages site. The form site shares it with any other content the repository publishes (6.1).
 - A new-issue URL that exceeds GitHub's server limit returns HTTP 414. GitHub documents no numeric limit (**Verified**).
+- On github.com, the longest new-issue URL that opens the prefilled new-issue page is 8,191 bytes, counted as the full URL after percent-encoding; a URL of 8,192 bytes or more returns HTTP 414. The limit applies to the URL as a whole, so the room for `title` and `body` depends on the length of the repository's owner and name (**Verified** in Chrome on 2026-11-22; **Unverified** in Safari and Firefox). Measurements are in [docs/decisions.md](docs/decisions.md), decision 20.
 - The issue body carries every value twice (6.3), which increases the length of the prefilled URL.
 - `markdown` elements in a GitHub issue form are rendered but not submitted (**Verified**), so an emitted issue form cannot add a data block to the body.
 - GitHub does not document the Markdown layout that issue forms produce (heading level, placeholder for an empty value, checkbox layout) (**Verified** that it is undocumented). The layout has to be captured from real issues and pinned by test fixtures.
@@ -243,8 +244,7 @@ v1 is complete when a sample form in this repository passes through every flow i
 
 | Question | How to answer it |
 | --- | --- |
-| Maximum usable length of a prefilled new-issue URL, and the fallback beyond it | Open URLs of increasing length against a test repository in the major browsers; record where HTTP 414 appears; then choose the fallback |
-| How much the data block adds to the URL length | Measure with a sample form |
+| Whether the usable length of a prefilled new-issue URL in Safari and Firefox is the same as in Chrome (8,191 bytes, section 10) | Signed in, open new-issue URLs of 8,191 and 8,192 bytes against a test repository; check that the first shows the complete body and the second returns HTTP 414 |
 | Exact Markdown layout that GitHub issue forms produce for each element type | Create issues from an issue form covering every element type and empty values; keep the bodies as test fixtures |
 | Representation, in both body parts, of a field whose visibility condition is false | Decide once the layout above is captured |
 | How an issue created from an emitted issue form carries the form ID | Try the available element types in a test issue form; if none fits, decide how the issue check determines the form |
