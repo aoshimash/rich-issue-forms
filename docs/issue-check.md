@@ -19,7 +19,7 @@ node check-issue.js --cases <definitions-dir> <cases-path>
 
 Before checking, the command lints the definitions, which loads every custom check with every import from it refused ([custom-checks.md](custom-checks.md#running-in-the-issue-check)). If the linter reports any error, the command does not check the input and its result is `could-not-run`; the errors are printed in the summary. Warnings do not stop it.
 
-The command prints its result once, when Node.js has nothing left to run. A custom check that throws or returns anything other than `true` or `false`, and an unhandled rejection or uncaught exception while the command runs, such as one from work a check left behind, make the result `could-not-run`; the message names the check and the field when the check itself failed. What a custom check writes with `console` goes to standard error, so that standard output holds only the result.
+The command prints its result once, when Node.js has nothing left to run. A custom check that throws or returns anything other than `true` or `false`, and an unhandled rejection or uncaught exception while the command runs, such as one from work a check left behind, make the result `could-not-run`; the message names the check and the field when the check itself failed. A check that ends the process with `process.exit` before the result is printed makes the result `could-not-run`, exit status 2, whatever status it passed. What a custom check writes with `console` goes to standard error, so that standard output holds only the result.
 
 ### Checking an issue body
 
@@ -161,7 +161,7 @@ An identifier, of a result, a finding type, a reason, or a rule, MUST NOT change
 
 - **When it runs.** When an issue is opened or edited (the `issues` event's `opened` and `edited` activity types). Not when it is reopened, transferred, labeled, or anything else.
 - **What it checks against.** The definitions in `rich-issue-forms/` and the vendored files on the default branch: a workflow run started by an `issues` event runs on the last commit of the default branch.
-- **What it shows.** The run's job summary holds the [job summary](#job-summary) of the result; the run's log holds the JSON object and the summary. The run's name is `Issue check of issue <number>`.
+- **What it shows.** The run's job summary holds the [job summary](#job-summary) of the result; the run's log holds the summary and then the JSON object. The run's name is `Issue check of issue <number>`.
 - **Whether the run fails.**
 
   | Result | Exit status | Run |
@@ -170,6 +170,8 @@ An identifier, of a result, a finding type, a reason, or a rule, MUST NOT change
   | `fail` | 1 | Fails |
   | `could-not-run` | 2 | Fails |
   | `unidentified-form` | 3 | Succeeds. The job summary says that the issue was not checked and is not a pass |
+
+  Exit status 0 or 3 counts only when the last line the command prints on standard output is the result it stands for (`pass`, or `unidentified-form`); otherwise the run fails with exit status 2 and the job summary says it could not run. A custom check runs in the command's process and can end it before it prints its result ([custom-checks.md](custom-checks.md#what-the-format-does-not-guarantee)).
 
   A run that succeeds is therefore not a pass. Automation that needs the result reads the JSON object in the run's log or runs the command itself, not the run's conclusion or the job summary.
 - **It only reports.** It has the `contents: read` permission and no other, uses no secret, and does not comment on, label, close, or change the issue.
