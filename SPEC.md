@@ -327,12 +327,11 @@ The skill SHOULD work with more than one agent product. Product-specific capabil
 
 Everything in section 6.
 
-Repeating groups (a set of fields that the requester can add and remove as rows) are part of v1 if the corresponding open question is answered positively; otherwise they move to "Later".
-
 v1 is complete when a sample form in this repository passes through every flow in section 7, including issue template output.
 
 ### Later
 
+- Repeating groups: a set of fields that the requester can add and remove as rows
 - Persisting partial input across browser sessions
 - Prefilling a form's fields from URL query parameters or from choices made on navigation pages
 - Editing an existing issue through the form
@@ -344,7 +343,6 @@ v1 is complete when a sample form in this repository passes through every flow i
 | Whether GitHub removes ` ``` ` from a code value before or after removing white space, and whether it removes white space other than spaces and LF (6.3). Either can change the bytes a writer must produce for a code value that starts or ends with ` ``` ` or with such white space | Capture issues from the test issue form with such code values |
 | How the issue check determines the form of a body without a data block. Candidates: a one-option `dropdown` with `default` that carries the form ID, a `checkboxes` option label, or a `title` prefix (section 10 records what each does), or the sequence of section headings | The maintainer chooses one, or keeps every such body an unidentified form (6.4) |
 | Display locale selection from the browser's preferred languages in real browsers | Open a form with different browser language settings |
-| Repeating groups: rules across rows, and a body layout with no GitHub issue form equivalent | Prototype one repeating group with a cross-row rule |
 | Local preview with reload, without product-specific agent capabilities | Prototype it and use it from two different agent products |
 
 ## 13. References
