@@ -8,25 +8,29 @@
     Arial, sans-serif;
   --rif-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Contrast on white (on the page background): text 15.8:1 (14.8:1),
-     muted text 6.1:1 (5.7:1), accent 5.2:1 (4.9:1), danger 5.4:1 (5.0:1),
-     control border 3.5:1 (3.2:1). White on the accent 5.2:1. */
+  /* Contrast on white (on the grey fill): text 15.8:1 (14.8:1),
+     muted text 6.1:1 (5.7:1), accent 5.5:1 (5.1:1), danger 5.4:1 (5.0:1),
+     control border 3.5:1 (3.2:1). White on the accent 5.5:1.
+     The neutrals follow GitHub's; the accent is teal, not GitHub's blue or
+     green, so that the form site is not taken for a GitHub page. */
   --rif-text: #1f2328;
   --rif-text-muted: #59636e;
   --rif-page: #f6f8fa;
+  --rif-fill-disabled: #eff2f5;
   --rif-surface: #fff;
   --rif-hairline: #d0d7de;
   --rif-control-border: #818b98;
-  --rif-accent: #0969da;
-  --rif-accent-strong: #0550ae;
-  --rif-accent-tint: #ddf4ff;
+  --rif-accent: #0f766e;
+  --rif-accent-strong: #115e59;
+  --rif-accent-tint: #ccfbf1;
+  --rif-on-accent: #fff;
   --rif-danger: #cf222e;
-  --rif-danger-tint: #ffebe9;
 
-  --rif-text-sm: 0.875rem;
-  --rif-text-md: 1rem;
-  --rif-text-lg: 1.25rem;
-  --rif-text-xl: 1.75rem;
+  --rif-text-sm: 0.75rem;
+  --rif-text-md: 0.875rem;
+  --rif-text-lg: 1rem;
+  --rif-text-xl: 1.5rem;
+  --rif-line: 1.25rem;
 
   --rif-space-1: 0.25rem;
   --rif-space-2: 0.5rem;
@@ -36,6 +40,9 @@
   --rif-space-6: 2rem;
 
   --rif-radius: 6px;
+  /* With 14px text on a 20px line: 32px controls. The form library draws
+     its borders inside that height; this project's controls add 1px. */
+  --rif-control-padding-y: 6px;
   --rif-column: 48rem;
 }
 
@@ -43,16 +50,18 @@ body {
   margin: 0;
   font-family: var(--rif-font);
   font-size: var(--rif-text-md);
-  line-height: 1.5;
+  line-height: var(--rif-line);
   color: var(--rif-text);
-  background: var(--rif-page);
+  background: var(--rif-surface);
+  /* Marks the form site as this project's, not a GitHub page. */
+  border-top: 4px solid var(--rif-accent);
 }
 
 #form-site {
   box-sizing: border-box;
   max-width: var(--rif-column);
   margin: 0 auto;
-  padding: var(--rif-space-6) var(--rif-space-4);
+  padding: var(--rif-space-5) var(--rif-space-4) var(--rif-space-6);
 }
 
 /* Keyboard focus on this project's own controls; the form library draws the
@@ -81,7 +90,7 @@ body {
   margin: 0;
   font-size: var(--rif-text-xl);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.33;
 }
 
 .rif-locale {
@@ -91,35 +100,45 @@ body {
   padding: var(--rif-space-1) var(--rif-space-2);
   border: 1px solid var(--rif-control-border);
   border-radius: var(--rif-radius);
-  background: var(--rif-surface);
+  background: var(--rif-page);
 }
 
+/* The description, then a hairline between the header and the content. */
 .rif-description {
-  margin: var(--rif-space-2) 0 var(--rif-space-5);
+  margin: var(--rif-space-1) 0 var(--rif-space-5);
+  padding-bottom: var(--rif-space-4);
+  border-bottom: 1px solid var(--rif-hairline);
   color: var(--rif-text-muted);
 }
 
-/* Navigation page choices. */
+/* Navigation page choices: one bordered list, a row per choice. */
 .rif-choices {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: var(--rif-space-3);
+  border: 1px solid var(--rif-hairline);
+  border-radius: var(--rif-radius);
+  overflow: hidden;
+}
+
+.rif-choices > li + li {
+  border-top: 1px solid var(--rif-hairline);
 }
 
 .rif-choice {
   display: block;
-  padding: var(--rif-space-4) var(--rif-space-5);
-  border: 1px solid var(--rif-hairline);
-  border-radius: var(--rif-radius);
+  padding: var(--rif-space-3) var(--rif-space-4);
   background: var(--rif-surface);
   color: inherit;
   text-decoration: none;
 }
 
 .rif-choice:hover {
-  border-color: var(--rif-accent);
+  background: var(--rif-page);
+}
+
+.rif-choice:focus-visible {
+  outline-offset: -2px;
 }
 
 .rif-choice-label {
@@ -134,7 +153,7 @@ body {
 
 .rif-choice-description {
   display: block;
-  margin-top: var(--rif-space-1);
+  margin-top: 2px;
   color: var(--rif-text-muted);
 }
 
@@ -204,18 +223,22 @@ body {
 .rif-outcome-copy {
   display: block;
   margin: var(--rif-space-2) 0 var(--rif-space-3);
-  padding: var(--rif-space-2) var(--rif-space-4);
+  padding: calc(var(--rif-control-padding-y) - 1px) var(--rif-space-4);
   font: inherit;
   font-weight: 600;
-  color: var(--rif-accent);
-  border: 1px solid var(--rif-control-border);
+  color: var(--rif-on-accent);
+  border: 1px solid transparent;
   border-radius: var(--rif-radius);
-  background: var(--rif-surface);
+  background: var(--rif-accent);
   cursor: pointer;
 }
 
 .rif-outcome-copy:hover {
-  background: var(--rif-page);
+  background: var(--rif-accent-strong);
+}
+
+.rif-outcome-copy:focus-visible {
+  outline-offset: 2px;
 }
 
 /* Added by the local preview only (src/preview.ts). */

@@ -8,12 +8,16 @@ import type { ITheme } from "survey-core";
 export const formTheme: ITheme = {
   themeName: "rich-issue-forms",
   colorPalette: "light",
-  isPanelless: false,
+  // Fields stacked on the page without a card around each, as on GitHub's
+  // new-issue form.
+  isPanelless: true,
   cssVariables: {
     // Type.
     "--sjs2-typography-font-family-text": "var(--rif-font)",
     "--sjs2-typography-font-size-default": "var(--rif-text-md)",
+    "--sjs2-typography-line-height-default": "var(--rif-line)",
     "--sjs2-typography-font-size-component-page-title": "var(--rif-text-lg)",
+    "--sjs2-typography-line-height-component-page-title": "1.5",
 
     // The one accent, also for the library's derived shades.
     "--sjs2-color-project-brand-600": "var(--rif-accent)",
@@ -21,8 +25,8 @@ export const formTheme: ITheme = {
     "--sjs2-color-fg-brand-primary": "var(--rif-accent)",
     "--sjs2-color-fg-brand-primary-dim": "var(--rif-accent-strong)",
 
-    // Surfaces: the page behind the form, white cards and controls on it.
-    "--sjs2-color-utility-surface-survey": "var(--rif-page)",
+    // Surfaces: white behind the form, as the page around it.
+    "--sjs2-color-utility-surface-survey": "var(--rif-surface)",
     "--sjs2-color-bg-basic-primary": "var(--rif-surface)",
     "--sjs2-color-bg-basic-secondary": "var(--rif-surface)",
     "--sjs2-color-bg-basic-primary-dim": "var(--rif-page)",
@@ -33,10 +37,8 @@ export const formTheme: ITheme = {
     "--sjs2-color-fg-basic-secondary": "var(--rif-text-muted)",
     "--sjs2-color-fg-basic-tertiary": "var(--rif-text-muted)",
 
-    // Borders: controls get a border of at least 3:1, cards a hairline.
+    // Borders: controls get a border of at least 3:1.
     "--sjs2-color-border-basic-secondary": "var(--rif-control-border)",
-    "--sjs2-color-component-panel-simple-default-border": "var(--rif-hairline)",
-    "--sjs2-color-utility-shadow-surface-default": "var(--rif-hairline)",
     // Popups (the dropdown's list) get a border instead of a shadow.
     "--sjs2-border-effect-floating-default":
       "0px 0px 0px 1px var(--rif-control-border)",
@@ -47,10 +49,11 @@ export const formTheme: ITheme = {
     "--sjs2-border-width-a11y": "2px",
 
     // Read-only and disabled controls, and choices that cannot be selected:
-    // a grey fill, as the read-only text on the completion outcome.
-    "--sjs2-color-component-formbox-readonly-bg": "var(--rif-page)",
-    "--sjs2-color-component-formbox-disabled-bg": "var(--rif-page)",
-    "--sjs2-color-component-checkbox-false-readonly-bg": "var(--rif-page)",
+    // a darker grey fill than an editable control's.
+    "--sjs2-color-component-formbox-readonly-bg": "var(--rif-fill-disabled)",
+    "--sjs2-color-component-formbox-disabled-bg": "var(--rif-fill-disabled)",
+    "--sjs2-color-component-checkbox-false-readonly-bg":
+      "var(--rif-fill-disabled)",
     "--sjs2-color-component-checkbox-false-readonly-border":
       "var(--rif-hairline)",
 
@@ -58,8 +61,51 @@ export const formTheme: ITheme = {
     "--sjs2-color-bg-alert-primary": "var(--rif-danger)",
     "--sjs2-color-fg-alert-primary": "var(--rif-danger)",
     "--sjs2-color-border-alert-primary": "var(--rif-danger)",
-    "--sjs2-color-component-message-error-bg": "var(--rif-danger-tint)",
-    "--sjs2-color-component-message-error-text": "var(--rif-text)",
+    // An error is red text with the library's icon below the field, without
+    // a filled box.
+    "--sjs2-color-component-message-error-bg": "transparent",
+    "--sjs2-color-component-message-error-text": "var(--rif-danger)",
+    "--sjs2-layout-component-message-box-padding-horizontal": "0px",
+    "--sjs2-layout-component-message-box-padding-vertical": "0px",
+
+    // Buttons (previous, next, complete): filled with the accent, as compact
+    // as this project's own buttons.
+    "--sjs2-color-component-action-brand-tertiary-surface-default-bg":
+      "var(--rif-accent)",
+    "--sjs2-color-component-action-brand-tertiary-surface-default-label":
+      "var(--rif-on-accent)",
+    "--sjs2-color-component-action-brand-tertiary-surface-hovered-bg":
+      "var(--rif-accent-strong)",
+    "--sjs2-color-component-action-brand-tertiary-surface-hovered-label":
+      "var(--rif-on-accent)",
+    "--sjs2-layout-component-action-large-box-padding-vertical":
+      "var(--rif-control-padding-y)",
+    "--sjs2-layout-component-action-large-box-padding-horizontal":
+      "var(--rif-space-4)",
+    "--sjs2-layout-component-action-large-label-padding-horizontal": "0px",
+
+    // Controls: 32px tall with 14px text, filled grey.
+    "--sjs2-color-component-formbox-default-bg": "var(--rif-page)",
+    "--sjs2-color-component-formbox-hovered-bg": "var(--rif-page)",
+    "--sjs2-color-component-formbox-invalid-bg": "var(--rif-page)",
+    "--sjs2-color-component-formbox-focused-bg": "var(--rif-surface)",
+    "--sjs2-layout-component-input-medium-content-padding-vertical":
+      "var(--rif-control-padding-y)",
+    "--sjs2-layout-component-input-medium-content-padding-horizontal":
+      "var(--rif-space-3)",
+    // Checkbox and radio rows, and the dropdown's list items, about as
+    // tall as a control.
+    "--sjs2-layout-component-labeled-group-box-padding-vertical":
+      "var(--rif-space-1)",
+    "--sjs2-layout-component-labeled-group-box-gap-vertical":
+      "var(--rif-space-2)",
+    "--sjs2-layout-component-drop-item-box-padding-vertical":
+      "var(--rif-control-padding-y)",
+    // The dropdown's frame adds no padding, and its chevron button is no
+    // taller than the control.
+    "--sjs2-layout-component-formbox-medium-padding-vertical": "0px",
+    "--sjs2-layout-component-action-small-box-padding-vertical":
+      "var(--rif-control-padding-y)",
 
     // Shape and spacing.
     "--sjs2-radius-form": "var(--rif-radius)",
@@ -69,15 +115,10 @@ export const formTheme: ITheme = {
     "--sjs2-layout-component-page-content-area-padding-horizontal": "0px",
     "--sjs2-layout-component-page-header-padding-horizontal": "0px",
     "--sjs2-layout-component-page-content-area-gap-vertical":
-      "var(--rif-space-4)",
+      "var(--rif-space-5)",
+    "--sjs2-layout-component-question-box-gap-vertical": "var(--rif-space-2)",
     "--sjs2-layout-component-survey-footer-padding-horizontal": "0px",
     "--sjs2-layout-component-survey-box-gap-vertical": "var(--rif-space-4)",
     "--sjs2-layout-component-page-box-gap-vertical": "var(--rif-space-3)",
-    "--sjs2-layout-component-panel-simple-content-area-padding-horizontal":
-      "var(--rif-space-5)",
-    "--sjs2-layout-component-panel-simple-content-area-padding-top":
-      "var(--rif-space-4)",
-    "--sjs2-layout-component-panel-simple-content-area-padding-bottom":
-      "var(--rif-space-5)",
   },
 };
