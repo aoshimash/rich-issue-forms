@@ -28,6 +28,12 @@ export const VENDORED_WORKFLOWS = [
 // `rich-issue-forms/` is placed at `.github/rich-issue-forms/` and
 // `workflows/` at `.github/workflows/`.
 export const SKILL_ASSETS = "skills/rich-issue-forms/assets";
+// The format references (every Markdown file directly in `docs/` except the
+// design decisions), and the skill's copy of them as of the latest release,
+// which the skill's authoring instructions point to (decision 39).
+export const FORMAT_REFERENCES_DIR = "docs";
+export const NOT_A_FORMAT_REFERENCE = "decisions.md";
+export const SKILL_REFERENCES = "skills/rich-issue-forms/references";
 
 export interface VersionRecord {
   version: string;
@@ -84,41 +90,83 @@ function readRecord(root: string): VersionRecord {
   ) as VersionRecord;
 }
 
-// Replaces the skill's assets with a copy of the version record and every
-// file it lists: the copy a release makes.
-export function copyRelease(root: string): void {
+// The format references under `root`, as paths relative to it.
+export function formatReferences(root: string): string[] {
+  return readdirSync(join(root, FORMAT_REFERENCES_DIR), { withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isFile() &&
+        entry.name.endsWith(".md") &&
+        entry.name !== NOT_A_FORMAT_REFERENCE,
+    )
+    .map((entry) => `${FORMAT_REFERENCES_DIR}/${entry.name}`)
+    .sort();
+}
+
+// Where the skill keeps its copy of a format reference.
+export function referencePath(path: string): string {
+  if (path.startsWith(`${FORMAT_REFERENCES_DIR}/`)) {
+    return `${SKILL_REFERENCES}/${path.slice(FORMAT_REFERENCES_DIR.length + 1)}`;
+  }
+  throw new Error(`not a format reference: ${path}`);
+}
+
+// Every copy a release makes, as [source, copy in the skill] pairs.
+function releaseCopies(root: string): [string, string][] {
   const record = readRecord(root);
+  return [
+    ...[VERSION_RECORD, ...Object.keys(record.files)].map(
+      (path): [string, string] => [path, assetPath(path)],
+    ),
+    ...formatReferences(root).map((path): [string, string] => [
+      path,
+      referencePath(path),
+    ]),
+  ];
+}
+
+// Replaces the skill's assets with a copy of the version record and every
+// file it lists, and the skill's references with a copy of the format
+// references: the copy a release makes.
+export function copyRelease(root: string): void {
+  const copies = releaseCopies(root);
   rmSync(join(root, SKILL_ASSETS), { recursive: true, force: true });
-  for (const path of [VERSION_RECORD, ...Object.keys(record.files)]) {
-    const asset = join(root, assetPath(path));
-    mkdirSync(dirname(asset), { recursive: true });
-    cpSync(join(root, path), asset);
+  rmSync(join(root, SKILL_REFERENCES), { recursive: true, force: true });
+  for (const [path, copy] of copies) {
+    mkdirSync(dirname(join(root, copy)), { recursive: true });
+    cpSync(join(root, path), join(root, copy));
   }
 }
 
-// The differences between the skill's assets and the vendored files committed
-// under `root`, one message each; empty if the assets are a byte-identical
-// copy of the version record and every file it lists.
+// The differences between the skill's copies and the files committed under
+// `root`, one message each; empty if the assets are a byte-identical copy of
+// the version record and every file it lists, and the references a
+// byte-identical copy of the format references.
 export function releaseDifferences(root: string): string[] {
   const recordPath = join(root, VERSION_RECORD);
   if (!existsSync(recordPath)) {
     return [`${VERSION_RECORD} does not exist`];
   }
-  const record = readRecord(root);
-  const expected = [VERSION_RECORD, ...Object.keys(record.files)];
+  const expected = releaseCopies(root);
   const differences: string[] = [];
-  for (const path of expected) {
-    const asset = assetPath(path);
-    if (!existsSync(join(root, asset))) {
-      differences.push(`${asset} is missing (copy of ${path})`);
-    } else if (sha256(join(root, asset)) !== sha256(join(root, path))) {
-      differences.push(`${asset} differs from ${path}`);
+  for (const [path, copy] of expected) {
+    if (!existsSync(join(root, copy))) {
+      differences.push(`${copy} is missing (copy of ${path})`);
+    } else if (sha256(join(root, copy)) !== sha256(join(root, path))) {
+      differences.push(`${copy} differs from ${path}`);
     }
   }
-  const copies = new Set(expected.map(assetPath));
+  const copies = new Set(expected.map(([, copy]) => copy));
   for (const asset of filesUnder(root, SKILL_ASSETS)) {
     if (!copies.has(asset)) {
       differences.push(`${asset} is not a vendored file of this repository`);
+    }
+  }
+  for (const reference of filesUnder(root, SKILL_REFERENCES)) {
+    if (!copies.has(reference)) {
+      differences.push(
+        `${reference} is not a format reference of this repository`,
+      );
     }
   }
   return differences;

@@ -1,10 +1,18 @@
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   copyRelease,
+  formatReferences,
   formatVersionRecord,
   releaseDifferences,
   VERSION_RECORD,
@@ -30,6 +38,10 @@ function repository(): void {
   file(".github/rich-issue-forms/form-site/form-site.js", "runtime");
   file(".github/workflows/rich-issue-forms-deploy.yml", "deploy");
   file(".github/workflows/ci.yml", "own");
+  file("docs/form-definition.md", "form definition");
+  file("docs/lint-rules.md", "lint rules");
+  file("docs/decisions.md", "decisions");
+  file("docs/images/diagram.md", "not directly in docs");
   file(VERSION_RECORD, formatVersionRecord(versionRecord(root, "1.2.3")));
 }
 
@@ -45,6 +57,11 @@ function release(): void {
     "skills/rich-issue-forms/assets/workflows/rich-issue-forms-deploy.yml",
     "deploy",
   );
+  file(
+    "skills/rich-issue-forms/references/form-definition.md",
+    "form definition",
+  );
+  file("skills/rich-issue-forms/references/lint-rules.md", "lint rules");
 }
 
 afterEach(() => {
@@ -105,6 +122,32 @@ describe("releaseDifferences", () => {
       "skills/rich-issue-forms/assets/rich-issue-forms/generate-site.js differs from .github/rich-issue-forms/generate-site.js",
       "skills/rich-issue-forms/assets/workflows/rich-issue-forms-deploy.yml is missing (copy of .github/workflows/rich-issue-forms-deploy.yml)",
       "skills/rich-issue-forms/assets/rich-issue-forms/stale.js is not a vendored file of this repository",
+    ]);
+  });
+
+  it("copies the format references, and not the decisions or a subdirectory", () => {
+    repository();
+    file("skills/rich-issue-forms/references/stale.md", "x");
+    copyRelease(root);
+    expect(
+      readdirSync(join(root, "skills/rich-issue-forms/references")).sort(),
+    ).toEqual(["form-definition.md", "lint-rules.md"]);
+    expect(formatReferences(root)).toEqual([
+      "docs/form-definition.md",
+      "docs/lint-rules.md",
+    ]);
+  });
+
+  it("reports a changed, a missing, and an extra reference", () => {
+    repository();
+    release();
+    file("skills/rich-issue-forms/references/form-definition.md", "older");
+    rmSync(join(root, "skills/rich-issue-forms/references/lint-rules.md"));
+    file("skills/rich-issue-forms/references/decisions.md", "decisions");
+    expect(releaseDifferences(root)).toEqual([
+      "skills/rich-issue-forms/references/form-definition.md differs from docs/form-definition.md",
+      "skills/rich-issue-forms/references/lint-rules.md is missing (copy of docs/lint-rules.md)",
+      "skills/rich-issue-forms/references/decisions.md is not a format reference of this repository",
     ]);
   });
 
