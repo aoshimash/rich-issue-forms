@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { basename, join } from "node:path";
 // \0rolldown/runtime.js
@@ -91296,6 +91296,42 @@ function copy(values) {
 	for (const name of Object.keys(values)) result[name] = values[name];
 	return result;
 }
+// src/job-summary.ts
+var MAX_LISTED_FINDINGS = 1e3;
+function escapeText(text) {
+	let escaped = "";
+	for (const char of text) escaped += /[A-Za-z0-9 ]/.test(char) ? char : `&#${char.codePointAt(0)};`;
+	return escaped;
+}
+function quoted(value) {
+	return escapeText(JSON.stringify(value) ?? "null");
+}
+function describeFinding$1(finding) {
+	const { type: _, ...rest } = finding;
+	return Object.entries(rest).map(([key, value]) => `${escapeText(key)} ${quoted(value)}`).join(", ");
+}
+function formatJobSummary(output, lintErrors = []) {
+	const lines = ["## Issue check", ""];
+	const form = output.result === "could-not-run" || output.form === null ? "" : ` Form: ${quoted(output.form)}.`;
+	switch (output.result) {
+		case "pass":
+			lines.push(`**Pass.**${form} The issue satisfies its form's rules.`);
+			break;
+		case "unidentified-form":
+			lines.push(output.reason === "no-data-block" ? "**Unidentified form** (`no-data-block`). The body has no data block, so it was not created through a form. It was not checked, and it is not a pass." : `**Unidentified form** (\`unknown-form\`).${form} No form definition declares this form ID. The issue was not checked, and it is not a pass.`);
+			break;
+		case "fail": {
+			lines.push(`**Fail.**${form} ${output.findings.length} finding(s).`, "", "| Finding | Details |", "| --- | --- |");
+			for (const finding of output.findings.slice(0, MAX_LISTED_FINDINGS)) lines.push(`| ${escapeText(finding.type)} | ${describeFinding$1(finding)} |`);
+			const unlisted = output.findings.length - MAX_LISTED_FINDINGS;
+			if (unlisted > 0) lines.push("", `${unlisted} more finding(s) are not listed here; the run's log has every one.`);
+			break;
+		}
+		case "could-not-run": lines.push(`**Could not run.** ${escapeText(output.message)}`, ...lintErrors.length > 0 ? ["", ...lintErrors.map((line) => `- ${escapeText(line)}`)] : []);
+	}
+	lines.push("");
+	return lines.join("\n");
+}
 // src/site-definition.ts
 var IDENTIFIER = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 function isLocaleCode(value) {
@@ -92180,26 +92216,49 @@ var exitStatus = {
 	"unidentified-form": 3
 };
 var usage = [
-	"usage: check-issue <definitions-dir> [<body-file>]",
+	"usage: check-issue [--job-summary <file>] <definitions-dir> [<body-file>]",
 	"       check-issue --draft <form-id> <definitions-dir> [<values-file>]",
 	"       check-issue --cases <definitions-dir> <cases-path>"
 ].join("\n");
-function runIssueCheck(args, readInput = defaultReadInput) {
-	const summary = [];
+function runIssueCheck(args, readInput = defaultReadInput, appendOutput = appendFileSync) {
+	const lintErrors = [];
+	const jobSummary = { path: void 0 };
+	const result = run(args, readInput, lintErrors, jobSummary);
+	if (jobSummary.path === void 0) return result;
+	try {
+		appendOutput(jobSummary.path, formatJobSummary(result.output, lintErrors));
+		return result;
+	} catch (error) {
+		const message = `the job summary cannot be written: ${error instanceof Error ? error.message : String(error)}`;
+		return {
+			status: exitStatus["could-not-run"],
+			output: {
+				result: "could-not-run",
+				message
+			},
+			summary: [...lintErrors, `could-not-run: ${message}`]
+		};
+	}
+}
+function run(args, readInput, summary, jobSummary) {
 	try {
 		const { values: options, positionals, tokens } = parseArgs({
 			args,
 			options: {
 				draft: { type: "string" },
-				cases: { type: "boolean" }
+				cases: { type: "boolean" },
+				"job-summary": { type: "string" }
 			},
 			allowPositionals: true,
 			strict: true,
 			tokens: true
 		});
 		const [definitionsDir, inputPath = "-"] = positionals;
-		const modes = tokens.filter((token) => token.kind === "option").length;
-		if (definitionsDir === void 0 || positionals.length > 2 || modes > 1 || options.cases === true && positionals.length !== 2) throw new Error(usage);
+		const optionNames = tokens.flatMap((token) => token.kind === "option" ? [token.name] : []);
+		const modes = optionNames.filter((name) => name !== "job-summary").length;
+		const jobSummaries = optionNames.length - modes;
+		jobSummary.path = jobSummaries === 1 && modes === 0 ? options["job-summary"] : void 0;
+		if (definitionsDir === void 0 || positionals.length > 2 || modes > 1 || jobSummaries > 1 || jobSummaries === 1 && modes === 1 || options.cases === true && positionals.length !== 2) throw new Error(usage);
 		const forms = loadDefinitions(definitionsDir, summary);
 		if (options.cases === true) {
 			const output = runFixtureTests(forms, caseFiles(inputPath));
