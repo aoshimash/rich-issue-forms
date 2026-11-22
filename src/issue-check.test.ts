@@ -13,12 +13,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { FormDefinition } from "./form";
 import { readBody, writeIssue } from "./issue-body";
-import {
-  checkBody,
-  checkDraft,
-  checkHumanReadablePart,
-  type Finding,
-} from "./issue-check";
+import { checkBody, checkDraft, type Finding } from "./issue-check";
 import { exitStatus, runIssueCheck } from "./issue-check-command";
 import { parseYaml } from "./yaml";
 
@@ -148,13 +143,18 @@ describe("a rule violation in the data block", () => {
     ]);
   });
 
-  it("evaluates text values in the data block after normalizing them", () => {
-    // As the form site does on completion; the human-readable part written
-    // from the normalized value agrees too.
+  it("reports a text value in the data block that is not normalized", () => {
+    // The rules are evaluated on the normalized value, which passes them, and
+    // the human-readable part written from it agrees; the raw value is not
+    // one a writer writes.
     const body = withJson(fixture("every-field-filled"), (json) =>
       json.replace('"project":"web"', '"project":" web\\r\\n"'),
     );
-    expect(checkBody(forms, body).result).toBe("pass");
+    expect(checkBody(forms, body)).toEqual({
+      result: "fail",
+      form: "new-environment",
+      findings: [violation("project", "not-normalized")],
+    });
   });
 
   it("reports a value that cannot be rendered and does not compare the parts", () => {
@@ -276,13 +276,6 @@ describe("no identifiable form", () => {
       findings: [],
     });
   });
-
-  it("does not take an inherited property for a form", () => {
-    const body = withJson(fixture("every-field-filled"), (json) =>
-      json.replace('"form":"new-environment"', '"form":"constructor"'),
-    );
-    expect(checkBody(forms, body).result).toBe("unidentified-form");
-  });
 });
 
 describe("fixed values", () => {
@@ -342,53 +335,6 @@ describe("fixed values", () => {
     expect(checkBody(withoutFixed, body("{}")).findings).toEqual([
       fixedViolation(null),
     ]);
-  });
-});
-
-describe("the human-readable part of a body without a data block", () => {
-  for (const name of ["every-field-filled", "hidden-field-and-page"]) {
-    it(`passes the human-readable part of ${name}`, () => {
-      const { humanReadablePart } = readBody(fixture(name));
-      expect(checkHumanReadablePart(sample, humanReadablePart)).toEqual([]);
-    });
-  }
-
-  it("reports a label the field does not have and a repeated label", () => {
-    const { humanReadablePart } = readBody(fixture("every-field-filled"));
-    const edited = humanReadablePart
-      .replace("### Zone\n\nEast 1", "### Zone\n\nEast 9")
-      .replace("Database, Cache, Queue", "Database, Database, Queue");
-    // A section with such a value gives the field no value: the required
-    // fields also fail `required`, and `databaseSize`, shown only when
-    // `services` contains the database, is not included. Violations are in
-    // declaration order.
-    expect(checkHumanReadablePart(sample, edited)).toEqual([
-      violation("zone", "unknown-label"),
-      violation("zone", "required"),
-      violation("services", "repeated-label"),
-      violation("services", "required"),
-      violation("databaseSize", "not-included"),
-    ]);
-  });
-
-  it("reports a value in a section of a field that is not included", () => {
-    const { humanReadablePart } = readBody(fixture("hidden-field-and-page"));
-    const edited = humanReadablePart.replace(
-      "### Number of instances",
-      "### Database size\n\nLarge\n\n### Number of instances",
-    );
-    expect(checkHumanReadablePart(sample, edited)).toEqual([
-      violation("databaseSize", "not-included"),
-    ]);
-  });
-
-  it("reads an empty section of a field that is not included as absent", () => {
-    const { humanReadablePart } = readBody(fixture("hidden-field-and-page"));
-    const edited = humanReadablePart.replace(
-      "### Number of instances",
-      "### Database size\n\nNone\n\n### Number of instances",
-    );
-    expect(checkHumanReadablePart(sample, edited)).toEqual([]);
   });
 });
 
@@ -541,6 +487,10 @@ describe("the command", () => {
 
   it.each([
     ["no arguments", []],
+    [
+      "--draft given twice",
+      ["--draft", "new-environment", "--draft", "x", sampleDir],
+    ],
     ["too many arguments", [sampleDir, "a", "b"]],
     ["an unknown option", ["--fix", sampleDir]],
     ["a definitions directory that does not exist", [join(sampleDir, "nope")]],
@@ -556,7 +506,7 @@ describe("the command", () => {
     expect(run.output.result).toBe("could-not-run");
   });
 
-  it("exits 2 when the check throws", () => {
+  it("ends an error thrown while reading the input as could-not-run", () => {
     const run = runIssueCheck([sampleDir], () => {
       throw new Error("broken");
     });

@@ -23,11 +23,11 @@ The input is the issue body as GitHub stores it. The body is data: it is parsed,
 
 **How the form is identified.** The form is the one whose `formId` equals the data block's `form` member. Today this is the only way the issue check identifies a form:
 
-- A body without a data block (an issue created from an emitted issue form, or written by hand) is `unidentified-form` with the reason `no-data-block`, whatever its sections say. How such an issue carries its form ID is an open question ([SPEC section 12](../SPEC.md#12-open-questions)); until it is answered, every such body stays unidentified. The reading of its sections that SPEC 6.3 defines is implemented, and is used once the form can be identified.
+- A body without a data block (an issue created from an emitted issue form, or written by hand) is `unidentified-form` with the reason `no-data-block`, whatever its sections say. How such an issue carries its form ID is an open question ([SPEC section 12](../SPEC.md#12-open-questions)); until it is answered, every such body stays unidentified, and its sections are not read.
 - A data block whose `form` no form definition declares is `unidentified-form` with the reason `unknown-form`.
 - A malformed data block is not read, so its `form` member does not identify a form: the result is `fail`, with `form` `null`.
 
-With the form identified, the result lists, in this order: the disagreements between the two parts, the violations of the form's rules, and the violations of its fixed values.
+With the form identified, the result lists, in this order: the disagreements between the two parts, the violations of the form's rules, and the violations of its fixed values. The rules are evaluated on the normalized text values; a `text` or `comment` value in the data block that is not normalized is itself a violation (`not-normalized`).
 
 ### Draft mode
 
@@ -70,7 +70,7 @@ Examples:
 
 ```json
 {"result":"pass","form":"new-environment","findings":[]}
-{"result":"fail","form":"new-environment","findings":[{"type":"violation","field":"project","rule":"regex"},{"type":"disagreement","reason":"parts-differ"}]}
+{"result":"fail","form":"new-environment","findings":[{"type":"disagreement","reason":"parts-differ"},{"type":"violation","field":"project","rule":"regex"}]}
 {"result":"unidentified-form","form":null,"reason":"no-data-block","findings":[]}
 {"result":"could-not-run","message":"the definitions in forms have 1 lint error(s)"}
 ```

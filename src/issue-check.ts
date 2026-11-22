@@ -3,7 +3,7 @@
 // and reports. Reading, comparing, and writing a body are src/issue-body.ts;
 // evaluating values is src/evaluate.ts. docs/issue-check.md describes the
 // result that the command prints.
-import { evaluate, type Rule, rules } from "./evaluate";
+import { evaluate, type Rule } from "./evaluate";
 import { createForm, type FormDefinition } from "./form";
 import {
   compareParts,
@@ -11,16 +11,14 @@ import {
   type Malformation,
   normalizeText,
   readBody,
-  readSections,
   UnwritableValueError,
   type WrittenIssue,
   writeIssue,
 } from "./issue-body";
 
-// Rules that src/evaluate.ts does not report: a fixed value that is not as
-// declared, and a section of a body without a data block that names a label
-// the field does not have, or names one twice.
-export type CheckRule = Rule | "unknown-label" | "repeated-label";
+// A rule that src/evaluate.ts does not report: a `text` or `comment` value in
+// the data block that is not normalized (SPEC 6.3), which no writer writes.
+export type CheckRule = Rule | "not-normalized";
 
 export type Finding =
   | { type: "violation"; field: string; rule: CheckRule }
@@ -86,32 +84,10 @@ export function checkBody(
     ...evaluate(definition, normalizedValues(definition, read.data.fields)).map(
       (violation): Finding => ({ type: "violation", ...violation }),
     ),
+    ...notNormalized(definition, read.data.fields),
     ...checkFixed(definition, read.data.fixed),
   ];
   return outcome(form, findings);
-}
-
-// Checks the human-readable part of a body without a data block against a
-// form definition (SPEC 6.3, "Reading a body"). The command does not call it:
-// such a body names no form, and checkBody reports it as unidentified. It is
-// here for when SPEC section 12 settles how such an issue carries its form ID.
-export function checkHumanReadablePart(
-  definition: FormDefinition,
-  humanReadablePart: string,
-): Finding[] {
-  const { sections, values } = readSections(definition, humanReadablePart);
-  const violations: { field: string; rule: CheckRule }[] = [
-    ...evaluate(definition, values),
-  ];
-  for (const section of sections) {
-    if ("problem" in section) {
-      violations.push({ field: section.name, rule: section.problem });
-    }
-  }
-  return inRuleOrder(definition, violations).map((violation) => ({
-    type: "violation",
-    ...violation,
-  }));
 }
 
 export type DraftResult = CheckResult & {
@@ -166,8 +142,8 @@ export function checkDraft(
 // field is normalized (SPEC 6.3). Other members are kept as given. Rules are
 // evaluated on normalized text values: the writer writes them, and the form
 // site evaluates them on completion (decision 27). A data block edited by hand
-// can hold a value that is not normalized; it is evaluated as the
-// human-readable part written from it shows it.
+// can hold a value that is not normalized; checkBody evaluates it as the
+// human-readable part written from it shows it, and reports it.
 function normalizedValues(
   definition: FormDefinition,
   values: Readonly<Record<string, unknown>>,
@@ -186,6 +162,28 @@ function normalizedValues(
     }
   }
   return copy;
+}
+
+// The `text` and `comment` fields whose string value in the data block is not
+// its normalized value, in declaration order. The rules are evaluated on the
+// normalized value, which the human-readable part shows; a consumer that reads
+// the data block would read another value, so the body does not pass.
+function notNormalized(
+  definition: FormDefinition,
+  fields: Readonly<Record<string, unknown>>,
+): Finding[] {
+  const found: Finding[] = [];
+  for (const question of createForm(definition).getAllQuestions()) {
+    const type = question.getType();
+    const name = question.name;
+    if (type !== "text" && type !== "comment") continue;
+    if (!Object.hasOwn(fields, name)) continue;
+    const value = fields[name];
+    if (typeof value === "string" && normalizeText(value) !== value) {
+      found.push({ type: "violation", field: name, rule: "not-normalized" });
+    }
+  }
+  return found;
 }
 
 // docs/form-definition.md, "Fixed values": the `fixed` member MUST consist of
@@ -223,32 +221,6 @@ function disagreement(found: Disagreement): Finding {
   return found.reason === "unrenderable-value"
     ? { type: "disagreement", reason: found.reason, field: found.field }
     : { type: "disagreement", reason: found.reason };
-}
-
-// The order of the rules of one field (docs/issue-check-rules.md): that of
-// src/evaluate.ts, with the label rules after `not-a-choice`.
-const ruleOrder: readonly CheckRule[] = rules.flatMap((rule): CheckRule[] =>
-  rule === "not-a-choice" ? [rule, "unknown-label", "repeated-label"] : [rule],
-);
-
-// Declared fields in declaration order, then other names in the order given;
-// the rules of one field in ruleOrder. Array sorting is stable.
-function inRuleOrder<T extends { field: string; rule: CheckRule }>(
-  definition: FormDefinition,
-  violations: T[],
-): T[] {
-  const names = createForm(definition)
-    .getAllQuestions()
-    .map((question) => question.name);
-  const position = (name: string) => {
-    const index = names.indexOf(name);
-    return index === -1 ? names.length : index;
-  };
-  return [...violations].sort(
-    (a, b) =>
-      position(a.field) - position(b.field) ||
-      ruleOrder.indexOf(a.rule) - ruleOrder.indexOf(b.rule),
-  );
 }
 
 function outcome(form: string, findings: Finding[]): CheckResult {

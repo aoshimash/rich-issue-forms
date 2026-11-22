@@ -6,11 +6,11 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 
 ## Violations
 
-A violation is a field name and a rule identifier. A set of field values passes when it has no violation.
+A violation is a rule identifier and the field it concerns, or, for `fixed-value`, the fixed value (see the table). A set of field values passes when it has no violation.
 
 - The field name is the `name` of a field of the form definition, or, for `unknown-field`, the name as given.
 - A field and a rule are reported at most once, however many values or validators break the rule.
-- Violations are listed in the order in which the form definition declares the fields, across all pages, then unknown field names in the order in which they were given. The rules of one field are listed in the order of the table below. Violations of `fixed-value` come after every field's, in the order of `fixedValues`, then extra members in the order of the data block.
+- Violations are listed in the order in which the form definition declares the fields, across all pages, then unknown field names in the order in which they were given. The rules of one field are listed in the order of the table below. Violations of `not-normalized` come after the other rules' violations, in the order in which the form definition declares the fields; violations of `fixed-value` come last, in the order of `fixedValues`, then extra members in the order of the data block.
 - An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 
 Fields are evaluated in the state the given values produce: visibility, read-only state, and the visibility and enablement of choices are those that the form's conditions yield on the given values. A field with no value, or with `null`, has an empty value.
@@ -24,8 +24,6 @@ Fields are evaluated in the state the given values produce: visibility, read-onl
 | `value-type` | has a value that is not a JSON string (`text`, `comment`, `dropdown`) or not a JSON array of strings (`checkbox`). The value takes no part in evaluating the form's conditions, and the field's `required`, `regex`, and `expression` rules are not evaluated | [Field types](form-definition.md#field-types) |
 | `line-break` | is a `text` field whose value contains LF or CR | [`text`](form-definition.md#text) |
 | `not-a-choice` | is a `dropdown` or `checkbox` whose value, or an element of it, is not the `value` of one of the field's choices | [`dropdown`](form-definition.md#dropdown), [`checkbox`](form-definition.md#checkbox) |
-| `unknown-label` | is a `dropdown` or `checkbox` whose section, in a body without a data block, names a label that is not the label of one of the field's choices. The section gives the field no value | [SPEC 6.3](../SPEC.md#63-issue-body-format), "Reading a body" |
-| `repeated-label` | is a `checkbox` whose section, in a body without a data block, names the same label more than once. The section gives the field no value | [SPEC 6.3](../SPEC.md#63-issue-body-format), "Reading a body" |
 | `hidden-choice` | has as its value, or an element of it, a choice that is hidden under the given values | [Choice `visibleIf`, `choicesVisibleIf`](form-definition.md#choice-visibleif-and-choicesvisibleif) |
 | `disabled-choice` | has as its value, or an element of it, a choice that is disabled under the given values | [Choice `enableIf`](form-definition.md#choice-enableif) |
 | `repeated-choice` | is a `checkbox` whose value holds the same element more than once | [`checkbox`](form-definition.md#checkbox) |
@@ -34,9 +32,8 @@ Fields are evaluated in the state the given values produce: visibility, read-onl
 | `required` | is required (`isRequired`, or `requiredIf` true) and its value is empty: absent, `null`, text of only white space, or an empty array. The form library also reports it for a required `dropdown` or `checkbox` whose value has no element that is a choice it offers, so it can come with `not-a-choice` or `hidden-choice` | [`isRequired`, `requiredIf`](form-definition.md#isrequired-and-requiredif) |
 | `regex` | fails a `regex` validator | [`validators`](form-definition.md#validators-regex-and-expression) |
 | `expression` | fails an `expression` validator | [`validators`](form-definition.md#validators-regex-and-expression) |
+| `not-normalized` | is a `text` or `comment` field whose string value in the data block is not its normalized value ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Kinds of value"): it has CR, or white space at either end. The other rules are evaluated on the normalized value | [SPEC 6.3](../SPEC.md#63-issue-body-format), "Data block" |
 | `fixed-value` | is not a field: the violation names a fixed value in place of a field (`fixedValue` in the [output](issue-check.md#findings)). The data block's `fixed` member does not hold the declared value for it, or holds a member that the form does not declare | [Fixed values](form-definition.md#fixed-values) |
-
-The label rules apply only to a body without a data block, which the command does not yet check: such a body names no form ([issue-check.md](issue-check.md#checking-an-issue-body)). A section with a label rule's violation gives its field no value, so a required field also fails `required`.
 
 The rules from `not-a-choice` to `exclusive-choice`, `line-break`, and `value-type` are evaluated on a read-only field too. `required`, `regex`, and `expression` are not evaluated on a read-only field ([`enableIf`](form-definition.md#enableif-on-a-field)), and when a field fails `required`, its validators are not evaluated.
 

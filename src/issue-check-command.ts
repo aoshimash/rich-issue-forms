@@ -55,14 +55,20 @@ export function runIssueCheck(
 ): CommandResult {
   const summary: string[] = [];
   try {
-    const { values: options, positionals } = parseArgs({
+    const {
+      values: options,
+      positionals,
+      tokens,
+    } = parseArgs({
       args,
       options: { draft: { type: "string" } },
       allowPositionals: true,
       strict: true,
+      tokens: true,
     });
     const [definitionsDir, inputPath = "-"] = positionals;
-    if (definitionsDir === undefined || positionals.length > 2) {
+    const drafts = tokens.filter((token) => token.kind === "option").length;
+    if (definitionsDir === undefined || positionals.length > 2 || drafts > 1) {
       throw new Error(usage);
     }
     const forms = loadDefinitions(definitionsDir, summary);
@@ -115,7 +121,7 @@ function parseValues(text: string): Record<string, unknown> {
   if (!parsed.ok) {
     throw new Error(
       parsed.reason === "duplicate-member"
-        ? `the values name "${parsed.name}" twice`
+        ? `the values name ${JSON.stringify(parsed.name)} twice`
         : "the values are not valid JSON",
     );
   }
