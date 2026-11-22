@@ -686,7 +686,7 @@ The vendored workflow `.github/workflows/rich-issue-forms-issue-check.yml` (deci
 
 ## 35. An emitted issue form is a committed file, written by a command and checked by the linter
 
-**Proposed** in the pull request for issue #61; not yet agreed by the maintainer.
+Agreed by the maintainer on 2026-11-22.
 
 A form opts in with `emitIssueForm: true`, a fifth survey property registered like those of decisions 20 and 25; absent is `false`. `generate-site.js --issue-forms rich-issue-forms` writes `.github/ISSUE_TEMPLATE/rich-issue-forms-<form-id>.yml` for each form that opts in and removes the ones it wrote for forms that no longer do; the form author commits the result. A file is the emitter's only if its name has that prefix and its first line is a fixed marker comment. The linter's command reports a missing, outdated, or orphaned emitted file and a file in the way; the site generator does not. [issue-template-output.md](issue-template-output.md) states the format and lists everything the emitted issue form drops.
 
