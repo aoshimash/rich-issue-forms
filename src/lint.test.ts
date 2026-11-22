@@ -750,6 +750,33 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
     },
   ],
   [
+    "a field label with a line break",
+    "label-line-break",
+    FORM,
+    `${FIELD(0)}.title`,
+    (d) => {
+      field(d, 0).title = { default: "First\nname", ja: "名前" };
+    },
+  ],
+  [
+    "a choice label with a line break",
+    "label-line-break",
+    FORM,
+    `${FIELD(1)}.choices[1].text`,
+    (d) => {
+      field(d, 1).choices[1].text = "b\r";
+    },
+  ],
+  [
+    "a choice value with a line break, without text",
+    "label-line-break",
+    FORM,
+    `${FIELD(1)}.choices[0]`,
+    (d) => {
+      field(d, 1).choices[0] = "a\nb";
+    },
+  ],
+  [
     "a dropdown without choices",
     "choices-or-reference-data",
     FORM,

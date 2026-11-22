@@ -150,7 +150,7 @@ and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf
 
 The issue body format ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Kinds of value") defines, for each kind of value, how it is normalized, how it is rendered in the human-readable part (empty or not), and how it is written in the data block, where an empty value is `null`. Below, each type states which of those kinds it yields, the JSON type of a non-empty value, and the GitHub issue form element whose layout it shares, citing the captured body in [`fixtures/github-issue-forms/bodies/`](../fixtures/github-issue-forms/bodies/) that shows it. No supported type yields the kinds *code* or *boolean set*.
 
-The labels of a form's fields in the default locale MUST be distinct, so that a heading in the human-readable part identifies one field.
+The labels of a form's fields in the default locale MUST be distinct, so that a heading in the human-readable part identifies one field. A field's label in the default locale MUST NOT contain a line break (LF or CR), which would end its heading line.
 
 ### `text`
 
@@ -221,6 +221,7 @@ A choice's label in the default locale:
 - MUST be distinct from the labels of the field's other choices, so that a label in the human-readable part identifies one choice;
 - MUST NOT contain `, ` (comma, space), which separates the labels of a multiple choice;
 - MUST NOT be `None`, which is the human-readable part of an empty single choice.
+- MUST NOT contain a line break (LF or CR), which would split the rendered value.
 
 A choice `value` MUST be a string (YAML reads an unquoted `1` or `true` as another type).
 

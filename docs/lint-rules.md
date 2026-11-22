@@ -73,6 +73,7 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | `duplicate-page-name` | error | Two pages with the same `name` | [Pages](form-definition.md#pages) |
 | `duplicate-field-name` | error | Two fields of the form, on any pages, with the same `name` | [Field types](form-definition.md#field-types) |
 | `duplicate-field-label` | error | Two fields of the form with the same label in the default locale | [Field types](form-definition.md#field-types) |
+| `label-line-break` | error | A field label or a choice label in the default locale that contains LF or CR, including a choice without `text` whose `value` contains one | [Field types](form-definition.md#field-types), [Choices](form-definition.md#choices) |
 | `choices-or-reference-data` | error | A `dropdown` or `checkbox` with both or neither of `choices` and `referenceData` | [`dropdown`](form-definition.md#dropdown), [`checkbox`](form-definition.md#checkbox) |
 | `reference-data-not-implemented` | error | `referenceData` on a `dropdown` or `checkbox`. Reference data is defined but not implemented; until it is, this replaces its checks (see below) | [reference-data.md](reference-data.md) |
 | `duplicate-choice-value` | error | Two choices of a field with the same `value` | [Choices](form-definition.md#choices) |
