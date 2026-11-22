@@ -15,7 +15,7 @@ In the commands below, `SCRIPT` stands for `node <skill-directory>/scripts/vendo
 These apply to both operations.
 
 1. Only `SCRIPT` writes the vendored files and `.github/rich-issue-forms/version.json`. Do not copy, edit, regenerate, or delete them yourself. The vendored files are the files that `.github/rich-issue-forms/version.json` lists; every repository has identical copies.
-2. During update, write nothing under `rich-issue-forms/`. During setup, only `SCRIPT` writes there.
+2. During update, write nothing under `rich-issue-forms/`: the site definition, the form definitions, the reference data, the custom checks in `rich-issue-forms/checks/`, and the case files are the repository's own. During setup, only `SCRIPT` writes there.
 3. Do not change repository settings (Pages, Actions, environments, branch protection). Tell the maintainer what to change, as the steps below say.
 4. Do not commit or push unless the maintainer asks you to.
 5. When `SCRIPT` exits with status 1, it has written nothing. Show its output to the maintainer and follow the step that sent you there. Exit status 2 is an error: show the output and stop, unless the step says how to continue.
@@ -39,7 +39,7 @@ Run `SCRIPT status`.
 
    Ask the maintainer to confirm that they want to continue. If they do not, stop without writing anything.
 
-3. **Ask whether to install the issue check workflow.** Say what it is: a workflow that runs the issue check on every issue when it is opened or edited, against the definitions on the default branch, and shows the result in the run's job summary. It only reports; it does not comment on, label, or close issues. Update keeps whichever choice is made here. Wait for a yes or a no.
+3. **Ask whether to install the issue check workflow.** Say what it is: a workflow that runs the issue check on every issue when it is opened or edited, against the definitions on the default branch, and shows the result in the run's job summary. It only reports; it does not comment on, label, or close issues. It runs the custom checks that forms use, which are repository code, with read access to the repository's contents and a 10-minute time limit. Update keeps whichever choice is made here. Wait for a yes or a no.
 
 4. **Install.** Run `SCRIPT setup --issue-check-workflow yes` or `SCRIPT setup --issue-check-workflow no`, as the maintainer answered. It copies the vendored files and the deploy workflow (and the issue check workflow, if chosen), writes the version record, and, if `rich-issue-forms/` does not exist, writes starting definitions: `rich-issue-forms/site.yaml` and an example form, `rich-issue-forms/forms/example.yaml`, that its top page leads to.
 
