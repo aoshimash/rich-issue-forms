@@ -8,7 +8,8 @@
   "scripts": {
     "lint": "biome check && tsc --noEmit",
     "test": "vitest run",
-    "build": "vite build"
+    "build": "vite build && vite build --mode generator",
+    "sample": "rm -rf dist/sample-site && node dist/generate-site.js sample dist/sample-site"
   },
   "dependencies": {
     "survey-core": "3.2.7",

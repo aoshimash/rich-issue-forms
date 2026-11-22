@@ -119,7 +119,7 @@ The code is written in TypeScript and run on Node.js 26. This repository's devel
 
 **Why.** Vitest depends on Vite, so choosing Vite as the bundler adds no tool that the test runner did not already bring. Biome lints and formats with one tool and no plugins. npm needs nothing beyond Node.js. Lint, tests, and build are each one command, and one CI job runs all three on every pull request (recorded on the v1 readiness issue).
 
-Versions and licenses at the time of the decision (npm registry metadata, read 2026-11-22): Vite 8.3.8 (MIT, Node.js `^20.19.0 || >=22.12.0`), Vitest 5.1.1 (MIT, Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`), Biome 2.6.8 (MIT OR Apache-2.0), TypeScript 7.0.2 (Apache-2.0). **Verified** by running lint, an empty test run, tests, and a build of the browser bundle on Node.js 26.13.1. **Unverified:** building the Node.js scripts with Vite; nothing builds them yet.
+Versions and licenses at the time of the decision (npm registry metadata, read 2026-11-22): Vite 8.3.8 (MIT, Node.js `^20.19.0 || >=22.12.0`), Vitest 5.1.1 (MIT, Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`), Biome 2.6.8 (MIT OR Apache-2.0), TypeScript 7.0.2 (Apache-2.0). **Verified** by running lint, an empty test run, tests, and a build of the browser bundle on Node.js 26.13.1. **Verified** on 2026-11-22 for the site generator: Vite 8.3.8 builds it as one ES module script whose only imports are Node.js built-in modules (`node:fs`, `node:path`, `node:url`, `node:module`), and that script generates the sample form site on Node.js 26.13.1. **Unverified:** the same for the issue check, which does not exist yet.
 
 **Revisit if** Vite cannot produce a self-contained Node.js script for the site generator or the issue check.
 
@@ -155,9 +155,25 @@ The site generator writes one HTML file for each navigation page and each form, 
 
 **Revisit if** the form site must be served by a host that does not serve directory index files.
 
-## 20. Input too long for a prefilled URL is handed over through the clipboard
+## 20. A form definition declares its form ID and default locale as two added survey properties
 
-**Status: proposed, not yet agreed.** Remove this line when the maintainer agrees.
+A form definition is the form library's survey object with two more top-level properties: `formId` (the form ID) and `defaultLocale` (the locale of every `default` text in the file). They are registered with the library's own property registry (`Serializer.addProperty`), so the library reads the definition without reporting them as unknown.
+
+**Why.** SPEC 6.2 requires the form definition to declare the form ID and its default locale, and the library's survey object has a property for neither: its fallback locale is a global setting in code (`surveyLocalization.defaultLocale`), as decision 13 records for the site definition. Adding properties through the library's registry keeps the rest of the definition unchanged (decision 1). `defaultLocale` has the same name and meaning as in the site definition. Without registration, the library reports each of them as a `JsonUnknownPropertyError` (observed with `survey-core` 3.2.7).
+
+**Revisit if** the library gains its own property for either value, or the issue body format (SPEC 6.3) needs the form ID somewhere else.
+
+## 21. The form site, not the definition, sets when rules are evaluated
+
+Whatever a form definition says, the form site evaluates validation rules on every value change (`checkErrorsMode: onValueChanged`), updates text values while typing (`textUpdateMode: onTyping`), and blocks completion while any visible page has a validation error. The browserless evaluation builds the form with the same settings.
+
+**Why.** SPEC 6.1 makes validation on every value change and completion gating requirements of the form site, so they cannot depend on each form author remembering a setting. With these settings the library validates only the current page when the requester completes the form (`validateOnNavigate` in `survey-core` 3.2.7 source; a test in this repository completes a form whose earlier page has an error), so the form site validates every page before it allows completion.
+
+**Revisit if** a form needs validation at another time, or the library validates every page on completion by itself.
+
+## 22. Input too long for a prefilled URL is handed over through the clipboard
+
+Agreed by the maintainer on 2026-11-22.
 
 When the new-issue URL carrying the complete body would be longer than 8,191 bytes, the form site does not put the body in the URL. On completion it writes the complete body to the clipboard, opens the new-issue URL with the `title` query parameter only, and tells the requester to paste into the body field. It also shows the complete body with a copy control, so the requester can copy it by hand if writing to the clipboard fails. When the URL fits, the form site opens it with `title` and `body` as in decision 4.
 
