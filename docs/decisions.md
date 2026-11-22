@@ -346,7 +346,19 @@ A reference data file is a YAML file in `data/` with a `defaultLocale` and a seq
 
 In one run, not kept as a test: one file of 10,000 rows referred to by a `dropdown` and a `checkbox` in one form, filtered by a field with 50 values. The condition left 200 rows, and typing narrowed them correctly. Building the form took about 0.3 s and a change of the filtering field about 0.1 s, in Node.js on an Apple M1 Pro; 1,000 rows took about 0.06 s and 0.02 s.
 
-**Unverified:** load and response time of a form site page with that many rows in a browser; the size of such a page; whether a GitHub issue form accepts a `dropdown` with that many options for the issue template output.
+**Verified in a browser** on 2026-11-22. The form site implements this decision (#42). On the deployed sample form in Chrome, typing narrows the `region` list, and the `zone` list holds only the rows of the chosen region. The page requested nothing besides itself, `form-site.css`, and `form-site.js`.
+
+The sample input was then changed and a site generated from it locally, not kept as a test: `regions` with 50 rows, and `zones` with 1,000, 10,000, or 50,000 rows spread evenly over them (20, 200, or 1,000 rows per region). The site was served from the same machine and opened in Chrome 157 on an Apple M1 Pro, in the Japanese display locale. Typing into the `zone` list narrowed the chosen region's rows correctly at every size:
+
+| `zones` rows | Form page (raw / gzip) | Form shown (first contentful paint) | Open `region` | Type into `region` | Choose `region` (filters `zone`) | Open `zone` | Type into `zone` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1,000 | 0.10 MB / 12 KB | 0.12 s | 0.02 s | 0.04 s | 0.09 s | 0.04 s | 0.09 s |
+| 10,000 | 0.96 MB / 90 KB | 0.25 s | 0.09 s | 0.08 s | 0.12 s | 0.05 s | 0.10 s |
+| 50,000 | 4.9 MB / 0.43 MB | 0.62 s | 0.10 s | 0.07 s | 0.23 s | 0.11 s | 0.20 s |
+
+Interaction times are the longest Event Timing duration of each step, which the browser rounds to 8 ms. "Form shown" excludes network time, since the server is local and `form-site.js` (3.2 MB) was cached. Up to 10,000 rows, every step stays near 0.1 s. At 50,000 rows, choosing a region and typing into the list take about 0.2 s, and the page is about 5 MB before compression.
+
+**Unverified:** load time over a real network for pages this large; browsers other than Chrome, and slower devices; whether GitHub Pages compresses the page; whether a GitHub issue form accepts a `dropdown` with that many options for the issue template output.
 
 **Revisit if** a form needs a choice that belongs to several values of another field (an attribute holding a list), reference data has to be filtered by something other than another field's value, or a form site page with a form's reference data becomes too slow to load.
 
