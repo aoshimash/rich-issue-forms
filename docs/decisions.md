@@ -384,7 +384,7 @@ The issue check is a prebuilt script (decision 14), `check-issue.js`, built like
 
 ## 29. The site generator receives the repository; the form opens the new-issue page in a new tab
 
-Agreed by the maintainer on 2026-11-22 (recorded on issue #27).
+Agreed by the maintainer on 2026-11-22.
 
 The site generator takes the repository whose new-issue page the forms open, as `<owner>/<name>`, as its third argument, and checks its shape: an owner of letters, digits, and hyphens that does not start with a hyphen, a name of letters, digits, `.`, `_`, and `-` that is not `.` or `..`. The deploy workflow passes the repository it runs in (`github.repository`). Without the argument, the generator reads the `origin` remote of the git repository that holds the input directory, if it is a github.com URL. Definitions do not contain the repository. Every form page carries it, and the form site opens `https://github.com/<owner>/<name>/issues/new`.
 
