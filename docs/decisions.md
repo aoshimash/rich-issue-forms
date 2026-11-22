@@ -271,6 +271,8 @@ A form definition may use four field types (`text`, `comment`, `dropdown`, `chec
 
 ## 25. A form definition declares the issue title and fixed values as two added survey properties
 
+Agreed by the maintainer on 2026-11-22.
+
 A form definition has two more top-level properties, registered with the library like `formId` and `defaultLocale` (decision 20): `issueTitle`, a string in the form's default locale in which `{name}` stands for a field's value, and `fixedValues`, a sequence of `name`–`value` pairs whose values are strings. On completion, each reference in the issue title is replaced by the field's rendered value in the human-readable part (SPEC 6.3), or by the empty string when the field is empty or not included, and the result is trimmed. [form-definition.md](form-definition.md) states the format.
 
 **Why.**
