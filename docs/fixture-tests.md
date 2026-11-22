@@ -73,7 +73,7 @@ A case file, or a case in it, that does not follow this format is reported as in
 | `duplicate-name` | Two cases of the file have the same `name` |
 | `empty-expectation` | `expect` is an empty sequence; a case without violations is written `pass` |
 | `unknown-rule` | `rule` is not one of the rules a draft can report |
-| `unknown-field` | `field` is not a field of the form, and `rule` is not `unknown-field` |
+| `unknown-field` | `field` is not a field of the form and `rule` is not `unknown-field`, or `field` is a field of the form and `rule` is `unknown-field` |
 | `duplicate-violation` | The same field and rule are listed twice |
 
 ## Example

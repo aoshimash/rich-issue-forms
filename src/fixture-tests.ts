@@ -99,6 +99,13 @@ export function runFixtureTests(
     for (const item of read.cases) {
       count++;
       const draft = checkDraft(forms, read.form, item.values);
+      if (draft.result === "unidentified-form") {
+        // The form is known, so the written body names it; the check does
+        // not know why it does not and does not report a result.
+        throw new Error(
+          `the issue written for case ${item.name} names no form`,
+        );
+      }
       const actual: Outcome = draft.result === "pass" ? "pass" : draft.findings;
       if (!sameOutcome(item.expected, actual)) {
         findings.push({
@@ -153,7 +160,11 @@ export function readCaseFile(
     root = document.toJS();
   } catch (error) {
     // For example, aliases that expand too far.
-    report([], "yaml-syntax", String(error));
+    report(
+      [],
+      "yaml-syntax",
+      error instanceof Error ? error.message : String(error),
+    );
     return none();
   }
   if (!isMapping(root)) {
@@ -285,6 +296,15 @@ function readExpectation(
       valid = false;
       continue;
     }
+    if (rule === "unknown-field" && fieldNames.has(field)) {
+      report(
+        [...path, "field"],
+        "unknown-field",
+        `${field} is a field of the form, which unknown-field never names`,
+      );
+      valid = false;
+      continue;
+    }
     const key = JSON.stringify([field, rule]);
     if (seen.has(key)) {
       report(
@@ -330,8 +350,9 @@ function members(
 function sameOutcome(expected: Outcome, actual: Outcome): boolean {
   if (expected === "pass" || actual === "pass") return expected === actual;
   if (expected.length !== actual.length) return false;
-  const keys = new Set(expected.map(findingKey));
-  return actual.every((finding) => keys.has(findingKey(finding)));
+  const sorted = (findings: Finding[]) => findings.map(findingKey).sort();
+  const [a, b] = [sorted(expected), sorted(actual)];
+  return a.every((key, index) => key === b[index]);
 }
 
 // A finding's members as text, independent of their order.

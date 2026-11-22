@@ -139,6 +139,27 @@ cases:
     expect(result.findings[0]).toMatchObject({ case: "one of the two" });
   });
 
+  it("reports as many violations as expected but other ones", () => {
+    const file = write(
+      "cases.yaml",
+      `form: new-environment
+cases:
+  - name: required instead of regex
+    values:${passing.replace('"web"', '"Web"')}
+    expect:
+      - field: project
+        rule: required
+`,
+    );
+    expect(runFixtureTests(forms, [file]).findings).toEqual([
+      expect.objectContaining({
+        case: "required instead of regex",
+        expected: [{ type: "violation", field: "project", rule: "required" }],
+        actual: [{ type: "violation", field: "project", rule: "regex" }],
+      }),
+    ]);
+  });
+
   it("evaluates an unquoted number as a number, which a text field rejects", () => {
     const file = write(
       "cases.yaml",
@@ -317,6 +338,8 @@ cases:
       - project
       - field: 1
         rule: required
+      - field: project
+        rule: unknown-field
 `),
     ).toEqual([
       problem("cases[0].expect[0].field", "unknown-field"),
@@ -326,6 +349,7 @@ cases:
       problem("cases[0].expect[5]", "missing-member"),
       problem("cases[0].expect[6]", "wrong-type"),
       problem("cases[0].expect[7].field", "wrong-type"),
+      problem("cases[0].expect[8].field", "unknown-field"),
     ]);
   });
 
