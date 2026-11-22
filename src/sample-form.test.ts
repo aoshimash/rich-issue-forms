@@ -124,7 +124,7 @@ describe("sample form", () => {
     expect(form.getValue("services")).toEqual(["cache"]);
   });
 
-  it("lets None exclude every other service", () => {
+  it("lets No services exclude every other service", () => {
     const services = question("services") as QuestionCheckboxModel;
     form.setValue("services", ["database", "cache"]);
     const none = services.visibleChoices.find(
