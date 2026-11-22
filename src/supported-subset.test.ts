@@ -143,11 +143,24 @@ describe("enforced by the library on given values", () => {
             isRequired: true,
             visibleIf: "{stage} = 'production'",
           },
+          {
+            type: "text",
+            name: "code",
+            visibleIf: "{stage} = 'production'",
+            validators: [{ type: "regex", regex: "^[a-z]+$" }],
+          },
         ],
-        [{ type: "text", name: "ticket", isRequired: true }],
+        [
+          { type: "text", name: "ticket", isRequired: true },
+          {
+            type: "text",
+            name: "reason",
+            validators: [{ type: "expression", expression: "false" }],
+          },
+        ],
       ),
     );
-    form.data = { stage: "development" };
+    form.data = { stage: "development", code: "BAD", reason: "x" };
     expect(failing(form)).toEqual([]);
   });
 
@@ -171,21 +184,25 @@ describe("applied only in the UI", () => {
   it("text: a line break is accepted", () => {
     const form = createForm(definition([{ type: "text", name: "t" }]));
     expect(form.setData({ t: "one\ntwo" })).toEqual([]);
+    expect(form.data).toEqual({ t: "one\ntwo" });
     expect(failing(form)).toEqual([]);
-    expect(form.getValue("t")).toBe("one\ntwo");
   });
 
-  it("value types: only a single-choice array is reported", () => {
+  it("value types: only a single-choice array is reported; a repeated choice is not", () => {
     const form = createForm(
       definition([
         { type: "text", name: "t" },
+        { type: "comment", name: "m" },
         { type: "checkbox", name: "c", choices: ["a"] },
+        { type: "checkbox", name: "r", choices: ["a"] },
         { type: "dropdown", name: "d", choices: ["a"] },
       ]),
     );
-    expect(issues(form.setData({ t: 5, c: "a", d: ["a"] }))).toEqual([
+    const data = { t: 5, m: 6, c: "a", r: ["a", "a"], d: ["a"] };
+    expect(issues(form.setData(data))).toEqual([
       { type: "invalidValueType", field: "d", value: ["a"] },
     ]);
+    expect(form.data).toEqual(data);
     expect(failing(form)).toEqual([]);
   });
 
@@ -200,6 +217,7 @@ describe("applied only in the UI", () => {
       { type: "invalidChoiceValue", field: "d", value: "z" },
       { type: "invalidChoiceValue", field: "c", value: "z" },
     ]);
+    expect(form.data).toEqual({ d: "z", c: ["a", "z"] });
     expect(failing(form)).toEqual([]);
   });
 
@@ -228,6 +246,11 @@ describe("applied only in the UI", () => {
       { type: "invalidChoiceValue", field: "zone", value: "east-1" },
       { type: "invalidChoiceValue", field: "zones", value: "east-2" },
     ]);
+    expect(given.data).toEqual({
+      region: "west",
+      zone: "east-1",
+      zones: ["east-2"],
+    });
     expect(failing(given)).toEqual([]);
 
     // When the value that hides the choice arrives in the same data, the
@@ -268,8 +291,8 @@ describe("applied only in the UI", () => {
     expect(
       given.setData({ stage: "development", services: ["endpoint"] }),
     ).toEqual([]);
-    expect(failing(given)).toEqual([]);
     expect(given.getValue("services")).toEqual(["endpoint"]);
+    expect(failing(given)).toEqual([]);
 
     // The library's default.
     surveyLocalization.defaultLocale = "en";
@@ -330,8 +353,8 @@ describe("applied only in the UI", () => {
     ];
     const given = createForm(definition(elements));
     expect(given.setData({ services: ["db", "none"] })).toEqual([]);
-    expect(failing(given)).toEqual([]);
     expect(given.getValue("services")).toEqual(["db", "none"]);
+    expect(failing(given)).toEqual([]);
 
     const clicked = createForm(definition(elements));
     const services = clicked.getQuestionByName(
@@ -361,12 +384,17 @@ describe("applied only in the UI", () => {
     expect(
       form.setData({ stage: "development", approver: "a", ticket: "t" }),
     ).toEqual([]);
+    expect(form.data).toEqual({
+      stage: "development",
+      approver: "a",
+      ticket: "t",
+    });
     expect(failing(form)).toEqual([]);
     expect(form.completeLastPage()).toBe(true);
     expect(form.data).toEqual({ stage: "development" });
   });
 
-  it("read-only field: keeps a value entered before; isRequired and requiredIf are not applied", () => {
+  it("read-only field: keeps a value entered before; none of its rules is applied", () => {
     const form = createForm(
       definition([
         stage,
@@ -382,6 +410,15 @@ describe("applied only in the UI", () => {
           requiredIf: "{stage} = 'development'",
           enableIf: "{stage} = 'production'",
         },
+        {
+          type: "text",
+          name: "code",
+          enableIf: "{stage} = 'production'",
+          validators: [
+            { type: "regex", regex: "^[a-z]+$" },
+            { type: "expression", expression: "{code} = 'ok'" },
+          ],
+        },
       ]),
     );
     form.setValue("stage", "production");
@@ -390,8 +427,10 @@ describe("applied only in the UI", () => {
     expect(form.getQuestionByName("owner").isReadOnly).toBe(true);
     expect(form.getValue("owner")).toBe("someone");
 
-    form.data = { stage: "development" };
+    form.data = { stage: "development", code: "BAD" };
     expect(failing(form)).toEqual([]);
+    form.data = { stage: "production", code: "BAD" };
+    expect(failing(form)).toEqual(["owner", "code"]);
   });
 });
 

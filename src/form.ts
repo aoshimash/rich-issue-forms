@@ -23,9 +23,11 @@ for (const name of ["formId", "defaultLocale"]) {
 // every value change and text values change while typing (SPEC 6.1), whatever
 // the definition says.
 //
-// A selected choice is removed when it becomes disabled. The library keeps it
-// by default, and the issue check rejects a disabled choice as a value
-// (SPEC 6.4), so an issue created through the form site would fail the check.
+// The values of hidden fields are removed on completion, the library's
+// default, which a definition could otherwise change. A selected choice is
+// removed when it becomes disabled: the library keeps it by default, and the
+// issue check rejects a disabled choice as a value (SPEC 6.4), so an issue
+// created through the form site would fail the check.
 //
 // Completion is blocked while any visible page has an error. With these
 // settings the library validates only the current page on completion, so a
@@ -35,6 +37,7 @@ export function createForm(definition: FormDefinition): Model {
   const model = new Model(definition);
   model.checkErrorsMode = "onValueChanged";
   model.textUpdateMode = "onTyping";
+  model.clearInvisibleValues = "onComplete";
   model.clearDisabledChoices = true;
   model.onCompleting.add((sender, options) => {
     // Shows the errors and moves to the first page that has one.
