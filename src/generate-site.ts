@@ -112,11 +112,18 @@ if (!values.preview) {
       `Completing a form opens the real new-issue page of ${repository} on GitHub; the issue is created only if you submit it there.`,
     );
     console.log("Press Ctrl+C to stop.");
+    let stopping = false;
     const stop = () => {
+      if (stopping) return;
+      stopping = true;
       preview.close().then(() => process.exit(0), fail);
     };
-    process.once("SIGINT", stop);
-    process.once("SIGTERM", stop);
+    // SIGHUP: the terminal that runs it was closed. The handlers stay in
+    // place, because npm can deliver the same signal twice, and a second one
+    // without a handler would end the process before the cleanup.
+    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+      process.on(signal, stop);
+    }
   } catch (error) {
     fail(error);
   }
