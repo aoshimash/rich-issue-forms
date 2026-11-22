@@ -1,4 +1,5 @@
-// The linter's command line: lint-definitions <input-dir>.
+// The linter's command line: lint-definitions <input-dir>. It also compares
+// the emitted issue forms in the repository with the definitions (decision 35).
 // Exit status: 0 no findings, 1 findings, 2 could not run.
 import { statSync } from "node:fs";
 import { formatFinding, lintDefinitions } from "./lint";
@@ -12,7 +13,7 @@ if (inputDir === undefined || args.length !== 1) {
 try {
   if (!statSync(inputDir).isDirectory())
     throw new Error(`${inputDir} is not a directory`);
-  const { findings } = lintDefinitions(inputDir);
+  const { findings } = lintDefinitions(inputDir, { issueForms: true });
   for (const finding of findings) console.log(formatFinding(finding));
   if (findings.length > 0) {
     const errors = findings.filter((f) => f.severity === "error").length;
