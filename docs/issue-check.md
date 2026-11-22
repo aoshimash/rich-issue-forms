@@ -98,7 +98,7 @@ In this mode the JSON object has these members in place of those of [Result](#re
 | `difference` | `file`, `case`, `field`, `expected`, `actual`, and `message` when `actual` is `null` | For the values of the case named `case` in `file`, the section of `field` differs. `expected` is the form site's section, `actual` GitHub's; `actual` is `null` when the value cannot be entered in the field's element, and `message` says why |
 | `element` | `form`, `file`, `reason`, `id` | The emitted issue form `file` of `form` does not match its fields. `reason` is `missing` (`id` is the field without an element), `unexpected` (`id` is the element's `id`, or `null` if it has none), `order` (`id` is `null`), or `not-modeled` (`id` is the element's `id`) |
 | `unreadable-issue-form` | `form`, `file`, `message` | The emitted issue form of `form` does not exist or cannot be read as an issue form |
-| `no-cases` | `form` | `form` emits an issue form, and the case path has no case for it |
+| `no-cases` | `form` | `form` emits an issue form, and the case path has no case for it, or only cases whose values the form site cannot write |
 | `invalid-case-file` | `file`, `path`, `reason`, `message` | As in fixture test mode |
 
 Within a form, `element` findings come before `difference` findings, which are in the order of the files, of the cases, and of the fields.

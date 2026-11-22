@@ -19,6 +19,12 @@ export interface IssueFormElement {
   multiple: boolean;
   // `textarea` with `render`.
   render?: string;
+  // `input` and `textarea`: the pre-filled `value`.
+  value?: string;
+  // `dropdown`: the option selected by `default`.
+  defaultOption?: string;
+  // `validations.required`.
+  required: boolean;
 }
 
 // An issue form that cannot be read as one.
@@ -51,7 +57,10 @@ export function readIssueForm(text: string): IssueFormElement[] {
     if (typeof item !== "object" || item === null) {
       throw new InvalidIssueFormError(`${where} is not a mapping`);
     }
-    const { type, id, attributes } = item as Record<string, unknown>;
+    const { type, id, attributes, validations } = item as Record<
+      string,
+      unknown
+    >;
     if (typeof type !== "string") {
       throw new InvalidIssueFormError(`${where}.type is not a string`);
     }
@@ -59,7 +68,7 @@ export function readIssueForm(text: string): IssueFormElement[] {
       throw new InvalidIssueFormError(`${where}.id is not a string`);
     }
     const attrs = (attributes ?? {}) as Record<string, unknown>;
-    const { label, options, multiple, render } = attrs;
+    const { label, options, multiple, render, value } = attrs;
     if (type !== "markdown" && typeof label !== "string") {
       throw new InvalidIssueFormError(
         `${where}.attributes.label is not a string`,
@@ -81,17 +90,41 @@ export function readIssueForm(text: string): IssueFormElement[] {
       type,
       options: type === "dropdown" ? ((options as string[]) ?? []) : [],
       multiple: multiple === true,
+      required:
+        (validations as { required?: unknown } | null | undefined)?.required ===
+        true,
     };
     if (id !== undefined) element.id = id;
     if (typeof label === "string") element.label = label;
     if (render !== undefined) element.render = String(render);
+    if (value !== undefined && (type === "input" || type === "textarea")) {
+      if (typeof value !== "string") {
+        throw new InvalidIssueFormError(
+          `${where}.attributes.value is not a string`,
+        );
+      }
+      element.value = value;
+    }
+    if (attrs.default !== undefined && type === "dropdown") {
+      const option = element.options[attrs.default as number];
+      if (!Number.isInteger(attrs.default) || option === undefined) {
+        throw new InvalidIssueFormError(
+          `${where}.attributes.default is not the index of an option`,
+        );
+      }
+      element.defaultOption = option;
+    }
     return element;
   });
 }
 
 // What the requester entered in an element: the text of an `input` or
-// `textarea`, as typed; the options selected in a `dropdown`, in the order of
-// selection. `undefined` for an element left at its initial state.
+// `textarea`, as typed (`""` for one cleared); the options selected in a
+// `dropdown`, in the order of selection (`[]` for none). `undefined` for an
+// element left at its initial state: an `input` or `textarea` holds its
+// `value`, a `dropdown` the option of its `default`, and a required
+// single-selection `dropdown` without `default` its first option
+// (issue-template-output/sample-web-ui.md: Region, left as shown).
 export type ElementInput = string | string[] | undefined;
 
 // An element the model does not reproduce, or an input that cannot be entered
@@ -154,13 +187,20 @@ function githubValue(
     if (Array.isArray(input)) {
       throw new NotModeledError("cannot-enter", "options for a text element");
     }
+    const text = input ?? element.value ?? "";
+    // An `input` is one line; no capture has a line break typed into one.
+    if (element.type === "input" && /[\n\r]/.test(text)) {
+      throw new NotModeledError("cannot-enter", "a line break in an input");
+    }
     // As typed: GitHub neither trims nor escapes, and white space only is
     // written as it is (bodies/surrounding-white-space.md,
-    // bodies/white-space-only.md, bodies/markdown-and-html.md). Empty is
+    // bodies/white-space-only.md, bodies/markdown-and-html.md). A pre-filled
+    // `value` is written unless changed, and cleared is `_No response_`
+    // (form-id/untouched.md, form-id/values-removed.md). Empty is
     // `_No response_` (bodies/all-empty.md).
-    return input === undefined || input === "" ? NO_RESPONSE : input;
+    return text === "" ? NO_RESPONSE : text;
   }
-  const selected = input ?? [];
+  const selected = input ?? initialSelection(element, kind);
   if (!Array.isArray(selected)) {
     throw new NotModeledError("cannot-enter", "text for a dropdown");
   }
@@ -176,6 +216,21 @@ function githubValue(
     throw new NotModeledError("cannot-enter", "an option selected twice");
   }
   if (kind === "single") {
+    if (selected.length === 0 && element.defaultOption !== undefined) {
+      // The web UI offers no way to clear it (form-id/values-removed.md).
+      throw new NotModeledError(
+        "cannot-enter",
+        "no option for a dropdown with a default, which cannot be cleared",
+      );
+    }
+    if (selected.length === 0 && element.required) {
+      // Shown with its first option selected; whether None can be selected
+      // again was not captured.
+      throw new NotModeledError(
+        "cannot-enter",
+        "no option for a required dropdown, which is shown with its first option selected",
+      );
+    }
     if (selected.length > 1) {
       throw new NotModeledError(
         "cannot-enter",
@@ -188,6 +243,18 @@ function githubValue(
   // In the order of selection, joined by `, ` (bodies/multiple-*-order.md);
   // nothing selected is `_No response_` (bodies/all-empty.md).
   return selected.length === 0 ? NO_RESPONSE : selected.join(", ");
+}
+
+function initialSelection(
+  element: IssueFormElement,
+  kind: "single" | "multiple",
+): string[] {
+  if (element.defaultOption !== undefined) return [element.defaultOption];
+  const first = element.options[0];
+  if (kind === "single" && element.required && first !== undefined) {
+    return [first];
+  }
+  return [];
 }
 
 const NO_RESPONSE = "_No response_";

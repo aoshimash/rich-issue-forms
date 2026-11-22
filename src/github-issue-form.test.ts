@@ -128,8 +128,18 @@ describe("the model reproduces the captures", () => {
       compareWithCapture(candidates, inputs, fixture("form-id/untouched.md")),
     ).toBe(4);
   });
+  it("form-id/untouched.md, every element at its initial state", () => {
+    expect(
+      compareWithCapture(candidates, {}, fixture("form-id/untouched.md")),
+    ).toBe(4);
+  });
   it("form-id/values-removed.md", () => {
-    const inputs = { "form-id-dropdown": ["sample-form"] };
+    // Each text cleared; the dropdown clicked, which keeps its option.
+    const inputs = {
+      "form-id-input": "",
+      "form-id-textarea": "",
+      "form-id-dropdown": ["sample-form"],
+    };
     expect(
       compareWithCapture(
         candidates,
@@ -154,12 +164,12 @@ describe("the model reproduces the captures", () => {
       ["project", "web"],
       ["stage", ["Staging"]],
       ["environmentName", "web-staging"],
-      ["region", ["North"]],
+      // Region and Form ID left as shown: the first option of a required
+      // dropdown, and the default.
       ["zone", ["Zone 1"]],
       ["services", ["Database", "Cache"]],
       ["databaseSize", ["Small"]],
       ["instances", "2"],
-      ["form-id", ["new-environment"]],
     ]);
     expect(githubBody(elements, inputs)).toBe(
       fixture("issue-template-output/sample-web-ui.md"),
@@ -174,6 +184,7 @@ describe("what the model refuses", () => {
     label: "Label",
     options: [],
     multiple: false,
+    required: false,
     ...fields,
   });
   const reason = (run: () => unknown) => {
@@ -213,6 +224,19 @@ describe("what the model refuses", () => {
       ),
     ).toBe("cannot-enter");
   });
+  it.each<[string, Partial<IssueFormElement>]>([
+    ["a dropdown with a default", { options: ["A"], defaultOption: "A" }],
+    ["a required dropdown", { options: ["A"], required: true }],
+  ])("no option for %s", (_, fields) => {
+    expect(
+      reason(() => githubSection(element({ type: "dropdown", ...fields }), [])),
+    ).toBe("cannot-enter");
+  });
+  it("a line break in an input", () => {
+    expect(
+      reason(() => githubSection(element({ type: "input" }), "a\nb")),
+    ).toBe("cannot-enter");
+  });
   it("options for an input", () => {
     expect(reason(() => githubSection(element({ type: "input" }), ["A"]))).toBe(
       "cannot-enter",
@@ -226,6 +250,11 @@ describe("what the model refuses", () => {
       "a label that is not a string",
       "body:\n  - type: input\n    attributes:\n      label: yes",
       "label is not a string",
+    ],
+    [
+      "a default that is not an option",
+      "body:\n  - type: dropdown\n    attributes:\n      label: L\n      options: [A]\n      default: 1",
+      "default is not the index of an option",
     ],
     [
       "options that are not strings",

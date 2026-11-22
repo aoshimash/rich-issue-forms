@@ -67,7 +67,9 @@ interface Element {
     options?: string[];
     multiple?: boolean;
     render?: string;
+    default?: number;
   };
+  validations?: { required?: boolean };
 }
 
 // Edits the emitted issue form's `body`, as a person editing the file would.
@@ -76,6 +78,22 @@ function editBody(edit: (body: Element[]) => void) {
   const form = parse(text);
   edit(form.body);
   writeFileSync(emitted, stringify(form));
+}
+
+// A case in which the optional `zone` is shown and left empty.
+function noZone(): string {
+  const file = join(repo, "no-zone.yaml");
+  writeFileSync(
+    file,
+    [
+      "form: new-environment",
+      "cases:",
+      "  - name: no zone",
+      "    values: { project: 'web', stage: 'development', environmentName: 'web-development', region: 'north', services: ['cache'], instances: '1' }",
+      "    expect: pass",
+    ].join("\n"),
+  );
+  return file;
 }
 
 function element(body: Element[], id: string) {
@@ -197,6 +215,24 @@ describe("a mismatch is reported with the field", () => {
     expect(result.findings.filter((f) => f.type === "difference")).toEqual([]);
   });
 
+  it("a default added to an optional dropdown", () => {
+    editBody((body) => {
+      element(body, "zone").attributes.default = 1;
+    });
+    expect(run([noZone()]).findings).toMatchObject([
+      { type: "difference", field: "zone", actual: null },
+    ]);
+  });
+
+  it("an optional dropdown made required, which cannot be left empty", () => {
+    editBody((body) => {
+      element(body, "zone").validations = { required: true };
+    });
+    expect(run([noZone()]).findings).toMatchObject([
+      { type: "difference", field: "zone", actual: null },
+    ]);
+  });
+
   it("an emitted issue form that is not there", () => {
     rmSync(emitted);
     expect(run().findings).toEqual([
@@ -257,8 +293,8 @@ describe("inputs", () => {
         "  - name: a number for a text field",
         "    values: { project: 3 }",
         "    expect: [{ field: project, rule: value-type }]",
-        "  - name: everything empty",
-        "    values: {}",
+        "  - name: a valid request",
+        "    values: { project: 'web', stage: 'development', environmentName: 'web-development', region: 'north', services: ['cache'], instances: '1' }",
         "    expect: pass",
       ].join("\n"),
     );
@@ -267,6 +303,33 @@ describe("inputs", () => {
       cases: 1,
       notWritable: 1,
     });
+  });
+
+  it("a form whose cases all have values the form site cannot write is a finding", () => {
+    const file = join(repo, "unwritable.yaml");
+    writeFileSync(
+      file,
+      [
+        "form: new-environment",
+        "cases:",
+        "  - name: a number for a text field",
+        "    values: { project: 3 }",
+        "    expect: [{ field: project, rule: value-type }]",
+      ].join("\n"),
+    );
+    expect(run([file])).toMatchObject({
+      result: "fail",
+      cases: 0,
+      notWritable: 1,
+      findings: [{ type: "no-cases", form: "new-environment" }],
+    });
+  });
+
+  it("a text field emitted as a textarea writes the same sections", () => {
+    editBody((body) => {
+      element(body, "approver").type = "textarea";
+    });
+    expect(run().result).toBe("pass");
   });
 
   it("an invalid case file is reported as in fixture test mode", () => {
@@ -291,7 +354,7 @@ describe("inputs", () => {
         "form: new-environment",
         "cases:",
         "  - name: surrounding white space",
-        "    values: { project: '  web  ', services: ['cache', 'database'] }",
+        "    values: { project: '  web  ', stage: 'development', region: 'north', services: ['cache', 'database'] }",
         "    expect: pass",
       ].join("\n"),
     );

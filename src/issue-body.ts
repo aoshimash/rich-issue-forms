@@ -105,7 +105,7 @@ function defaultText(text: unknown, field: string): string {
 
 // The value of a field as the data block's `fields` member holds it: `null`
 // for an empty value.
-export type DataValue = null | string | string[];
+type DataValue = null | string | string[];
 
 // A value the writer cannot write: of the wrong JSON type for its field, a
 // line break in a `text` value, a choice the field does not have, or a

@@ -92485,20 +92485,31 @@ function readIssueForm(text) {
 	return body.map((item, index) => {
 		const where = `body[${index}]`;
 		if (typeof item !== "object" || item === null) throw new InvalidIssueFormError(`${where} is not a mapping`);
-		const { type, id, attributes } = item;
+		const { type, id, attributes, validations } = item;
 		if (typeof type !== "string") throw new InvalidIssueFormError(`${where}.type is not a string`);
 		if (id !== void 0 && typeof id !== "string") throw new InvalidIssueFormError(`${where}.id is not a string`);
-		const { label, options, multiple, render } = attributes ?? {};
+		const attrs = attributes ?? {};
+		const { label, options, multiple, render, value } = attrs;
 		if (type !== "markdown" && typeof label !== "string") throw new InvalidIssueFormError(`${where}.attributes.label is not a string`);
 		if (options !== void 0 && type === "dropdown" && !(Array.isArray(options) && options.every((option) => typeof option === "string"))) throw new InvalidIssueFormError(`${where}.attributes.options is not a sequence of strings`);
 		const element = {
 			type,
 			options: type === "dropdown" ? options ?? [] : [],
-			multiple: multiple === true
+			multiple: multiple === true,
+			required: validations?.required === true
 		};
 		if (id !== void 0) element.id = id;
 		if (typeof label === "string") element.label = label;
 		if (render !== void 0) element.render = String(render);
+		if (value !== void 0 && (type === "input" || type === "textarea")) {
+			if (typeof value !== "string") throw new InvalidIssueFormError(`${where}.attributes.value is not a string`);
+			element.value = value;
+		}
+		if (attrs.default !== void 0 && type === "dropdown") {
+			const option = element.options[attrs.default];
+			if (!Number.isInteger(attrs.default) || option === void 0) throw new InvalidIssueFormError(`${where}.attributes.default is not the index of an option`);
+			element.defaultOption = option;
+		}
 		return element;
 	});
 }
@@ -92529,17 +92540,27 @@ function githubSection(element, input) {
 function githubValue(element, kind, input) {
 	if (kind === "text") {
 		if (Array.isArray(input)) throw new NotModeledError("cannot-enter", "options for a text element");
-		return input === void 0 || input === "" ? NO_RESPONSE : input;
+		const text = input ?? element.value ?? "";
+		if (element.type === "input" && /[\n\r]/.test(text)) throw new NotModeledError("cannot-enter", "a line break in an input");
+		return text === "" ? NO_RESPONSE : text;
 	}
-	const selected = input ?? [];
+	const selected = input ?? initialSelection(element, kind);
 	if (!Array.isArray(selected)) throw new NotModeledError("cannot-enter", "text for a dropdown");
 	for (const option of selected) if (!element.options.includes(option)) throw new NotModeledError("cannot-enter", `the dropdown has no option ${JSON.stringify(option)}`);
 	if (new Set(selected).size !== selected.length) throw new NotModeledError("cannot-enter", "an option selected twice");
 	if (kind === "single") {
+		if (selected.length === 0 && element.defaultOption !== void 0) throw new NotModeledError("cannot-enter", "no option for a dropdown with a default, which cannot be cleared");
+		if (selected.length === 0 && element.required) throw new NotModeledError("cannot-enter", "no option for a required dropdown, which is shown with its first option selected");
 		if (selected.length > 1) throw new NotModeledError("cannot-enter", "more than one option for a single-selection dropdown");
 		return selected[0] ?? NONE;
 	}
 	return selected.length === 0 ? NO_RESPONSE : selected.join(", ");
+}
+function initialSelection(element, kind) {
+	if (element.defaultOption !== void 0) return [element.defaultOption];
+	const first = element.options[0];
+	if (kind === "single" && element.required && first !== void 0) return [first];
+	return [];
 }
 var NO_RESPONSE = "_No response_";
 var NONE = "None";
@@ -92591,6 +92612,7 @@ function runParityTest(definitionsDir, forms, files) {
 			continue;
 		}
 		result.forms++;
+		const compared = result.cases;
 		const byField = compareElements(definition, elements, formId, file, findings);
 		for (const list of lists) for (const item of list.cases) {
 			let sections;
@@ -92604,6 +92626,10 @@ function runParityTest(definitionsDir, forms, files) {
 			result.cases++;
 			findings.push(...compareSections(sections, byField, list.file, item.name));
 		}
+		if (result.cases === compared) findings.push({
+			type: "no-cases",
+			form: formId
+		});
 	}
 	if (findings.length > 0) result.result = "fail";
 	return result;
@@ -92672,8 +92698,8 @@ function compareSections(sections, byField, file, name) {
 	return found;
 }
 function input(field, value) {
-	if (value === null) return void 0;
-	if (field.type === "text" || field.type === "comment") return value;
+	if (field.type === "text" || field.type === "comment") return value ?? "";
+	if (value === null) return [];
 	const chosen = typeof value === "string" ? [value] : value;
 	return field.choices.filter((choice) => chosen.includes(choice.value)).map((choice) => choice.label);
 }

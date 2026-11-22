@@ -135,6 +135,7 @@ export function runParityTest(
       continue;
     }
     result.forms++;
+    const compared = result.cases;
     const byField = compareElements(
       definition,
       elements,
@@ -157,6 +158,10 @@ export function runParityTest(
           ...compareSections(sections, byField, list.file, item.name),
         );
       }
+    }
+    // Every case had values the form site cannot write: nothing compared.
+    if (result.cases === compared) {
+      findings.push({ type: "no-cases", form: formId });
     }
   }
   if (findings.length > 0) result.result = "fail";
@@ -250,13 +255,15 @@ function compareSections(
 
 // What the requester enters in GitHub's form for the value the form site
 // writes: the normalized text, or the labels of the chosen choices in the
-// order of the choice list. Nothing for an empty value.
+// order of the choice list. For an empty value, the element cleared.
 function input(
   field: WrittenSection["field"],
   value: WrittenSection["value"],
 ): ElementInput {
-  if (value === null) return undefined;
-  if (field.type === "text" || field.type === "comment") return value as string;
+  if (field.type === "text" || field.type === "comment") {
+    return (value as string | null) ?? "";
+  }
+  if (value === null) return [];
   const chosen = typeof value === "string" ? [value] : value;
   return field.choices
     .filter((choice) => chosen.includes(choice.value))
