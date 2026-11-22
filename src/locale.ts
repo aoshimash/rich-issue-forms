@@ -4,7 +4,7 @@ export type LocalizableString =
   | string
   | { default: string; [locale: string]: string };
 
-function baseLanguage(locale: string): string {
+export function baseLanguage(locale: string): string {
   const index = locale.indexOf("-");
   return index > 0 ? locale.slice(0, index) : locale;
 }

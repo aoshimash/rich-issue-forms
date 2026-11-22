@@ -92163,7 +92163,14 @@ async function startPreview(options) {
 		}
 		const additions = previewAdditions(repository, build);
 		if (siteDir === void 0 && pathname === ERROR_PAGE_STYLES) {
-			response.writeHead(200, { "Content-Type": CONTENT_TYPES[".css"] }).end(readFileSync(join(runtimeDir, RUNTIME_STYLES)));
+			let styles;
+			try {
+				styles = readFileSync(join(runtimeDir, RUNTIME_STYLES));
+			} catch {
+				response.writeHead(404).end();
+				return;
+			}
+			response.writeHead(200, { "Content-Type": CONTENT_TYPES[".css"] }).end(styles);
 			return;
 		}
 		if (siteDir === void 0) {

@@ -80864,12 +80864,16 @@ function Jw(e, t, n) {
 	}), r;
 }
 function Yw(e) {
-	document.documentElement.lang = e, document.documentElement.dir = Te.localeDirections[e] ?? "ltr";
+	let t = Te.localeDirections;
+	return t[e] ?? t[Lw(e)] ?? "ltr";
 }
-function Xw(e, t) {
+function Xw(e) {
+	document.documentElement.lang = e, document.documentElement.dir = Yw(e);
+}
+function Zw(e, t) {
 	let n = (r) => {
 		let i = (e) => Rw(e, r, t.defaultLocale);
-		Yw(r), document.title = i(t.title);
+		Xw(r), document.title = i(t.title);
 		let a = $("header", "rif-header");
 		a.append($("h1", "rif-title", i(t.title))), t.locales.length > 1 && a.append(Jw(t.locales, r, n));
 		let o = $("ul", "rif-choices");
@@ -80883,36 +80887,36 @@ function Xw(e, t) {
 	};
 	n(Kw(t.locales, t.defaultLocale));
 }
-function Zw(e) {
+function Qw(e) {
 	try {
 		return navigator.clipboard.writeText(e).then(() => !0, () => !1);
 	} catch {
 		return Promise.resolve(!1);
 	}
 }
-function Qw(e) {
+function $w(e) {
 	e.select();
 	try {
 		if (document.execCommand("copy")) return Promise.resolve(!0);
 	} catch {}
-	return Zw(e.value);
+	return Qw(e.value);
 }
-var $w = 0;
-function eT(e, t, n, r, i) {
-	let a = `rif-outcome-text-${++$w}`, o = $("label", "rif-outcome-label", e);
+var eT = 0;
+function tT(e, t, n, r, i) {
+	let a = `rif-outcome-text-${++eT}`, o = $("label", "rif-outcome-label", e);
 	o.htmlFor = a;
 	let s;
 	r ? (s = $("textarea", "rif-outcome-body"), s.rows = 12) : s = $("input", "rif-outcome-title"), s.id = a, s.readOnly = !0, s.value = n;
 	let c = $("button", "rif-outcome-copy", t);
 	return c.type = "button", c.addEventListener("click", () => {
-		Qw(s).then((e) => i?.(e));
+		$w(s).then((e) => i?.(e));
 	}), [
 		o,
 		s,
 		c
 	];
 }
-function tT(e, t, n) {
+function nT(e, t, n) {
 	let r = (e) => Vw(e, t), i = $("section", "rif-outcome");
 	if (e.kind !== "written") return i.classList.add("rif-outcome-failed"), i.setAttribute("role", "alert"), e.kind === "unencodable" ? i.append($("p", "rif-outcome-text", r("unencodable"))) : i.append($("p", "rif-outcome-text", r("failed")), $("pre", "rif-outcome-detail", e.detail)), i;
 	i.setAttribute("role", "status");
@@ -80925,17 +80929,17 @@ function tT(e, t, n) {
 	let c = (t) => {
 		e.copied = t, s.isConnected ? s.textContent = r(t ? "copied" : "notCopied") : n();
 	};
-	return a.title !== void 0 && i.append($("p", "rif-outcome-text", r("titleTooLong")), ...eT(r("title"), r("copyTitle"), a.title, !1)), i.append(s, ...eT(r("body"), r("copy"), a.body, !0, c)), i;
+	return a.title !== void 0 && i.append($("p", "rif-outcome-text", r("titleTooLong")), ...tT(r("title"), r("copyTitle"), a.title, !1)), i.append(s, ...tT(r("body"), r("copy"), a.body, !0, c)), i;
 }
-function nT(e, t) {
+function rT(e, t) {
 	let n = dw(t.definition);
 	uw(n), n.showCompletedPage = !1, n.showTitle = !1, n.widthMode = "responsive", n.fitToContainer = !1, n.applyTheme(Hw);
 	let r = $("h1", "rif-title"), i = $("p", "rif-description"), a = t.definition.defaultLocale, o = [a, ...n.getUsedLocales().filter((e) => e !== a)], s = $("div", "rif-outcome-area"), c, l = Kw(o, a), u = () => {
-		s.replaceChildren(...c === void 0 ? [] : [tT(c, l, u)]);
+		s.replaceChildren(...c === void 0 ? [] : [nT(c, l, u)]);
 	};
 	iw((e) => (console.error(e), Vw("checkFault", l)));
 	let d = (e) => {
-		l = e, n.locale = e, Yw(e), document.title = n.locTitle.renderedHtml || t.definition.formId, r.textContent = document.title, i.textContent = n.locDescription.renderedHtml, i.hidden = i.textContent === "", u();
+		l = e, n.locale = e, Xw(e), document.title = n.locTitle.renderedHtml || t.definition.formId, r.textContent = document.title, i.textContent = n.locDescription.renderedHtml, i.hidden = i.textContent === "", u();
 	};
 	d(l), n.onCompleting.add(() => {
 		c = void 0, u();
@@ -80945,7 +80949,7 @@ function nT(e, t) {
 				kind: "written",
 				handover: e
 			};
-			c = t, e.kind === "clipboard" && Zw(e.body).then((e) => {
+			c = t, e.kind === "clipboard" && Qw(e.body).then((e) => {
 				c === t && t.copied === void 0 && (t.copied = e, u());
 			}), window.open(e.url, "_blank", "noopener"), u();
 		},
@@ -80961,7 +80965,7 @@ function nT(e, t) {
 	let p = $("div", "rif-form");
 	e.replaceChildren(f, i, s, p), JC(n, p);
 }
-async function rT(e) {
+async function iT(e) {
 	for (let { name: t, url: n } of e) {
 		let e = await import(
 			/* @vite-ignore */
@@ -80971,21 +80975,23 @@ async function rT(e) {
 		tw(t, e.default);
 	}
 }
-function iT(e, t, n) {
+function aT(e, t, n) {
 	console.error(n);
 	let r = Kw([
 		t.definition.defaultLocale,
 		"en",
 		"ja"
 	], t.definition.defaultLocale);
-	Yw(r);
+	Xw(r);
 	let i = $("section", "rif-outcome rif-outcome-failed");
 	i.setAttribute("role", "alert"), i.append($("p", "rif-outcome-text", Vw("loadFailed", r)), $("pre", "rif-outcome-detail", n instanceof Error ? n.message : String(n)));
-	let a = e.querySelector(".rif-form");
-	a === null ? e.replaceChildren(i) : a.replaceWith(i);
+	let { defaultLocale: a } = t.definition;
+	for (let t of e.querySelectorAll(".rif-header, .rif-description")) t.lang = a, t.dir = Yw(a);
+	let o = e.querySelector(".rif-form");
+	o === null ? e.replaceChildren(i) : o.replaceWith(i);
 }
-var aT = document.getElementById("form-site"), oT = document.getElementById("form-site-data");
-if (aT !== null && oT?.textContent) {
-	let e = JSON.parse(oT.textContent);
-	e.kind === "navigation" ? Xw(aT, e) : rT(e.checks).then(() => nT(aT, e), (t) => iT(aT, e, t));
+var oT = document.getElementById("form-site"), sT = document.getElementById("form-site-data");
+if (oT !== null && sT?.textContent) {
+	let e = JSON.parse(sT.textContent);
+	e.kind === "navigation" ? Zw(oT, e) : iT(e.checks).then(() => rT(oT, e), (t) => aT(oT, e, t));
 }

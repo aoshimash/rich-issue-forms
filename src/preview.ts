@@ -248,9 +248,16 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
     }
     const additions = previewAdditions(repository, build);
     if (siteDir === undefined && pathname === ERROR_PAGE_STYLES) {
+      let styles: Buffer;
+      try {
+        styles = readFileSync(join(runtimeDir, RUNTIME_STYLES));
+      } catch {
+        response.writeHead(404).end();
+        return;
+      }
       response
         .writeHead(200, { "Content-Type": CONTENT_TYPES[".css"] })
-        .end(readFileSync(join(runtimeDir, RUNTIME_STYLES)));
+        .end(styles);
       return;
     }
     if (siteDir === undefined) {

@@ -334,6 +334,9 @@ describe("generateSite", () => {
       "utf8",
     );
     expect(html).not.toContain("</script><b>");
+    expect(html).toContain(
+      '<h1 class="rif-title">&lt;/script&gt;&lt;b&gt;x</h1>',
+    );
     expect(pageData(html)).toMatchObject({
       title: { default: "</script><b>x" },
     });

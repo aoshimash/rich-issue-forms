@@ -15,7 +15,7 @@ import {
   setFaultPolicy,
 } from "./custom-check";
 import { createForm } from "./form";
-import { localize, pickLocale } from "./locale";
+import { baseLanguage, localize, pickLocale } from "./locale";
 import { type MessageKey, message } from "./messages";
 import type { Handover } from "./new-issue";
 import type { FormData, NavigationData, PageData } from "./page-data";
@@ -97,11 +97,16 @@ function localeSwitcher(
 }
 
 // The text direction comes from the form library's bundled locales, the only
-// place that records it; a locale it does not know is left to right.
+// place that records it, by base language (`ar` for `ar-EG`); a locale it does
+// not know is left to right.
+function localeDirection(locale: string): string {
+  const directions = surveyLocalization.localeDirections;
+  return directions[locale] ?? directions[baseLanguage(locale)] ?? "ltr";
+}
+
 function setDocumentLocale(locale: string): void {
   document.documentElement.lang = locale;
-  document.documentElement.dir =
-    surveyLocalization.localeDirections[locale] ?? "ltr";
+  document.documentElement.dir = localeDirection(locale);
 }
 
 function renderNavigation(root: HTMLElement, data: NavigationData): void {
@@ -405,7 +410,15 @@ function renderLoadFailure(
       error instanceof Error ? error.message : String(error),
     ),
   );
-  // In place of the form area, below the header the page was generated with.
+  // In place of the form area, below the header the page was generated with,
+  // which stays in the default locale and is marked so.
+  const { defaultLocale } = data.definition;
+  for (const node of root.querySelectorAll<HTMLElement>(
+    ".rif-header, .rif-description",
+  )) {
+    node.lang = defaultLocale;
+    node.dir = localeDirection(defaultLocale);
+  }
   const formArea = root.querySelector(".rif-form");
   if (formArea !== null) formArea.replaceWith(panel);
   else root.replaceChildren(panel);
