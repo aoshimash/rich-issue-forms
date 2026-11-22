@@ -7,14 +7,15 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 ## Running it
 
 ```sh
-node check-issue.js <definitions-dir> [<body-file>]
+node check-issue.js [--job-summary <file>] <definitions-dir> [<body-file>]
 node check-issue.js --draft <form-id> <definitions-dir> [<values-file>]
 node check-issue.js --cases <definitions-dir> <cases-path>
 ```
 
 - `<definitions-dir>` holds the site definition as `site.yaml`, the form definitions as `forms/*.yaml`, and the reference data files as `data/*.yaml`, the layout the site generator and the linter read ([lint-rules.md](lint-rules.md)). A field with `referenceData` is checked against the rows of its file as read from this directory when the command runs ([reference-data.md](reference-data.md#how-the-form-site-and-the-issue-check-obtain-the-data)).
 - Without `<body-file>` or `<values-file>`, or with `-`, the input is read from standard input, as UTF-8.
-- The command needs no network access and changes nothing: it reads its input and prints its result.
+- `--job-summary <file>` also appends the result to `<file>` as Markdown ([Job summary](#job-summary)). It is accepted only when checking an issue body, not with `--draft` or `--cases`.
+- The command needs no network access and changes nothing: it reads its input and prints its result, and with `--job-summary` appends to that one file.
 
 Before checking, the command lints the definitions. If the linter reports any error, the command does not check the input and its result is `could-not-run`; the errors are printed in the summary. Warnings do not stop it.
 
@@ -106,6 +107,13 @@ Examples:
 {"result":"could-not-run","message":"the definitions in forms have 1 lint error(s)"}
 ```
 
+### Job summary
+
+With `--job-summary <file>`, the command appends a Markdown document to `<file>`, in addition to the JSON object and the summary, for a GitHub Actions job summary (`$GITHUB_STEP_SUMMARY`). It states the result and the form, and for a `fail` lists each finding in a table with its members; for `could-not-run` it gives the message and the lint errors. It is for a reader, and its wording may change. If the file cannot be written, the result is `could-not-run`.
+
+- Every string that can come from the issue body, such as a form ID or a field name, is written as JSON, and every character of it other than an ASCII letter, a digit, or a space is written as a numeric character reference (`&#60;` for `<`). It therefore renders as the text itself and cannot add Markdown or HTML structure to the document. Text that GitHub links automatically, such as `@name`, may still appear as a link.
+- At most 1,000 findings are listed, followed by the number of the others. GitHub refuses a body longer than 65,536 characters, and each character of it becomes at most 10 bytes, so the document stays below the job summary limit of 1 MiB per step.
+
 ### Findings
 
 Each finding is a JSON object whose `type` member says what it is. Its other members depend on the type.
@@ -143,4 +151,31 @@ An identifier, of a result, a finding type, a reason, or a rule, MUST NOT change
 ## Not covered
 
 - **Custom checks** ([custom-checks.md](custom-checks.md)) are not implemented. A form definition that uses one does not lint clean, so the command does not run on it. Once custom checks are implemented, a violation of one has the rule `check` and a `check` member naming it, and a check that throws, does not return a boolean, or leaves an unhandled rejection or exception makes the result `could-not-run` ([custom-checks.md](custom-checks.md#running-in-the-issue-check)).
-- **The GitHub Actions workflow** that runs the issue check when an issue is opened or edited is not part of the command.
+
+## The issue check workflow
+
+`.github/workflows/rich-issue-forms-issue-check.yml` is the vendored workflow that runs the command on an issue ([SPEC 6.4](../SPEC.md#64-issue-check)). A repository has it only if the maintainer chooses it; its version record then lists it ([decision 31](decisions.md#31-layout-of-a-repository-and-how-the-vendored-files-are-packaged-and-released)). The reasons are in [decision 34](decisions.md#34-the-issue-check-workflow-runs-on-opened-and-edited-issues-reads-the-body-from-the-event-payload-and-fails-only-for-fail-and-could-not-run).
+
+- **When it runs.** When an issue is opened or edited (the `issues` event's `opened` and `edited` activity types). Not when it is reopened, transferred, labeled, or anything else.
+- **What it checks against.** The definitions in `rich-issue-forms/` and the vendored files on the default branch: a workflow run started by an `issues` event runs on the last commit of the default branch.
+- **What it shows.** The run's job summary holds the [job summary](#job-summary) of the result; the run's log holds the JSON object and the summary. The run's name is `Issue check of issue <number>`.
+- **Whether the run fails.**
+
+  | Result | Exit status | Run |
+  | --- | --- | --- |
+  | `pass` | 0 | Succeeds |
+  | `fail` | 1 | Fails |
+  | `could-not-run` | 2 | Fails |
+  | `unidentified-form` | 3 | Succeeds. The job summary says that the issue was not checked and is not a pass |
+
+  A run that succeeds is therefore not a pass. Automation that needs the result reads the JSON object in the run's log or runs the command itself, not the run's conclusion or the job summary.
+- **It only reports.** It has the `contents: read` permission and no other, uses no secret, and does not comment on, label, close, or change the issue.
+
+**What the issue author controls.** The body, the title, and every other string of the issue. The workflow never puts one of them into a script through an expression or onto a command line:
+
+- The body is read from the event payload file (`$GITHUB_EVENT_PATH`) by a script that writes it, unchanged, to a file, which the command reads. The title is not read.
+- The only expression in the workflow is the issue number, in the run's name.
+- While the command runs, the workflow stops the processing of workflow commands (`::stop-commands::` with a random token), so no line it prints, on standard output or standard error, can be taken as a workflow command. The command also prints every string from the body, including the form ID, as a JSON string, so a line break in it never starts a new line.
+- The job summary escapes every issue-controlled string, as above.
+
+The issue author cannot change which commit the run checks out, what it executes, its permissions, or the definitions it checks against.

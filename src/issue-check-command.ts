@@ -1,13 +1,15 @@
 // The issue check's command line (docs/issue-check.md):
 //
-//   check-issue <definitions-dir> [<body-file>]
+//   check-issue [--job-summary <file>] <definitions-dir> [<body-file>]
 //   check-issue --draft <form-id> <definitions-dir> [<values-file>]
 //   check-issue --cases <definitions-dir> <cases-path>
 //
 // Without a file, or with `-`, the input is read from standard input. The
 // result is printed as one JSON object on standard output, and as a readable
-// summary on standard error. src/check-issue.ts runs it as a process.
-import { readFileSync, statSync } from "node:fs";
+// summary on standard error. With `--job-summary`, the result is also appended
+// to the file as Markdown, for a GitHub Actions job summary. src/check-issue.ts
+// runs it as a process.
+import { appendFileSync, readFileSync, statSync } from "node:fs";
 import { parseArgs } from "node:util";
 import {
   caseFiles,
@@ -24,6 +26,7 @@ import {
   type DraftResult,
   type Finding,
 } from "./issue-check";
+import { formatJobSummary } from "./job-summary";
 import { formatFinding, lintDefinitions } from "./lint";
 import { parseStrictJson } from "./strict-json";
 
@@ -51,19 +54,56 @@ export interface CommandResult {
 // Reads a file, or standard input for `-`.
 export type ReadInput = (path: string) => string;
 
+// Appends text to a file: the job summary.
+export type AppendOutput = (path: string, text: string) => void;
+
 export const usage = [
-  "usage: check-issue <definitions-dir> [<body-file>]",
+  "usage: check-issue [--job-summary <file>] <definitions-dir> [<body-file>]",
   "       check-issue --draft <form-id> <definitions-dir> [<values-file>]",
   "       check-issue --cases <definitions-dir> <cases-path>",
 ].join("\n");
 
 // Runs the command. Any error, in the arguments, the input, the definitions,
-// or the check itself, ends as "could-not-run": never as a pass.
+// or the check itself, ends as "could-not-run": never as a pass. So does a
+// job summary that cannot be written.
 export function runIssueCheck(
   args: string[],
   readInput: ReadInput = defaultReadInput,
+  appendOutput: AppendOutput = appendFileSync,
 ): CommandResult {
-  const summary: string[] = [];
+  const lintErrors: string[] = [];
+  const jobSummary = { path: undefined as string | undefined };
+  const result = run(args, readInput, lintErrors, jobSummary);
+  if (jobSummary.path === undefined) {
+    return result;
+  }
+  try {
+    appendOutput(
+      jobSummary.path,
+      formatJobSummary(
+        result.output as
+          | CheckResult
+          | { result: "could-not-run"; message: string },
+        lintErrors,
+      ),
+    );
+    return result;
+  } catch (error) {
+    const message = `the job summary cannot be written: ${error instanceof Error ? error.message : String(error)}`;
+    return {
+      status: exitStatus["could-not-run"],
+      output: { result: "could-not-run", message },
+      summary: [...lintErrors, `could-not-run: ${message}`],
+    };
+  }
+}
+
+function run(
+  args: string[],
+  readInput: ReadInput,
+  summary: string[],
+  jobSummary: { path: string | undefined },
+): CommandResult {
   try {
     const {
       values: options,
@@ -71,17 +111,30 @@ export function runIssueCheck(
       tokens,
     } = parseArgs({
       args,
-      options: { draft: { type: "string" }, cases: { type: "boolean" } },
+      options: {
+        draft: { type: "string" },
+        cases: { type: "boolean" },
+        "job-summary": { type: "string" },
+      },
       allowPositionals: true,
       strict: true,
       tokens: true,
     });
     const [definitionsDir, inputPath = "-"] = positionals;
-    const modes = tokens.filter((token) => token.kind === "option").length;
+    const optionNames = tokens.flatMap((token) =>
+      token.kind === "option" ? [token.name] : [],
+    );
+    const modes = optionNames.filter((name) => name !== "job-summary").length;
+    const jobSummaries = optionNames.length - modes;
+    // Only the check of an issue body writes a job summary.
+    jobSummary.path =
+      jobSummaries === 1 && modes === 0 ? options["job-summary"] : undefined;
     if (
       definitionsDir === undefined ||
       positionals.length > 2 ||
       modes > 1 ||
+      jobSummaries > 1 ||
+      (jobSummaries === 1 && modes === 1) ||
       (options.cases === true && positionals.length !== 2)
     ) {
       throw new Error(usage);
@@ -158,7 +211,10 @@ function parseValues(text: string): Record<string, unknown> {
 }
 
 function describe(output: CheckResult | DraftResult): string[] {
-  const form = output.form === null ? "" : ` (form ${output.form})`;
+  // The form ID comes from the body, so it is printed as JSON: one line, and
+  // never the start of a workflow command.
+  const form =
+    output.form === null ? "" : ` (form ${JSON.stringify(output.form)})`;
   if (output.result === "unidentified-form") {
     return [`unidentified-form: ${output.reason}${form}`];
   }
