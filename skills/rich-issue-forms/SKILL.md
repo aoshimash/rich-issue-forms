@@ -1,32 +1,32 @@
 ---
 name: rich-issue-forms
-description: Sets up rich-issue-forms in a GitHub repository (input forms on GitHub Pages that create GitHub issues) and updates its vendored files to the release bundled with this skill. Use when the user asks to set up, install, add, upgrade, or update rich-issue-forms, or to add a form site on GitHub Pages that creates GitHub issues.
-compatibility: Requires Node.js (verified with versions 25 and 26) and git in the repository's working tree. The deployed form site needs GitHub Actions and GitHub Pages.
+description: Sets up rich-issue-forms in a GitHub repository (input forms on GitHub Pages that create GitHub issues), updates its vendored files to the release bundled with this skill, and adds or changes forms in a repository that has it, with a live preview and verification. Use when the user asks to set up, install, upgrade, or update rich-issue-forms, to add a form site on GitHub Pages that creates GitHub issues, or to add, change, or remove a form, a navigation page, reference data, a custom check, or issue template output in a repository with a rich-issue-forms/ directory.
+compatibility: Requires Node.js (verified with versions 25 and 26) and git in the repository's working tree. The deployed form site needs GitHub Actions and GitHub Pages. The preview needs a way to run a long-running command and a browser on the same machine.
 ---
 
-# rich-issue-forms: setup and update
+# rich-issue-forms
 
-This skill installs rich-issue-forms into a GitHub repository and updates it. It carries one release of the vendored files in `assets/`. Paths in this file that start with `scripts/`, `templates/`, or `assets/` are relative to the directory that contains this `SKILL.md` (the skill directory). Every other path is relative to the root of the repository's working tree.
+This skill installs rich-issue-forms into a GitHub repository, updates it, and adds or changes the repository's forms. It carries one release of the vendored files in `assets/` and the format references of the same release in `references/`. Paths in this file that start with `scripts/`, `templates/`, `assets/`, or `references/` are relative to the directory that contains this `SKILL.md` (the skill directory). Every other path is relative to the root of the repository's working tree.
 
 In the commands below, `SCRIPT` stands for `node <skill-directory>/scripts/vendored-files.mjs`, with the skill directory's absolute path. Run every command from the root of the repository's working tree.
 
 ## Rules
 
-These apply to both operations.
+These apply to every operation.
 
 1. Only `SCRIPT` writes the vendored files and `.github/rich-issue-forms/version.json`. Do not copy, edit, regenerate, or delete them yourself. The vendored files are the files that `.github/rich-issue-forms/version.json` lists; every repository has identical copies.
 2. During update, write nothing under `rich-issue-forms/`: the site definition, the form definitions, the reference data, the custom checks in `rich-issue-forms/checks/`, and the case files are the repository's own. During setup, only `SCRIPT` writes there.
 3. Do not change repository settings (Pages, Actions, environments, branch protection). Tell the maintainer what to change, as the steps below say.
-4. Do not commit or push unless the maintainer asks you to.
+4. Do not commit or push unless the user asks you to.
 5. When `SCRIPT` exits with status 1, it has written nothing. Show its output to the maintainer and follow the step that sent you there. Exit status 2 is an error: show the output and stop, unless the step says how to continue.
-6. If `node` is not available, stop and tell the maintainer that Node.js is required. The deploy workflow uses Node.js 26.
+6. If `node` is not available, stop and tell the user that Node.js is required. The deploy workflow uses Node.js 26.
 
 ## Choose the operation
 
 Run `SCRIPT status`.
 
-- `Installed: no` with no vendored paths listed: follow [Setup](#setup).
-- `Installed: <version>`: follow [Update](#update). If the maintainer asked only for the state, report the status output and stop.
+- `Installed: no` with no vendored paths listed: follow [Setup](#setup). If the user asked for a form, do setup first, then [Authoring](#authoring).
+- `Installed: <version>`: if the user asked to add, change, or remove a form or anything under `rich-issue-forms/`, follow [Authoring](#authoring); otherwise follow [Update](#update). If the user asked only for the state, report the status output and stop.
 - `Installed: no` with vendored paths listed: an earlier installation is incomplete or was not made by this skill. Show the list, and stop. Setup does not overwrite these files; the maintainer decides whether to move or remove them.
 
 ## Setup
@@ -63,6 +63,97 @@ Run `SCRIPT status`.
 
 4. **Write the emitted issue forms again.** Run `node .github/rich-issue-forms/generate-site.js --issue-forms rich-issue-forms`. A new version can change what it writes for the forms that emit an issue form; it writes only files of `.github/ISSUE_TEMPLATE/` whose names start with `rich-issue-forms-` and that it wrote itself. Report the files it wrote or removed. If it exits with status 1, report its output; it has written nothing.
 
-5. **Check the existing forms.** Run `node .github/rich-issue-forms/lint-definitions.js rich-issue-forms`. If `rich-issue-forms/cases/` exists, also run `node .github/rich-issue-forms/check-issue.js --cases rich-issue-forms rich-issue-forms/cases`. Report the results. Do not change the definitions to fix a finding; tell the maintainer which findings appeared.
+5. **Check the existing forms.** Run `node .github/rich-issue-forms/lint-definitions.js rich-issue-forms`. If `rich-issue-forms/cases/` exists, also run `node .github/rich-issue-forms/check-issue.js --cases rich-issue-forms rich-issue-forms/cases`, and, if any form has `emitIssueForm: true`, `node .github/rich-issue-forms/check-issue.js --parity rich-issue-forms rich-issue-forms/cases`. Report the results. Do not change the definitions to fix a finding; tell the maintainer which findings appeared.
 
 6. **Report** the version change (`Updated rich-issue-forms from <old> to <new>.`, or `Restored rich-issue-forms <version>.` when the version is the same and modified files were replaced) and the replaced, added, removed, and unchanged files, as `SCRIPT` printed them. Run `git status` and confirm that nothing outside `.github/` changed. Pushing the change to the default branch redeploys the form site.
+
+## Authoring
+
+Follow this when the user, the form author, asks for a new form or a change to the repository's forms: a form, its place in the navigation, reference data, a custom check, its cases, or whether it emits a GitHub issue form. It needs an installed repository. If `SCRIPT status` shows `Update: available`, tell the form author that the installed vendored files are older than this skill and may lack commands below (for example `--parity`), and offer [Update](#update) first.
+
+### The format references
+
+`references/` holds the format references of this release. They are the only definition of what a definition file may contain; this file does not restate them. Read a reference before you write the file it describes, and read `references/form-definition.md` in full before writing or changing any form definition.
+
+| You are writing or reading | Reference |
+| --- | --- |
+| A form definition: fields, pages, rules, issue title, fixed values, and the list of what is not supported | `references/form-definition.md` |
+| The site definition (navigation pages) | `references/site-definition.md` |
+| Reference data, dependent choices over it | `references/reference-data.md` |
+| A custom check | `references/custom-checks.md` |
+| Case files, and the rules a violation names | `references/fixture-tests.md`, `references/issue-check-rules.md` |
+| The linter's output | `references/lint-rules.md` |
+| Issue template output, the list of what it drops, and the parity test | `references/issue-template-output.md`, `references/parity-test.md` |
+| The output of the issue check's modes (`--draft`, `--cases`, `--parity`) | `references/issue-check.md` |
+
+The form library (SurveyJS) supports far more than these references allow. Write only what the references list, at the places they list it; the linter rejects everything else. Do not rely on what you know of the form library. Links in the references that leave `references/` (to `SPEC.md`, `decisions.md`, `src/`, `fixtures/`, and the project's own sample files under `rich-issue-forms/` and `.github/`) point into the project's own repository, are not part of the skill, and are not needed for authoring.
+
+### Files and commands
+
+The repository's own files, which you write: `rich-issue-forms/site.yaml` (the site definition), `rich-issue-forms/forms/<form-id>.yaml` (one per form), `rich-issue-forms/data/<name>.yaml` (reference data), `rich-issue-forms/checks/<check-name>.mjs` (custom checks), and `rich-issue-forms/cases/<form-id>.yaml` (case files). Do not write anywhere else; the emitted issue forms in `.github/ISSUE_TEMPLATE/` are written only by `EMIT`.
+
+| Name | Command | Passes when |
+| --- | --- | --- |
+| `LINT` | `node .github/rich-issue-forms/lint-definitions.js rich-issue-forms` | Exit status 0 and no output |
+| `CASES` | `node .github/rich-issue-forms/check-issue.js --cases rich-issue-forms rich-issue-forms/cases` | Exit status 0, `"result":"pass"` |
+| `PARITY` | `node .github/rich-issue-forms/check-issue.js --parity rich-issue-forms rich-issue-forms/cases` | Exit status 0, `"result":"pass"`. Run it when any form has `emitIssueForm: true` |
+| `EMIT` | `node .github/rich-issue-forms/generate-site.js --issue-forms rich-issue-forms` | Exit status 0. It writes and removes the emitted issue forms |
+| `PREVIEW` | `node .github/rich-issue-forms/generate-site.js --preview rich-issue-forms` | Runs until stopped |
+| `DRAFT` | `node .github/rich-issue-forms/check-issue.js --draft <form-id> rich-issue-forms <values-file>` | Prints the result and the issue title and body for the values in `<values-file>` |
+
+Each of these commands is the only implementation of what it does. Run it rather than reasoning out its result, and never edit its output by hand.
+
+### Steps
+
+1. **Read the current state.** Read `rich-issue-forms/site.yaml` and the list of form definitions. For a change, also read the form definition, every case file for its form ID, and the reference data and custom checks it uses. Run `LINT`, and `CASES` if `rich-issue-forms/cases/` exists. If either fails before you have changed anything, tell the form author which findings already exist and ask whether to fix them as part of this request; otherwise leave them, and judge later results against them.
+
+2. **Elicit the requirements in one round.** First work out everything the request already says. Then send the form author one message that lists, for each item below that the request leaves open, your proposed answer, and ask them to confirm or correct it. Do not ask one question per message. Ask a second round only about answers that are missing or that contradict each other. The items, in this order:
+   1. Who requests, and what the people or automation reading the issue need from it.
+   2. The fields: for each, its label, what it holds (one line, several lines, one choice, several choices), whether it is required, and the format or limits of its value.
+   3. Each choice list: written in the form, or kept as reference data in a file that several forms can share. Reference data and custom checks are published with the form site (step 4).
+   4. Conditions: which fields, choices, or pages appear, are enabled, or become required depending on other values, and which choice lists depend on another field.
+   5. Rules between fields, and values that can be derived from other values.
+   6. The issue title, with the fields it includes.
+   7. Where the form goes in the navigation: which navigation page, with which label and description. For a repository that still has the example form from setup (`rich-issue-forms/forms/example.yaml`), whether to remove it.
+   8. The default locale, and the translations, if any.
+   9. Fixed values that the issue's readers need, such as a value automation routes on.
+   10. Whether the form should also be offered as a GitHub issue form on the repository's new-issue page. Propose no unless the form author asks; if yes, step 4 applies.
+
+   For a change, ask only about what the change touches, and add item 11: the effect on existing issues and links (step 3).
+
+3. **Map each requirement to the references, and report what has no place there.** For each requirement, find the entry in `references/form-definition.md` (or the reference it points to) that serves it. A requirement that no entry serves is unsupported: tell the form author so, with the alternative that the reference's "Not supported" table gives, or, for a rule the expressions cannot express, a custom check (`references/custom-checks.md`). Do not approximate an unsupported feature with properties the references do not list. Choose among the supported ways as follows:
+   - **Prefer conditional enablement or a computed default to a cross-field validation rule.** An `expression` validator can show an error on a field the requester has not touched yet. Express a constraint between fields as a choice or field `enableIf`, a choice `visibleIf` or `choicesVisibleIf`, or a `defaultValueExpression`, when that expresses it. For example, rather than a validator that rejects one instance for production, disable the choice `1` while the stage is production. Use an `expression` validator only when none of these expresses the constraint; put it on the field the requester changes to satisfy it, and let an empty value pass it (`{field} empty or …`), leaving emptiness to `isRequired`.
+   - A `defaultValueExpression` must not produce a choice that is disabled under the same values; the linter does not check this (`references/lint-rules.md`, "Not checked").
+   - **Hide a field until the fields it depends on are answered.** Follow "Dependent fields" in `references/form-definition.md`: it says which references make a field depend on another (only on a field with `isRequired: true`), and the pattern, a `visibleIf` that starts with `{<dependency>} notempty and (…)`, which always satisfies the rule. Tell the form author why: the requester should not read, or fill in, a question that is about to change or disappear. Do not make a field depend on a field of a later page; move one of them instead. The linter reports a field that breaks the rule as `dependent-field-not-hidden` or `dependency-on-later-page`. They are warnings, but they make `LINT` exit with status 1, so resolve them like any other finding. In a form that emits an issue form, such a field is not `required` in the emitted issue form, because the emitted form shows every field; say so when issue template output is on.
+   - A `text` field that the issue title refers to needs a `regex` validator that bounds its length. The linter warns only when the field has no `regex` validator; whether the expression bounds the length is for you to make sure of.
+   - For a change: renaming a field's `name` or label, a choice's `value` or label, or a row's `value` or default text changes how existing issues are read, and the issue check then reports them (`references/issue-check.md`, "The current form definition is used"). Changing a form ID or a navigation page `id` changes its URL and breaks every link to it (`references/site-definition.md`, "URLs"). Tell the form author which of these the change does before writing it.
+
+4. **Give the required notices, and wait for the form author's answer.** Before writing the files they concern:
+   - **When you add a reference data file or a custom check, or a form starts to use one**, say: "The form site publishes the site definition, the form definitions, the reference data, and the custom checks that forms use. A GitHub Pages site is publicly accessible without signing in, even when the repository is private, unless it is published privately, which requires an organization account on GitHub Enterprise Cloud. Every row and attribute of a reference data file is in the page of each form that uses it, including rows the form hides. Do not put anything in it that may not be public." For a custom check, add: "A custom check is repository code. It runs in the requester's browser with the form's page, and in Node.js wherever the definitions are linted: the deploy workflow, the issue check workflow, and this machine." Ask the form author to confirm that the data or code may be public.
+   - **When a form's `emitIssueForm` becomes `true`** (a new form with it, or a change to it), show the form author the table "What an emitted issue form drops" from `references/issue-template-output.md`, every row, and mark the rows that apply to this form. That table is the one list of what is lost; do not shorten it or write your own. Name the fields of this form that are not `required` in the emitted issue form because they have a `visibleIf` on them or their page, including those hidden until the fields they depend on are answered. Also say that the emitted file is committed with the form definition, and that `EMIT` has to run again after every change to the form. Proceed only after the form author confirms.
+
+5. **Start the preview.** Run `PREVIEW` as a long-running command in the background; do not wait for it to exit. It prints the URL in the line that starts with `Previewing rich-issue-forms at <url>`, and the next line names the repository whose new-issue page the forms open; lines about regenerating the site, and the linter's findings while a definition has an error, can come before them. If it stops with "no repository given, and the git remote origin cannot be read", ask the form author for the repository as `<owner>/<name>` and add it as the last argument. Tell the form author:
+   - the URL, and the form's own URL, `<url>forms/<form-id>/`;
+   - that the open page reloads by itself whenever a file under `rich-issue-forms/` is saved, and shows the linter's findings instead of the page while a definition has an error;
+   - that completing a form opens the real new-issue page of that repository on GitHub, and that an issue is created only if they submit it there.
+
+   If you cannot run a command in the background, give the form author the `PREVIEW` command to run in their own terminal instead. Start the preview before you write the definitions, so that the form author watches them change, and keep it running until step 11. If it stops earlier (for example, at a time limit on background commands), start it again and give the form author the new URL, since the port can change.
+
+6. **Write the definitions.** Following the references:
+   1. The reference data files and custom checks the form uses, if any.
+   2. The form definition, `rich-issue-forms/forms/<form-id>.yaml`. Choose a form ID that describes the request (lowercase letters, digits, and single hyphens). Quote every string YAML could read as another type (`"1"`, `"true"`, `"no"`), and every condition and expression. Add a YAML comment where a rule's reason is not obvious from the definition, for whoever changes the form next.
+   3. The choice in `rich-issue-forms/site.yaml` that leads to the form, with `form: <form-id>`, on the navigation page the form author chose. To remove a form, delete its form definition, every choice that targets it, and its case file.
+
+7. **Write the cases** in `rich-issue-forms/cases/<form-id>.yaml` (`references/fixture-tests.md`). Write at least one passing case for each branch of the form's conditional logic (each condition true and false, each page shown and skipped), and one failing case for each rule the form adds: each required field, each validator, each disabled or hidden choice, each exclusive choice, each custom check. Write each `expect` from what the form is meant to do, before you run the cases; do not copy the result `CASES` prints into `expect`, because a case written that way agrees with a mistake. Quote every string value, and write an empty value as `null`.
+
+   `PARITY` uses the same cases, so for a form that emits an issue form, every case must be one that GitHub's issue form can also be given. Do not write a case that leaves empty a `dropdown` field that the emitted issue form requires (`isRequired: true`, with no `visibleIf` on the field or its page): GitHub shows such a `dropdown` with its first option already selected and the requester cannot leave it empty, so `PARITY` reports the case as a `difference` (`references/parity-test.md`, "What is reported"). Test `required` on another field instead. When `emitIssueForm` becomes `true` on an existing form, remove such cases and tell the form author which.
+
+   For a change, update the cases whose expected result the change alters, add cases for what the change adds, and tell the form author which existing expectations changed.
+
+8. **Write the emitted issue forms.** If any form has `emitIssueForm: true`, or a form's `emitIssueForm` changed from `true`, run `EMIT`, and run it again after every later change to that form. It writes and removes only its own files in `.github/ISSUE_TEMPLATE/`.
+
+9. **Verify.** Run `LINT`, then `CASES`, then `PARITY` if any form of the repository has `emitIssueForm: true`, whether or not it is the form you changed: all three check every form. Each must pass as the table above says; a warning is a finding too. Read each finding against the reference it names (`references/lint-rules.md` for the linter, `references/issue-check.md` for the cases and the parity test), fix the definition or the case, and run all of them again. When a case's result differs from its expectation, decide whether the form or the case is wrong; when that is a question of what the form should do, ask the form author. `PARITY` needs a case for each form that emits an issue form. Do not change a vendored file, an emitted issue form, or the rules of a form to make a check pass without the form author's agreement.
+
+10. **Confirm the behavior with the form author.** List the scenarios to try in the preview: one per branch of the conditional logic and one per rule, each with the values to enter and what the form should show. For one passing case, write its values to a temporary file outside `rich-issue-forms/` as a JSON object, run `DRAFT`, and show the issue title and the body it prints, the whole body, data block included, verbatim in a code block, not reformatted or described: that is what the created issue will contain, and the form author can only check it by reading it. If you can drive a browser, you may try the scenarios in the preview yourself first; do not require it. Ask the form author to confirm. For each correction, go back to the step it concerns and verify again.
+
+11. **Finish.** Stop the preview. Report the files you wrote or changed and the results of `LINT`, `CASES`, and `PARITY`. Tell the form author that the form site is deployed when the change is pushed to the default branch, and that an emitted issue form, if any, must be committed with its form definition. Commit and push only if the form author asks (rule 4).

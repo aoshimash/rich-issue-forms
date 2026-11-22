@@ -3,9 +3,10 @@
 //
 //   node scripts/vendored-files.ts write-record   writes the version record
 //   node scripts/vendored-files.ts copy-release   replaces the skill's assets
-//                                                 with the vendored files
-//   node scripts/vendored-files.ts check-release  compares the skill's assets
-//                                                 with the vendored files
+//                                                 and references with the
+//                                                 vendored files and the
+//                                                 format references
+//   node scripts/vendored-files.ts check-release  compares them
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
