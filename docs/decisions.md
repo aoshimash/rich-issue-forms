@@ -58,7 +58,31 @@ Same structure as the library's JSON definition, written as YAML.
 
 ## 11. Not tied to one agent product
 
-**Why.** Local live preview is expected to need nothing product-specific (not yet verified; see SPEC, Open questions).
+The local preview below was agreed by the maintainer on 2026-11-22.
+
+The local preview (SPEC 6.6) is a mode of the site generator: `generate-site --preview [--port <port>] <input-dir> [<owner>/<name>]`. It generates the form site into a new temporary directory, serves it on `127.0.0.1` with the Node.js built-in HTTP server, watches the input directory, and regenerates when the site definition, a form definition, or reference data changes. Open pages reload through server-sent events, which browsers receive with `EventSource`. On a definition error it shows the findings in the terminal and in place of every page. It runs until it is stopped and then removes its temporary directories. An agent needs only to run a long-running command and to edit files; the form author watches the page in any browser.
+
+**Why.**
+
+- *Nothing product-specific.* Running a command and editing files is what every coding agent does. Confirming the page with browser automation is optional (SPEC 6.6).
+- *A mode of the generator, not another script.* The generator already bundles the linter and the form library, about 3.3 MB (decision 16); a separate preview script would bundle them again and be one more vendored file to ship and update.
+- *A new directory per regeneration.* The generator never writes into a directory that is not empty and writes nothing when a definition has an error. Serving the last good site would then show a stale page, so the preview shows the findings instead, and recovers on the next successful regeneration.
+- *Additions while serving.* The reload script and the notice that completing a form opens the real new-issue page of the resolved repository are inserted into each HTML response, never written into the generated site, so a deployed form site cannot contain them.
+- *Server-sent events.* The signal is one-way, the built-in HTTP server sends it without a library, and `EventSource` reconnects by itself. Each event carries a build number and a page reloads when it differs from the page's own, so a page loaded during a regeneration still reloads.
+- *Loopback only, and only its own host name.* The server listens on `127.0.0.1` and answers only requests whose `Host` is `127.0.0.1:<port>` or `localhost:<port>`, so another web page cannot read it through a host name that resolves to the loopback address.
+
+The Node.js 26 documentation (`fs.watch`, read 2026-11-22) states that recursive watching was added for Linux in v19.1.0 and that macOS watches directories with FSEvents. The watched path is the input directory, not each file, because a watch on a file follows its inode and misses an editor that replaces the file on save.
+
+**Verified** on 2026-11-22 with Claude Code (desktop app) on macOS with Node.js 26.13.1, using the built `dist/generate-site.js`:
+
+- Claude Code started the preview on a copy of the sample definitions as a background shell command, and changed the form title with a shell command. The page open in a browser reloaded by itself and showed the new title. The browser was the desktop app's built-in browser pane, which the agent used only to confirm the result.
+- With a form definition property the linter rejects, the terminal printed the finding and the open page was replaced by the findings (HTTP 500). Removing the property brought the form back without a manual reload.
+- Changing a reference data file under `data/` regenerated the site with the new label; a reference data error (`invalid-attribute-name`) was printed and replaced the page. The tests check that reference data findings are the same after earlier regenerations in the same process: generating the site never builds the form model, which is what registers reference data attributes (decision 26), so the linter's rule for names registered earlier does not apply in the preview.
+- `SIGINT`, `SIGTERM`, and `SIGHUP` each stopped it and removed its temporary directory, also when started through `npm run`, which delivers `SIGTERM` to it twice. The preview also ran from a copy of the built script and runtime in a directory without `node_modules`.
+- The preview tests, which change files and wait for the reload signal, pass on macOS and, with Node.js 26.13.1, in CI on `ubuntu-latest` (Linux, recursive `fs.watch`).
+- Every import of the built script is a Node.js built-in module (`node:child_process`, `node:fs`, `node:http`, `node:module`, `node:os`, `node:path`, `node:url`, `node:util`), checked in the built file.
+
+**Unverified:** use from a second agent product; Windows; network file systems and directories mounted into containers, where the Node.js documentation warns that file watching can be unreliable.
 
 **Revisit if** live preview turns out to need a product-specific feature.
 
@@ -89,7 +113,7 @@ The site definition nests each navigation page inside the choice that leads to i
 The vendored files are:
 
 - the form site runtime: the browser code and styles, with the form library and every other dependency bundled in;
-- a site generator: one prebuilt Node.js script, with every dependency bundled in, that reads the site definition, the form definitions, and the reference data, and writes the complete static form site;
+- a site generator: one prebuilt Node.js script, with every dependency bundled in, that reads the site definition, the form definitions, and the reference data, and writes the complete static form site; it also serves the local preview (decision 11);
 - the issue check: one prebuilt Node.js script, with every dependency bundled in;
 - the workflows that deploy the form site and, if the maintainer chooses it, run the issue check;
 - the record of the version they came from.
@@ -405,7 +429,7 @@ The issue check is a prebuilt script (decision 14), `check-issue.js`, built like
 
 Agreed by the maintainer on 2026-11-22.
 
-The site generator takes the repository whose new-issue page the forms open, as `<owner>/<name>`, as its third argument, and checks its shape: an owner of letters, digits, and hyphens that does not start with a hyphen, a name of letters, digits, `.`, `_`, and `-` that is not `.` or `..`. The deploy workflow passes the repository it runs in (`github.repository`). Without the argument, the generator reads the `origin` remote of the git repository that holds the input directory, if it is a github.com URL. Definitions do not contain the repository. Every form page carries it, and the form site opens `https://github.com/<owner>/<name>/issues/new`.
+The site generator takes the repository whose new-issue page the forms open, as `<owner>/<name>`, as its last argument (the third when it writes the site, the second in the local preview of decision 11), and checks its shape: an owner of letters, digits, and hyphens that does not start with a hyphen, a name of letters, digits, `.`, `_`, and `-` that is not `.` or `..`. The deploy workflow passes the repository it runs in (`github.repository`). Without the argument, the generator reads the `origin` remote of the git repository that holds the input directory, if it is a github.com URL. Definitions do not contain the repository. Every form page carries it, and the form site opens `https://github.com/<owner>/<name>/issues/new`.
 
 On completion the form site opens that page in a new tab and shows, where the form was, a link to the same URL and, when the body goes through the clipboard (decision 22), the body with a copy control. When even the URL with the title only would be longer than 8,191 bytes, the form site opens the new-issue URL with no query parameter and shows the title with a copy control as well. Input with a lone UTF-16 surrogate, which a URL cannot carry, is reported to the requester as a character to remove; the form is not completed. The texts it shows are its own, in English and Japanese; another display locale falls back by base language, then to English.
 

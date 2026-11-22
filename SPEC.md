@@ -355,7 +355,7 @@ v1 is complete when a sample form in this repository passes through every flow i
 | --- | --- |
 | Whether GitHub removes ` ``` ` from a code value before or after removing white space, and whether it removes white space other than spaces and LF (6.3). Either can change the bytes a writer must produce for a code value that starts or ends with ` ``` ` or with such white space | Capture issues from the test issue form with such code values |
 | Display locale selection from the browser's preferred languages in real browsers | Open a form with different browser language settings |
-| Local preview with reload, without product-specific agent capabilities | Prototype it and use it from two different agent products |
+| Local preview with reload from an agent product other than Claude Code. It is verified with Claude Code ([decision 11](docs/decisions.md#11-not-tied-to-one-agent-product)) | From a second agent product, start the preview, edit a form definition, and confirm that the open page reloads with the change |
 
 ## 13. References
 
