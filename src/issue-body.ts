@@ -468,8 +468,8 @@ export type Malformation =
   | { reason: "invalid-field-value"; field: string };
 
 export type ReadBody =
-  // Created from an emitted issue form or written by hand. Read its sections
-  // with readSections.
+  // Created from an emitted issue form or written by hand. Find its form ID
+  // with readFormIdSection and read its sections with readSections.
   | { kind: "no-data-block"; humanReadablePart: string }
   | {
       kind: "data-block";
@@ -646,6 +646,40 @@ export function compareParts(
   return found;
 }
 
+// The heading line of the form ID section (SPEC 6.3, "Form ID section"). Fixed,
+// whatever the form's default locale. The emitter writes the same label
+// (FORM_ID_LABEL in src/issue-form.ts, which imports this module).
+export const FORM_ID_HEADING = "### Form ID";
+
+export interface FormIdSection {
+  // The text after the heading line, without the white space at either end
+  // that `String.prototype.trim` removes. It is the body's form ID only if a
+  // form definition declares it.
+  value: string;
+  // The human-readable part before the heading line, from which the sections
+  // of the fields are read.
+  sectionsPart: string;
+}
+
+// Finds the form ID section of a body without a data block (SPEC 6.3,
+// "Reading a body"): from the last line that is exactly `### Form ID` to the
+// end. Null when there is no such line. A line `### Form ID` earlier in the
+// body, such as one in a value, is part of the sections before it.
+export function readFormIdSection(
+  humanReadablePart: string,
+): FormIdSection | null {
+  const lines = humanReadablePart.split("\n");
+  const line = lines.lastIndexOf(FORM_ID_HEADING);
+  if (line === -1) return null;
+  return {
+    value: lines
+      .slice(line + 1)
+      .join("\n")
+      .trim(),
+    sectionsPart: lines.slice(0, line).join("\n"),
+  };
+}
+
 // One field's section in a body without a data block.
 export type Section =
   | {
@@ -672,6 +706,10 @@ export interface Sections {
   // not an included field as absent, and for an included field an absent
   // value and `null` are evaluated alike.
   values: Record<string, string | string[]>;
+  // The text before the first section found, or before the end when no
+  // section is found; null when it is empty or only white space. It belongs
+  // to no field.
+  leadingText: string | null;
 }
 
 // Finds the sections of a body without a data block (SPEC 6.3): for each
@@ -701,7 +739,12 @@ export function readSections(
       values[field.name] = section.value;
     }
   });
-  return { sections, values };
+  const leading = lines.slice(0, headings[0]?.[1] ?? lines.length).join("\n");
+  return {
+    sections,
+    values,
+    leadingText: leading.trim() === "" ? null : leading,
+  };
 }
 
 function readSection(field: Field, text: string): Section {

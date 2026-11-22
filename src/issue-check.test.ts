@@ -413,6 +413,337 @@ describe("fixed values", () => {
   });
 });
 
+// An issue created through GitHub's web UI from the sample's emitted issue
+// form: no data block, and the form ID section last
+// (fixtures/github-issue-forms/README.md, "Issue template output"). It was
+// captured before the sample gained the required field `networkRange`.
+const capturedBeforeNetworkRange = readFileSync(
+  new URL(
+    "../fixtures/github-issue-forms/issue-template-output/sample-web-ui.md",
+    import.meta.url,
+  ),
+  "utf8",
+);
+
+// The same issue with the section that the emitted issue form now has.
+const captured = capturedBeforeNetworkRange.replace(
+  "### Approver",
+  "### Network range\n\n10.20.0.0/22\n\n### Approver",
+);
+
+// Replaces the rendered value of the section headed `### <label>`.
+function withSection(body: string, label: string, value: string): string {
+  const escaped = label.replace(/[?.]/g, "\\$&");
+  const pattern = new RegExp(`(### ${escaped}\n\n)[^\n]*`);
+  expect(body).toMatch(pattern);
+  return body.replace(pattern, (_match, heading: string) => heading + value);
+}
+
+// The captured issue as it would be for a production environment, with every
+// field the form shows for it filled in.
+const production = (
+  [
+    ["Stage", "Production"],
+    ["Environment name", "web-production"],
+    ["Approver", "approver-1"],
+    ["Why does this need production?", "Customer traffic."],
+  ] as const
+).reduce((body, [label, value]) => withSection(body, label, value), captured);
+
+const passed = { result: "pass", form: "new-environment", findings: [] };
+
+describe("a body without a data block", () => {
+  it("passes the issue created from the emitted issue form", () => {
+    expect(checkBody(forms, captured)).toEqual(passed);
+  });
+
+  it("fails the issue as captured, created before a required field was added", () => {
+    expect(readBody(capturedBeforeNetworkRange).kind).toBe("no-data-block");
+    expect(checkBody(forms, capturedBeforeNetworkRange)).toEqual({
+      result: "fail",
+      form: "new-environment",
+      findings: [violation("networkRange", "required")],
+    });
+  });
+
+  it("runs a custom check on the value read from its section", () => {
+    const body = withSection(production, "Network range", "10.20.0.0/24");
+    expect(checkBody(forms, body).findings).toEqual([
+      {
+        type: "violation",
+        field: "networkRange",
+        rule: "check",
+        check: "network-range",
+      },
+    ]);
+  });
+
+  it("passes it with CR LF line breaks", () => {
+    expect(checkBody(forms, captured.replaceAll("\n", "\r\n"))).toEqual(passed);
+  });
+
+  it("passes a production request with the approval page filled in", () => {
+    expect(checkBody(forms, production)).toEqual(passed);
+  });
+
+  it("checks no fixed values: the body cannot carry them", () => {
+    expect(sample.fixedValues).not.toHaveLength(0);
+    expect(checkBody(forms, captured).result).toBe("pass");
+  });
+
+  it("fails a value that breaks a rule, with the field and rule", () => {
+    const body = withSection(captured, "Project name", "Web App");
+    expect(checkBody(forms, body)).toEqual({
+      result: "fail",
+      form: "new-environment",
+      findings: [violation("project", "regex")],
+    });
+  });
+
+  it("fails a rule over two fields", () => {
+    const body = withSection(production, "Number of instances", "1");
+    expect(checkBody(forms, body).findings).toEqual([
+      violation("instances", "expression"),
+    ]);
+  });
+
+  it("fails a constraint the form site applies only in the UI", () => {
+    const body = withSection(
+      withSection(captured, "Stage", "Development"),
+      "Services",
+      "Database, Public endpoint, No services",
+    );
+    expect(checkBody(forms, body).findings).toEqual([
+      violation("services", "disabled-choice"),
+      violation("services", "exclusive-choice"),
+    ]);
+  });
+
+  it("trims text and accepts chosen labels in any order", () => {
+    const body = withSection(
+      withSection(captured, "Project name", "  web \t"),
+      "Services",
+      "Cache, Database",
+    );
+    expect(checkBody(forms, body)).toEqual(passed);
+  });
+
+  it("reads an empty section of a field that is not included as absent", () => {
+    // Without Database, Database size is hidden; the approval page is hidden
+    // for staging, and its sections are `_No response_` in the capture.
+    const body = withSection(
+      withSection(captured, "Services", "Cache"),
+      "Database size",
+      "None",
+    );
+    expect(checkBody(forms, body)).toEqual(passed);
+  });
+
+  it("fails a non-empty section of a field that is not included", () => {
+    const hiddenField = withSection(
+      withSection(captured, "Services", "Cache"),
+      "Database size",
+      "Small",
+    );
+    expect(checkBody(forms, hiddenField).findings).toEqual([
+      violation("databaseSize", "not-included"),
+    ]);
+    const hiddenPage = withSection(captured, "Approver", "approver-1");
+    expect(checkBody(forms, hiddenPage).findings).toEqual([
+      violation("approver", "not-included"),
+    ]);
+  });
+
+  it("fails an empty section of a required field that is included", () => {
+    const body = withSection(captured, "Number of instances", "_No response_");
+    expect(checkBody(forms, body).findings).toEqual([
+      violation("instances", "required"),
+    ]);
+  });
+
+  it("evaluates a field without a section as empty", () => {
+    const body = captured.replace("### Number of instances\n\n2\n\n", "");
+    expect(checkBody(forms, body).findings).toEqual([
+      violation("instances", "required"),
+    ]);
+  });
+
+  it("fails a label the field does not have, then evaluates the field as empty", () => {
+    const body = withSection(captured, "Stage", "Testing");
+    expect(checkBody(forms, body).findings).toEqual([
+      violation("stage", "unknown-label"),
+      violation("stage", "required"),
+    ]);
+  });
+
+  it("fails a label named twice", () => {
+    const body = withSection(captured, "Zone", "Zone 1, Zone 1");
+    expect(checkBody(forms, body).findings).toEqual([
+      violation("zone", "unknown-label"),
+      violation("zone", "required"),
+    ]);
+    const repeated = withSection(captured, "Services", "Database, Database");
+    expect(checkBody(forms, repeated).findings).toEqual([
+      violation("services", "repeated-label"),
+      violation("services", "required"),
+      // Without a value for Services, Database size is hidden.
+      violation("databaseSize", "not-included"),
+    ]);
+  });
+
+  it("fails text before the first section, which belongs to no field", () => {
+    expect(checkBody(forms, `Please hurry.\n\n${captured}`)).toEqual({
+      result: "fail",
+      form: "new-environment",
+      findings: [{ type: "unread-text" }],
+    });
+    expect(checkBody(forms, `\n \n${captured}`)).toEqual(passed);
+  });
+
+  it("reads a value containing a later field's heading as that heading", () => {
+    // The search for the Stage section finds the line in the value first, so
+    // the real section becomes part of the rendered value.
+    const body = withSection(
+      captured,
+      "Project name",
+      "web\n\n### Stage\n\nProduction",
+    );
+    expect(checkBody(forms, body).findings).toEqual([
+      violation("stage", "unknown-label"),
+      violation("stage", "required"),
+    ]);
+  });
+
+  it("reads a value containing the form ID section text as part of the value", () => {
+    const value = "Customer traffic.\n\n### Form ID\n\nother-form";
+    const body = withSection(
+      production,
+      "Why does this need production?",
+      value,
+    );
+    expect(body).toContain(value);
+    expect(checkBody(forms, body)).toEqual(passed);
+  });
+
+  it("reads only the last form ID section; an earlier one is part of a value", () => {
+    const body = `${captured}\n\n### Form ID\n\nnew-environment`;
+    // The first form ID section is now text of the hidden justification.
+    expect(checkBody(forms, body).findings).toEqual([
+      violation("justification", "not-included"),
+    ]);
+    expect(
+      checkBody(forms, `${production}\n\n### Form ID\n\nnew-environment`)
+        .result,
+    ).toBe("pass");
+  });
+
+  it("checks against the current definition: a renamed label is not found", () => {
+    // Renaming a label makes older issues unreadable (decision 23). The
+    // heading is then text of the section before it.
+    const renamed = structuredClone(sample) as FormDefinition & {
+      pages: { elements: { name: string; title: unknown }[] }[];
+    };
+    const stage = renamed.pages[0]?.elements.find(
+      (element) => element.name === "stage",
+    );
+    if (stage === undefined) throw new Error("no stage field");
+    stage.title = { default: "Environment stage" };
+    const result = checkBody(new Map([["new-environment", renamed]]), captured);
+    expect(result.findings).toEqual([
+      violation("project", "line-break"),
+      violation("project", "regex"),
+      violation("stage", "required"),
+    ]);
+  });
+
+  it("reads the renamed label of the first field as text before the sections", () => {
+    const renamed = structuredClone(sample) as FormDefinition & {
+      pages: { elements: { name: string; title: unknown }[] }[];
+    };
+    const project = renamed.pages[0]?.elements[0];
+    if (project?.name !== "project") throw new Error("no project field");
+    project.title = { default: "Project" };
+    const result = checkBody(new Map([["new-environment", renamed]]), captured);
+    expect(result.findings).toEqual([
+      { type: "unread-text" },
+      violation("project", "required"),
+    ]);
+  });
+});
+
+describe("a body without a data block and no identifiable form", () => {
+  const withoutFormId = captured.slice(0, captured.indexOf("\n\n### Form ID"));
+
+  it("reports a body without the form ID section as no-data-block", () => {
+    expect(checkBody(forms, withoutFormId)).toEqual({
+      result: "unidentified-form",
+      form: null,
+      reason: "no-data-block",
+      findings: [],
+    });
+  });
+
+  it("reports a heading that is not exactly `### Form ID` as no-data-block", () => {
+    for (const heading of ["### Form id", "### Form ID ", "## Form ID"]) {
+      const body = `${withoutFormId}\n\n${heading}\n\nnew-environment`;
+      expect(checkBody(forms, body)).toMatchObject({
+        result: "unidentified-form",
+        reason: "no-data-block",
+      });
+    }
+  });
+
+  it("reports a form ID that no definition declares as unknown-form", () => {
+    const body = withSection(captured, "Form ID", "old-environment");
+    expect(checkBody(forms, body)).toEqual({
+      result: "unidentified-form",
+      form: "old-environment",
+      reason: "unknown-form",
+      findings: [],
+    });
+  });
+
+  it.each([
+    ["the section first", `### Form ID\n\nnew-environment\n\n${withoutFormId}`],
+    ["text after the form ID", `${captured}\n\nThanks.`],
+    ["an empty form ID section", `${withoutFormId}\n\n### Form ID`],
+    ["two form IDs", `${captured}, other-form`],
+    [
+      "a value that is not a form ID",
+      withSection(captured, "Form ID", "New Environment"),
+    ],
+    ["an object property name", withSection(captured, "Form ID", "__proto__")],
+  ])("reports %s as invalid-form-id-section", (_name, body) => {
+    expect(checkBody(forms, body)).toEqual({
+      result: "unidentified-form",
+      form: null,
+      reason: "invalid-form-id-section",
+      findings: [],
+    });
+  });
+
+  it("does not read a form ID section in a body with a data block", () => {
+    const filledBody = fixture("every-field-filled");
+    const withSectionText = filledBody.replace(
+      "\n\n<details>",
+      "\n\n### Form ID\n\nnew-environment\n\n<details>",
+    );
+    expect(checkBody(forms, withSectionText)).toEqual({
+      result: "fail",
+      form: "new-environment",
+      findings: [{ type: "disagreement", reason: "parts-differ" }],
+    });
+    const unknown = withJson(withSectionText, (json) =>
+      json.replace('"form":"new-environment"', '"form":"old-environment"'),
+    );
+    expect(checkBody(forms, unknown)).toMatchObject({
+      result: "unidentified-form",
+      form: "old-environment",
+      reason: "unknown-form",
+    });
+  });
+});
+
 describe("draft mode", () => {
   it("writes the body writer's output and passes valid values", async () => {
     const result = checkDraft(forms, "new-environment", filled);
@@ -537,6 +868,37 @@ describe("the command", () => {
       reason: "no-data-block",
       findings: [],
     });
+  });
+
+  it("checks an issue created from the emitted issue form", async () => {
+    expect(
+      await runIssueCheck([sampleDir, file("body.md", captured)]),
+    ).toMatchObject({ status: 0, output: passed });
+    const broken = await runIssueCheck([
+      sampleDir,
+      file("broken.md", withSection(captured, "Project name", "Web App")),
+    ]);
+    expect(broken.status).toBe(1);
+    expect(broken.summary).toEqual([
+      'fail (form "new-environment")',
+      '  violation: field "project", rule "regex"',
+    ]);
+    const unread = await runIssueCheck([
+      sampleDir,
+      file("unread.md", `Please hurry.\n\n${captured}`),
+    ]);
+    expect(unread.summary).toEqual([
+      'fail (form "new-environment")',
+      "  unread-text",
+    ]);
+    const unidentified = await runIssueCheck([
+      sampleDir,
+      file("other.md", `${captured}\n\nThanks.`),
+    ]);
+    expect(unidentified.status).toBe(3);
+    expect(unidentified.summary).toEqual([
+      "unidentified-form: invalid-form-id-section",
+    ]);
   });
 
   it("exits 2 and does not check against definitions that do not lint clean", async () => {

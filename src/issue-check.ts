@@ -8,17 +8,27 @@ import { createForm, type FormDefinition } from "./form";
 import {
   compareParts,
   type Disagreement,
+  fieldsOf,
   type Malformation,
   normalizeText,
   readBody,
+  readFormIdSection,
+  readSections,
   UnwritableValueError,
   type WrittenIssue,
   writeIssue,
 } from "./issue-body";
+import { IDENTIFIER } from "./site-definition";
 
-// A rule that src/evaluate.ts does not report: a `text` or `comment` value in
-// the data block that is not normalized (SPEC 6.3), which no writer writes.
-export type CheckRule = Rule | "not-normalized";
+// Rules that src/evaluate.ts does not report: a `text` or `comment` value in
+// the data block that is not normalized (SPEC 6.3), which no writer writes;
+// and, in a body without a data block, a choice section that names a label
+// the field does not have, or names one twice (SPEC 6.3, "Reading a body").
+export type CheckRule =
+  | Rule
+  | "not-normalized"
+  | "unknown-label"
+  | "repeated-label";
 
 export type Finding =
   // `check` is the check name, for the rule `check` only.
@@ -27,6 +37,9 @@ export type Finding =
   // block of a form that declares no fixed value.
   | { type: "violation"; fixedValue: string | null; rule: "fixed-value" }
   | ({ type: "disagreement" } & DisagreementFinding)
+  // In a body without a data block: text before the first section of a
+  // field, which belongs to no field.
+  | { type: "unread-text" }
   | ({ type: "malformed-data-block" } & Malformation);
 
 // What the output says about a disagreement: its reason and, for a value that
@@ -37,11 +50,13 @@ type DisagreementFinding =
   | { reason: "unrenderable-value"; field: string };
 
 export type UnidentifiedReason =
-  // The body has no data block. A body without one (an issue created from an
-  // emitted issue form, or written by hand) carries no form ID that the issue
-  // check can read (SPEC section 12).
+  // The body has neither a data block nor a form ID section (SPEC 6.3).
   | "no-data-block"
-  // No form definition declares the form ID.
+  // The body has no data block, and the value of its form ID section is not
+  // a form ID: for example, more sections follow the last `### Form ID` line.
+  | "invalid-form-id-section"
+  // No form definition declares the form ID of the data block or of the form
+  // ID section.
   | "unknown-form";
 
 export type CheckResult =
@@ -54,17 +69,18 @@ export type CheckResult =
       findings: [];
     };
 
-// Checks an issue body against the form its data block names. `forms` maps a
-// form ID to its definition. The body is untrusted: it is parsed, never
-// evaluated. Throws, rather than passing the body, when a definition cannot be
-// used (for example, a validator outside the supported subset).
+// Checks an issue body against the form that its data block, or in a body
+// without one its form ID section, names. `forms` maps a form ID to its
+// definition. The body is untrusted: it is parsed, never evaluated. Throws,
+// rather than passing the body, when a definition cannot be used (for example,
+// a validator outside the supported subset).
 export function checkBody(
   forms: ReadonlyMap<string, FormDefinition>,
   body: string,
 ): CheckResult {
   const read = readBody(body);
   if (read.kind === "no-data-block") {
-    return unidentified(null, "no-data-block");
+    return checkSections(forms, read.humanReadablePart);
   }
   if (read.kind === "malformed-data-block") {
     // The form ID of a malformed data block is not read.
@@ -87,6 +103,52 @@ export function checkBody(
     ),
     ...notNormalized(definition, read.data.fields),
     ...checkFixed(definition, read.data.fixed),
+  ];
+  return outcome(form, findings);
+}
+
+// A body without a data block (SPEC 6.3, "Reading a body"): the form is the
+// one its form ID section names, and the values are read from its sections.
+// An empty section is left out, so an empty section of a field that is not an
+// included field is read as absent, and a non-empty one is `not-included`.
+// Such a body carries no fixed values, so none is checked: the form
+// definition supplies them (docs/issue-check.md).
+function checkSections(
+  forms: ReadonlyMap<string, FormDefinition>,
+  humanReadablePart: string,
+): CheckResult {
+  const section = readFormIdSection(humanReadablePart);
+  if (section === null) return unidentified(null, "no-data-block");
+  const form = section.value;
+  if (!IDENTIFIER.test(form)) {
+    return unidentified(null, "invalid-form-id-section");
+  }
+  const definition = forms.get(form);
+  if (definition === undefined) return unidentified(form, "unknown-form");
+
+  const read = readSections(definition, section.sectionsPart);
+  const violations: Finding[] = [
+    ...read.sections.flatMap((found): Finding[] =>
+      "problem" in found
+        ? [{ type: "violation", field: found.name, rule: found.problem }]
+        : [],
+    ),
+    ...evaluate(definition, read.values).map(
+      (violation): Finding => ({ type: "violation", ...violation }),
+    ),
+  ];
+  // In the order in which the definition declares the fields; for one field,
+  // the label rule first (Array.prototype.sort is stable). Every value read
+  // is a field's, so no violation names an unknown field.
+  const order = new Map(
+    fieldsOf(definition).map((field, index) => [field.name, index]),
+  );
+  const position = (finding: Finding) =>
+    "field" in finding ? (order.get(finding.field) ?? -1) : -1;
+  violations.sort((a, b) => position(a) - position(b));
+  const findings: Finding[] = [
+    ...(read.leadingText === null ? [] : [{ type: "unread-text" } as const]),
+    ...violations,
   ];
   return outcome(form, findings);
 }

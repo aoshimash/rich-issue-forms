@@ -158,6 +158,32 @@ describe("the workflow's scripts", () => {
     expect(run.summary).toContain("**Pass.**");
   });
 
+  it("passes an issue created from the emitted issue form, and fails it edited to break a rule", () => {
+    const body = readFileSync(
+      join(
+        root,
+        "fixtures/github-issue-forms/issue-template-output/sample-web-ui.md",
+      ),
+      "utf8",
+      // Captured before the sample gained the required field `networkRange`.
+    ).replace(
+      "### Approver",
+      "### Network range\n\n10.20.0.0/22\n\n### Approver",
+    );
+    const run = runSteps(body);
+    expect(run.status).toBe(0);
+    expect(stoppedLines(run.output).at(-1)).toBe(
+      '{"result":"pass","form":"new-environment","findings":[]}',
+    );
+    const broken = runSteps(
+      body.replace("### Project name\n\nweb", "### Project name\n\nWeb App"),
+    );
+    expect(broken.status).toBe(1);
+    expect(broken.summary).toContain(
+      "| violation | field &#34;project&#34;, rule &#34;regex&#34; |",
+    );
+  });
+
   it("fails the run for an issue with an edited value, naming the field and rule", () => {
     const body = fixture("every-field-filled").replace(
       '"project":"web"',

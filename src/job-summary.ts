@@ -33,6 +33,9 @@ function quoted(value: unknown): string {
 }
 
 function describeFinding(finding: Finding): string {
+  if (finding.type === "unread-text") {
+    return "Text before the first section, which belongs to no field";
+  }
   const { type: _, ...rest } = finding;
   return Object.entries(rest)
     .map(([key, value]) => `${escapeText(key)} ${quoted(value)}`)
@@ -56,9 +59,13 @@ export function formatJobSummary(
       break;
     case "unidentified-form":
       lines.push(
-        output.reason === "no-data-block"
-          ? "**Unidentified form** (`no-data-block`). The body has no data block, so no form is identified. It was not checked, and it is not a pass."
-          : `**Unidentified form** (\`unknown-form\`).${form} No form definition declares this form ID. The issue was not checked, and it is not a pass.`,
+        {
+          "no-data-block":
+            "**Unidentified form** (`no-data-block`). The body has neither a data block nor a `### Form ID` section, so no form is identified. It was not checked, and it is not a pass.",
+          "invalid-form-id-section":
+            "**Unidentified form** (`invalid-form-id-section`). The body has no data block, and the text after its last `### Form ID` line is not a form ID, so no form is identified. It was not checked, and it is not a pass.",
+          "unknown-form": `**Unidentified form** (\`unknown-form\`).${form} No form definition declares this form ID. The issue was not checked, and it is not a pass.`,
+        }[output.reason],
       );
       break;
     case "fail": {

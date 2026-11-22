@@ -83,7 +83,7 @@ It cannot show:
 
 GitHub issue forms are in public preview and may change ([SPEC 10](../SPEC.md#10-constraints)). The parity test does not notice a change. A change is noticed by:
 
-- **The issue check on real issues.** An issue created from an emitted issue form is read by its sections ([SPEC 6.3](../SPEC.md#63-issue-body-format)); if GitHub writes a different layout, the issue check, where installed, reports violations or an unidentified form for such issues. **Not implemented yet:** the issue check does not read such bodies yet ([issue-check.md](issue-check.md#checking-an-issue-body)).
+- **The issue check on real issues.** An issue created from an emitted issue form is read by its sections ([SPEC 6.3](../SPEC.md#63-issue-body-format)); if GitHub writes a different layout, the issue check, where installed, reports violations or an unidentified form for such issues. How such a body is read is in [issue-check.md](issue-check.md#checking-an-issue-body).
 - **A new capture.** Creating an issue from the emitted sample form again, with the method in [fixtures/github-issue-forms/README.md](../fixtures/github-issue-forms/README.md#issue-template-output), and committing the body: the project's test of the model fails if GitHub's output differs from what the model writes for the recorded values.
 
 When either happens, the captures, the model, and the format of SPEC 6.3 are revisited together ([decision 23](decisions.md#23-issue-body-hidden-fields-left-out-empty-values-as-null-compact-json-in-a-fenced-block), "Revisit if").

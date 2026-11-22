@@ -91018,10 +91018,106 @@ function compareParts(definition, read) {
 	}
 	return found;
 }
+var FORM_ID_HEADING = "### Form ID";
+function readFormIdSection(humanReadablePart) {
+	const lines = humanReadablePart.split("\n");
+	const line = lines.lastIndexOf(FORM_ID_HEADING);
+	if (line === -1) return null;
+	return {
+		value: lines.slice(line + 1).join("\n").trim(),
+		sectionsPart: lines.slice(0, line).join("\n")
+	};
+}
+function readSections(definition, humanReadablePart) {
+	const lines = humanReadablePart.split("\n");
+	const headings = [];
+	let from = 0;
+	for (const field of fieldsOf(definition)) {
+		const line = lines.indexOf(`### ${field.label}`, from);
+		if (line === -1) continue;
+		headings.push([field, line]);
+		from = line + 1;
+	}
+	const sections = [];
+	const values = Object.create(null);
+	headings.forEach(([field, line], index) => {
+		const next = headings[index + 1]?.[1] ?? lines.length;
+		const section = readSection(field, lines.slice(line + 1, next).join("\n"));
+		sections.push(section);
+		if ("value" in section && section.value !== null) values[field.name] = section.value;
+	});
+	const leading = lines.slice(0, headings[0]?.[1] ?? lines.length).join("\n");
+	return {
+		sections,
+		values,
+		leadingText: leading.trim() === "" ? null : leading
+	};
+}
+function readSection(field, text) {
+	const name = field.name;
+	if (field.type === "text" || field.type === "comment") {
+		const value = text.trim();
+		return {
+			name,
+			text,
+			value: value === "" || value === NO_RESPONSE$1 ? null : value
+		};
+	}
+	const rendered = withoutLineBreaksAtEnds(text);
+	if (rendered === (field.type === "dropdown" ? NONE$1 : NO_RESPONSE$1)) return {
+		name,
+		text,
+		value: null
+	};
+	const labels = field.type === "dropdown" ? [rendered] : rendered.split(", ");
+	if (new Set(labels).size !== labels.length) return {
+		name,
+		text,
+		problem: "repeated-label"
+	};
+	const chosen = [];
+	for (const label of labels) {
+		const choice = field.choices.find((item) => item.label === label);
+		if (choice === void 0) return {
+			name,
+			text,
+			problem: "unknown-label"
+		};
+		chosen.push(choice.value);
+	}
+	if (field.type === "dropdown") return {
+		name,
+		text,
+		value: chosen[0] ?? null
+	};
+	return {
+		name,
+		text,
+		value: field.choices.map((item) => item.value).filter((value) => chosen.includes(value))
+	};
+}
+function withoutLineBreaksAtEnds(text) {
+	let start = 0;
+	let end = text.length;
+	while (start < end && text[start] === "\n") start++;
+	while (end > start && text[end - 1] === "\n") end--;
+	return text.slice(start, end);
+}
+// src/site-definition.ts
+var IDENTIFIER = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+function isLocaleCode(value) {
+	if (typeof value !== "string" || value === "") return false;
+	try {
+		Intl.getCanonicalLocales(value);
+		return true;
+	} catch {
+		return false;
+	}
+}
 // src/issue-check.ts
 function checkBody(forms, body) {
 	const read = readBody(body);
-	if (read.kind === "no-data-block") return unidentified(null, "no-data-block");
+	if (read.kind === "no-data-block") return checkSections(forms, read.humanReadablePart);
 	if (read.kind === "malformed-data-block") {
 		const findings = [{
 			type: "malformed-data-block",
@@ -91049,6 +91145,27 @@ function checkBody(forms, body) {
 		...notNormalized(definition, read.data.fields),
 		...checkFixed(definition, read.data.fixed)
 	]);
+}
+function checkSections(forms, humanReadablePart) {
+	const section = readFormIdSection(humanReadablePart);
+	if (section === null) return unidentified(null, "no-data-block");
+	const form = section.value;
+	if (!IDENTIFIER.test(form)) return unidentified(null, "invalid-form-id-section");
+	const definition = forms.get(form);
+	if (definition === void 0) return unidentified(form, "unknown-form");
+	const read = readSections(definition, section.sectionsPart);
+	const violations = [...read.sections.flatMap((found) => "problem" in found ? [{
+		type: "violation",
+		field: found.name,
+		rule: found.problem
+	}] : []), ...evaluate(definition, read.values).map((violation) => ({
+		type: "violation",
+		...violation
+	}))];
+	const order = new Map(fieldsOf(definition).map((field, index) => [field.name, index]));
+	const position = (finding) => "field" in finding ? order.get(finding.field) ?? -1 : -1;
+	violations.sort((a, b) => position(a) - position(b));
+	return outcome(form, [...read.leadingText === null ? [] : [{ type: "unread-text" }], ...violations]);
 }
 function checkDraft(forms, form, values) {
 	const definition = forms.get(form);
@@ -91496,6 +91613,7 @@ function quoted(value) {
 	return escapeText(JSON.stringify(value) ?? "null");
 }
 function describeFinding$1(finding) {
+	if (finding.type === "unread-text") return "Text before the first section, which belongs to no field";
 	const { type: _, ...rest } = finding;
 	return Object.entries(rest).map(([key, value]) => `${escapeText(key)} ${quoted(value)}`).join(", ");
 }
@@ -91507,7 +91625,11 @@ function formatJobSummary(output, lintErrors = []) {
 			lines.push(`**Pass.**${form} The issue satisfies its form's rules.`);
 			break;
 		case "unidentified-form":
-			lines.push(output.reason === "no-data-block" ? "**Unidentified form** (`no-data-block`). The body has no data block, so no form is identified. It was not checked, and it is not a pass." : `**Unidentified form** (\`unknown-form\`).${form} No form definition declares this form ID. The issue was not checked, and it is not a pass.`);
+			lines.push({
+				"no-data-block": "**Unidentified form** (`no-data-block`). The body has neither a data block nor a `### Form ID` section, so no form is identified. It was not checked, and it is not a pass.",
+				"invalid-form-id-section": "**Unidentified form** (`invalid-form-id-section`). The body has no data block, and the text after its last `### Form ID` line is not a form ID, so no form is identified. It was not checked, and it is not a pass.",
+				"unknown-form": `**Unidentified form** (\`unknown-form\`).${form} No form definition declares this form ID. The issue was not checked, and it is not a pass.`
+			}[output.reason]);
 			break;
 		case "fail": {
 			lines.push(`**Fail.**${form} ${output.findings.length} finding(s).`, "", "| Finding | Details |", "| --- | --- |");
@@ -91520,17 +91642,6 @@ function formatJobSummary(output, lintErrors = []) {
 	}
 	lines.push("");
 	return lines.join("\n");
-}
-// src/site-definition.ts
-var IDENTIFIER = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-function isLocaleCode(value) {
-	if (typeof value !== "string" || value === "") return false;
-	try {
-		Intl.getCanonicalLocales(value);
-		return true;
-	} catch {
-		return false;
-	}
 }
 // src/lint-values.ts
 function isRecord(value) {
@@ -93271,6 +93382,7 @@ function describeFixtureFinding(finding) {
 }
 function describeFinding(finding) {
 	const { type, ...rest } = finding;
+	if (Object.keys(rest).length === 0) return type;
 	return `${type}: ${Object.entries(rest).map(([key, value]) => `${key} ${JSON.stringify(value)}`).join(", ")}`;
 }
 // src/check-issue.ts

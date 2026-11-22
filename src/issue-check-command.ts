@@ -367,6 +367,7 @@ function describeFixtureFinding(finding: FixtureFinding): string[] {
 
 function describeFinding(finding: Finding): string {
   const { type, ...rest } = finding;
+  if (Object.keys(rest).length === 0) return type;
   return `${type}: ${Object.entries(rest)
     .map(([key, value]) => `${key} ${JSON.stringify(value)}`)
     .join(", ")}`;

@@ -1,7 +1,7 @@
 {
-  "version": "0.1.0-dev",
+  "version": "0.1.0",
   "files": {
-    ".github/rich-issue-forms/check-issue.js": "bb90c67a23c64836e41e7b7a86be56169eb315357350eabb058d48ef3edb05d5",
+    ".github/rich-issue-forms/check-issue.js": "fa59478d889c9cdea67202b6ca8c4874675f8fa8748b9f2ff9fe3f0a226d740f",
     ".github/rich-issue-forms/form-site/form-site.css": "7413f303b8e965da3b533b297b82ca9646b928fc30761f6d213fe1dddc890568",
     ".github/rich-issue-forms/form-site/form-site.js": "12c966d15e5bb8909cfa5f51f6204a8b6f16e9a557d4dbc9c88833840c946997",
     ".github/rich-issue-forms/generate-site.js": "f5a77d07afabdc49a550412d53c01a1696ed923fc55352ff2e5af58fd4c1e929",
