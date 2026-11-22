@@ -213,7 +213,15 @@ The form site compares the exact URL it would open against the limit. It does no
 
 Every value appears in both parts, so each character entered costs its percent-encoded size twice: 2 bytes for an ASCII letter or digit, 6 for a space, 18 for a Japanese character. With this form, the URL reaches the limit when the free-text answer, sample text included, is about 2,500 characters of English (four-letter words separated by spaces, 2.8 bytes per character) or 388 characters of Japanese.
 
-**Unverified:** whether writing to the clipboard and then opening the new-issue page from the same completion action works in each major browser; whether a pasted body arrives in the body field unchanged (line endings included); the limit for a repository whose owner and name have a different length.
+**Completion, verified** on 2026-11-22 in Chrome 157 on macOS, signed in, with a local build of the form site served from `http://localhost` whose repository argument (decision 28) was a private test repository. The form site writes the body to the clipboard and then opens the new-issue page in a new tab (`window.open`), both in the handler of the requester's click on the complete button.
+
+| Browser | URL fits: page opens with title and body | Clipboard write and opening the page in one action | Pasted body equals the written body | Copy control with the Clipboard API refused |
+| --- | --- | --- | --- | --- |
+| Chrome 157, macOS | Yes; an issue created from it has a body equal to `writeIssue`'s output (read back through the REST API), and a 7,935-byte URL opened with its 5,655-character body | Both happen: the page opens with the title only and the form site reports the body as copied | Yes, an issue created from the pasted body (Japanese text, LF, `"`, `&`, `<`, `%`, `+`, `#`, trailing spaces normalized) equals `writeIssue`'s output, read back through the REST API | Yes: with `navigator.clipboard.writeText` replaced by one that rejects, the form site reports that the body could not be copied, the copy control copies the selected body (`document.execCommand("copy")`), and pasting it gives the whole body |
+| Safari | Unverified | Unverified | Unverified | Unverified |
+| Firefox | Unverified | Unverified | Unverified | Unverified |
+
+**Unverified:** the completion rows above for Safari and Firefox, and in Chrome a clipboard write that the browser itself refuses (the refusal was simulated); the deployed site, which is served from another origin than the local build; the limit for a repository whose owner and name have a different length.
 
 **Revisit if** a browser fails below 8,192 bytes (the threshold becomes the lowest limit measured), a major browser does not allow the clipboard write on completion, or GitHub changes the limit.
 
@@ -354,3 +362,22 @@ On completion, before the validation that gates completion (decision 21), the fo
   - Validating a normalized copy without changing the requester's values: the form would show errors for values the requester does not see, and the visibility the requester sees would still follow the value as typed.
 
 **Revisit if** a form needs white space at either end of a value, or SPEC 6.3 stops normalizing text values.
+
+## 28. The site generator receives the repository; the form opens the new-issue page in a new tab
+
+Agreed by the maintainer on 2026-11-22 (recorded on issue #27).
+
+The site generator takes the repository whose new-issue page the forms open, as `<owner>/<name>`, as its third argument, and checks its shape: an owner of letters, digits, and hyphens that does not start with a hyphen, a name of letters, digits, `.`, `_`, and `-` that is not `.` or `..`. The deploy workflow passes the repository it runs in (`github.repository`). Without the argument, the generator reads the `origin` remote of the git repository that holds the input directory, if it is a github.com URL. Definitions do not contain the repository. Every form page carries it, and the form site opens `https://github.com/<owner>/<name>/issues/new`.
+
+On completion the form site opens that page in a new tab and shows, where the form was, a link to the same URL and, when the body goes through the clipboard (decision 22), the body with a copy control. The texts it shows are its own, in English and Japanese; another display locale falls back by base language, then to English.
+
+**Why.**
+
+- *The repository as an argument.* A renamed, forked, or transferred repository keeps working without editing a definition, and a stale value cannot send issues to another repository. The shape check keeps anything that could change the URL's path or add a query parameter (SPEC 8) out of the URL; it is not GitHub's complete naming rule.
+- *A new tab.* When the body goes through the clipboard, the body and its copy control must stay visible while the requester pastes, so the form site page cannot be replaced. The fitting case behaves the same, so the requester sees one behavior. The link covers a browser that blocks the new tab.
+- *Own texts in two locales.* The form library's texts cover its own interface only. The form site's texts are few; a form whose display locale has none of them still shows them, in English.
+- *A write failure is shown, not hidden.* `writeIssue` throws only for a definition it cannot use or a value of the wrong kind, and the form produces neither for a definition that lints clean. The form site then does not complete the form, shows that the issue could not be written with the error message, and logs the error, so that the fault is reported rather than turned into a broken issue.
+
+**Unverified:** GitHub Enterprise Server; the form site opens github.com only.
+
+**Revisit if** a repository needs its forms to open another repository's new-issue page, or a browser blocks the new tab in a way the link does not cover.
