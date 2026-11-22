@@ -90,8 +90,13 @@ function readRecord(root: string): VersionRecord {
   ) as VersionRecord;
 }
 
-// The format references under `root`, as paths relative to it.
+// The format references under `root`, as paths relative to it: every
+// Markdown file directly in `docs/` other than the decisions, including any
+// added later. Empty if `docs/` does not exist.
 export function formatReferences(root: string): string[] {
+  if (!existsSync(join(root, FORMAT_REFERENCES_DIR))) {
+    return [];
+  }
   return readdirSync(join(root, FORMAT_REFERENCES_DIR), { withFileTypes: true })
     .filter(
       (entry) =>
@@ -149,6 +154,9 @@ export function releaseDifferences(root: string): string[] {
   }
   const expected = releaseCopies(root);
   const differences: string[] = [];
+  if (!existsSync(join(root, FORMAT_REFERENCES_DIR))) {
+    differences.push(`${FORMAT_REFERENCES_DIR} does not exist`);
+  }
   for (const [path, copy] of expected) {
     if (!existsSync(join(root, copy))) {
       differences.push(`${copy} is missing (copy of ${path})`);

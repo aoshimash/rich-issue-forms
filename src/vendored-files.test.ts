@@ -14,6 +14,7 @@ import {
   copyRelease,
   formatReferences,
   formatVersionRecord,
+  referencePath,
   releaseDifferences,
   VERSION_RECORD,
   versionRecord,
@@ -90,6 +91,28 @@ describe("versionRecord", () => {
   });
 });
 
+describe("copyRelease", () => {
+  it("copies the format references, and not the decisions, a subdirectory, or a file that is not Markdown", () => {
+    repository();
+    file("docs/notes.txt", "not Markdown");
+    file("skills/rich-issue-forms/references/stale.md", "x");
+    copyRelease(root);
+    expect(
+      readdirSync(join(root, "skills/rich-issue-forms/references")).sort(),
+    ).toEqual(["form-definition.md", "lint-rules.md"]);
+    expect(formatReferences(root)).toEqual([
+      "docs/form-definition.md",
+      "docs/lint-rules.md",
+    ]);
+  });
+});
+
+describe("referencePath", () => {
+  it("refuses a path outside docs/", () => {
+    expect(() => referencePath("README.md")).toThrow("not a format reference");
+  });
+});
+
 describe("releaseDifferences", () => {
   it("finds none in a byte-identical copy", () => {
     repository();
@@ -125,19 +148,6 @@ describe("releaseDifferences", () => {
     ]);
   });
 
-  it("copies the format references, and not the decisions or a subdirectory", () => {
-    repository();
-    file("skills/rich-issue-forms/references/stale.md", "x");
-    copyRelease(root);
-    expect(
-      readdirSync(join(root, "skills/rich-issue-forms/references")).sort(),
-    ).toEqual(["form-definition.md", "lint-rules.md"]);
-    expect(formatReferences(root)).toEqual([
-      "docs/form-definition.md",
-      "docs/lint-rules.md",
-    ]);
-  });
-
   it("reports a changed, a missing, and an extra reference", () => {
     repository();
     release();
@@ -148,6 +158,17 @@ describe("releaseDifferences", () => {
       "skills/rich-issue-forms/references/form-definition.md differs from docs/form-definition.md",
       "skills/rich-issue-forms/references/lint-rules.md is missing (copy of docs/lint-rules.md)",
       "skills/rich-issue-forms/references/decisions.md is not a format reference of this repository",
+    ]);
+  });
+
+  it("reports a missing docs directory", () => {
+    repository();
+    release();
+    rmSync(join(root, "docs"), { recursive: true });
+    expect(releaseDifferences(root)).toEqual([
+      "docs does not exist",
+      "skills/rich-issue-forms/references/form-definition.md is not a format reference of this repository",
+      "skills/rich-issue-forms/references/lint-rules.md is not a format reference of this repository",
     ]);
   });
 
