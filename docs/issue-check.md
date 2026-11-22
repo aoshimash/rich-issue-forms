@@ -9,6 +9,7 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 ```sh
 node check-issue.js <definitions-dir> [<body-file>]
 node check-issue.js --draft <form-id> <definitions-dir> [<values-file>]
+node check-issue.js --cases <definitions-dir> <cases-path>
 ```
 
 - `<definitions-dir>` holds the site definition as `site.yaml`, the form definitions as `forms/*.yaml`, and the reference data files as `data/*.yaml`, the layout the site generator and the linter read ([lint-rules.md](lint-rules.md)). A field with `referenceData` is checked against the rows of its file as read from this directory when the command runs ([reference-data.md](reference-data.md#how-the-form-site-and-the-issue-check-obtain-the-data)).
@@ -21,10 +22,12 @@ Before checking, the command lints the definitions. If the linter reports any er
 
 The input is the issue body as GitHub stores it. The body is data: it is parsed, never evaluated ([SPEC 8](../SPEC.md#8-trust-and-visibility)). The body is read as [SPEC 6.3](../SPEC.md#63-issue-body-format), "Reading a body", defines.
 
-**How the form is identified.** The form is the one whose `formId` equals the data block's `form` member. Today this is the only way the issue check identifies a form:
+**How the form is identified.** The form is the one whose `formId` equals the data block's `form` member. In a body without a data block (an issue created from an emitted issue form, or written by hand), it is the one whose `formId` equals the value of the form ID section, the `### Form ID` section that ends such a body ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Form ID section").
 
-- A body without a data block (an issue created from an emitted issue form, or written by hand) is `unidentified-form` with the reason `no-data-block`, whatever its sections say. How such an issue carries its form ID is an open question ([SPEC section 12](../SPEC.md#12-open-questions)); until it is answered, every such body stays unidentified, and its sections are not read.
-- A data block whose `form` no form definition declares is `unidentified-form` with the reason `unknown-form`.
+- A body without a data block and without a form ID section is `unidentified-form` with the reason `no-data-block`, whatever its other sections say.
+- A data block whose `form`, or a form ID section whose value, no form definition declares is `unidentified-form` with the reason `unknown-form`; `form` is that `form` member or value.
+
+**Not implemented yet:** the command does not read the form ID section. It reports every body without a data block as `unidentified-form` with the reason `no-data-block`, and does not read its sections.
 - A malformed data block is not read, so its `form` member does not identify a form: the result is `fail`, with `form` `null`.
 
 With the form identified, the result lists, in this order: the disagreements between the two parts, the violations of the form's rules, and the violations of its fixed values. The rules are evaluated on the normalized text values; a `text` or `comment` value in the data block that is not normalized is itself a violation (`not-normalized`).
@@ -41,6 +44,34 @@ With the form identified, the result lists, in this order: the disagreements bet
 - When the values have no violation, the result is the check of the written body, so a pass in draft mode is the result the issue check gives the issue created with that body.
 - The title and body are written as the form site writes them, byte for byte. They are written whenever the values can be written, also for a `fail`; values that cannot be written (for example, a number for a `text` field) give `issue` `null`.
 - Input that is not one JSON object, or that names a member twice, is `could-not-run`.
+
+### Fixture test mode
+
+`--cases` runs the fixture tests of [SPEC 6.6](../SPEC.md#66-agent-skill): it checks the values of every case in draft mode and compares the result with the case's expectation. `<cases-path>` is a case file or a directory of case files, in the format of [fixture-tests.md](fixture-tests.md). It is required; the cases are not read from standard input.
+
+The result is `pass` when every case is as expected and no case file is invalid, and `fail` otherwise. It is never `unidentified-form`: a case file naming a form that no definition declares is an invalid case file. A case path that does not exist, or a directory without case files, is `could-not-run`, as are definitions with a lint error.
+
+In this mode the JSON object has these members in place of those of [Result](#result):
+
+| Member | Present | Value |
+| --- | --- | --- |
+| `result` | Always | `pass`, `fail`, or `could-not-run`, with the exit statuses below |
+| `cases` | Except for `could-not-run` | The number of cases run. An invalid case is not run |
+| `findings` | Except for `could-not-run` | The findings, as below, in the order of the files and of the cases in each file. Empty for `pass` |
+| `message` | `could-not-run` | What prevented the run, for a reader |
+
+| `type` | Members | Meaning |
+| --- | --- | --- |
+| `difference` | `file`, `case`, `expected`, `actual` | The case named `case` in `file` is not as expected. `expected` and `actual` are each `"pass"` or an array of findings as draft mode reports them ([Findings](#findings)); an expected violation is written as a `violation` finding |
+| `invalid-case-file` | `file`, `path`, `reason`, `message` | The file, or a case in it, does not follow the format. `path` is where, as `cases[2].expect[0].rule`, or `(root)`; `reason` is one of [fixture-tests.md](fixture-tests.md#invalid-case-files) |
+
+`file` is the case path, or, for a directory, the directory joined with the file's name.
+
+```json
+{"result":"pass","cases":13,"findings":[]}
+{"result":"fail","cases":2,"findings":[{"type":"difference","file":"sample/cases/new-environment.yaml","case":"a public endpoint for development","expected":"pass","actual":[{"type":"violation","field":"services","rule":"disabled-choice"}]}]}
+{"result":"fail","cases":0,"findings":[{"type":"invalid-case-file","file":"cases/broken.yaml","path":"form","reason":"unknown-form","message":"no form definition declares new-envirnoment"}]}
+```
 
 ## Output
 
@@ -59,9 +90,9 @@ The command prints its result as one JSON object, on one line, on standard outpu
 
 | Result | Exit status | Meaning |
 | --- | --- | --- |
-| `pass` | 0 | The form is identified and there is no finding |
-| `fail` | 1 | At least one finding |
-| `could-not-run` | 2 | No result: wrong arguments, a definitions directory or input file that cannot be read, definitions with a lint error, input that is not a JSON object in draft mode, or an error during the check |
+| `pass` | 0 | The form is identified and there is no finding. In fixture test mode: every case is as expected |
+| `fail` | 1 | At least one finding. In fixture test mode: a difference or an invalid case file |
+| `could-not-run` | 2 | No result: wrong arguments, a definitions directory or input file that cannot be read, definitions with a lint error, input that is not a JSON object in draft mode, a case path without case files in fixture test mode, or an error during the check |
 | `unidentified-form` | 3 | The form cannot be identified |
 
 Only exit status 0 is a pass.
@@ -111,5 +142,5 @@ An identifier, of a result, a finding type, a reason, or a rule, MUST NOT change
 
 ## Not covered
 
-- **Custom checks** are not implemented.
+- **Custom checks** ([custom-checks.md](custom-checks.md)) are not implemented. A form definition that uses one does not lint clean, so the command does not run on it. Once custom checks are implemented, a violation of one has the rule `check` and a `check` member naming it, and a check that throws, does not return a boolean, or leaves an unhandled rejection or exception makes the result `could-not-run` ([custom-checks.md](custom-checks.md#running-in-the-issue-check)).
 - **The GitHub Actions workflow** that runs the issue check when an issue is opened or edited is not part of the command.

@@ -390,6 +390,8 @@ On completion, before the validation that gates completion (decision 21), the fo
   - Leaving the value as typed and relying on that advice: no change to the form site, but the gap above stays.
   - Validating a normalized copy without changing the requester's values: the form would show errors for values the requester does not see, and the visibility the requester sees would still follow the value as typed.
 
+**Exception.** A custom check is given the normalized values while the requester types too, not the values as typed; the `regex` and `expression` validators keep the behavior above. Agreed by the maintainer on 2026-11-22 with decision 30, which gives the reasons.
+
 **Revisit if** a form needs white space at either end of a value, or SPEC 6.3 stops normalizing text values.
 
 ## 28. The issue check is one command with a JSON result, distinct exit statuses, and lint-clean definitions
@@ -429,3 +431,202 @@ On completion the form site opens that page in a new tab and shows, where the fo
 **Unverified:** GitHub Enterprise Server; the form site opens github.com only.
 
 **Revisit if** a repository needs its forms to open another repository's new-issue page, or a browser blocks the new tab in a way the link does not cover.
+
+## 30. A custom check is an ECMAScript module applied to a field as a `check` validator
+
+Agreed by the maintainer on 2026-11-22.
+
+A custom check is a file `rich-issue-forms/checks/<check-name>.mjs`, next to `forms/` and `data/` in the definitions directory of decision 31: an ECMAScript module with no import, whose default export is a synchronous function that receives the field's value and the values of the fields the validator lists, normalized as the data block holds them, and returns `true` or `false`. A form definition applies it to a field with a validator `{type: check, check: <name>, fields: [...], text: ...}`, which the vendored files register with the form library as a validator class, so it runs wherever and whenever the field's other validators run. A failure is the rule `check`, with the check name, and its message is the validator's `text`. The site generator publishes each check a form uses, unchanged, under `_assets/checks/`; the form site imports it before building the form, and the issue check imports the same file from the working tree, refusing any import from it, so that an `import` declaration fails the load. A check that throws or returns anything else blocks completion in the form site and makes the issue check's result `could-not-run`. The format is in [custom-checks.md](custom-checks.md).
+
+**Why.**
+
+- *One file, run unchanged in both places, with nothing to build.* An ECMAScript module is the one form of code that a browser loads with `import()` and Node.js loads with `import()`, with no build step, no package, and no wrapper; decision 14 rules out installing or building anything in the adopting repository. The site generator only copies the file, so the bytes the requester's browser runs are the bytes the issue check runs.
+- *`.mjs`, published as `.js`.* Node.js reads a `.mjs` file as a module whatever the nearest `package.json` declares; a `.js` file with `export` fails under `"type": "commonjs"` and loads with a warning under a `package.json` without `type`. The site generator publishes it with `.js` because decision 14 verified that GitHub Pages serves the runtime `.js` as a module script; how it serves `.mjs` has not been checked.
+- *No import.* The site generator copies one file per check, so a relative import has nothing to load in the form site, and an import of a package or a built-in module loads in Node.js but not in a browser. An import of a URL is worse: a browser loads it from the network at input time, a request of the kind that SPEC 6.2 rules out for reference data, while Node.js refuses it. Refusing, in Node.js, every import from a check makes every `import` declaration fail the load, so it is caught before a deploy, since the site generator lints first. It does not catch an `import()` whose failure the module handles, at the top level or in the function; that is a request like `fetch`, which nothing prevents either (see *Determinism is not enforced*).
+- *A validator, not a separate list of checks.* The form library runs a field's validators on value change, not on a hidden or read-only field, and not after `isRequired` fails, and shows the message on the field; the form site makes it validate every page on completion (decision 21), after normalizing the text values (decision 27). A `check` validator inherits all of it, and the issue check's existing evaluation reports it like a `regex` or `expression` validator. Registering a validator class through the library's own registry is the same kind of addition as decision 20's two survey properties; the rest of the definition keeps the library's format (decision 1).
+- *`fields` declares what the check reads.* The library re-runs an `expression` validator when a field it refers to changes, and shows a new error only on a field that has a value (observed in the prototype). It cannot see what a function reads, so without `fields` a check's error stays after the other field changes: in the prototype, an error for `10.20.0.0/24` with the stage `production` stayed after the stage was switched to `staging`. With `fields`, the form site re-runs the check as the library does for an expression, the linter checks the names, and `values` holds only the fields the definition names; the function can still read the page in the form site.
+- *Normalized values, `null` for an empty or not included field: an exception to decision 27 for custom checks only.* Decision 27 evaluates rules on the value as typed while the requester edits, and normalizes only on completion; it considered and did not choose validating a normalized copy, because the form would show errors for values the requester does not see and the visibility the requester sees would still follow the value as typed. For a custom check this decision takes that alternative, and `regex` and `expression` validators keep decision 27's behavior. The values are those of the data block (SPEC 6.3), so a check's result depends only on what the issue carries, and it is the same while the requester types, on completion, and in the issue check. Decision 27's objections weigh less here: a check changes no visibility, and the only values it sees differently from the requester differ by line breaks and white space at either end, which the body drops anyway. The cost is that a `regex` validator and a `check` validator on the same field can disagree while typing about a value with white space at either end; on completion they agree. A hidden field's value is still held by the library until completion, so passing it would let a check pass in the form site on a value that the body does not carry.
+- *A boolean, and the message in the definition.* The definition already holds every text in every locale (localizable strings), and the issue check reports identifiers, not messages. A check that returned messages would put translations in code, and the issue check would have to decide which message is the rule.
+- *Faults are not a pass and not a violation.* A check that throws or returns something else has a defect; SPEC 6.4 rules out a pass, and reporting a violation would blame the input. In the issue check it is `could-not-run`, as any error is (decision 28). In the form site the field shows the form site's own message and completion is blocked, because the issue would otherwise be created and then not checkable. A form whose checks cannot be loaded is not shown at all, so a requester never completes a form with a rule missing.
+- *What is not bounded.* A check that never returns stops the page and the issue check. Running checks in a Web Worker and a worker thread with a time limit would bound both, but the library's validators are synchronous, so checks would have to become asynchronous validators, and the two places would bound time differently. Occurrences of a check that did not return: not measured; none exists.
+- *Determinism is not enforced.* Isolating checks from the clock, randomness, and the network would need a separate realm in the browser (an iframe or a worker) and in Node.js (`vm`), each with its own way of exposing values; and the issue check would still run repository code. The format states the rule, and refusing `import` declarations is the part that loading can enforce.
+
+**Alternatives weighed.**
+
+- *The form library's custom functions* (`FunctionFactory.Instance.register`), called from an `expression` validator. Library-native, and expressions would stay the one rule language. But a function is usable in every expression: `visibleIf`, `enableIf`, `choicesVisibleIf`, `defaultValueExpression`, so repository code would decide visibility and computed values, which the body writer and the issue check would then have to reproduce; a failure would be reported as `expression`, not as which check; the linter would have to find function names in expressions; and decision 24 excludes functions other than `iif` because no SPEC item needs one and those that read the current date would give the issue check a different result. A function would also still need a file loaded in both places, which is this decision's file.
+- *A declarative extension*: new validator types or operators in the vendored files for each kind of rule (CIDR, dates, checksums). No repository code runs, and the linter can check every use. But each new kind of rule needs a release of this project, and SPEC section 4 defines a custom check as the place for rules the expression language cannot express, which a fixed set of additions does not cover. Occurrences of a rule that needed a custom check: not measured; no form other than the sample exists.
+- *WebAssembly.* Runs in both places with the same semantics and no access to the page unless granted. But a module is compiled from source, so the repository needs a compiler and a build step (decision 14), or commits a binary that a reviewer cannot read; values have to cross into linear memory, and the form library's validators would still need a JavaScript wrapper.
+- *A separate rules language* (CEL, JSONLogic, or Rego, which decision 12 already left out): one interpreter bundled into both places, deterministic by construction. But it adds a second rule language next to the library's expressions for form authors and the skill to learn, its interpreter to both bundles, and it is still bounded by what that language can express.
+- *TypeScript checks.* Node.js 26 can strip types, a browser cannot, so the form site would need a build step.
+- *A classic script that registers the check on a global* (`globalThis.…`). Loads with `<script src>` in a browser, but Node.js would need `vm` to run it, so the two places would run it differently.
+- *The check's source inlined into each form page by the site generator.* Saves a request, but the page would need the source escaped inside a `<script>` element, and errors would point at the page instead of the file.
+- *All included values instead of `fields`.* Simpler to write, but the form site cannot know when to re-run the check, and the linter cannot check what it reads.
+
+**Verified** on 2026-11-22 with a prototype on the branch `prototype/43-custom-checks` (not merged): the check of the example in custom-checks.md, in the sample form, with the format implemented in the site generator, the form site runtime, the issue check, and the linter.
+
+- *Form site.* The page built by the site generator, served by a static HTTP server under `/some/base-path/` and at the root, in Chromium 156: the runtime imported `_assets/checks/network-range.js` by `import()` of the URL in the page data resolved against `document.baseURI`, at both base paths. The published file was byte-identical to `checks/network-range.mjs`. The Japanese `text` was shown for a failing value. Switching the stage re-ran the check (with the `fields` re-run of the prototype). Completion was blocked while the check failed, and the form moved to the field's page; with `  10.20.0.0/22  ` typed, it completed and the body carried `10.20.0.0/22`. A check that threw, or returned a string, showed the form site's message on the field and logged the error. A missing file, a syntax error, an error thrown at the top level, and an import of the package name `lodash` made `import()` reject, and the form was not shown. An import of an `https:` URL loaded from the network, and the form was shown.
+- *Issue check.* `check-issue.js` built as a single bundle by Vite, on Node.js 25.8.1 and 26.13.1, imported `checks/network-range.mjs` by its file URL. A resolve hook registered with `module.registerHooks` refused an `import` declaration of a relative path, of `node:fs`, and of an `https:` URL, each as `could-not-run`. It also refused an `import()` called in the function and one at the top level whose rejection the module handles, but neither made loading fail: both checks loaded. An unhandled rejection from an `import()` in the function printed `pass` and then ended the process with exit status 1, which custom-checks.md requires the issue check to prevent. A throw, a returned string, `undefined`, and a module without a default export were `could-not-run`.
+- *Same result.* Nine sets of values (stage and network range, including a range with white space at either end and an empty one) gave the same `check` result in the page and in `check-issue.js --draft` on both Node.js versions. The body the page wrote on completion passed `check-issue.js`; the same body with the range changed to `/24` in both parts failed with `check` on `networkRange`.
+- *Node.js module type.* A file with `export` loaded by `import()` from another directory: `.mjs` loaded under no `package.json`, a `package.json` without `type`, `"type": "commonjs"`, and `"type": "module"`; `.js` failed under `"type": "commonjs"` (`Unexpected token 'export'`) and loaded with a `MODULE_TYPELESS_PACKAGE_JSON` warning under a `package.json` without `type`.
+- *The library's re-run.* With the form site's settings, setting the stage from `staging` to `production` gave `instances` = `1` an `expression` error and setting it back removed it, while an empty `instances` that the requester had not touched got no error.
+
+**Unverified:** a deployed GitHub Pages site serving `_assets/checks/*.js` (decision 14 verified the runtime `.js` file, served from the same directory); Safari and Firefox; the order of a `checkbox` array given to a check (the prototype passed the library's value as held; custom-checks.md requires the choice-list order).
+
+**Revisit if** a form needs a rule that depends on reference data inside a check, a check has to run asynchronously, or a check that did not return is observed.
+
+## 31. Layout of a repository, and how the vendored files are packaged and released
+
+Agreed by the maintainer on 2026-11-22.
+
+### Layout of a repository
+
+```
+.github/
+  workflows/
+    rich-issue-forms-deploy.yml        vendored
+    rich-issue-forms-issue-check.yml   vendored, only if the maintainer chooses it
+  rich-issue-forms/                    vendored, replaced as a whole on update
+    version.json                       the version record
+    generate-site.js
+    lint-definitions.js
+    check-issue.js
+    form-site/
+      form-site.js
+      form-site.css
+rich-issue-forms/                      the repository's own; update never writes here
+  site.yaml                            the site definition
+  forms/<form-id>.yaml                 form definitions
+  data/<name>.yaml                     reference data (decision 26)
+  checks/<check-name>.mjs              custom checks (decision 30)
+  ...                                  fixture test cases (issue #46), in their own subdirectory
+```
+
+Every path is fixed. Neither directory, nor any workflow file name, is a setting.
+
+**Why.**
+
+- *Two disjoint directories.* SPEC 6.6 requires update to replace the vendored files without modifying the site definition, form definitions, custom checks, or reference data. With the vendored files in a directory of their own, update replaces that directory and the vendored workflow files, and writes nothing under the definitions directory, whatever a later version adds to either. Custom checks and fixture test cases are the repository's own files too (issues #43 and #46), so whatever form those decisions give them, they go under the definitions directory; their subdirectory names are theirs to decide.
+- *The definitions directory at the root, named `rich-issue-forms/`.* Form authors edit it by hand (SPEC 6.2), so it is where they look first. The name says what it belongs to and is unlikely to collide with a directory a repository already has, as `forms/` or `data/` would. It holds exactly what the site generator, the linter, and the issue check already read from their definitions argument (`site.yaml`, `forms/`, `data/`).
+- *The vendored scripts under `.github/rich-issue-forms/`.* They are run only by the workflows, by the skill, and during authoring through the skill, not edited, so they sit next to the workflows rather than next to the definitions. The directory keeps the layout of the build output (`form-site/` next to `generate-site.js`), because the site generator finds the runtime relative to itself.
+- *Workflow files directly in `.github/workflows/`, prefixed `rich-issue-forms-`.* GitHub reads workflows only from that directory: "You must store workflow files in the `.github/workflows` directory of your repository." (GitHub Docs, "Workflow syntax for GitHub Actions", read 2026-11-22). The documentation says nothing about subdirectories; a workflow in `.github/workflows/sub/` was not registered and did not run on a push (**Verified** on 2026-11-22 in a private test repository: the workflow list held only the workflow at the top level). The directory is shared with the repository's own workflows, so the prefix keeps the names from colliding and shows which files are vendored.
+- *Fixed paths, not settings.* `on.push.paths` takes glob patterns, and the documentation shows no expression or variable in it (GitHub Docs, "Workflow syntax for GitHub Actions", read 2026-11-22), so a definitions path that varied per repository could not be named in the deploy workflow's trigger; the workflow would have to run on every push. A fixed path also leaves the skill nothing to ask and nothing to record. Repositories that need the definitions elsewhere: not measured; no repository other than this one uses the project.
+
+**Considered and left out.**
+
+- One directory with a vendored subdirectory (`rich-issue-forms/vendor/`): everything in one place, but update writes inside the directory form authors edit, and replacing "the directory" by mistake would delete the definitions.
+- A hidden top-level directory (`.rich-issue-forms/`) for the vendored files: equally disjoint, but a second hidden directory at the root where `.github/` already holds repository automation.
+- A configurable definitions path, as a repository variable: costs the path filter of the deploy trigger, as above.
+
+### What marks a file as vendored, and the version record
+
+A file is vendored if and only if the version record lists it. The version record is `.github/rich-issue-forms/version.json`, a JSON object with two members: `version`, the release it came from (below), and `files`, an object from each vendored file's path relative to the repository root to the SHA-256 of its content in lowercase hexadecimal. It lists the files installed in that repository and not itself. Each vendored workflow also starts with a comment saying that it is vendored, must not be edited, and where the version is recorded.
+
+**Why.**
+
+- *A list, not only a directory.* The workflows cannot live in the vendored directory, and the issue check workflow is installed only if the maintainer chooses it (SPEC 6.6). The list says which files update replaces, which file a later release no longer ships and update removes, and whether the issue check workflow is installed.
+- *Hashes.* AGENTS.md requires the vendored files to be copied unchanged. With the hash of each copied file, the skill and a reviewer can tell an edited vendored file from an unchanged one before update replaces it. Vendored files edited in a repository: not measured. The record is written by the skill at setup and update, not maintained by hand, so it adds no recurring cost.
+- *JSON.* The record is written and read by programs; nothing in it needs a comment.
+- *A comment in each workflow.* A workflow is the vendored file most likely to be opened and edited by someone who has not seen the record.
+
+**Considered and left out.** A version string alone (a `VERSION` file): it cannot say which workflows are installed. A comment header in every vendored file as the only mark: it needs no record, but the scripts would have to be read to find their version, and an edited file would not be detectable.
+
+### Differences between repositories without editing a vendored file
+
+| Difference | How it is expressed |
+| --- | --- |
+| Default branch | The deploy workflow runs on a push to any branch that changes `rich-issue-forms/**` or the workflow itself, and on `workflow_dispatch`; its jobs run only if `github.ref_name` equals `github.event.repository.default_branch` |
+| Definitions path | None: the path is fixed (above) |
+| Whether the issue check workflow is installed | Whether its file exists, as recorded in the version record |
+| The repository the forms open | `github.repository`, passed to the site generator (decision 29) |
+| Base path of the Pages site | None: every reference is relative (decision 19) |
+
+**Why.** A trigger's `branches` filter takes glob patterns only (GitHub Docs, "Workflow syntax for GitHub Actions", read 2026-11-22), so a literal branch name would be right for some repositories and wrong for others, and the skill would have to edit the file. The documentation does not name `repository.default_branch` in the `push` or `workflow_dispatch` payload; it says only that payloads contain the `repository` object. **Verified** on 2026-11-22 in a private test repository whose default branch is `main`, with a workflow triggered by `push` without a branch filter and by `workflow_dispatch`: `github.event.repository.default_branch` was `main` for a push to `main`, a push to another branch, and a manual run on each; a job with the condition above ran for both events on `main` and was skipped for both on the other branch. Cost: a push to another branch that changes the definitions starts a run whose jobs are skipped.
+
+**Considered and left out.** The skill writing the branch name into the workflow at setup: the workflow would then differ per repository, which AGENTS.md rules out. Relying on the `github-pages` environment's protection rules alone: GitHub recommends a rule "so that only the default branch can deploy" but the default rules are not documented ("Configuring a publishing source for your GitHub Pages site", read 2026-11-22), and a rejected deployment would fail the run instead of skipping it.
+
+### How this project produces the prebuilt files, and where the skill takes them from
+
+- This repository is laid out as a repository above. `npm run build` writes the prebuilt files into `.github/rich-issue-forms/`, and they are committed. The CI job builds them on every pull request and fails if the result differs from the committed files. This repository's deploy workflow is the vendored deploy workflow itself, so it runs here exactly as it runs in any repository, building nothing.
+- The skill is the directory `skills/rich-issue-forms/` in this repository, in the Agent Skills format: a `SKILL.md` and supporting files. Its `assets/` holds the files of the latest release: the vendored files and the release's version record listing every one of them. They change only in a release.
+- A release is a pull request that sets the version, rebuilds, and copies the vendored files and version record into the skill's `assets/`. CI fails a pull request that changes the skill's `assets/` unless they are identical to the vendored files committed in the same commit. The merge commit is tagged `v<version>`.
+
+**Measured** on 2026-11-22 with a build of commit `14bd3c2`:
+
+| File | Bytes | gzip -9 |
+| --- | --- | --- |
+| `generate-site.js` | 3,331,005 | 679,956 |
+| `lint-definitions.js` | 3,325,331 | 677,999 |
+| `check-issue.js` | 3,353,590 | 685,314 |
+| `form-site/form-site.js` | 3,194,400 | 693,987 |
+| `form-site/form-site.css` | 571,016 | 55,406 |
+| Total | 13,775,342 | 2,792,662 |
+
+- *Size in git history.* The five files committed to an empty repository packed to 1.39 MiB after `git gc --aggressive`. Committing the build of commit `079885e` on top of them, 21 source files and about 2,000 changed lines earlier, left the pack at 1.39 MiB (1,425 KiB before, 1,426 KiB after): the bundles are not minified, so a change in the source is a small change in the bundle and git stores it as a delta. A release adds no blobs for the bundles, because the files copied into `assets/` are identical to the committed vendored files.
+- *Reproducibility.* Two builds of the same commit on macOS with Node.js 25.8.1 were byte-identical, and identical to the build of the same source made by this repository's deploy workflow on GitHub Actions (`ubuntu-latest`, Node.js 26), downloaded from run 44989508907 (commit `63664eb`, whose source differs from `14bd3c2` only in `docs/`). The CI comparison therefore has no false difference from the build machine.
+
+**Why.**
+
+- *Committed build output in the skill directory.* An agent that has installed the skill has the files to copy, with nothing to download, build, or install at setup, which is what decision 14 asks of a repository after setup and what keeps setup working in an agent that may not download or run arbitrary code. The Agent Skills specification allows any files in a skill directory and names `assets/` for static resources ("templates, resources", agentskills.io/specification, read 2026-11-22). Claude Code copies an installed plugin into its cache and does not copy files outside the plugin directory ("Plugin loading reference", Claude Code docs, read 2026-11-22), so the files have to be inside the skill directory.
+- *The skill directory changes only in a release.* An agent product that installs a skill from a repository takes the directory as it is on the branch it reads; in Claude Code, a relative-path plugin source resolves inside the marketplace's own files, and a marketplace added from a repository is read at a ref that "Defaults to the repository's default branch" ("Marketplace reference", Claude Code docs, read 2026-11-22). Whoever installs from the default branch therefore gets a release, not work in progress.
+- *This repository commits its own vendored copy.* Its deploy workflow is then the vendored file, not a variant of it, so every deploy here checks the workflow in a repository that builds nothing (the unverified item of decision 14), and the release copies files that this repository already deploys. Cost: a contributor who changes the source runs the build and commits its output, and the CI job adds one comparison step. Who needs it: the maintainer, so that a release ships what was deployed and tested. Occurrences of a vendored workflow failing in a repository that builds nothing: not measured; no such repository exists yet.
+- *Two comparisons, both in the existing CI job.* One ties the committed vendored files to the source; the other ties a release's `assets/` to those files. Releases whose files differ from their source: not measured; there has been no release.
+- *Identified by a SemVer version and a `v<version>` tag.* The version is the one string that the version record, the tag, and the skill's `assets/` share; a repository's record shows which tag its files came from. A version number rather than a commit hash lets a maintainer tell an update from a downgrade.
+- *Skill format and location.* `skills/rich-issue-forms/` satisfies the specification's naming rule ("Must match the parent directory name"; 1 to 64 lowercase letters, digits, and single hyphens). The specification does not say where a skill is installed; its integration guide names `.agents/skills/` as "a widely-adopted convention for cross-client skill sharing" (agentskills.io/integrate-skills, read 2026-11-22), and Claude Code reads `~/.claude/skills/<name>/` and `.claude/skills/<name>/`, or a plugin's `skills/<name>/` ("Skills", Claude Code docs, read 2026-11-22). Any of these takes the skill directory unchanged, so the directory is the unit every product installs; product-specific packaging, such as a Claude Code marketplace file that lists it, only points at it (decision 11).
+
+**Considered and left out.**
+
+- A release asset downloaded by the skill at setup: no build output in git, but setup needs the network and a download from a URL, the installed skill is incomplete by itself, and the skill must check the archive against a hash it carries.
+- A package on a registry (npm), fetched at setup: needs a registry account and publishing credentials, and setup depends on the registry and runs a package manager.
+- The skill building the files from source at setup: needs this project's development dependencies in the repository's environment, and two setups could produce different files.
+- Git LFS for the bundles: Claude Code does not download LFS content when it installs from a repository; "LFS-tracked files arrive as pointer files" ("Host and maintain a marketplace", Claude Code docs, read 2026-11-22).
+- The build output only in the skill's `assets/`, with this repository's deploy workflow building from source as it does now: no second committed copy, but this repository's deploy workflow stays a variant of the vendored one, and the vendored workflow would run unchanged only in other repositories.
+- Committing the build output to the skill's `assets/` on every pull request: one copy, but whoever installs from the default branch gets unreleased files.
+
+**Unverified:** installing the skill with Claude Code from this repository, and with any second agent product; whether every installer copies the skill's files unchanged (Claude Code's documentation does not say how it treats dotfiles; the skill's `assets/` therefore holds the files under names without a leading dot, and the skill places them); the deploy workflow in a repository that holds only the vendored files and definitions (decision 14).
+
+**Revisit if** a repository needs its definitions at another path, an agent product cannot install a skill directory of this size, the build stops being reproducible across machines, or the committed bundles grow the repository much faster than measured above.
+
+## 32. Fixture tests are case files run by the issue check's `--cases` mode, compared as exact sets
+
+Agreed by the maintainer on 2026-11-22.
+
+A repository keeps sample inputs for a form as YAML case files: each case has a name, field values in the shape of draft mode's input, and `expect`, which is `pass` or the violations by field and rule. `check-issue --cases <definitions-dir> <cases-path>` runs every case through draft mode and reports each case whose result differs, with the case name, the expected result, and the actual result; it exits 0 when every case is as expected, 1 for a difference or an invalid case file, and 2 when it could not run. Expected violations are an exact set, in any order. A case does not state the issue title or body. [fixture-tests.md](fixture-tests.md) defines the case file format; [issue-check.md](issue-check.md#fixture-test-mode) the mode and its output.
+
+**Why.**
+
+- *A mode of the issue check, not a separate script.* The fixture tests must be the issue check's own evaluation (SPEC 6.6, "given sample inputs, the rules produce the expected results"), and the draft path is already in `check-issue.js`. A separate script would bundle the same code, `survey-core` included, as another prebuilt file of about 3.4 MB to ship and update (decision 14), for a run that needs nothing else. One script also means one lint step and one definitions loader, so the cases and the issue check cannot refuse different definitions. *Considered:* a separate `test-cases.js`, which keeps `check-issue`'s argument list shorter but doubles the bundle; and a test file for the project's own test runner, which an adopting repository does not have (it has no package manifest, decision 14).
+- *Three exit statuses, matching the issue check's meanings.* 0 is the only pass, 2 is "could not run" as for the linter and the issue check, so automation reads the statuses of every vendored command the same way. An invalid case file is a 1, not a 2: the definitions and the other cases were checked, and the problem is in one file the author can fix, as a difference is. `unidentified-form` (3) does not occur: a case file names its form, and an unknown one is an error in that file.
+- *Exact sets, not subsets.* The point of a case is to notice when a rule change alters what the form accepts or rejects. With a subset, a change that adds a violation to a failing case goes unnoticed. The issue check reports each field and rule at most once and the identifiers do not change meaning (issue-check-rules.md), so an exact set is stable. The cost is that a case lists every violation an input gives, including pairs the form library produces together (`required` with `hidden-choice` on a required field), which the sample's cases show. Order is not compared, because it follows the definition's field order, which a form author may rearrange without changing any rule.
+- *No title or body in a case.* SPEC 6.6 asks that the rules produce the expected results; the title and body are written by the vendored writer, which this project's own tests and fixtures cover, and the parity test (SPEC 6.6 (c)) compares bodies. No form author has asked to pin a title (not measured). A member can be added later without changing the meaning of existing case files.
+- *YAML files, given by path.* Form authors already edit definitions in YAML (decision 2), and comments explain what a case is for. A repository keeps them in `cases/` in its definitions directory, next to `forms/` and `data/`, where update never writes (decision 31); the name says what the files are, and the sample's cases are in `sample/cases/`, the same place relative to its definitions. The runner still takes a file or a directory rather than reading `cases/` itself, so that a repository can run one file while editing it.
+- *Invalid case files are findings.* A typo in a case file must not stop the other cases or crash the run, and must not pass: each problem is reported with its path in the file, and the other cases still run. A case naming a field the form does not declare can never be produced, so it is reported rather than left to fail forever.
+- *Values passed as written.* An unquoted `3` in YAML is a number, which draft mode reports as `value-type` for a `text` field; converting it would hide the same mistake in a draft an agent prepares. fixture-tests.md tells authors to quote values.
+
+**Revisit if** a form author needs to pin the title or body.
+
+## 33. A body without a data block names its form in a `Form ID` section from a one-option `dropdown`
+
+Agreed by the maintainer on 2026-11-22.
+
+The emitted issue form ends with a single-selection `dropdown` labeled `Form ID`, whose only option is the form ID and whose `default` is `0`. The created issue then ends with the section `### Form ID` and the form ID, and a reader takes the form ID of a body without a data block from that section (SPEC 6.3, 6.4, 6.5). `Form ID` is a reserved label. The form site never writes the section.
+
+**Why.**
+
+- *A `dropdown` with one option and a default.* An issue form has no hidden or read-only element and its `markdown` is not submitted (SPEC 10), so the form ID has to be the value of an element. This is the one value that the requester cannot change in the form: the menu lists only that option, and clicking it keeps it selected (**Verified** on 2026-11-22, form ID capture in `fixtures/github-issue-forms/`). The form author does nothing, because the emitter adds it. Cost to the requester: one extra section in the form and the issue. A requester can still delete it by editing the body after creation, and the issue is then unidentified, as every such body was before.
+- *Last, with a fixed English heading.* Last, so that the sections of the fields are read as before and the form ID section is found from the end of the body. Fixed, like the summary `Form data` of the data block (decision 23), so that a reader finds it without knowing the form's default locale.
+- *Read only in a body without a data block.* The data block stays the one association for bodies the form site writes. A form ID section there is text the writer does not write, so it is a disagreement.
+- *The same forgeability as the data block.* Anyone can write either, and a pass concerns the input, not the author (SPEC 8).
+- *The parity test covers the fields' sections only.* The form ID section exists only in the emitted path; writing it from the form site too would add length to every prefilled URL (SPEC 10) for an optional path that is off by default (decision 10).
+- *The reason `no-data-block` is kept* for a body with neither a data block nor a form ID section, so the issue check's output format does not change (decision 28).
+
+*Considered:*
+
+- *A `checkboxes` option labeled with the form ID.* Also written without requester action, checked or not. Rejected: it shows as an unchecked box in the form and a task-list item in the issue, which asks to be clicked and reads as a question.
+- *A prefix in the top-level `title`.* The requester can delete or overwrite it, and the issue check's input would have to become the title and the body.
+- *Matching the sequence of section headings against every form definition.* Nothing extra for the requester. Rejected: two forms with the same labels in the same order cannot be told apart, and changing a label makes older issues unidentified.
+- *Keeping every body without a data block unidentified.* Issue template output (SPEC 6.5) would then be of no use to the issue check.
+- *Labels, `projects`, `type`, `assignees`, the template name.* Labels are excluded by decision 6 and `projects` needs write permission (SPEC 8). `type` is one of the issue types of the repository's owner and `assignees` names people, so neither is a per-form value. GitHub stores the template's name nowhere an API returns (**Verified**, form ID capture).
+
+This answers the trigger of decision 28 (how an issue without a data block carries its form ID). The issue check, the linter, and the issue template output do not implement it yet.
+
+**Revisit if** GitHub adds a hidden or read-only element to issue forms, lets the requester clear a `dropdown` with a default, or records the template an issue was created from.
