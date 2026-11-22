@@ -10,12 +10,14 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 node check-issue.js [--job-summary <file>] <definitions-dir> [<body-file>]
 node check-issue.js --draft <form-id> <definitions-dir> [<values-file>]
 node check-issue.js --cases <definitions-dir> <cases-path>
+node check-issue.js --parity <definitions-dir> <cases-path>
 ```
 
 - `<definitions-dir>` holds the site definition as `site.yaml`, the form definitions as `forms/*.yaml`, and the reference data files as `data/*.yaml`, the layout the site generator and the linter read ([lint-rules.md](lint-rules.md)). A field with `referenceData` is checked against the rows of its file as read from this directory when the command runs ([reference-data.md](reference-data.md#how-the-form-site-and-the-issue-check-obtain-the-data)).
 - Without `<body-file>` or `<values-file>`, or with `-`, the input is read from standard input, as UTF-8.
-- `--job-summary <file>` also appends the result to `<file>` as Markdown ([Job summary](#job-summary)). It is accepted only when checking an issue body, not with `--draft` or `--cases`.
+- `--job-summary <file>` also appends the result to `<file>` as Markdown ([Job summary](#job-summary)). It is accepted only when checking an issue body, not with `--draft`, `--cases`, or `--parity`.
 - The command needs no network access and changes nothing: it reads its input and prints its result, and with `--job-summary` appends to that one file.
+- `--parity` reads the emitted issue forms from `.github/ISSUE_TEMPLATE/` in the parent directory of `<definitions-dir>`, which is the repository root ([decision 31](decisions.md#31-layout-of-a-repository-and-how-the-vendored-files-are-packaged-and-released)).
 
 Before checking, the command lints the definitions. If the linter reports any error, the command does not check the input and its result is `could-not-run`; the errors are printed in the summary. Warnings do not stop it.
 
@@ -74,6 +76,39 @@ In this mode the JSON object has these members in place of those of [Result](#re
 {"result":"fail","cases":0,"findings":[{"type":"invalid-case-file","file":"cases/broken.yaml","path":"form","reason":"unknown-form","message":"no form definition declares new-envirnoment"}]}
 ```
 
+### Parity test mode
+
+`--parity` runs the parity test of [SPEC 6.6](../SPEC.md#66-agent-skill): for each form that emits an issue form, it compares the sections the form site writes for the values of each case with the sections GitHub writes for the same values through the committed emitted issue form. [parity-test.md](parity-test.md) says what is compared, what is not reported, and what the test can and cannot show. `<cases-path>` is as in fixture test mode; a case's `expect` is not used.
+
+The result is `pass` when there is no finding, and `fail` otherwise. A case path that does not exist, or a directory without case files, is `could-not-run`, as are definitions with a lint error.
+
+In this mode the JSON object has these members in place of those of [Result](#result):
+
+| Member | Present | Value |
+| --- | --- | --- |
+| `result` | Always | `pass`, `fail`, or `could-not-run`, with the exit statuses below |
+| `forms` | Except for `could-not-run` | The number of forms compared: forms that emit an issue form, have a case, and whose emitted issue form could be read |
+| `cases` | Except for `could-not-run` | The number of cases compared |
+| `notWritable` | Except for `could-not-run` | The number of cases whose values the form site cannot write, which have no sections to compare |
+| `findings` | Except for `could-not-run` | The findings, as below. Empty for `pass` |
+| `message` | `could-not-run` | What prevented the run, for a reader |
+
+| `type` | Members | Meaning |
+| --- | --- | --- |
+| `difference` | `file`, `case`, `field`, `expected`, `actual`, and `message` when `actual` is `null` | For the values of the case named `case` in `file`, the section of `field` differs. `expected` is the form site's section, `actual` GitHub's; `actual` is `null` when the value cannot be entered in the field's element, and `message` says why |
+| `element` | `form`, `file`, `reason`, `id` | The emitted issue form `file` of `form` does not match its fields. `reason` is `missing` (`id` is the field without an element), `unexpected` (`id` is the element's `id`, or `null` if it has none), `order` (`id` is `null`), or `not-modeled` (`id` is the element's `id`) |
+| `unreadable-issue-form` | `form`, `file`, `message` | The emitted issue form of `form` does not exist or cannot be read as an issue form |
+| `no-cases` | `form` | `form` emits an issue form, and the case path has no case for it |
+| `invalid-case-file` | `file`, `path`, `reason`, `message` | As in fixture test mode |
+
+Within a form, `element` findings come before `difference` findings, which are in the order of the files, of the cases, and of the fields.
+
+```json
+{"result":"pass","forms":1,"cases":13,"notWritable":0,"findings":[]}
+{"result":"fail","forms":1,"cases":13,"notWritable":0,"findings":[{"type":"difference","file":"rich-issue-forms/cases/new-environment.yaml","case":"production asks for approval and at least two instances","field":"approver","expected":"### Approver\n\napprover-1","actual":"### Approved by\n\napprover-1"}]}
+{"result":"fail","forms":0,"cases":0,"notWritable":0,"findings":[{"type":"no-cases","form":"new-environment"}]}
+```
+
 ## Output
 
 The command prints its result as one JSON object, on one line, on standard output, and a readable summary on standard error. Automation SHOULD read the JSON object or the exit status, not the summary, whose wording may change.
@@ -91,9 +126,9 @@ The command prints its result as one JSON object, on one line, on standard outpu
 
 | Result | Exit status | Meaning |
 | --- | --- | --- |
-| `pass` | 0 | The form is identified and there is no finding. In fixture test mode: every case is as expected |
-| `fail` | 1 | At least one finding. In fixture test mode: a difference or an invalid case file |
-| `could-not-run` | 2 | No result: wrong arguments, a definitions directory or input file that cannot be read, definitions with a lint error, input that is not a JSON object in draft mode, a case path without case files in fixture test mode, or an error during the check |
+| `pass` | 0 | The form is identified and there is no finding. In fixture test mode: every case is as expected. In parity test mode: no finding |
+| `fail` | 1 | At least one finding. In fixture test mode: a difference or an invalid case file. In parity test mode: any finding |
+| `could-not-run` | 2 | No result: wrong arguments, a definitions directory or input file that cannot be read, definitions with a lint error, input that is not a JSON object in draft mode, a case path without case files in fixture test mode or parity test mode, or an error during the check |
 | `unidentified-form` | 3 | The form cannot be identified |
 
 Only exit status 0 is a pass.
