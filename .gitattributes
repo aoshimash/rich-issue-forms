@@ -1,2 +1,4 @@
 # Bytes captured from GitHub. Never convert line endings.
 fixtures/github-issue-forms/** -text
+# Full issue bodies compared byte for byte. Never convert line endings.
+fixtures/sample-form-bodies/** -text
