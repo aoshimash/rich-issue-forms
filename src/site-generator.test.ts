@@ -138,6 +138,17 @@ describe("generateSite", () => {
     expect(() => generate(inputDir)).toThrow(DefinitionError);
   });
 
+  it("rejects a form definition the linter reports an error for", () => {
+    const inputDir = join(work, "input");
+    cpSync(sampleDir, inputDir, { recursive: true });
+    const form = join(inputDir, "forms/new-environment.yaml");
+    writeFileSync(
+      form,
+      readFileSync(form, "utf8").replace("type: comment", "type: rating"),
+    );
+    expect(() => generate(inputDir)).toThrow(/unsupported-field-type/);
+  });
+
   it("refuses an output directory that is not empty", () => {
     const outDir = generate();
     expect(() =>

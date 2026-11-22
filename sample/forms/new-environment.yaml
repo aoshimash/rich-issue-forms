@@ -146,7 +146,7 @@ pages:
       default: Resources
       ja: リソース
     elements:
-      # "None" excludes every other choice. "Public endpoint" cannot be
+      # "No services" excludes every other choice. "Public endpoint" cannot be
       # selected for a development environment.
       - type: checkbox
         name: services
@@ -177,8 +177,8 @@ pages:
             enableIf: "{stage} != 'development'"
           - value: none
             text:
-              default: None
-              ja: なし
+              default: No services
+              ja: サービスなし
             isExclusive: true
 
       # A field that exists only when a condition holds.
