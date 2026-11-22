@@ -1,6 +1,3 @@
-// Completing a form without a browser: normalization, completion gating, the
-// written issue, and how it reaches the new-issue page.
-import { readFileSync } from "node:fs";
 import type { Model } from "survey-core";
 import { describe, expect, it } from "vitest";
 import { writeOnCompletion } from "./completion";
@@ -12,14 +9,9 @@ import {
   newIssueUrl,
   type Repository,
 } from "./new-issue";
-import { parseYaml } from "./yaml";
+import { sampleDefinition } from "./sample-definition";
 
-const sample = parseYaml(
-  readFileSync(
-    new URL("../sample/forms/new-environment.yaml", import.meta.url),
-    "utf8",
-  ),
-) as FormDefinition;
+const sample = sampleDefinition();
 
 const repository: Repository = {
   owner: "octo-org",
@@ -31,7 +23,7 @@ const validProduction = {
   stage: "production",
   environmentName: "web-production",
   region: "east",
-  zone: "east-1",
+  zone: "zone-4",
   services: ["database", "public-endpoint"],
   databaseSize: "small",
   instances: "3",

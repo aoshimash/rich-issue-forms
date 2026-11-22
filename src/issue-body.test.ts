@@ -13,14 +13,9 @@ import {
   UnwritableValueError,
   writeIssue,
 } from "./issue-body";
-import { parseYaml } from "./yaml";
+import { sampleDefinition } from "./sample-definition";
 
-const sample = parseYaml(
-  readFileSync(
-    new URL("../sample/forms/new-environment.yaml", import.meta.url),
-    "utf8",
-  ),
-) as FormDefinition;
+const sample = sampleDefinition();
 
 const { fixedValues: _, ...sampleWithoutFixedValues } = sample;
 
@@ -75,7 +70,7 @@ const cases: Case[] = [
       stage: "production",
       environmentName: "web-production",
       region: "east",
-      zone: "east-1",
+      zone: "zone-4",
       services: ["public-endpoint", "database", "queue", "cache"],
       databaseSize: "medium",
       instances: "3",
@@ -88,7 +83,7 @@ const cases: Case[] = [
       stage: "production",
       environmentName: "web-production",
       region: "east",
-      zone: "east-1",
+      zone: "zone-4",
       services: ["database", "cache", "queue", "public-endpoint"],
       databaseSize: "medium",
       instances: "3",
@@ -128,7 +123,7 @@ const cases: Case[] = [
       stage: "development",
       environmentName: "web-development",
       region: "north",
-      zone: "north-2",
+      zone: "zone-2",
       services: ["cache"],
       databaseSize: "large",
       instances: "1",
@@ -141,7 +136,7 @@ const cases: Case[] = [
       stage: "development",
       environmentName: "web-development",
       region: "north",
-      zone: "north-2",
+      zone: "zone-2",
       services: ["cache"],
       instances: "1",
     },
@@ -155,7 +150,7 @@ const cases: Case[] = [
       stage: "staging",
       environmentName: "web-staging",
       region: "west",
-      zone: "west-1",
+      zone: "zone-6",
       services: ["queue", "cache"],
       instances: "2",
     },
@@ -165,7 +160,7 @@ const cases: Case[] = [
       stage: "staging",
       environmentName: "web-staging",
       region: "west",
-      zone: "west-1",
+      zone: "zone-6",
       services: ["cache", "queue"],
       instances: "2",
     },
@@ -180,7 +175,7 @@ const cases: Case[] = [
       stage: "production",
       environmentName: "web-production",
       region: "south",
-      zone: "south-1",
+      zone: "zone-3",
       services: ["database"],
       databaseSize: "small",
       instances: "2",
@@ -194,7 +189,7 @@ const cases: Case[] = [
       stage: "production",
       environmentName: "web-production",
       region: "south",
-      zone: "south-1",
+      zone: "zone-3",
       services: ["database"],
       databaseSize: "small",
       instances: "2",
@@ -213,7 +208,7 @@ const cases: Case[] = [
       stage: "production",
       environmentName: "web-production",
       region: "north",
-      zone: "north-1",
+      zone: "zone-1",
       services: ["queue"],
       instances: "4",
       approver: "approver-1",
@@ -234,7 +229,7 @@ const cases: Case[] = [
       stage: "production",
       environmentName: "web-production",
       region: "north",
-      zone: "north-1",
+      zone: "zone-1",
       services: ["queue"],
       instances: "4",
       approver: "approver-1",
@@ -837,7 +832,7 @@ describe("issue title", () => {
 
   it("writes an empty or not included field as the empty string, then trims", () => {
     expect(titled("{approver} for {zone}", { ...base, stage: "staging" })).toBe(
-      "for East 1",
+      "for Zone 4",
     );
     expect(titled("  New {project}  ", { ...base, project: "  " })).toBe("New");
   });

@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { PageData } from "./page-data";
 import { DefinitionError } from "./site-definition";
 import { generateSite, RUNTIME_SCRIPT, RUNTIME_STYLES } from "./site-generator";
+import { parseYaml } from "./yaml";
 
 const sampleDir = fileURLToPath(new URL("../sample", import.meta.url));
 
@@ -118,6 +119,63 @@ describe("generateSite", () => {
       kind: "form",
       definition: { formId: "new-environment" },
     });
+  });
+
+  it("writes the reference data rows into the form page as choices", () => {
+    const outDir = generate();
+    const html = readFileSync(
+      join(outDir, "forms/new-environment/index.html"),
+      "utf8",
+    );
+    const data = pageData(html);
+    if (data.kind !== "form") throw new Error("not a form page");
+    const fields = (
+      data.definition.pages as { elements: Record<string, unknown>[] }[]
+    ).flatMap((page) => page.elements);
+    const byName = (name: string) => fields.find((f) => f.name === name);
+    const rows = (name: string) =>
+      (
+        parseYaml(
+          readFileSync(join(sampleDir, `data/${name}.yaml`), "utf8"),
+        ) as {
+          choices: unknown[];
+        }
+      ).choices;
+    expect(byName("region")?.choices).toEqual(rows("regions"));
+    expect(byName("zone")?.choices).toEqual(rows("zones"));
+    expect(byName("zone")?.choicesVisibleIf).toBe("{region} = {$item.region}");
+    // Nothing for the page to request at input time: no field names a file
+    // or a URL for its choices, and no data file is published.
+    for (const field of fields) {
+      expect(field).not.toHaveProperty("referenceData");
+      expect(field).not.toHaveProperty("choicesByUrl");
+    }
+    expect(html).not.toMatch(/zones\.yaml|regions\.yaml/);
+    expect(existsSync(join(outDir, "data"))).toBe(false);
+  });
+
+  it("writes the reference data of the input directory it is given", () => {
+    const inputDir = join(work, "input");
+    cpSync(sampleDir, inputDir, { recursive: true });
+    const file = join(inputDir, "data/zones.yaml");
+    writeFileSync(
+      file,
+      readFileSync(file, "utf8").replace("default: Zone 6", "default: Zone 7"),
+    );
+    const data = pageData(
+      readFileSync(
+        join(generate(inputDir), "forms/new-environment/index.html"),
+        "utf8",
+      ),
+    );
+    expect(JSON.stringify(data)).toContain('"default":"Zone 7"');
+  });
+
+  it("rejects reference data the linter reports an error for", () => {
+    const inputDir = join(work, "input");
+    cpSync(sampleDir, inputDir, { recursive: true });
+    writeFileSync(join(inputDir, "data/zones.yaml"), "defaultLocale: en\n");
+    expect(() => generate(inputDir)).toThrow(/missing-key/);
   });
 
   it("rejects a choice whose form does not exist", () => {

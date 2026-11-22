@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { Serializer } from "survey-core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
-import "./form";
+import { createForm } from "./form";
 import { type Finding, lintDefinitions } from "./lint";
 import { SUPPORTED_PROPERTIES } from "./lint-form";
 import { type RuleId, rules } from "./lint-rules";
@@ -24,6 +24,8 @@ type Definition = any;
 interface Definitions {
   site: Definition | undefined;
   forms: Record<string, Definition>;
+  // Reference data files, by file name in `data/`.
+  data: Record<string, Definition>;
   // Files written as given, replacing the above.
   text: Record<string, string>;
 }
@@ -98,6 +100,20 @@ function valid(): Definitions {
                   { value: "none", text: "No choice", isExclusive: true },
                 ],
               },
+              {
+                type: "dropdown",
+                name: "region",
+                title: "Region",
+                referenceData: "regions",
+              },
+              {
+                type: "checkbox",
+                name: "zones",
+                title: "Zones",
+                visibleIf: "{region} notempty",
+                referenceData: "zones",
+                choicesVisibleIf: "{region} = {$item.region}",
+              },
             ],
           },
           {
@@ -118,6 +134,28 @@ function valid(): Definitions {
         ],
       },
     },
+    data: {
+      "regions.yaml": {
+        defaultLocale: "en",
+        choices: [
+          { value: "north", text: { default: "North", ja: "北" } },
+          { value: "south" },
+        ],
+      },
+      "zones.yaml": {
+        defaultLocale: "en",
+        choices: [
+          { value: "n1", text: "North 1", region: "north", tier: "a" },
+          {
+            value: "n2",
+            text: { default: "North 2" },
+            region: "north",
+            tier: "b",
+          },
+          { value: "s1", region: "south", tier: "a" },
+        ],
+      },
+    },
     text: {},
   };
 }
@@ -133,11 +171,14 @@ function lint(definitions: Definitions): Finding[] {
   const inputDir = join(work, "input");
   rmSync(inputDir, { recursive: true, force: true });
   mkdirSync(join(inputDir, "forms"), { recursive: true });
+  mkdirSync(join(inputDir, "data"), { recursive: true });
   const files: Record<string, string> = {};
   if (definitions.site !== undefined)
     files["site.yaml"] = stringify(definitions.site);
   for (const [name, form] of Object.entries(definitions.forms))
     files[`forms/${name}`] = stringify(form);
+  for (const [name, file] of Object.entries(definitions.data))
+    files[`data/${name}`] = stringify(file);
   Object.assign(files, definitions.text);
   for (const [name, content] of Object.entries(files))
     writeFileSync(join(inputDir, name), content);
@@ -151,10 +192,15 @@ const field = (d: Definitions, index: number, page = 0): Definition =>
   d.forms["f.yaml"].pages[page].elements[index];
 const form = (d: Definitions): Definition => d.forms["f.yaml"];
 const top = (d: Definitions): Definition => d.site.top;
+const zones = (d: Definitions): Definition => d.data["zones.yaml"];
+const row = (d: Definitions, index: number): Definition =>
+  zones(d).choices[index];
 
 const SITE = "site.yaml";
 const FORM = "forms/f.yaml";
 const FIELD = (index: number) => `pages[0].elements[${index}]`;
+const DATA = "data/zones.yaml";
+const ROW = (index: number) => `choices[${index}]`;
 
 // Each case: the finding it must produce, in which file and at which path,
 // and the change to the valid definitions that triggers it.
@@ -795,13 +841,57 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
     },
   ],
   [
-    "referenceData",
-    "reference-data-not-implemented",
+    "a referenceData that names no file",
+    "missing-reference-data",
     FORM,
-    `${FIELD(1)}.referenceData`,
+    `${FIELD(3)}.referenceData`,
     (d) => {
-      delete field(d, 1).choices;
-      field(d, 1).referenceData = "regions";
+      field(d, 3).referenceData = "areas";
+    },
+  ],
+  [
+    "a referenceData that names a file with a syntax error",
+    "yaml-syntax",
+    DATA,
+    "(root)",
+    (d) => {
+      d.text["data/zones.yaml"] = "choices: [\n";
+    },
+  ],
+  [
+    "a referenceData that is not a reference data name",
+    "invalid-identifier",
+    FORM,
+    `${FIELD(3)}.referenceData`,
+    (d) => {
+      field(d, 3).referenceData = "Regions";
+    },
+  ],
+  [
+    "a form whose default locale differs from its reference data's",
+    "reference-data-locale",
+    FORM,
+    `${FIELD(4)}.referenceData`,
+    (d) => {
+      zones(d).defaultLocale = "ja";
+    },
+  ],
+  [
+    "{$item.x} with an attribute the file does not have",
+    "unknown-attribute",
+    FORM,
+    `${FIELD(4)}.choicesVisibleIf`,
+    (d) => {
+      field(d, 4).choicesVisibleIf = "{region} = {$item.area}";
+    },
+  ],
+  [
+    "{$item.value}, which is not an attribute",
+    "unknown-attribute",
+    FORM,
+    `${FIELD(4)}.choicesVisibleIf`,
+    (d) => {
+      field(d, 4).choicesVisibleIf = "{region} = {$item.value}";
     },
   ],
   [
@@ -928,6 +1018,236 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
     "issueTitle",
     (d) => {
       field(d, 0).validators = [];
+    },
+  ],
+
+  // Reference data files
+  [
+    "a reference data file name that is not a reference data name",
+    "invalid-identifier",
+    "data/zone_list.yaml",
+    "(root)",
+    (d) => {
+      d.data["zone_list.yaml"] = zones(d);
+    },
+  ],
+  [
+    "a reference data file that is a sequence",
+    "invalid-type",
+    DATA,
+    "(root)",
+    (d) => {
+      d.text["data/zones.yaml"] = "- n1\n";
+    },
+  ],
+  [
+    "an unknown key in a reference data file",
+    "unknown-key",
+    DATA,
+    "rows",
+    (d) => {
+      zones(d).rows = [];
+    },
+  ],
+  [
+    "a reference data file without defaultLocale",
+    "missing-key",
+    DATA,
+    "(root)",
+    (d) => {
+      delete zones(d).defaultLocale;
+    },
+  ],
+  [
+    "a reference data file whose defaultLocale is not a locale code",
+    "invalid-locale",
+    DATA,
+    "defaultLocale",
+    (d) => {
+      zones(d).defaultLocale = "en_US";
+    },
+  ],
+  [
+    "a reference data file without rows",
+    "empty-sequence",
+    DATA,
+    "choices",
+    (d) => {
+      zones(d).choices = [];
+    },
+  ],
+  [
+    "a reference data file whose choices are a mapping",
+    "invalid-type",
+    DATA,
+    "choices",
+    (d) => {
+      zones(d).choices = { n1: "North 1" };
+    },
+  ],
+  [
+    "a row that is a string",
+    "invalid-type",
+    DATA,
+    ROW(0),
+    (d) => {
+      zones(d).choices[0] = "n1";
+    },
+  ],
+  [
+    "a row without a value",
+    "missing-key",
+    DATA,
+    ROW(2),
+    (d) => {
+      delete row(d, 2).value;
+    },
+  ],
+  [
+    "a row whose value is a number",
+    "invalid-type",
+    DATA,
+    `${ROW(2)}.value`,
+    (d) => {
+      row(d, 2).value = 1;
+    },
+  ],
+  [
+    "an attribute value that is not a string",
+    "invalid-type",
+    DATA,
+    `${ROW(1)}.tier`,
+    (d) => {
+      row(d, 1).tier = true;
+    },
+  ],
+  [
+    "a row with visibleIf",
+    "unsupported-property",
+    DATA,
+    `${ROW(0)}.visibleIf`,
+    (d) => {
+      row(d, 0).visibleIf = "{stage} = 'a'";
+    },
+  ],
+  [
+    "a row with isExclusive",
+    "unsupported-property",
+    DATA,
+    `${ROW(0)}.isExclusive`,
+    (d) => {
+      row(d, 0).isExclusive = true;
+    },
+  ],
+  [
+    "two rows with one value",
+    "duplicate-choice-value",
+    DATA,
+    `${ROW(2)}.value`,
+    (d) => {
+      row(d, 2).value = "n1";
+    },
+  ],
+  [
+    "two rows with one label, one of them without text",
+    "duplicate-choice-label",
+    DATA,
+    `${ROW(2)}.value`,
+    (d) => {
+      row(d, 1).text = { default: "s1", ja: "南 1" };
+    },
+  ],
+  [
+    "a row label with a comma and a space",
+    "choice-label-separator",
+    DATA,
+    `${ROW(0)}.text`,
+    (d) => {
+      row(d, 0).text = "North, 1";
+    },
+  ],
+  [
+    "a row value None without text",
+    "choice-label-none",
+    DATA,
+    `${ROW(2)}.value`,
+    (d) => {
+      row(d, 2).value = "None";
+    },
+  ],
+  [
+    "a row label with a line break",
+    "label-line-break",
+    DATA,
+    `${ROW(1)}.text`,
+    (d) => {
+      row(d, 1).text = { default: "North\n2" };
+    },
+  ],
+  [
+    "a row text mapping without default",
+    "localizable-missing-default",
+    DATA,
+    `${ROW(1)}.text`,
+    (d) => {
+      row(d, 1).text = { ja: "北 2" };
+    },
+  ],
+  [
+    "an attribute name that does not match the pattern, on every row",
+    "invalid-attribute-name",
+    DATA,
+    `${ROW(0)}.Tier`,
+    (d) => {
+      for (const item of zones(d).choices) {
+        item.Tier = item.tier;
+        delete item.tier;
+      }
+    },
+  ],
+  [
+    "an attribute name that is a member of the library's choice object",
+    "invalid-attribute-name",
+    DATA,
+    `${ROW(0)}.title`,
+    (d) => {
+      for (const item of zones(d).choices) item.title = "x";
+    },
+  ],
+  [
+    "an attribute name that is a property of the library's choice class",
+    "invalid-attribute-name",
+    DATA,
+    `${ROW(0)}.randomize`,
+    (d) => {
+      for (const item of zones(d).choices) item.randomize = "x";
+    },
+  ],
+  [
+    "a row without an attribute that the first row has",
+    "inconsistent-attributes",
+    DATA,
+    ROW(1),
+    (d) => {
+      delete row(d, 1).tier;
+    },
+  ],
+  [
+    "a row with an attribute that the first row lacks",
+    "inconsistent-attributes",
+    DATA,
+    ROW(2),
+    (d) => {
+      row(d, 2).size = "s";
+    },
+  ],
+  [
+    "a reference data file that no form refers to",
+    "unreferenced-reference-data",
+    "data/unused.yaml",
+    "(root)",
+    (d) => {
+      d.data["unused.yaml"] = structuredClone(zones(d));
     },
   ],
 ];
@@ -1095,6 +1415,149 @@ describe("lintDefinitions", () => {
     expect(lint(definitions).map((f) => f.rule)).toEqual([
       "unsupported-function",
     ]);
+  });
+});
+
+describe("reference data", () => {
+  const resolved = (definitions: Definitions) => {
+    lint(definitions);
+    return lintDefinitions(join(work, "input"));
+  };
+  const elements = (definition: Definition) => definition.pages[0].elements;
+
+  it("returns forms with the rows as the choices of each field that refers to them", () => {
+    const definitions = valid();
+    const { forms } = resolved(definitions);
+    const [, , , region, zone] = elements(forms.get("f"));
+    expect(region).toEqual({
+      type: "dropdown",
+      name: "region",
+      title: "Region",
+      choices: definitions.data["regions.yaml"].choices,
+    });
+    expect(zone.referenceData).toBeUndefined();
+    expect(zone.choices).toEqual(zones(definitions).choices);
+    expect(zone.choicesVisibleIf).toBe("{region} = {$item.region}");
+  });
+
+  it("leaves out a form that refers to a file with an error", () => {
+    const definitions = valid();
+    row(definitions, 0).value = 1;
+    const { forms, findings } = resolved(definitions);
+    expect(findings.map((f) => f.rule)).toEqual(["invalid-type"]);
+    expect(forms.size).toBe(0);
+  });
+
+  it("places a finding in a reference data file at its line and column", () => {
+    const definitions = valid();
+    definitions.text["data/zones.yaml"] = [
+      "defaultLocale: en",
+      "choices:",
+      "  - value: n1",
+      "    region: north",
+      "    tier: a",
+      "  - value: n2",
+      "    region: north",
+      "    Tier: b",
+      "",
+    ].join("\n");
+    const at = lint(definitions)
+      .filter((f) => f.file === DATA)
+      .map((f) => [f.rule, f.line, f.column]);
+    expect(at).toEqual([
+      ["invalid-attribute-name", 8, 5],
+      ["inconsistent-attributes", 6, 5],
+    ]);
+  });
+
+  it("reports an attribute name once per file", () => {
+    const definitions = valid();
+    for (const item of zones(definitions).choices) item.data = "x";
+    expect(
+      lint(definitions).filter((f) => f.rule === "invalid-attribute-name"),
+    ).toHaveLength(1);
+  });
+
+  it("does not count an attribute registered earlier in the process as the library's", () => {
+    const definitions = valid();
+    const { forms } = resolved(definitions);
+    createForm(forms.get("f") as Definition);
+    expect(lint(definitions)).toEqual([]);
+  });
+
+  it("does not report a reference data file as unreferenced while a form is not valid YAML", () => {
+    const definitions = valid();
+    definitions.text["forms/f.yaml"] = "formId: f\npages: [\n";
+    expect(lint(definitions).map((f) => f.rule)).toEqual(["yaml-syntax"]);
+  });
+
+  it("does not report a reference data file as unreferenced while a form has an error", () => {
+    const definitions = valid();
+    field(definitions, 4).type = "dropdwn";
+    expect(lint(definitions).map((f) => f.rule)).toEqual([
+      "unsupported-field-type",
+    ]);
+  });
+
+  it("does not check attribute references against a file with a syntax error", () => {
+    const definitions = valid();
+    definitions.text["data/zones.yaml"] = "choices: [\n";
+    expect(lint(definitions).map((f) => `${f.file} ${f.rule}`)).toEqual([
+      "data/zones.yaml yaml-syntax",
+    ]);
+  });
+
+  it("skips a directory whose name ends in .yaml, and files of other types", () => {
+    const definitions = valid();
+    const findings = lint(definitions);
+    mkdirSync(join(work, "input/data/x.yaml"));
+    writeFileSync(join(work, "input/data/notes.txt"), "not data");
+    expect(lintDefinitions(join(work, "input")).findings).toEqual(
+      findings.map((f) => ({ ...f, file: join(work, "input", f.file) })),
+    );
+  });
+
+  // Reference data is repository data; whatever a file holds is a finding,
+  // never an exception.
+  it.each([
+    ["an empty file", ""],
+    ["null", "~\n"],
+    ["a scalar", "rows\n"],
+    ["a null key", "~: 1\n"],
+    ["null rows", "defaultLocale: en\nchoices: [~, ~]\n"],
+    ["nested rows", "defaultLocale: en\nchoices: [[a], {value: [b]}]\n"],
+    [
+      "a text sequence",
+      "defaultLocale: en\nchoices: [{value: a, text: [x]}]\n",
+    ],
+    [
+      "a null attribute",
+      "defaultLocale: en\nchoices: [{value: a, region: ~}]\n",
+    ],
+    [
+      "a mapping attribute",
+      "defaultLocale: en\nchoices: [{value: a, region: {x: 1}}]\n",
+    ],
+    [
+      "an attribute named __proto__",
+      "defaultLocale: en\nchoices: [{value: a, __proto__: x}]\n",
+    ],
+    [
+      "an attribute named constructor",
+      "defaultLocale: en\nchoices: [{value: a, constructor: x}]\n",
+    ],
+    ["a non-string locale", "defaultLocale: 1\nchoices: [{value: a}]\n"],
+    ["a merge key", "defaultLocale: en\nchoices: [{<<: {value: a}}]\n"],
+  ])("reports %s as findings", (_name, text) => {
+    const definitions = valid();
+    definitions.text["data/zones.yaml"] = text;
+    let findings: Finding[] = [];
+    expect(() => {
+      findings = lint(definitions);
+    }).not.toThrow();
+    expect(
+      findings.some((f) => f.file === DATA && f.severity === "error"),
+    ).toBe(true);
   });
 });
 

@@ -16,7 +16,7 @@ South
 
 ### Zone
 
-South 1
+Zone 3
 
 ### Services
 
@@ -43,7 +43,7 @@ approver-1
 <summary>Form data</summary>
 
 ```json
-{"form":"new-environment","fields":{"project":"web","stage":"production","environmentName":"web-production","region":"south","zone":"south-1","services":["database"],"databaseSize":"small","instances":"2","approver":"approver-1","justification":"本番のトラフィックに対応するため。\n絵文字 🚀、\"引用符\"、\\、タブ\tを含む。"},"fixed":{"queue":"infrastructure"}}
+{"form":"new-environment","fields":{"project":"web","stage":"production","environmentName":"web-production","region":"south","zone":"zone-3","services":["database"],"databaseSize":"small","instances":"2","approver":"approver-1","justification":"本番のトラフィックに対応するため。\n絵文字 🚀、\"引用符\"、\\、タブ\tを含む。"},"fixed":{"queue":"infrastructure"}}
 ```
 
 </details>
