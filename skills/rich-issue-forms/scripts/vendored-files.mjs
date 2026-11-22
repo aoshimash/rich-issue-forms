@@ -14,11 +14,12 @@ import { createHash } from "node:crypto";
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -53,17 +54,20 @@ function isVendoredPath(path) {
   if (!path.startsWith(`${VENDORED_DIR}/`) || path === VERSION_RECORD) {
     return false;
   }
-  return path
-    .slice(VENDORED_DIR.length + 1)
-    .split("/")
-    .every(
-      (segment) =>
-        /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(segment) && segment !== "..",
-    );
+  return (
+    path
+      .slice(VENDORED_DIR.length + 1)
+      .split("/")
+      // A segment cannot start with `.`, which rules out `.` and `..`.
+      .every((segment) => /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(segment))
+  );
 }
 
-const VERSION =
-  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
+// A SemVer version without build metadata.
+const PRERELEASE_ID = "(?:0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*)";
+const VERSION = new RegExp(
+  `^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-(${PRERELEASE_ID}(?:\\.${PRERELEASE_ID})*))?$`,
+);
 
 // Reads and checks a version record; `where` names it in messages.
 function readRecord(path, where) {
@@ -152,11 +156,13 @@ function readRelease() {
   return release;
 }
 
+// Every entry under `dir` that is not a directory (files and symbolic links,
+// which are not followed), as paths relative to `root` with `/` separators.
 function filesUnder(root, dir) {
   const absolute = join(root, dir);
   if (!existsSync(absolute)) return [];
   return readdirSync(absolute, { recursive: true, encoding: "utf8" })
-    .filter((name) => statSync(join(absolute, name)).isFile())
+    .filter((name) => !lstatSync(join(absolute, name)).isDirectory())
     .map((name) => relative(root, join(absolute, name)).split(sep).join("/"))
     .sort();
 }
@@ -187,10 +193,22 @@ function inspect(root) {
   return { installed: true, record, modified, missing, unlisted };
 }
 
+// Copies a vendored file from the release, replacing whatever is at its path
+// (a symbolic link there is removed, not written through).
 function copyAsset(root, path) {
   const target = join(root, path);
   mkdirSync(dirname(target), { recursive: true });
+  rmSync(target, { force: true });
   cpSync(assetOf(path), target);
+}
+
+// Writes the version record last, through a temporary file, so that an
+// interrupted setup or update never leaves a record that lists files it did
+// not write.
+function writeRecord(root, record) {
+  const path = join(root, VERSION_RECORD);
+  writeFileSync(`${path}.tmp`, formatRecord(record));
+  renameSync(`${path}.tmp`, path);
 }
 
 function list(title, paths) {
@@ -253,10 +271,7 @@ function setup(root, issueCheckWorkflow) {
     copyAsset(root, path);
     files[path] = hash;
   }
-  writeFileSync(
-    join(root, VERSION_RECORD),
-    formatRecord({ version: release.version, files }),
-  );
+  writeRecord(root, { version: release.version, files });
   console.log(`Installed rich-issue-forms ${release.version}.`);
   list("Written", [...Object.keys(files), VERSION_RECORD]);
   console.log(
@@ -334,13 +349,14 @@ function update(root, overwriteModified) {
     (path) => !(path in files),
   );
 
-  for (const path of removed) rmSync(join(root, path), { force: true });
-  rmSync(join(root, VENDORED_DIR), { recursive: true, force: true });
+  // File by file, and the record last: if this stops part way, the old
+  // record still describes the installation, `status` lists what differs,
+  // and update with --overwrite-modified completes it.
+  for (const path of [...removed, ...state.unlisted]) {
+    rmSync(join(root, path), { force: true });
+  }
   for (const path of Object.keys(files)) copyAsset(root, path);
-  writeFileSync(
-    join(root, VERSION_RECORD),
-    formatRecord({ version: release.version, files }),
-  );
+  writeRecord(root, { version: release.version, files });
 
   console.log(
     order === 0
@@ -382,6 +398,16 @@ function main(argv) {
     throw new Failure(
       `${root} is not the root of a git working tree (it has no .git)`,
     );
+  }
+  for (const dir of [".github", ".github/workflows", VENDORED_DIR]) {
+    if (
+      existsSync(join(root, dir)) &&
+      lstatSync(join(root, dir)).isSymbolicLink()
+    ) {
+      throw new Failure(
+        `${dir} is a symbolic link; the vendored files are not written through it`,
+      );
+    }
   }
   switch (command) {
     case "status":

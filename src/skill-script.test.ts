@@ -4,6 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -11,6 +12,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -288,6 +290,95 @@ describe("update", () => {
       expect(result.output).toContain("not a valid version record");
       expect(snapshot()).toEqual(before);
       delete record.files[path];
+    }
+  });
+});
+
+describe("update recovery and edge cases", () => {
+  it("restores modified files of the installed version only when told to", () => {
+    run("setup", "--issue-check-workflow", "no");
+    file(".github/rich-issue-forms/generate-site.js", "edited here");
+    expect(run("update").status).toBe(1);
+    const result = run("update", "--overwrite-modified");
+    expect(result.status).toBe(0);
+    expect(result.output).toContain(
+      `Restored rich-issue-forms ${release.version}.`,
+    );
+    expect(sha256(".github/rich-issue-forms/generate-site.js")).toBe(
+      release.files[".github/rich-issue-forms/generate-site.js"],
+    );
+  });
+
+  it("reinstalls a missing issue check workflow that the record lists", () => {
+    installOlder({ issueCheck: true });
+    rmSync(join(repo, ISSUE_CHECK_WORKFLOW));
+    expect(run("update", "--overwrite-modified").status).toBe(0);
+    expect(sha256(ISSUE_CHECK_WORKFLOW)).toBe(
+      release.files[ISSUE_CHECK_WORKFLOW],
+    );
+  });
+
+  it("keeps the old record when an update stops part way, so that it can be completed", () => {
+    installOlder({ issueCheck: false });
+    const record = readFileSync(join(repo, VERSION_RECORD), "utf8");
+    const workflows = join(repo, ".github/workflows");
+    rmSync(join(repo, ".github/workflows/rich-issue-forms-deploy.yml"));
+    file(".github/workflows/rich-issue-forms-deploy.yml", "old");
+    chmodSync(workflows, 0o555);
+    try {
+      expect(run("update", "--overwrite-modified").status).toBe(2);
+    } finally {
+      chmodSync(workflows, 0o755);
+    }
+    expect(readFileSync(join(repo, VERSION_RECORD), "utf8")).toBe(record);
+    const status = run("status");
+    expect(status.output).toContain("Installed: 0.0.1");
+    expect(status.output).toContain("Locally modified vendored files");
+    expect(run("update", "--overwrite-modified").status).toBe(0);
+    expect(run("status").output).toContain(
+      "Every vendored file matches the version record.",
+    );
+  });
+
+  it("updates from a pre-release and rejects a version that is not SemVer", () => {
+    installOlder({ issueCheck: false });
+    const record = JSON.parse(
+      readFileSync(join(repo, VERSION_RECORD), "utf8"),
+    ) as VersionRecord;
+    file(
+      VERSION_RECORD,
+      formatVersionRecord({ ...record, version: "1.0.0-01" }),
+    );
+    expect(run("update").status).toBe(2);
+    file(
+      VERSION_RECORD,
+      formatVersionRecord({ ...record, version: `${release.version}-rc.1` }),
+    );
+    const result = run("update");
+    expect(result.status).toBe(0);
+    expect(result.output).toContain(
+      `from ${release.version}-rc.1 to ${release.version}`,
+    );
+  });
+
+  it("reports a dangling symbolic link as unlisted and does not write through a linked directory", () => {
+    run("setup", "--issue-check-workflow", "no");
+    symlinkSync(
+      join(repo, "nowhere"),
+      join(repo, ".github/rich-issue-forms/link"),
+    );
+    const status = run("status");
+    expect(status.status).toBe(0);
+    expect(status.output).toContain(".github/rich-issue-forms/link");
+
+    const outside = mkdtempSync(join(tmpdir(), "skill-script-outside-"));
+    try {
+      rmSync(join(repo, ".github"), { recursive: true });
+      symlinkSync(outside, join(repo, ".github"));
+      expect(run("setup", "--issue-check-workflow", "no").status).toBe(2);
+      expect(readdirSync(outside)).toEqual([]);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
     }
   });
 });

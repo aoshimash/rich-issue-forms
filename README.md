@@ -22,7 +22,7 @@ mkdir -p ~/.claude/skills
 cp -R /tmp/rich-issue-forms/skills/rich-issue-forms ~/.claude/skills/
 ```
 
-To install a newer release later, replace that directory with the one from the newer tag.
+Claude Code also loads skills from a repository's `.claude/skills/`; setup and update were verified with the skill there (kept out of git), not yet from `~/.claude/skills/`. To install a newer release later, replace the directory with the one from the newer tag.
 
 You need Node.js and git where the agent runs. Nothing is installed in your repository from a package registry, and after setup it has no runtime dependency on this project.
 

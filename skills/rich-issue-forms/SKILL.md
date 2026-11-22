@@ -1,7 +1,7 @@
 ---
 name: rich-issue-forms
 description: Sets up rich-issue-forms in a GitHub repository (input forms on GitHub Pages that create GitHub issues) and updates its vendored files to the release bundled with this skill. Use when the user asks to set up, install, add, upgrade, or update rich-issue-forms, or to add a form site on GitHub Pages that creates GitHub issues.
-compatibility: Requires Node.js and git in the repository's working tree. The deployed form site needs GitHub Actions and GitHub Pages.
+compatibility: Requires Node.js (verified with versions 25 and 26) and git in the repository's working tree. The deployed form site needs GitHub Actions and GitHub Pages.
 ---
 
 # rich-issue-forms: setup and update
@@ -18,7 +18,7 @@ These apply to both operations.
 2. During update, write nothing under `rich-issue-forms/`. During setup, only `SCRIPT` writes there.
 3. Do not change repository settings (Pages, Actions, environments, branch protection). Tell the maintainer what to change, as the steps below say.
 4. Do not commit or push unless the maintainer asks you to.
-5. When `SCRIPT` exits with status 1, it has written nothing. Show its output to the maintainer and follow the step that sent you there. Exit status 2 is an error: show the output and stop.
+5. When `SCRIPT` exits with status 1, it has written nothing. Show its output to the maintainer and follow the step that sent you there. Exit status 2 is an error: show the output and stop, unless the step says how to continue.
 6. If `node` is not available, stop and tell the maintainer that Node.js is required. The deploy workflow uses Node.js 26.
 
 ## Choose the operation
@@ -34,12 +34,12 @@ Run `SCRIPT status`.
 1. **Find out whether the repository already has a GitHub Pages site.** If the GitHub CLI (`gh`) is available and authenticated, run `gh api repos/<owner>/<repo>/pages`: HTTP 404 means no site; a JSON response means a site exists (`build_type: legacy` is published from a branch, `workflow` by a GitHub Actions workflow). Otherwise, ask the maintainer to look at **Settings → Pages** of the repository. Also look for workflows in `.github/workflows/` that use `actions/deploy-pages`.
 
 2. **Warn the maintainer**, in the conversation, before anything is written:
-   - Always: "The form site publishes the site definition, the form definitions, the reference data, and the custom checks that forms use: everything under `rich-issue-forms/`. A GitHub Pages site is publicly accessible without signing in, even when the repository is private, unless it is published privately, which requires an organization account on GitHub Enterprise Cloud. Treat everything under `rich-issue-forms/` as public. A private repository can publish a Pages site only if its owner is not on GitHub Free or GitHub Free for organizations."
+   - Always: "The form site publishes the site definition, the form definitions, the reference data, and the custom checks that forms use. A GitHub Pages site is publicly accessible without signing in, even when the repository is private, unless it is published privately, which requires an organization account on GitHub Enterprise Cloud. Treat everything under `rich-issue-forms/` as public. A private repository can publish a Pages site only if its owner is not on GitHub Free or GitHub Free for organizations."
    - If the repository already has a Pages site: "A repository has one Pages site, and the form site has to share it. The deploy workflow publishes only the generated form site, and the Pages source must be GitHub Actions, so deploying the form site takes the place of what is published now."
 
    Ask the maintainer to confirm that they want to continue. If they do not, stop without writing anything.
 
-3. **Ask whether to install the issue check workflow.** Say what it is: a workflow that runs the issue check on every issue when it is opened or edited, against the definitions on the default branch, and shows the result in the run's job summary. It only reports; it does not comment on, label, or close issues. If forms use custom checks, it runs them. Update keeps whichever choice is made here. Wait for a yes or a no.
+3. **Ask whether to install the issue check workflow.** Say what it is: a workflow that runs the issue check on every issue when it is opened or edited, against the definitions on the default branch, and shows the result in the run's job summary. It only reports; it does not comment on, label, or close issues. Update keeps whichever choice is made here. Wait for a yes or a no.
 
 4. **Install.** Run `SCRIPT setup --issue-check-workflow yes` or `SCRIPT setup --issue-check-workflow no`, as the maintainer answered. It copies the vendored files and the deploy workflow (and the issue check workflow, if chosen), writes the version record, and, if `rich-issue-forms/` does not exist, writes starting definitions: `rich-issue-forms/site.yaml` and an example form, `rich-issue-forms/forms/example.yaml`, that its top page leads to.
 
@@ -59,8 +59,8 @@ Run `SCRIPT status`.
 
 2. **If update would overwrite local changes** (`status` lists locally modified vendored files, missing vendored files, or files in `.github/rich-issue-forms/` that are not in the version record), show the list to the maintainer, say that update will replace or delete every listed file, and ask whether to continue. Run update with `--overwrite-modified` only after an explicit yes; otherwise stop.
 
-3. **Run** `SCRIPT update`, adding `--overwrite-modified` only as step 2 allows. It refuses a downgrade and does nothing when the installed version is the release and nothing is modified; report that and stop.
+3. **Run** `SCRIPT update`, adding `--overwrite-modified` only as step 2 allows. It refuses a downgrade and does nothing when the installed version is the release and nothing is modified; report that and stop. If it stops with an error part way, the version record still describes the old installation: run `SCRIPT status` and continue from step 2.
 
 4. **Check the existing forms.** Run `node .github/rich-issue-forms/lint-definitions.js rich-issue-forms`. If `rich-issue-forms/cases/` exists, also run `node .github/rich-issue-forms/check-issue.js --cases rich-issue-forms rich-issue-forms/cases`. Report the results. Do not change the definitions to fix a finding; tell the maintainer which findings appeared.
 
-5. **Report** the version change (`Updated rich-issue-forms from <old> to <new>.`) and the replaced, added, removed, and unchanged files, as `SCRIPT` printed them. Run `git status` and confirm that nothing outside `.github/` changed. Pushing the change to the default branch redeploys the form site.
+5. **Report** the version change (`Updated rich-issue-forms from <old> to <new>.`, or `Restored rich-issue-forms <version>.` when the version is the same and modified files were replaced) and the replaced, added, removed, and unchanged files, as `SCRIPT` printed them. Run `git status` and confirm that nothing outside `.github/` changed. Pushing the change to the default branch redeploys the form site.
