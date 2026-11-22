@@ -344,7 +344,7 @@ v1 is complete when a sample form in this repository passes through every flow i
 | Whether the `template` and `body` query parameters can be combined | Try it against a test repository |
 | Display locale selection from the browser's preferred languages in real browsers | Open a form with different browser language settings |
 | Repeating groups: rules across rows, and a body layout with no GitHub issue form equivalent | Prototype one repeating group with a cross-row rule |
-| Local preview with reload, without product-specific agent capabilities | Prototype it and use it from two different agent products |
+| Local preview with reload from an agent product other than Claude Code. It is verified with Claude Code ([decision 11](docs/decisions.md#11-not-tied-to-one-agent-product)) | From a second agent product, start the preview, edit a form definition, and confirm that the open page reloads with the change |
 
 ## 13. References
 

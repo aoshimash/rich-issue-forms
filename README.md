@@ -42,6 +42,18 @@ npm run sample -- <owner>/<name>
 
 Serve `dist/sample-site/` with any static file server, at the root or under a sub-path, for example `python3 -m http.server -d dist/sample-site`.
 
+### Preview while editing
+
+```sh
+npm run preview-sample
+```
+
+This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints. When the site definition, a form definition, or reference data under `sample/` changes, it regenerates the site and the open page reloads. A definition error is shown in the terminal and in the page until it is fixed. Press Ctrl+C to stop.
+
+- Completing a form opens the real new-issue page of the repository the preview prints. Nothing is created unless you submit the issue there.
+- To choose the port: `npm run preview-sample -- --port 8000`. To choose the repository: `npm run preview-sample -- <owner>/<name>`.
+- For other definitions, run the site generator directly: `node dist/generate-site.js --preview <input-dir> [<owner>/<name>]`.
+
 ## Documents
 
 - [SPEC.md](SPEC.md): what the project provides, for whom, and where it stops
