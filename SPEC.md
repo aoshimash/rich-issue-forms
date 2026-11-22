@@ -128,7 +128,7 @@ Throughout this section, a line ends with LF (U+000A), the body contains no CR (
 
 **Included fields.** A field is an *included field* if, when the form is completed, its visibility condition is true and the page it is on has a true visibility condition. A field that is not an included field MUST NOT appear in either part. Included fields appear in both parts in the order in which the form definition declares them, across all pages. Fixed values appear only in the data block.
 
-**Kinds of value.** The value of every included field is of one of the kinds below. Which kind each supported field type yields is enumerated together with the supported field types (6.2).
+**Kinds of value.** The value of every included field is of one of the kinds below. Which kind each supported field type yields is defined together with the enumeration of supported field types (6.2).
 
 | Kind | Value |
 | --- | --- |
@@ -139,7 +139,7 @@ Throughout this section, a line ends with LF (U+000A), the body contains no CR (
 | Multiple choice | Zero or more choices of a choice list |
 | Boolean set | For each option of a fixed list of options, checked or not checked |
 
-Before a text, multi-line text, or code value is written, every CR LF sequence and every remaining CR in it MUST be replaced by LF, and then the characters that ECMAScript's `String.prototype.trim` removes MUST be removed from its start and end.
+Before a text, multi-line text, or code value is written, every CR LF sequence and every remaining CR in it MUST be replaced by LF. Then, from a text or multi-line text value, the characters that ECMAScript's `String.prototype.trim` removes MUST be removed from its start and end; from a code value, those characters MUST be removed from its end, and every line at its start that consists only of those characters MUST be removed.
 
 A value is *empty* if it is a text, multi-line text, or code value that is the empty string after this normalization, a single choice or multiple choice with no choice, or a boolean set with no option checked.
 
@@ -185,12 +185,17 @@ The JSON text is a JSON object with these members, in this order:
 1. `form`: the form ID, a string.
 2. `fields`: an object with one member per included field, in the order of the included fields. The member name is the field's name. The member value is `null` if the field's value is empty, and otherwise:
    - text, multi-line text, code: the normalized value, a string;
-   - single choice: the choice's value, a string;
+   - single choice: the choice's value as declared in the form definition;
    - multiple choice: an array of the chosen choices' values, in the order of the choice list;
    - boolean set: an array of the checked options' values, in the order of the options.
-3. `fixed`: an object with one member per fixed value, in the order in which the form definition declares them; the member name is the fixed value's name and the member value is the fixed value. This member is present only if the form definition declares at least one fixed value.
+3. `fixed`: an object with one member per fixed value, in the order in which the form definition declares them; the member name is the fixed value's name and the member value is the fixed value as declared in the form definition. This member is present only if the form definition declares at least one fixed value.
 
-The object MUST have no other members. The JSON text MUST be the string that ECMAScript's `JSON.stringify` returns for this object with no replacer and no indentation argument. It therefore contains no white space outside strings, escapes only `"`, `\`, and control characters, and writes every other character as itself.
+The object MUST have no other members. The JSON text MUST be written as follows, so that member order is exactly the order above whatever the member names are:
+
+- An object is `{`, its members joined by `,`, and `}`. A member is its name written as a string, `:`, and its value.
+- A string, number, boolean, `null`, or array is the string that ECMAScript's `JSON.stringify` returns for it with no replacer and no indentation argument.
+
+The JSON text therefore contains no white space outside strings, escapes only `"`, `\`, and control characters, and writes every other character as itself.
 
 **The body.** If there is at least one included field, the body is the human-readable part, one empty line, and the data block. Otherwise it is the data block alone. The separation of the two parts by one empty line is the one GitHub keeps for a `<details>` element after a section (**Verified**, `<details>` test).
 
@@ -198,8 +203,10 @@ The object MUST have no other members. The JSON text MUST be the string that ECM
 
 - A reader MUST read CR LF as LF.
 - The data block is the last occurrence, in the body, of a line `<details>` followed by the lines `<summary>Form data</summary>`, an empty line, and ` ```json `. Its JSON text is the line that follows. The human-readable part is everything before that `<details>` line, without the empty line that separates them. A body without such an occurrence has only a human-readable part.
-- A reader MUST parse the JSON text as JSON (RFC 8259) and MUST NOT evaluate it. A data block whose JSON text is not a JSON object with the members above, or that contains a duplicate member name, is malformed; the issue check MUST NOT report a pass for it.
+- The data block ends with the line `</details>` that follows the closing ` ``` ` line. Any text after it belongs to neither part; the issue check MUST report it as a disagreement between the two parts.
+- A reader MUST parse the JSON text as JSON (RFC 8259) and MUST NOT evaluate it. The JSON text need not be byte-equal to what a writer produces. It is malformed if it is not valid JSON, contains a duplicate member name in any object, is not an object whose members are `form` (a string), `fields` (an object), and optionally `fixed` (an object) and no others, or has a member of `fields` whose value is not `null`, a string, a number, or an array of strings and numbers. The issue check MUST NOT report a pass for a malformed data block. A missing, extra, or unknown member of `fields` is not malformed; it is evaluated against the form's rules.
 - Because the human-readable part is determined by the data block and the form definition, a reader detects disagreement between the two parts (6.4) by writing the human-readable part from the data block and comparing it with the one in the body.
+- In a body without a data block, a reader finds the sections by searching, for each field in the order in which the form definition declares the fields, for its heading line `### <label>` after the previous section's heading.
 - In a body without a data block, a section for a field that is not an included field, with the empty rendered value, is read as if it were absent. An issue created from an emitted issue form has such sections, because the emitted form has no conditional visibility. With a value that is not empty, such a section is a violation.
 
 ### 6.4 Issue check
@@ -294,7 +301,7 @@ The skill SHOULD work with more than one agent product. Product-specific capabil
 - A cross-field validation rule can display an error on a field the requester has not interacted with yet. Expressing the same constraint as conditional enablement or as a computed default value avoids this, and the skill SHOULD prefer those.
 - A repository has one Pages site. The form site shares it with any other content the repository publishes (6.1).
 - A new-issue URL that exceeds GitHub's server limit returns HTTP 414. GitHub documents no numeric limit (**Verified**).
-- The issue body carries every value twice (6.3), which increases the length of the prefilled URL.
+- The issue body carries the value of every included field twice (6.3), which increases the length of the prefilled URL.
 - `markdown` elements in a GitHub issue form are rendered but not submitted (**Verified**), so an emitted issue form cannot add a data block to the body.
 - GitHub does not document the Markdown layout that issue forms produce (heading level, placeholder for an empty value, checkbox layout) (**Verified** that it is undocumented). The layout is captured from real issues and pinned by test fixtures.
 - The layout that GitHub issue forms produce for every element type in GitHub's form schema (`markdown`, `textarea`, `input`, `dropdown`, `checkboxes`, `upload`), with and without a value, was captured on 2026-11-22 (**Verified**: issues created from an issue form through GitHub's web UI in a test repository, bodies read through the REST API). The issue form, the raw bodies, and the method are kept as test fixtures. GitHub may change the layout while issue forms are in public preview.
