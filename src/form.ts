@@ -1,15 +1,29 @@
 import { Model, Serializer, surveyLocalization } from "survey-core";
 
-// A form definition is the form library's survey JSON with two properties
-// added: `formId` and `defaultLocale`. They are registered with the library so
-// that it reads them as known survey properties instead of reporting them.
+// A form definition is the form library's survey JSON with four properties
+// added: `formId`, `defaultLocale`, `issueTitle`, and `fixedValues`
+// (decisions 20 and 25). They are registered with the library so that it reads
+// them as known survey properties instead of reporting them. The library keeps
+// their values as written; it does not interpret them.
 export interface FormDefinition {
   formId: string;
   defaultLocale: string;
+  // Required by the format (docs/form-definition.md); optional here because
+  // nothing checks it on load yet.
+  issueTitle?: string;
+  fixedValues?: FixedValue[];
   [property: string]: unknown;
 }
 
-for (const name of ["formId", "defaultLocale"]) {
+// A name-value pair written into the data block's `fixed` member (SPEC 6.3).
+// A sequence rather than a mapping keeps the declared order: a JavaScript
+// object puts integer-like names such as "2" first.
+export interface FixedValue {
+  name: string;
+  value: string;
+}
+
+for (const name of ["formId", "defaultLocale", "issueTitle", "fixedValues"]) {
   if (!Serializer.findProperty("survey", name)) {
     Serializer.addProperty("survey", { name, visible: false });
   }
