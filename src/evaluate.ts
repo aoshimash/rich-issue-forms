@@ -1,0 +1,288 @@
+import type {
+  ItemValue,
+  Model,
+  Question,
+  QuestionSelectBase,
+  SurveyValidator,
+} from "survey-core";
+import { createForm, type FormDefinition } from "./form";
+
+// The rules a violation can name. docs/issue-check-rules.md says what each
+// one means; issue consumers read these identifiers, so they do not change.
+export const rules = [
+  "unknown-field",
+  "not-included",
+  "value-type",
+  "line-break",
+  "not-a-choice",
+  "hidden-choice",
+  "disabled-choice",
+  "repeated-choice",
+  "exclusive-choice",
+  "value-not-held",
+  "required",
+  "regex",
+  "expression",
+] as const;
+
+export type Rule = (typeof rules)[number];
+
+export interface Violation {
+  field: string;
+  rule: Rule;
+}
+
+// Evaluates a set of field values against a form definition, without a
+// browser, and returns the violations; none means the values pass.
+//
+// `values` has the shape of the `fields` member of an issue body's data block
+// (SPEC 6.3): one member per field name, whose value is `null` for an empty
+// value. A member that is absent is an empty value too. A member for a field
+// that is not an included field under the values is a violation even when it
+// is `null`, so a reader leaves out what SPEC 6.3 reads as absent. The values
+// are untrusted: they are compared and assigned as data, never evaluated.
+//
+// Violations come in the order in which the definition declares the fields,
+// then unknown field names in the order of `values`, each field and rule at
+// most once. Throws, rather than passing the values, when the definition uses
+// a validator outside the supported subset.
+export function evaluate(
+  definition: FormDefinition,
+  values: Readonly<Record<string, unknown>>,
+): Violation[] {
+  const form = createForm(definition);
+  const questions = form.getAllQuestions() as Question[];
+  const byName = new Map(
+    questions.map((question) => [question.name, question]),
+  );
+  const found = new Violations();
+
+  // The values whose JSON type fits their field are given to the library; any
+  // other is reported, and left out so that the library does not read it.
+  const assigned = new Map<string, string | string[]>();
+  for (const question of questions) {
+    if (!Object.hasOwn(values, question.name)) continue;
+    const value = values[question.name];
+    if (value === null) continue;
+    if (hasValueType(question, value)) assigned.set(question.name, value);
+  }
+  for (const name of Object.keys(values)) {
+    if (!byName.has(name)) found.add(name, "unknown-field");
+  }
+
+  const notHeld = assign(
+    form,
+    questions.map((question) => question.name),
+    assigned,
+  );
+
+  for (const question of questions) {
+    const name = question.name;
+    if (notHeld.has(name)) found.add(name, "value-not-held");
+    if (!Object.hasOwn(values, name)) {
+      if (isIncluded(question)) checkRules(question, found);
+      continue;
+    }
+    // A hidden field takes no input; none of its other rules applies.
+    if (!isIncluded(question)) {
+      found.add(name, "not-included");
+      continue;
+    }
+    const value = values[name];
+    if (value !== null && !assigned.has(name)) {
+      found.add(name, "value-type");
+      continue;
+    }
+    if (typeof value === "string" && question.getType() === "text") {
+      if (/[\n\r]/.test(value)) found.add(name, "line-break");
+    }
+    if (isChoiceField(question) && value !== null) {
+      checkChoices(question, value as string | string[], found);
+    }
+    checkRules(question, found);
+  }
+
+  return found.list(questions);
+}
+
+class Violations {
+  private readonly byField = new Map<string, Set<Rule>>();
+
+  add(field: string, rule: Rule) {
+    let set = this.byField.get(field);
+    if (set === undefined) {
+      set = new Set();
+      this.byField.set(field, set);
+    }
+    set.add(rule);
+  }
+
+  // Declared fields first, in declaration order; unknown names keep the order
+  // in which they were added. Rules in the order of `rules`.
+  list(questions: Question[]): Violation[] {
+    // A name the definition declares twice is listed once.
+    const declared = [...new Set(questions.map((question) => question.name))];
+    const unknown = [...this.byField.keys()].filter(
+      (name) => !declared.includes(name),
+    );
+    return [...declared, ...unknown].flatMap((field) => {
+      const set = this.byField.get(field);
+      if (set === undefined) return [];
+      return rules
+        .filter((rule) => set.has(rule))
+        .map((rule) => ({ field, rule }));
+    });
+  }
+}
+
+function hasValueType(
+  question: Question,
+  value: unknown,
+): value is string | string[] {
+  if (question.getType() === "checkbox") {
+    return (
+      Array.isArray(value) && value.every((item) => typeof item === "string")
+    );
+  }
+  return typeof value === "string";
+}
+
+function isChoiceField(question: Question): question is QuestionSelectBase {
+  const type = question.getType();
+  return type === "dropdown" || type === "checkbox";
+}
+
+// SPEC 6.3: the field's visibility condition and its page's are true.
+function isIncluded(question: Question): boolean {
+  return question.isVisible && question.isParentVisible;
+}
+
+// Gives the values to the library so that it evaluates every condition on
+// them, and returns the names of the fields whose value it does not hold as
+// given: a given value it dropped or changed, or a value where none was given.
+//
+// Assigning data runs the conditions once all values are in, and in that run
+// the library clears a selected choice that becomes hidden, or disabled (the
+// form site sets clearDisabledChoices). On a new model it also fills a field
+// that has no value yet from its defaultValueExpression. Assigning the same
+// data again starts from the state the previous run left: a choice that the
+// values hide or disable is already hidden or disabled and is kept, and no
+// field is filled. So the assignment is repeated until the library holds
+// exactly the given values. Whatever it still does not hold is returned, so
+// that it is reported instead of disappearing.
+function assign(
+  form: Model,
+  names: string[],
+  values: Map<string, string | string[]>,
+): Set<string> {
+  const data: Record<string, unknown> = Object.create(null);
+  for (const [name, value] of values) data[name] = value;
+  const differing = () =>
+    new Set(
+      names.filter((name) => !same(form.getValue(name), values.get(name))),
+    );
+  // When the values never settle, the library drops values in turn, so the
+  // state the rules are evaluated in depends on when the loop stops. The
+  // number of rounds is even, so that it does not depend on the number of
+  // unrelated fields, and every field that differed in either of the last
+  // two rounds is returned.
+  const limit = names.length + 1 + ((names.length + 1) % 2);
+  let previous = new Set<string>();
+  let left = new Set(names);
+  for (let round = 0; round < limit && left.size > 0; round++) {
+    previous = left;
+    form.data = data;
+    left = differing();
+  }
+  return left.size === 0 ? left : new Set([...previous, ...left]);
+}
+
+function same(held: unknown, given: string | string[] | undefined): boolean {
+  if (given === undefined) return held === undefined;
+  if (typeof given === "string") return held === given;
+  return (
+    Array.isArray(held) &&
+    held.length === given.length &&
+    held.every((item, index) => item === given[index])
+  );
+}
+
+// The constraints the form site applies only in the UI (docs/form-definition.md):
+// a value among the choices, not hidden, not disabled, no repetition, and an
+// exclusive choice alone. They apply to a read-only field too.
+function checkChoices(
+  question: QuestionSelectBase,
+  value: string | string[],
+  found: Violations,
+) {
+  const name = question.name;
+  const elements = typeof value === "string" ? [value] : value;
+  const visible = question.visibleChoices;
+  for (const element of elements) {
+    const choice = visible.find((item) => item.value === element);
+    if (choice === undefined) {
+      const declared = question.choices.some(
+        (item: ItemValue) => item.value === element,
+      );
+      found.add(name, declared ? "hidden-choice" : "not-a-choice");
+    } else if (!choice.isEnabled) {
+      found.add(name, "disabled-choice");
+    }
+  }
+  if (new Set(elements).size !== elements.length) {
+    found.add(name, "repeated-choice");
+  }
+  const exclusive = elements.some(
+    (element) =>
+      (
+        visible.find((item) => item.value === element) as
+          | { isExclusive?: boolean }
+          | undefined
+      )?.isExclusive === true,
+  );
+  if (exclusive && new Set(elements).size > 1) {
+    found.add(name, "exclusive-choice");
+  }
+}
+
+// The rules the library evaluates: isRequired, requiredIf, and the
+// validators. The library decides whether they apply (not on a read-only
+// field) and whether they fail; the failing validators are then told apart by
+// running each one alone, the way the library runs them.
+function checkRules(question: Question, found: Violations) {
+  question.validate(true);
+  const errors = question.errors;
+  if (errors.length === 0) return;
+  if (errors.some((error) => error.getErrorType() === "required")) {
+    found.add(question.name, "required");
+    return;
+  }
+  const failing = question
+    .getValidators()
+    .filter((validator) => fails(question, validator));
+  if (failing.length !== errors.length) {
+    throw new Error(
+      `field "${question.name}": the library reported ${errors.length} error(s) that its validators do not account for`,
+    );
+  }
+  for (const validator of failing) {
+    found.add(question.name, ruleOf(validator));
+  }
+}
+
+function fails(question: Question, validator: SurveyValidator): boolean {
+  const result = validator.validateOnCallback(
+    question.validatedValue,
+    () => {},
+    question.getValidatorTitle(),
+    question.getDataFilteredProperties(),
+  );
+  return result?.error != null;
+}
+
+function ruleOf(validator: SurveyValidator): Rule {
+  const type = validator.getType();
+  if (type === "regexvalidator") return "regex";
+  if (type === "expressionvalidator") return "expression";
+  throw new Error(`unsupported validator "${type}"`);
+}
