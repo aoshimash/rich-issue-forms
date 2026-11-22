@@ -178,6 +178,73 @@ describe("enforced by the library on given values", () => {
     form.data = { project: "web" };
     expect(form.data).toEqual({ project: "web" });
   });
+  it("isRequired: a choice field whose value has no choice it offers fails too", () => {
+    const form = createForm(
+      definition([
+        { type: "dropdown", name: "d", isRequired: true, choices: ["a"] },
+        { type: "checkbox", name: "c", isRequired: true, choices: ["a"] },
+        { type: "checkbox", name: "some", isRequired: true, choices: ["a"] },
+      ]),
+    );
+    form.data = { d: "z", c: ["z"], some: ["a", "z"] };
+    expect(failing(form)).toEqual(["d", "c"]);
+  });
+
+  it("defaultValueExpression: the first assignment fills a field that has no value yet; the next does not", () => {
+    const form = createForm(
+      definition([
+        { type: "text", name: "project" },
+        {
+          type: "text",
+          name: "environment",
+          defaultValueExpression:
+            "iif({project} notempty, {project} + '-dev', '')",
+        },
+      ]),
+    );
+    expect(form.data).toEqual({});
+    form.data = { project: "web" };
+    expect(form.data).toEqual({ project: "web", environment: "web-dev" });
+    form.data = { project: "web" };
+    expect(form.data).toEqual({ project: "web" });
+  });
+
+  it("assigning the same data again keeps a choice that the data hides or disables", () => {
+    const form = createForm(
+      definition([
+        stage,
+        { type: "dropdown", name: "region", choices: ["east", "west"] },
+        {
+          type: "dropdown",
+          name: "zone",
+          choicesVisibleIf: "{item} contains {region}",
+          choices: ["east-1", "west-1"],
+        },
+        {
+          type: "checkbox",
+          name: "services",
+          choices: [
+            { value: "endpoint", enableIf: "{stage} != 'development'" },
+            "cache",
+          ],
+        },
+      ]),
+    );
+    const data = {
+      stage: "development",
+      region: "west",
+      zone: "east-1",
+      services: ["endpoint", "cache"],
+    };
+    form.data = data;
+    expect(form.data).toEqual({
+      stage: "development",
+      region: "west",
+      services: ["cache"],
+    });
+    form.data = data;
+    expect(form.data).toEqual(data);
+  });
 });
 
 describe("applied only in the UI", () => {

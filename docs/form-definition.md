@@ -241,7 +241,7 @@ A choice `value` MUST be a string (YAML reads an unquoted `1` or `true` as anoth
 
 - **SPEC 6.1:** client-side validation; conditional requiredness (`requiredIf`).
 - **Issue body:** nothing of its own.
-- **Issue check:** evaluated by the form library on the given values: an absent value, an empty array, and text of only white space fail. Like every rule, it does not apply to a field that is hidden ([`visibleIf`](#visibleif-on-a-field-or-a-page)) or read-only ([`enableIf`](#enableif-on-a-field)) under the values.
+- **Issue check:** evaluated by the form library on the given values: an absent value, an empty array, and text of only white space fail. A required `dropdown` or `checkbox` whose value has no element that is a choice it offers fails too, so a value outside the choices or a hidden choice on such a field is also reported as required (corrected on 2026-11-22; pinned in [`src/supported-subset.test.ts`](../src/supported-subset.test.ts)). Like every rule, it does not apply to a field that is hidden ([`visibleIf`](#visibleif-on-a-field-or-a-page)) or read-only ([`enableIf`](#enableif-on-a-field)) under the values.
 - **Issue template output:** `isRequired: true` becomes `validations: required: true`, which GitHub applies only in public repositories ("Syntax for GitHub's form schema", read 2026-11-22). `requiredIf` is dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
 
 ### `validators`: `regex` and `expression`
@@ -282,7 +282,7 @@ An expression whose result is the field's initial value, recomputed while its in
 
 - **SPEC 6.1:** computed default values.
 - **Issue body:** the value, as for any value of the field's type.
-- **Issue check:** nothing to enforce: the requester MAY overwrite the value. The issue check MUST evaluate the given values as they are; the library does not fill a missing value from the expression when values are assigned to it.
+- **Issue check:** nothing to enforce: the requester MAY overwrite the value. The issue check MUST evaluate the given values as they are, without filling a missing value from the expression. The first assignment of values to a new model does fill a field that has no value yet from its expression, and assigning the same values again leaves it without one, so the issue check assigns them until the library holds exactly the given values (corrected on 2026-11-22; pinned in [`src/supported-subset.test.ts`](../src/supported-subset.test.ts)).
 - **Issue template output:** dropped. SPEC 6.5 does not list it among the dropped features; the skill's notice of the loss MUST include it.
 - **Restriction:** the expression MUST NOT produce a choice that is disabled under the same values. Such a choice is not cleared when it becomes disabled, so the issue would fail the check.
 
