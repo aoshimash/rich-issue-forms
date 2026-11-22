@@ -27,6 +27,17 @@ export const IDENTIFIER = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export class DefinitionError extends Error {}
 
+// A well-formed BCP 47 language tag, which the browser's `Intl` APIs accept.
+export function isLocaleCode(value: unknown): value is string {
+  if (typeof value !== "string" || value === "") return false;
+  try {
+    Intl.getCanonicalLocales(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type UnknownRecord = Record<string, unknown>;
 
 function isRecord(value: unknown): value is UnknownRecord {
@@ -51,6 +62,9 @@ function readLocalizable(value: unknown, where: string): LocalizableString {
     for (const [locale, text] of Object.entries(value)) {
       if (typeof text !== "string") {
         throw new DefinitionError(`${where}.${locale}: expected a string`);
+      }
+      if (locale !== "default" && !isLocaleCode(locale)) {
+        throw new DefinitionError(`${where}.${locale}: not a locale code`);
       }
     }
     return value as LocalizableString;
@@ -146,7 +160,7 @@ export function readSiteDefinition(value: unknown): SiteDefinition {
   if (!isRecord(value))
     throw new DefinitionError("site definition: expected a mapping");
   checkKeys(value, ["defaultLocale", "top"], "site definition");
-  if (typeof value.defaultLocale !== "string" || value.defaultLocale === "") {
+  if (!isLocaleCode(value.defaultLocale)) {
     throw new DefinitionError("defaultLocale: expected a locale code");
   }
   return {

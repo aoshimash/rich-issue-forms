@@ -136,6 +136,27 @@ describe("readSiteDefinition", () => {
     expect(() => readSiteDefinition(site(top))).toThrow(DefinitionError);
   });
 
+  it("rejects a translation key that is not a locale code", () => {
+    expect(() =>
+      readSiteDefinition(
+        site({
+          title: { default: "t", en_US: "t" },
+          description: "d",
+          choices: [formChoice],
+        }),
+      ),
+    ).toThrow(DefinitionError);
+  });
+
+  it("rejects a default locale that is not a locale code", () => {
+    expect(() =>
+      readSiteDefinition({
+        defaultLocale: "en_US",
+        top: { title: "t", description: "d", choices: [formChoice] },
+      }),
+    ).toThrow(DefinitionError);
+  });
+
   it("rejects a missing default locale", () => {
     expect(() =>
       readSiteDefinition({

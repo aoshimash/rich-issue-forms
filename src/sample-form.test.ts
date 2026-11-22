@@ -1,9 +1,10 @@
 // Evaluates the sample form's rules against sample input, without a browser.
 import { readFileSync } from "node:fs";
-import type {
+import {
   Model,
-  QuestionCheckboxModel,
-  QuestionSelectBase,
+  type QuestionCheckboxModel,
+  type QuestionSelectBase,
+  surveyLocalization,
 } from "survey-core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createForm, type FormDefinition } from "./form";
@@ -145,6 +146,16 @@ describe("sample form", () => {
     expect(approval.isVisible).toBe(false);
     form.setValue("stage", "production");
     expect(approval.isVisible).toBe(true);
+  });
+
+  it("would be completed by the library alone with an error on an earlier page", () => {
+    // The reason createForm validates every page on completion (decision 21).
+    surveyLocalization.defaultLocale = definition.defaultLocale;
+    const plain = new Model(definition);
+    plain.checkErrorsMode = "onValueChanged";
+    plain.data = { ...validProduction, instances: 1 };
+    plain.currentPage = plain.visiblePages[plain.visiblePages.length - 1];
+    expect(plain.completeLastPage()).toBe(true);
   });
 
   it("cannot be completed while an error remains", () => {

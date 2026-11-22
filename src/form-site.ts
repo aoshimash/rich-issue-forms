@@ -50,6 +50,19 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+// The locale's name in its own language, or the code itself when the browser
+// cannot name it. A locale used inside a form definition is not checked by the
+// site generator, so a malformed code must not stop the page from rendering.
+function localeName(locale: string): string {
+  try {
+    return (
+      new Intl.DisplayNames([locale], { type: "language" }).of(locale) ?? locale
+    );
+  } catch {
+    return locale;
+  }
+}
+
 // A switcher that names each locale in its own language.
 function localeSwitcher(
   available: readonly string[],
@@ -61,9 +74,7 @@ function localeSwitcher(
   for (const locale of available) {
     const option = document.createElement("option");
     option.value = locale;
-    option.textContent =
-      new Intl.DisplayNames([locale], { type: "language" }).of(locale) ??
-      locale;
+    option.textContent = localeName(locale);
     option.selected = locale === current;
     select.append(option);
   }

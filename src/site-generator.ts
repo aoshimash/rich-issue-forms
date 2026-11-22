@@ -12,6 +12,7 @@ import type { NavigationData, PageData } from "./page-data";
 import {
   DefinitionError,
   IDENTIFIER,
+  isLocaleCode,
   type NavigationPage,
   placePages,
   readSiteDefinition,
@@ -50,7 +51,7 @@ function readForms(formsDir: string): Map<string, FormDefinition> {
         `${file}: formId must be lowercase letters and digits in groups joined by single hyphens`,
       );
     }
-    if (typeof defaultLocale !== "string" || defaultLocale === "") {
+    if (!isLocaleCode(defaultLocale)) {
       throw new DefinitionError(`${file}: defaultLocale must be a locale code`);
     }
     if (forms.has(formId)) {
