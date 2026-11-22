@@ -1,8 +1,18 @@
 # Sample form definition. It has the form library's own structure (decision 1),
-# written in YAML (decision 2). `formId` and `defaultLocale` are the two
-# properties the form site adds to the library's survey object.
+# written in YAML (decision 2). `formId`, `defaultLocale`, `issueTitle`, and
+# `fixedValues` are the four properties the form site adds to the library's
+# survey object (decisions 20 and 25).
 formId: new-environment
 defaultLocale: en
+
+# The title of the created issue, in the default locale. `{environmentName}`
+# is replaced by that field's value; the field's validator bounds its length.
+issueTitle: "New environment: {environmentName}"
+
+# Written into the issue's data block; the requester cannot change it.
+fixedValues:
+  - name: queue
+    value: infrastructure
 
 title:
   default: Request a new environment
