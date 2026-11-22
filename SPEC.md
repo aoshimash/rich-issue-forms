@@ -120,14 +120,94 @@ If the prefilled URL would exceed the usable length, the site MUST still let the
 
 ### 6.3 Issue body format
 
-The issue body consists of two parts.
-
-- **Human-readable part.** For each field, one Markdown heading containing the field's label, followed by its value, in the layout that GitHub issue forms produce. Labels and choice labels MUST be in the form's default locale, independent of the display locale.
-- **Data block.** A JSON object containing every field's name and value and every fixed value, including the form ID. It MUST be placed inside an HTML `<details>` element so that GitHub renders it collapsed by default. Its content MUST be locale-independent.
-
-The form site and the issue check's draft mode (6.4) MUST write both parts. An issue created from an emitted issue template (6.5), or written by hand, has only the human-readable part.
+The issue body consists of two parts: the **human-readable part**, followed by the **data block**. The form site and the issue check's draft mode (6.4) MUST write both parts, byte for byte as specified in this section. An issue created from an emitted issue form (6.5), or written by hand, has only the human-readable part.
 
 The form ID in the data block is what associates an issue with its form. Issue labels MUST NOT be used for this association; they remain available for the repository's own use.
+
+Throughout this section, a line ends with LF (U+000A), the body contains no CR (U+000D), and the body does not end with a line break.
+
+**Included fields.** A field is an *included field* if, when the form is completed, its visibility condition is true and the page it is on has a true visibility condition. A field that is not an included field MUST NOT appear in either part. Included fields appear in both parts in the order in which the form definition declares them, across all pages. Fixed values appear only in the data block.
+
+**Kinds of value.** The value of every included field is of one of the kinds below. Which kind each supported field type yields is defined together with the enumeration of supported field types (6.2). A kind is defined here because a GitHub issue form produces it; no field type is required to yield it.
+
+| Kind | Value |
+| --- | --- |
+| Text | A string without line breaks |
+| Multi-line text | A string |
+| Code | A multi-line text with a language identifier declared in the form definition. It is displayed as a fenced code block |
+| Single choice | At most one choice of a choice list |
+| Multiple choice | Zero or more choices of a choice list |
+| Boolean set | For each option of a fixed list of options, checked or not checked |
+
+Before a text, multi-line text, or code value is written, every CR LF sequence and every remaining CR in it MUST be replaced by LF. Then, from a text or multi-line text value, the characters that ECMAScript's `String.prototype.trim` removes MUST be removed from its start and end; from a code value, those characters MUST be removed from its end, and every line at its start that consists only of those characters MUST be removed.
+
+A value is *empty* if it is a text, multi-line text, or code value that is the empty string after this normalization, a single choice or multiple choice with no choice, or a boolean set with no option checked.
+
+**Human-readable part.** For each included field, one section:
+
+~~~~
+### <label>
+
+<rendered value>
+~~~~
+
+`<label>` is the field's label in the form's default locale. Sections are separated by one empty line. The rendered value is:
+
+| Kind | Not empty | Empty | Captured element |
+| --- | --- | --- | --- |
+| Text, multi-line text | The value | `_No response_` | `input`, `textarea` |
+| Code | ` ``` ` followed by the language identifier, a line break, the value, a line break, and ` ``` ` | ` ``` ` followed by the language identifier, an empty line, and ` ``` ` | `textarea` with `render` |
+| Single choice | The choice's label | `None` | `dropdown` |
+| Multiple choice | The labels of the chosen choices, in the order of the choice list, joined by `, ` (comma, space) | `_No response_` | `dropdown` with `multiple` |
+| Boolean set | One line per option, in the order of the options: `- [x] ` followed by the option's label if checked, `- [ ] ` followed by the option's label if not | The same, every line beginning `- [ ] ` | `checkboxes` |
+
+Choice labels and option labels are in the form's default locale. Labels and values are written as they are, without escaping.
+
+This layout is the one GitHub issue forms produce for the captured element in the last column, with and without a value, and with none, some, and every choice of a multiple-selection `dropdown` and of `checkboxes` (**Verified**, issue form capture in [section 13](#13-references)). That GitHub writes the chosen values of a multiple-selection `dropdown` in the order of its options when they are selected in another order, how GitHub writes a value with leading or trailing white space, and that GitHub writes a value containing Markdown or HTML syntax without escaping it are **Unverified**.
+
+**Data block.** The following lines, where `<json>` is the JSON text defined below on a single line:
+
+~~~~
+<details>
+<summary>Form data</summary>
+
+```json
+<json>
+```
+
+</details>
+~~~~
+
+GitHub displays this element collapsed, displays the JSON text as written, and leaves the element byte-for-byte unchanged when another part of the body is edited in the web editor (**Verified**, `<details>` test in [section 13](#13-references)).
+
+The JSON text is a JSON object with these members, in this order:
+
+1. `form`: the form ID, a string.
+2. `fields`: an object with one member per included field, in the order of the included fields. The member name is the field's name. The member value is `null` if the field's value is empty, and otherwise:
+   - text, multi-line text, code: the normalized value, a string;
+   - single choice: the choice's value as declared in the form definition;
+   - multiple choice: an array of the chosen choices' values, in the order of the choice list;
+   - boolean set: an array of the checked options' values, in the order of the options.
+3. `fixed`: an object with one member per fixed value, in the order in which the form definition declares them; the member name is the fixed value's name and the member value is the fixed value as declared in the form definition. This member is present only if the form definition declares at least one fixed value.
+
+The object MUST have no other members. The JSON text MUST be written as follows, so that member order is exactly the order above whatever the member names are:
+
+- An object is `{`, its members joined by `,`, and `}`. A member is its name written as a string, `:`, and its value.
+- A string, number, boolean, `null`, or array is the string that ECMAScript's `JSON.stringify` returns for it with no replacer and no indentation argument.
+
+The JSON text therefore contains no white space outside strings, escapes only `"`, `\`, and control characters, and writes every other character as itself.
+
+**The body.** If there is at least one included field, the body is the human-readable part, one empty line, and the data block. Otherwise it is the data block alone. The separation of the two parts by one empty line is the one GitHub keeps for a `<details>` element after a section (**Verified**, `<details>` test).
+
+**Reading a body.** A body is untrusted input (section 8).
+
+- A reader MUST read CR LF as LF.
+- The data block is the last occurrence, in the body, of a line `<details>` followed by the lines `<summary>Form data</summary>`, an empty line, and ` ```json `. Its JSON text is the line that follows. The human-readable part is everything before that `<details>` line, without the empty line that separates them. A body without such an occurrence has only a human-readable part.
+- The data block ends with the line `</details>` that follows the closing ` ``` ` line. Any text after it belongs to neither part; the issue check MUST report it as a disagreement between the two parts.
+- A reader MUST parse the JSON text as JSON (RFC 8259) and MUST NOT evaluate it. The JSON text need not be byte-equal to what a writer produces. It is malformed if it is not valid JSON, contains a duplicate member name in any object, is not an object whose members are `form` (a string), `fields` (an object), and optionally `fixed` (an object) and no others, or has a member of `fields` whose value is not `null`, a string, a number, or an array of strings and numbers. The issue check MUST NOT report a pass for a malformed data block. A missing, extra, or unknown member of `fields` is not malformed; it is evaluated against the form's rules.
+- Because the human-readable part is determined by the data block and the form definition, a reader detects disagreement between the two parts (6.4) by writing the human-readable part from the data block and comparing it with the one in the body.
+- In a body without a data block, a reader finds the sections by searching, for each field in the order in which the form definition declares the fields, for its heading line `### <label>` after the previous section's heading.
+- In a body without a data block, a section for a field that is not an included field, with the empty rendered value, is read as if it were absent. An issue created from an emitted issue form has such sections, because the emitted form has no conditional visibility. With a value that is not empty, such a section is a violation.
 
 ### 6.4 Issue check
 
@@ -148,7 +228,7 @@ An issue created through the form site already satisfies the form's rules, so th
 A form MAY opt in to emitting a GitHub issue form, so that the same request can be created from GitHub's web UI. The default is not to emit.
 
 - The emitted issue form is a lossy projection of the form definition. Pages, conditional logic, conditional requiredness, translations, validation rules other than `required`, and reference-data features are dropped. The skill MUST tell the form author about this loss when the option is enabled.
-- For every field that a GitHub issue form can represent, the same value MUST produce the same human-readable part as the form site does.
+- For every field that a GitHub issue form can represent, the same value MUST produce the same section of the human-readable part as the form site does. A field that is not an included field (6.3) has a section only in an issue created from the emitted issue form.
 
 ### 6.6 Agent Skill
 
@@ -222,7 +302,7 @@ The skill SHOULD work with more than one agent product. Product-specific capabil
 - A repository has one Pages site. The form site shares it with any other content the repository publishes (6.1).
 - A new-issue URL that exceeds GitHub's server limit returns HTTP 414. GitHub documents no numeric limit (**Verified**).
 - In Chrome on github.com, the longest new-issue URL that opens the prefilled new-issue page is 8,191 bytes, counted as the full URL after percent-encoding, and a URL of 8,192 bytes or more returns HTTP 414 (**Verified** with one repository on 2026-11-22). In Safari and Firefox the limit is **Unverified**. Because the limit counts the full URL, the room for `title` and `body` is expected to depend on the length of the repository's owner and name (**Unverified**). Measurements are in [docs/decisions.md](docs/decisions.md), decision 22.
-- The issue body carries every value twice (6.3), which increases the length of the prefilled URL.
+- The issue body carries the value of every included field twice (6.3), which increases the length of the prefilled URL.
 - `markdown` elements in a GitHub issue form are rendered but not submitted (**Verified**), so an emitted issue form cannot add a data block to the body.
 - GitHub does not document the Markdown layout that issue forms produce (heading level, placeholder for an empty value, checkbox layout) (**Verified** that it is undocumented). The layout is captured from real issues and pinned by test fixtures.
 - The layout that GitHub issue forms produce for every element type in GitHub's form schema (`markdown`, `textarea`, `input`, `dropdown`, `checkboxes`, `upload`), with and without a value, was captured on 2026-11-22 (**Verified**: issues created from an issue form through GitHub's web UI in a test repository, bodies read through the REST API). The issue form, the raw bodies, and the method are kept as test fixtures. GitHub may change the layout while issue forms are in public preview.
@@ -251,7 +331,7 @@ v1 is complete when a sample form in this repository passes through every flow i
 | Question | How to answer it |
 | --- | --- |
 | Whether the usable length of a prefilled new-issue URL in Safari and Firefox is the same as in Chrome (8,191 bytes, section 10) | Signed in, open new-issue URLs of 8,191 and 8,192 bytes against a test repository; check that the first shows the complete body and the second returns HTTP 414 |
-| Representation, in both body parts, of a field whose visibility condition is false | Decide using the captured layout (section 10) |
+| Order in which a GitHub issue form writes the values of a multiple-selection `dropdown` selected out of option order, how it writes a value with leading or trailing white space, and whether it escapes Markdown or HTML syntax in a value (6.3) | Capture issues from the same test issue form with such values |
 | How an issue created from an emitted issue form carries the form ID | Try the available element types in a test issue form; if none fits, decide how the issue check determines the form |
 | Whether the `template` and `body` query parameters can be combined | Try it against a test repository |
 | Display locale selection from the browser's preferred languages in real browsers | Open a form with different browser language settings |
