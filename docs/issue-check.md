@@ -9,6 +9,7 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 ```sh
 node check-issue.js <definitions-dir> [<body-file>]
 node check-issue.js --draft <form-id> <definitions-dir> [<values-file>]
+node check-issue.js --cases <definitions-dir> <cases-path>
 ```
 
 - `<definitions-dir>` holds the site definition as `site.yaml` and the form definitions as `forms/*.yaml`, the layout the site generator and the linter read ([lint-rules.md](lint-rules.md)).
@@ -42,6 +43,34 @@ With the form identified, the result lists, in this order: the disagreements bet
 - The title and body are written as the form site writes them, byte for byte. They are written whenever the values can be written, also for a `fail`; values that cannot be written (for example, a number for a `text` field) give `issue` `null`.
 - Input that is not one JSON object, or that names a member twice, is `could-not-run`.
 
+### Fixture test mode
+
+`--cases` runs the fixture tests of [SPEC 6.6](../SPEC.md#66-agent-skill): it checks the values of every case in draft mode and compares the result with the case's expectation. `<cases-path>` is a case file or a directory of case files, in the format of [fixture-tests.md](fixture-tests.md). It is required; the cases are not read from standard input.
+
+The result is `pass` when every case is as expected and no case file is invalid, and `fail` otherwise. It is never `unidentified-form`: a case file naming a form that no definition declares is an invalid case file. A case path that does not exist, or a directory without case files, is `could-not-run`, as are definitions with a lint error.
+
+In this mode the JSON object has these members in place of those of [Result](#result):
+
+| Member | Present | Value |
+| --- | --- | --- |
+| `result` | Always | `pass`, `fail`, or `could-not-run`, with the exit statuses below |
+| `cases` | Except for `could-not-run` | The number of cases run. An invalid case is not run |
+| `findings` | Except for `could-not-run` | The findings, as below, in the order of the files and of the cases in each file. Empty for `pass` |
+| `message` | `could-not-run` | What prevented the run, for a reader |
+
+| `type` | Members | Meaning |
+| --- | --- | --- |
+| `difference` | `file`, `case`, `expected`, `actual` | The case named `case` in `file` is not as expected. `expected` and `actual` are each `"pass"` or an array of findings as draft mode reports them ([Findings](#findings)); an expected violation is written as a `violation` finding |
+| `invalid-case-file` | `file`, `path`, `reason`, `message` | The file, or a case in it, does not follow the format. `path` is where, as `cases[2].expect[0].rule`, or `(root)`; `reason` is one of [fixture-tests.md](fixture-tests.md#invalid-case-files) |
+
+`file` is the case path, or, for a directory, the directory joined with the file's name.
+
+```json
+{"result":"pass","cases":13,"findings":[]}
+{"result":"fail","cases":2,"findings":[{"type":"difference","file":"sample/cases/new-environment.yaml","case":"a public endpoint for development","expected":"pass","actual":[{"type":"violation","field":"services","rule":"disabled-choice"}]}]}
+{"result":"fail","cases":0,"findings":[{"type":"invalid-case-file","file":"cases/broken.yaml","path":"form","reason":"unknown-form","message":"no form definition declares new-envirnoment"}]}
+```
+
 ## Output
 
 The command prints its result as one JSON object, on one line, on standard output, and a readable summary on standard error. Automation SHOULD read the JSON object or the exit status, not the summary, whose wording may change.
@@ -59,9 +88,9 @@ The command prints its result as one JSON object, on one line, on standard outpu
 
 | Result | Exit status | Meaning |
 | --- | --- | --- |
-| `pass` | 0 | The form is identified and there is no finding |
-| `fail` | 1 | At least one finding |
-| `could-not-run` | 2 | No result: wrong arguments, a definitions directory or input file that cannot be read, definitions with a lint error, input that is not a JSON object in draft mode, or an error during the check |
+| `pass` | 0 | The form is identified and there is no finding. In fixture test mode: every case is as expected |
+| `fail` | 1 | At least one finding. In fixture test mode: a difference or an invalid case file |
+| `could-not-run` | 2 | No result: wrong arguments, a definitions directory or input file that cannot be read, definitions with a lint error, input that is not a JSON object in draft mode, a case path without case files in fixture test mode, or an error during the check |
 | `unidentified-form` | 3 | The form cannot be identified |
 
 Only exit status 0 is a pass.

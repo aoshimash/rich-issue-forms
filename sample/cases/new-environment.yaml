@@ -1,0 +1,179 @@
+# Fixture tests for the sample form (docs/fixture-tests.md). Each case gives
+# field values and the result the issue check gives them in draft mode.
+# Quote every value: an unquoted number is a YAML number, not text.
+form: new-environment
+
+cases:
+  # Passing inputs: one for each branch of the form's conditional logic.
+
+  - name: development without a database skips the database size and approval
+    values:
+      project: "web"
+      stage: "development"
+      environmentName: "web-development"
+      region: "north"
+      zone: "north-1"
+      services: ["cache", "queue"]
+      instances: "1"
+    expect: pass
+
+  - name: staging with a database asks for its size and allows a public endpoint
+    values:
+      project: "web"
+      stage: "staging"
+      environmentName: "web-staging"
+      region: "south"
+      zone: "south-1"
+      services: ["database", "public-endpoint"]
+      databaseSize: "medium"
+      instances: "1"
+    expect: pass
+
+  - name: production asks for approval and at least two instances
+    values:
+      project: "web"
+      stage: "production"
+      environmentName: "web-production"
+      region: "east"
+      zone: "east-2"
+      services: ["database", "cache"]
+      databaseSize: "large"
+      instances: "2"
+      approver: "approver-1"
+      justification: "Customer traffic."
+    expect: pass
+
+  - name: no services alone
+    values:
+      project: "web"
+      stage: "development"
+      environmentName: "web-development"
+      region: "west"
+      zone: "west-1"
+      services: ["none"]
+      instances: "1"
+    expect: pass
+
+  - name: the environment name can differ from the derived one
+    values:
+      project: "web"
+      stage: "development"
+      environmentName: "web-sandbox"
+      region: "north"
+      zone: "north-2"
+      services: ["none"]
+      instances: "1"
+    expect: pass
+
+  # Failing inputs: one for each kind of rule the form uses.
+
+  - name: a missing required field
+    values:
+      stage: "development"
+      environmentName: "web-development"
+      region: "north"
+      zone: "north-1"
+      services: ["none"]
+      instances: "1"
+    expect:
+      - field: project
+        rule: required
+
+  - name: a project name that fails its pattern
+    values:
+      project: "Web"
+      stage: "development"
+      environmentName: "web-development"
+      region: "north"
+      zone: "north-1"
+      services: ["none"]
+      instances: "1"
+    expect:
+      - field: project
+        rule: regex
+
+  - name: production with one instance fails the cross-field rule
+    values:
+      project: "web"
+      stage: "production"
+      environmentName: "web-production"
+      region: "east"
+      zone: "east-1"
+      services: ["none"]
+      instances: "1"
+      approver: "approver-1"
+      justification: "Customer traffic."
+    expect:
+      - field: instances
+        rule: expression
+
+  - name: a database size without a database
+    values:
+      project: "web"
+      stage: "development"
+      environmentName: "web-development"
+      region: "north"
+      zone: "north-1"
+      services: ["cache"]
+      databaseSize: "small"
+      instances: "1"
+    expect:
+      - field: databaseSize
+        rule: not-included
+
+  - name: an approver outside production
+    values:
+      project: "web"
+      stage: "staging"
+      environmentName: "web-staging"
+      region: "north"
+      zone: "north-1"
+      services: ["none"]
+      instances: "1"
+      approver: "approver-1"
+    expect:
+      - field: approver
+        rule: not-included
+
+  - name: a public endpoint for development
+    values:
+      project: "web"
+      stage: "development"
+      environmentName: "web-development"
+      region: "north"
+      zone: "north-1"
+      services: ["public-endpoint"]
+      instances: "1"
+    expect:
+      - field: services
+        rule: disabled-choice
+
+  # The form library also reports a required choice field whose value is no
+  # choice it offers (docs/issue-check-rules.md, `required`).
+  - name: a zone outside the selected region
+    values:
+      project: "web"
+      stage: "development"
+      environmentName: "web-development"
+      region: "north"
+      zone: "east-1"
+      services: ["none"]
+      instances: "1"
+    expect:
+      - field: zone
+        rule: hidden-choice
+      - field: zone
+        rule: required
+
+  - name: no services together with a service
+    values:
+      project: "web"
+      stage: "development"
+      environmentName: "web-development"
+      region: "north"
+      zone: "north-1"
+      services: ["none", "cache"]
+      instances: "1"
+    expect:
+      - field: services
+        rule: exclusive-choice
