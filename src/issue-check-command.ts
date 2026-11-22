@@ -2,12 +2,20 @@
 //
 //   check-issue <definitions-dir> [<body-file>]
 //   check-issue --draft <form-id> <definitions-dir> [<values-file>]
+//   check-issue --cases <definitions-dir> <cases-path>
 //
 // Without a file, or with `-`, the input is read from standard input. The
 // result is printed as one JSON object on standard output, and as a readable
 // summary on standard error. src/check-issue.ts runs it as a process.
 import { readFileSync, statSync } from "node:fs";
 import { parseArgs } from "node:util";
+import {
+  caseFiles,
+  type FixtureFinding,
+  type FixtureResult,
+  type Outcome,
+  runFixtureTests,
+} from "./fixture-tests";
 import type { FormDefinition } from "./form";
 import {
   type CheckResult,
@@ -30,6 +38,7 @@ export const exitStatus = {
 export type Output =
   | CheckResult
   | DraftResult
+  | FixtureResult
   | { result: "could-not-run"; message: string };
 
 export interface CommandResult {
@@ -45,6 +54,7 @@ export type ReadInput = (path: string) => string;
 export const usage = [
   "usage: check-issue <definitions-dir> [<body-file>]",
   "       check-issue --draft <form-id> <definitions-dir> [<values-file>]",
+  "       check-issue --cases <definitions-dir> <cases-path>",
 ].join("\n");
 
 // Runs the command. Any error, in the arguments, the input, the definitions,
@@ -61,17 +71,32 @@ export function runIssueCheck(
       tokens,
     } = parseArgs({
       args,
-      options: { draft: { type: "string" } },
+      options: { draft: { type: "string" }, cases: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
       tokens: true,
     });
     const [definitionsDir, inputPath = "-"] = positionals;
-    const drafts = tokens.filter((token) => token.kind === "option").length;
-    if (definitionsDir === undefined || positionals.length > 2 || drafts > 1) {
+    const modes = tokens.filter((token) => token.kind === "option").length;
+    if (
+      definitionsDir === undefined ||
+      positionals.length > 2 ||
+      modes > 1 ||
+      (options.cases === true && positionals.length !== 2)
+    ) {
       throw new Error(usage);
     }
     const forms = loadDefinitions(definitionsDir, summary);
+    if (options.cases === true) {
+      // Fixture tests (docs/fixture-tests.md): the cases path is read here,
+      // not through readInput, because it can be a directory.
+      const output = runFixtureTests(forms, caseFiles(inputPath));
+      return {
+        status: exitStatus[output.result],
+        output,
+        summary: [...summary, ...describeFixtures(output)],
+      };
+    }
     const input = readInput(inputPath);
     const output =
       options.draft === undefined
@@ -140,6 +165,36 @@ function describe(output: CheckResult | DraftResult): string[] {
   return [
     `${output.result}${form}`,
     ...output.findings.map((finding) => `  ${describeFinding(finding)}`),
+  ];
+}
+
+function describeFixtures(output: FixtureResult): string[] {
+  const lines = output.findings.flatMap(describeFixtureFinding);
+  const differences = output.findings.filter(
+    (finding) => finding.type === "difference",
+  ).length;
+  const invalid = output.findings.length - differences;
+  lines.push(
+    `${output.result}: ${output.cases} case(s) run, ${differences} difference(s), ${invalid} invalid case file finding(s)`,
+  );
+  return lines;
+}
+
+function describeFixtureFinding(finding: FixtureFinding): string[] {
+  if (finding.type === "invalid-case-file") {
+    return [
+      `${finding.file}: ${finding.path}: ${finding.reason}: ${finding.message}`,
+    ];
+  }
+  const { expected, actual } = finding;
+  const lines = (label: string, value: Outcome) =>
+    value === "pass"
+      ? [`  ${label}: pass`]
+      : [`  ${label}:`, ...value.map((item) => `    ${describeFinding(item)}`)];
+  return [
+    `${finding.file}: case ${JSON.stringify(finding.case)} differs`,
+    ...lines("expected", expected),
+    ...lines("actual", actual),
   ];
 }
 
