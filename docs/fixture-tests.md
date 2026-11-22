@@ -8,7 +8,7 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 
 A *case* is a set of field values for one form, with a name and an *expectation*: either that the values pass, or the violations they give. A case's *actual result* is the result of the issue check in draft mode ([issue-check.md](issue-check.md#draft-mode)) on its values: `pass`, or the findings it reports. A case is *as expected* when its actual result equals its expectation.
 
-Case files belong to the repository. They are not vendored files, and updating the vendored files does not change them.
+Case files belong to the repository. They are not vendored files.
 
 ## Files
 
