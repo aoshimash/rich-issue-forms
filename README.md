@@ -9,7 +9,7 @@ Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue For
 - A static form site, published with GitHub Pages from your repository.
 - The requester fills in a form and creates the issue with their own GitHub account. No server, no tokens.
 - The issue body has a human-readable part in the format GitHub Issue Forms produce, plus the same input as JSON in a collapsed block.
-- An optional issue check tells whether an issue violates its form's rules.
+- An optional issue check tells whether an issue violates its form's rules, as a command or as a workflow that runs when an issue is opened or edited and shows the result in the run's summary ([docs/issue-check.md](docs/issue-check.md#the-issue-check-workflow)).
 - Each form is one definition file.
 
 ## How it will be distributed
@@ -24,7 +24,7 @@ Form definitions and reference data are published with the Pages site. Unless yo
 
 The sample form site is deployed at <https://aoshimash.github.io/rich-issue-forms/>.
 
-This repository is laid out as a repository that uses rich-issue-forms ([decision 31](docs/decisions.md#31-layout-of-a-repository-and-how-the-vendored-files-are-packaged-and-released)): the sample definitions are in [rich-issue-forms/](rich-issue-forms), and the prebuilt files that the skill copies into a repository are committed in [.github/rich-issue-forms/](.github/rich-issue-forms). To generate the site yourself, with Node.js 26:
+This repository is laid out as a repository that uses rich-issue-forms ([decision 31](docs/decisions.md#31-layout-of-a-repository-and-how-the-vendored-files-are-packaged-and-released)): the sample definitions are in [rich-issue-forms/](rich-issue-forms), and the prebuilt files that the skill copies into a repository are committed in [.github/rich-issue-forms/](.github/rich-issue-forms). Its issue check workflow is installed too, so opening or editing an issue here starts a run whose summary shows the result. To generate the site yourself, with Node.js 26:
 
 ```sh
 npm ci
@@ -56,7 +56,7 @@ This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints
 
 ## Changing the source
 
-The files in `.github/rich-issue-forms/` are build output and are committed. After changing anything under `src/`, the build configuration, or `.github/workflows/rich-issue-forms-deploy.yml`, run `npm run build` and commit the result; CI fails a pull request whose committed files differ from a build of its source.
+The files in `.github/rich-issue-forms/` are build output and are committed. After changing anything under `src/`, the build configuration, or a vendored workflow (`.github/workflows/rich-issue-forms-*.yml`), run `npm run build` and commit the result; CI fails a pull request whose committed files differ from a build of its source.
 
 A release is a pull request that sets `version` in `package.json`, runs `npm run build` and `npm run copy-release` (which copies the vendored files into `skills/rich-issue-forms/assets/`), and is tagged `v<version>` when merged. CI fails a pull request that changes the skill's assets unless they are a copy of the vendored files committed with them.
 

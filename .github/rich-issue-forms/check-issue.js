@@ -91318,7 +91318,7 @@ function formatJobSummary(output, lintErrors = []) {
 			lines.push(`**Pass.**${form} The issue satisfies its form's rules.`);
 			break;
 		case "unidentified-form":
-			lines.push(output.reason === "no-data-block" ? "**Unidentified form** (`no-data-block`). The body has no data block, so it was not created through a form. It was not checked, and it is not a pass." : `**Unidentified form** (\`unknown-form\`).${form} No form definition declares this form ID. The issue was not checked, and it is not a pass.`);
+			lines.push(output.reason === "no-data-block" ? "**Unidentified form** (`no-data-block`). The body has no data block, so no form is identified. It was not checked, and it is not a pass." : `**Unidentified form** (\`unknown-form\`).${form} No form definition declares this form ID. The issue was not checked, and it is not a pass.`);
 			break;
 		case "fail": {
 			lines.push(`**Fail.**${form} ${output.findings.length} finding(s).`, "", "| Finding | Details |", "| --- | --- |");

@@ -57,7 +57,7 @@ export function formatJobSummary(
     case "unidentified-form":
       lines.push(
         output.reason === "no-data-block"
-          ? "**Unidentified form** (`no-data-block`). The body has no data block, so it was not created through a form. It was not checked, and it is not a pass."
+          ? "**Unidentified form** (`no-data-block`). The body has no data block, so no form is identified. It was not checked, and it is not a pass."
           : `**Unidentified form** (\`unknown-form\`).${form} No form definition declares this form ID. The issue was not checked, and it is not a pass.`,
       );
       break;
