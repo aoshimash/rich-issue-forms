@@ -255,7 +255,7 @@ A sequence of validators. Each has `type`, an optional `text` ([localizable stri
 
 - **SPEC 6.1:** client-side validation; cross-field validation (`expression`, which can refer to any field).
 - **Issue body:** nothing of its own.
-- **Issue check:** evaluated by the form library on the given values, except on a field that is hidden or read-only under them. The given values are those read from the issue, so a text value is the one normalized by [SPEC 6.3](../SPEC.md#63-issue-body-format) (line breaks as LF, leading and trailing white space removed), while the form site evaluates the value as typed. A validator SHOULD NOT depend on leading or trailing white space or on CR, or it can pass in the form site and fail in the issue check.
+- **Issue check:** evaluated by the form library on the given values, except on a field that is hidden or read-only under them. The given values are those read from the issue, so a text value is the one normalized by [SPEC 6.3](../SPEC.md#63-issue-body-format) (line breaks as LF, leading and trailing white space removed). The form site evaluates the value as typed while the requester edits it, and the normalized value on completion ([decision 27](decisions.md#27-on-completion-the-form-site-evaluates-rules-on-the-normalized-text-values)). A validator SHOULD NOT depend on leading or trailing white space or on CR, or it can pass in the form site and fail in the issue check.
 - **Issue template output:** dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
 
 ### `visibleIf` on a field or a page

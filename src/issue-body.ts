@@ -1,0 +1,674 @@
+// Writes the issue title and the issue body of SPEC 6.3 from a form
+// definition and the values of a completed form, and reads a body back. The
+// form site (on completion) and the issue check (draft mode and checking an
+// issue) both use this module, so that they write and read the same bytes.
+//
+// Only the kinds of value that the supported field types yield are handled
+// (docs/form-definition.md): text (`text`), multi-line text (`comment`),
+// single choice (`dropdown`), and multiple choice (`checkbox`).
+import type { Question } from "survey-core";
+import { createForm, type FormDefinition } from "./form";
+import {
+  type JsonObject,
+  type JsonValue,
+  parseStrictJson,
+} from "./strict-json";
+
+// ---------------------------------------------------------------------------
+// The fields of a definition
+
+type FieldType = "text" | "comment" | "dropdown" | "checkbox";
+
+interface Choice {
+  value: string;
+  label: string;
+}
+
+interface Field {
+  name: string;
+  type: FieldType;
+  // In the form's default locale.
+  label: string;
+  choices: Choice[];
+}
+
+// The fields in the order in which the definition declares them, across all
+// pages. Labels are read from the definition, not from the library, because
+// the library replaces `{name}` in its text properties with values.
+function fieldsOf(definition: FormDefinition): Field[] {
+  const pages = definition.pages;
+  if (!Array.isArray(pages)) throw new Error("the definition has no pages");
+  const fields: Field[] = [];
+  for (const page of pages) {
+    for (const element of ((page as { elements?: unknown }).elements as
+      | Record<string, unknown>[]
+      | undefined) ?? []) {
+      const type = element.type;
+      const name = element.name;
+      if (
+        type !== "text" &&
+        type !== "comment" &&
+        type !== "dropdown" &&
+        type !== "checkbox"
+      ) {
+        throw new Error(`field "${String(name)}": unsupported type`);
+      }
+      if (typeof name !== "string") throw new Error("a field has no name");
+      const choices: Choice[] = [];
+      if (type === "dropdown" || type === "checkbox") {
+        if (!Array.isArray(element.choices)) {
+          throw new Error(`field "${name}": no choices`);
+        }
+        for (const choice of element.choices as unknown[]) {
+          if (typeof choice === "string") {
+            choices.push({ value: choice, label: choice });
+            continue;
+          }
+          const { value, text } = choice as { value?: unknown; text?: unknown };
+          if (typeof value !== "string") {
+            throw new Error(`field "${name}": a choice value is not a string`);
+          }
+          choices.push({
+            value,
+            label: text === undefined ? value : defaultText(text, name),
+          });
+        }
+      }
+      fields.push({
+        name,
+        type,
+        label: defaultText(element.title, name),
+        choices,
+      });
+    }
+  }
+  return fields;
+}
+
+// A localizable string is a string or a mapping with a `default` text.
+function defaultText(text: unknown, field: string): string {
+  if (typeof text === "string") return text;
+  const value = (text as { default?: unknown } | null | undefined)?.default;
+  if (typeof value === "string") return value;
+  throw new Error(`field "${field}": no text in the default locale`);
+}
+
+// ---------------------------------------------------------------------------
+// Values
+
+// The value of a field as the data block's `fields` member holds it: `null`
+// for an empty value.
+type DataValue = null | string | string[];
+
+// A value the writer cannot write: of the wrong JSON type for its field, a
+// line break in a `text` value, a choice the field does not have, or a
+// repeated choice.
+export class UnwritableValueError extends Error {
+  constructor(
+    readonly field: string,
+    message: string,
+  ) {
+    super(`field "${field}": ${message}`);
+    this.name = "UnwritableValueError";
+  }
+}
+
+// SPEC 6.3: CR LF and CR become LF, then white space at either end is
+// removed. Exported so that the form site can validate the value that is
+// written (docs/decisions.md, decision 27).
+export function normalizeText(value: string): string {
+  return value.replace(/\r\n?/g, "\n").trim();
+}
+
+function dataValue(field: Field, value: unknown): DataValue {
+  if (value === undefined || value === null) return null;
+  switch (field.type) {
+    case "text":
+    case "comment": {
+      if (typeof value !== "string") {
+        throw new UnwritableValueError(field.name, "not a string");
+      }
+      const normalized = normalizeText(value);
+      if (field.type === "text" && normalized.includes("\n")) {
+        throw new UnwritableValueError(field.name, "a line break in a text");
+      }
+      return normalized === "" ? null : normalized;
+    }
+    case "dropdown": {
+      if (typeof value !== "string") {
+        throw new UnwritableValueError(field.name, "not a string");
+      }
+      if (!field.choices.some((choice) => choice.value === value)) {
+        throw new UnwritableValueError(field.name, `no choice "${value}"`);
+      }
+      return value;
+    }
+    case "checkbox": {
+      if (
+        !Array.isArray(value) ||
+        !value.every((item) => typeof item === "string")
+      ) {
+        throw new UnwritableValueError(field.name, "not an array of strings");
+      }
+      if (new Set(value).size !== value.length) {
+        throw new UnwritableValueError(field.name, "a repeated choice");
+      }
+      for (const item of value) {
+        if (!field.choices.some((choice) => choice.value === item)) {
+          throw new UnwritableValueError(field.name, `no choice "${item}"`);
+        }
+      }
+      if (value.length === 0) return null;
+      // In the order of the choice list.
+      return field.choices
+        .map((choice) => choice.value)
+        .filter((choice) => value.includes(choice));
+    }
+  }
+}
+
+function labelOf(field: Field, value: string): string {
+  const choice = field.choices.find((item) => item.value === value);
+  if (choice === undefined) throw new Error(`no choice "${value}"`);
+  return choice.label;
+}
+
+// The rendered value of SPEC 6.3, "Human-readable part".
+function renderedValue(field: Field, value: DataValue): string {
+  switch (field.type) {
+    case "text":
+    case "comment":
+      return (value as string | null) ?? NO_RESPONSE;
+    case "dropdown":
+      return value === null ? NONE : labelOf(field, value as string);
+    case "checkbox":
+      return value === null
+        ? NO_RESPONSE
+        : (value as string[]).map((item) => labelOf(field, item)).join(", ");
+  }
+}
+
+const NO_RESPONSE = "_No response_";
+const NONE = "None";
+
+// ---------------------------------------------------------------------------
+// Writing
+
+export interface WrittenIssue {
+  title: string;
+  body: string;
+}
+
+// Writes the issue title and the issue body for the values of a completed
+// form. `values` has the shape of the library's survey data: one member per
+// field name, absent, `undefined`, or `null` for no value, a string for
+// `text`, `comment`, and `dropdown`, an array of strings for `checkbox`.
+//
+// Fields that are not included fields under the values (SPEC 6.3) are left
+// out, whatever their value, and so are names that are not fields. Inclusion
+// is decided on the normalized values, which are the values the issue check
+// reads from the body. Throws UnwritableValueError for an included field whose
+// value cannot be written, and Error for a definition the writer cannot use.
+export function writeIssue(
+  definition: FormDefinition,
+  values: Readonly<Record<string, unknown>>,
+): WrittenIssue {
+  const fields = fieldsOf(definition);
+  const converted = new Map<string, DataValue>();
+  const failures = new Map<string, UnwritableValueError>();
+  for (const field of fields) {
+    const value = Object.hasOwn(values, field.name)
+      ? values[field.name]
+      : undefined;
+    try {
+      converted.set(field.name, dataValue(field, value));
+    } catch (error) {
+      if (!(error instanceof UnwritableValueError)) throw error;
+      failures.set(field.name, error);
+    }
+  }
+  const included = includedFields(definition, converted);
+  const written: [Field, DataValue][] = [];
+  for (const field of fields) {
+    if (!included.has(field.name)) continue;
+    const failure = failures.get(field.name);
+    if (failure !== undefined) throw failure;
+    written.push([field, converted.get(field.name) ?? null]);
+  }
+  return {
+    title: issueTitle(
+      definition,
+      fields,
+      new Map(written.map(([f, v]) => [f.name, v])),
+    ),
+    body: body(definition, written),
+  };
+}
+
+// The names of the included fields: the field's visibility condition and its
+// page's are true under the values. The library evaluates the conditions.
+// Assigning data to a new model fills a field that has no value from its
+// `defaultValueExpression`; assigning the same data again removes that value
+// (observed with survey-core 3.2.7; src/evaluate.ts relies on the same), so
+// the conditions see exactly the given values.
+function includedFields(
+  definition: FormDefinition,
+  values: ReadonlyMap<string, DataValue>,
+): Set<string> {
+  const form = createForm(definition);
+  const data: Record<string, unknown> = Object.create(null);
+  for (const [name, value] of values) {
+    if (value !== null) data[name] = value;
+  }
+  form.data = data;
+  form.data = data;
+  return new Set(
+    (form.getAllQuestions() as Question[])
+      .filter((question) => question.isVisible && question.isParentVisible)
+      .map((question) => question.name),
+  );
+}
+
+function body(definition: FormDefinition, written: [Field, DataValue][]) {
+  const block = dataBlock(definition, written);
+  if (written.length === 0) return block;
+  return `${humanReadablePart(written)}\n\n${block}`;
+}
+
+function humanReadablePart(written: [Field, DataValue][]): string {
+  return written
+    .map(
+      ([field, value]) =>
+        `### ${field.label}\n\n${renderedValue(field, value)}`,
+    )
+    .join("\n\n");
+}
+
+const DATA_BLOCK_START = [
+  "<details>",
+  "<summary>Form data</summary>",
+  "",
+  "```json",
+];
+const DATA_BLOCK_END = ["```", "", "</details>"];
+
+function dataBlock(
+  definition: FormDefinition,
+  written: [Field, DataValue][],
+): string {
+  if (typeof definition.formId !== "string") {
+    throw new Error("the definition has no formId");
+  }
+  const members: [string, string][] = [
+    ["form", JSON.stringify(definition.formId)],
+    [
+      "fields",
+      jsonObject(
+        written.map(([field, value]) => [field.name, JSON.stringify(value)]),
+      ),
+    ],
+  ];
+  const fixed = definition.fixedValues;
+  if (fixed !== undefined && fixed.length > 0) {
+    for (const { name, value } of fixed) {
+      if (typeof name !== "string" || typeof value !== "string") {
+        throw new Error("a fixed value's name or value is not a string");
+      }
+    }
+    members.push([
+      "fixed",
+      jsonObject(fixed.map(({ name, value }) => [name, JSON.stringify(value)])),
+    ]);
+  }
+  return [...DATA_BLOCK_START, jsonObject(members), ...DATA_BLOCK_END].join(
+    "\n",
+  );
+}
+
+// SPEC 6.3: an object is written member by member, so that member order is
+// the given order whatever the names are. `JSON.stringify` of a whole object
+// would put integer-like names first.
+function jsonObject(members: [string, string][]): string {
+  return `{${members.map(([name, value]) => `${JSON.stringify(name)}:${value}`).join(",")}}`;
+}
+
+// docs/form-definition.md, "Issue title".
+function issueTitle(
+  definition: FormDefinition,
+  fields: Field[],
+  written: ReadonlyMap<string, DataValue>,
+): string {
+  const template = definition.issueTitle;
+  if (typeof template !== "string") {
+    throw new Error("the definition has no issueTitle");
+  }
+  let title = "";
+  let index = 0;
+  while (index < template.length) {
+    const open = template.indexOf("{", index);
+    const close = template.indexOf("}", index);
+    if (open === -1 && close === -1) {
+      title += template.slice(index);
+      break;
+    }
+    if (open === -1 || (close !== -1 && close < open) || close === -1) {
+      throw new Error("issueTitle: a brace outside a reference");
+    }
+    title += template.slice(index, open);
+    const name = template.slice(open + 1, close);
+    const field = fields.find((item) => item.name === name);
+    if (field === undefined || field.type === "comment") {
+      throw new Error(
+        `issueTitle: "{${name}}" does not refer to a text, dropdown, or checkbox field`,
+      );
+    }
+    const value = written.get(name);
+    if (value !== undefined && value !== null) {
+      title += renderedValue(field, value);
+    }
+    index = close + 1;
+  }
+  return title.trim();
+}
+
+// ---------------------------------------------------------------------------
+// Reading a body
+
+// The data block's content: the JSON text as parsed, checked against SPEC 6.3.
+// Objects have no prototype (src/strict-json.ts).
+export interface DataBlock {
+  form: string;
+  fields: Readonly<Record<string, FieldValue>>;
+  fixed?: Readonly<JsonObject>;
+}
+
+// What SPEC 6.3 allows as a member of `fields`. It is not checked against the
+// definition here; src/evaluate.ts does that.
+export type FieldValue = null | string | number | (string | number)[];
+
+// Why a data block is malformed. A data block for which any of these is
+// reported MUST NOT pass the issue check (SPEC 6.3).
+export type Malformation =
+  // The lines after the JSON text are not the closing fence, an empty line,
+  // and `</details>`, or the body ends before them.
+  | { reason: "unterminated" }
+  | { reason: "invalid-json" }
+  | { reason: "duplicate-member"; name: string }
+  | { reason: "not-an-object" }
+  | { reason: "missing-member"; member: "form" | "fields" }
+  | { reason: "unexpected-member"; member: string }
+  | { reason: "wrong-member-type"; member: "form" | "fields" | "fixed" }
+  | { reason: "invalid-field-value"; field: string };
+
+export type ReadBody =
+  // Created from an emitted issue form or written by hand. Read its sections
+  // with readSections.
+  | { kind: "no-data-block"; humanReadablePart: string }
+  | {
+      kind: "data-block";
+      humanReadablePart: string;
+      data: DataBlock;
+      // Text after the data block, or null. It belongs to neither part, and
+      // the issue check reports it as a disagreement (compareParts reports it).
+      trailingText: string | null;
+    }
+  | {
+      kind: "malformed-data-block";
+      humanReadablePart: string;
+      malformation: Malformation;
+      trailingText: string | null;
+    };
+
+// Splits a body into its parts and parses the data block (SPEC 6.3, "Reading a
+// body"). Needs no form definition: the form ID is in the data block.
+export function readBody(text: string): ReadBody {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const start = lastDataBlockStart(lines);
+  if (start === -1) {
+    return { kind: "no-data-block", humanReadablePart: lines.join("\n") };
+  }
+  const before = lines.slice(0, start);
+  // Without the empty line that separates the two parts.
+  if (before.length > 0 && before[before.length - 1] === "") before.pop();
+  const humanReadablePart = before.join("\n");
+
+  const jsonLine = start + DATA_BLOCK_START.length;
+  const json = lines[jsonLine];
+  const end = jsonLine + 1;
+  if (
+    json === undefined ||
+    !DATA_BLOCK_END.every((line, offset) => lines[end + offset] === line)
+  ) {
+    return {
+      kind: "malformed-data-block",
+      humanReadablePart,
+      malformation: { reason: "unterminated" },
+      trailingText: null,
+    };
+  }
+  // The LF that ends the `</details>` line is not text after it.
+  const trailing = lines.slice(end + DATA_BLOCK_END.length).join("\n");
+  const trailingText = trailing === "" ? null : trailing;
+
+  const checked = checkDataBlock(json);
+  if ("reason" in checked) {
+    return {
+      kind: "malformed-data-block",
+      humanReadablePart,
+      malformation: checked,
+      trailingText,
+    };
+  }
+  return { kind: "data-block", humanReadablePart, data: checked, trailingText };
+}
+
+function lastDataBlockStart(lines: string[]): number {
+  for (
+    let index = lines.length - DATA_BLOCK_START.length;
+    index >= 0;
+    index--
+  ) {
+    if (
+      DATA_BLOCK_START.every((line, offset) => lines[index + offset] === line)
+    ) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+function checkDataBlock(json: string): DataBlock | Malformation {
+  const parsed = parseStrictJson(json);
+  if (!parsed.ok) {
+    return parsed.reason === "duplicate-member"
+      ? { reason: "duplicate-member", name: parsed.name }
+      : { reason: "invalid-json" };
+  }
+  const root = parsed.value;
+  if (!isObject(root)) return { reason: "not-an-object" };
+  for (const member of Object.keys(root)) {
+    if (member !== "form" && member !== "fields" && member !== "fixed") {
+      return { reason: "unexpected-member", member };
+    }
+  }
+  for (const member of ["form", "fields"] as const) {
+    if (!Object.hasOwn(root, member))
+      return { reason: "missing-member", member };
+  }
+  const { form, fields, fixed } = root;
+  if (typeof form !== "string") {
+    return { reason: "wrong-member-type", member: "form" };
+  }
+  if (!isObject(fields))
+    return { reason: "wrong-member-type", member: "fields" };
+  if (Object.hasOwn(root, "fixed") && !isObject(fixed)) {
+    return { reason: "wrong-member-type", member: "fixed" };
+  }
+  for (const [field, value] of Object.entries(fields)) {
+    if (!isFieldValue(value)) return { reason: "invalid-field-value", field };
+  }
+  const data: DataBlock = {
+    form,
+    fields: fields as Record<string, FieldValue>,
+  };
+  if (isObject(fixed)) data.fixed = fixed;
+  return data;
+}
+
+function isObject(value: JsonValue | undefined): value is JsonObject {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isFieldValue(value: JsonValue): value is FieldValue {
+  if (
+    value === null ||
+    typeof value === "string" ||
+    typeof value === "number"
+  ) {
+    return true;
+  }
+  return (
+    Array.isArray(value) &&
+    value.every((item) => typeof item === "string" || typeof item === "number")
+  );
+}
+
+// Why the two parts of a body with a well-formed data block disagree.
+export type Disagreement =
+  // SPEC 6.3: text after the data block.
+  | { reason: "trailing-text"; text: string }
+  // The human-readable part differs from the one written from the data block.
+  | { reason: "parts-differ"; expected: string }
+  // A member of `fields` whose value the writer cannot render for its field
+  // (the wrong type, a choice the field does not have, a repeated choice, a
+  // line break in a `text`), so the parts cannot be compared. The issue check
+  // reports the value itself as a violation (src/evaluate.ts).
+  | { reason: "unrenderable-value"; field: string };
+
+// Detects disagreement between the two parts (SPEC 6.3 and 6.4) by writing the
+// human-readable part from the data block and the definition and comparing it
+// with the one in the body. A member of `fields` that is not a field of the
+// definition has no section and is not compared. No result means the parts
+// agree.
+export function compareParts(
+  definition: FormDefinition,
+  read: Extract<ReadBody, { kind: "data-block" }>,
+): Disagreement[] {
+  const found: Disagreement[] = [];
+  if (read.trailingText !== null) {
+    found.push({ reason: "trailing-text", text: read.trailingText });
+  }
+  const written: [Field, DataValue][] = [];
+  let renderable = true;
+  for (const field of fieldsOf(definition)) {
+    if (!Object.hasOwn(read.data.fields, field.name)) continue;
+    try {
+      written.push([field, dataValue(field, read.data.fields[field.name])]);
+    } catch (error) {
+      if (!(error instanceof UnwritableValueError)) throw error;
+      found.push({ reason: "unrenderable-value", field: field.name });
+      renderable = false;
+    }
+  }
+  if (renderable) {
+    const expected = humanReadablePart(written);
+    if (expected !== read.humanReadablePart) {
+      found.push({ reason: "parts-differ", expected });
+    }
+  }
+  return found;
+}
+
+// One field's section in a body without a data block.
+export type Section =
+  | {
+      name: string;
+      // The section's text after its heading line.
+      text: string;
+      // `null` for the empty rendered value.
+      value: DataValue;
+    }
+  | {
+      name: string;
+      text: string;
+      // The rendered value of a choice field names a label the field does
+      // not have, or names one twice.
+      problem: "unknown-label" | "repeated-label";
+    };
+
+export interface Sections {
+  // The sections found, in the order of the fields.
+  sections: Section[];
+  // The non-empty values read, by field name, for src/evaluate.ts. An empty
+  // section is left out: SPEC 6.3 reads an empty section of a field that is
+  // not an included field as absent, and for an included field an absent
+  // value and `null` are evaluated alike.
+  values: Record<string, string | string[]>;
+}
+
+// Finds the sections of a body without a data block (SPEC 6.3): for each
+// field in declaration order, the first line `### <label>` after the previous
+// section's heading. A section's text runs to the next section found.
+export function readSections(
+  definition: FormDefinition,
+  humanReadablePart: string,
+): Sections {
+  const lines = humanReadablePart.split("\n");
+  const headings: [Field, number][] = [];
+  let from = 0;
+  for (const field of fieldsOf(definition)) {
+    const line = lines.indexOf(`### ${field.label}`, from);
+    if (line === -1) continue;
+    headings.push([field, line]);
+    from = line + 1;
+  }
+  const sections: Section[] = [];
+  const values: Record<string, string | string[]> = Object.create(null);
+  headings.forEach(([field, line], index) => {
+    const next = headings[index + 1]?.[1] ?? lines.length;
+    const text = lines.slice(line + 1, next).join("\n");
+    const section = readSection(field, text);
+    sections.push(section);
+    if ("value" in section && section.value !== null) {
+      values[field.name] = section.value;
+    }
+  });
+  return { sections, values };
+}
+
+function readSection(field: Field, text: string): Section {
+  const name = field.name;
+  if (field.type === "text" || field.type === "comment") {
+    // SPEC 6.3: white space at either end is removed; GitHub keeps it.
+    const value = text.trim();
+    return {
+      name,
+      text,
+      value: value === "" || value === NO_RESPONSE ? null : value,
+    };
+  }
+  // The empty line after the heading and the one before the next section.
+  const rendered = text.replace(/^\n+|\n+$/g, "");
+  const empty = field.type === "dropdown" ? NONE : NO_RESPONSE;
+  if (rendered === empty) return { name, text, value: null };
+  const labels = field.type === "dropdown" ? [rendered] : rendered.split(", ");
+  if (new Set(labels).size !== labels.length) {
+    return { name, text, problem: "repeated-label" };
+  }
+  const chosen: string[] = [];
+  for (const label of labels) {
+    const choice = field.choices.find((item) => item.label === label);
+    if (choice === undefined) return { name, text, problem: "unknown-label" };
+    chosen.push(choice.value);
+  }
+  if (field.type === "dropdown")
+    return { name, text, value: chosen[0] ?? null };
+  // Labels in any order (SPEC 6.3); the value is in the order of the choice list.
+  return {
+    name,
+    text,
+    value: field.choices
+      .map((item) => item.value)
+      .filter((value) => chosen.includes(value)),
+  };
+}

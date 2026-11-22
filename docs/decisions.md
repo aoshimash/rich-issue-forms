@@ -335,3 +335,21 @@ In one run, not kept as a test: one file of 10,000 rows referred to by a `dropdo
 **Unverified:** load and response time of a form site page with that many rows in a browser; the size of such a page; whether a GitHub issue form accepts a `dropdown` with that many options for the issue template output.
 
 **Revisit if** a form needs a choice that belongs to several values of another field (an attribute holding a list), reference data has to be filtered by something other than another field's value, or a form site page with a form's reference data becomes too slow to load.
+
+## 27. On completion, the form site evaluates rules on the normalized text values
+
+Proposed on 2026-11-22 with the issue body writer (issue #26); agreed when the pull request that adds this entry is merged.
+
+On completion, before the validation that gates completion (decision 21), the form site replaces the value of each `text` and `comment` field with its normalized value (SPEC 6.3: CR LF and CR to LF, white space at either end removed), then validates and writes the body. While the requester edits a field, rules are evaluated on the value as typed. The body writer decides which fields are included fields on the normalized values too.
+
+**Why.**
+
+- *The form site and the issue check then see the same values.* The body carries normalized values, and the issue check evaluates those (form-definition.md, `validators`). Evaluated on the value as typed, a form could be completed and create an issue that fails the check, which SPEC 6.4 rules out ("An issue created through the form site already satisfies the form's rules"): a `regex` or `expression` validator that holds only with white space at either end or with CR, or a visibility condition that compares text, such as `{project} = 'web'` with `web ` typed, which hides a field in the form site that the issue check then finds included and empty. Occurrences: not measured; the sample form cannot produce the case, because its `regex` validators reject white space at either end.
+- *On completion, not on every change.* Text values change while typing (decision 21), so normalizing on every change would remove a space as soon as it is typed at the end of a value, and the requester could not type one between words.
+- *One normalization.* The form site uses the body module's own normalization, so the value it validates is the value written.
+- *Cost.* White space at either end disappears from the requester's value on completion, which SPEC 6.3 already does to the body. A validator that depended on it reports its error on the completion attempt rather than while typing; form-definition.md's advice that a validator SHOULD NOT depend on it stays.
+- *Considered.*
+  - Leaving the value as typed and relying on that advice: no change to the form site, but the gap above stays.
+  - Validating a normalized copy without changing the requester's values: the form would show errors for values the requester does not see, and the visibility the requester sees would still follow the value as typed.
+
+**Revisit if** a form needs white space at either end of a value, or SPEC 6.3 stops normalizing text values.
