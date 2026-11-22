@@ -1,0 +1,304 @@
+# Form definition: supported field types and features
+
+The field types and features of the form library that a form definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) may use, and for each one: the SPEC requirement it serves, the value it yields and how that value appears in the issue body, how the issue check enforces it, and what the issue template output does with it. Readers: form authors, the skill that writes form definitions, and whoever implements the linter, the body writer, the issue check, and the issue template output. The reasons for including and excluding are in [docs/decisions.md](decisions.md), entry 22.
+
+The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described in RFC 2119. Terms are used as defined in [SPEC section 4](../SPEC.md#4-terminology). Field types, properties, and functions are named as the form library ([decision 1](decisions.md#1-form-library-surveyjs-form-library-definition-format-unchanged)) names them, at the version pinned in `package.json` (`survey-core` 3.2.7).
+
+## Rule
+
+A form definition MUST use only the properties listed in this document, at the places listed. Anything else, including a listed property at another place, is unsupported, and the linter MUST report it ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)).
+
+## Summary
+
+| Entry | Kind | Applied only in the UI |
+| --- | --- | --- |
+| [`text`](#text) | Field type | Yes: single line |
+| [`comment`](#comment) | Field type | No |
+| [`dropdown`](#dropdown) | Field type | Yes: value among the choices |
+| [`checkbox`](#checkbox) | Field type | Yes: values among the choices |
+| [`title`, `description`](#title-and-description-help-text) | Field properties | No |
+| [`isRequired`, `requiredIf`](#isrequired-and-requiredif) | Field properties | No |
+| [`validators`: `regex`, `expression`](#validators-regex-and-expression) | Field property | No |
+| [`visibleIf`](#visibleif-on-a-field-or-a-page) | Field and page property | Yes: no value while hidden |
+| [`enableIf`](#enableif-on-a-field) | Field property | Yes: no editing while read-only |
+| [`defaultValueExpression`](#defaultvalueexpression) | Field property | No |
+| [Choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) | Choice and field properties | Yes: hidden choice not selectable |
+| [Choice `enableIf`](#choice-enableif) | Choice property | Yes: disabled choice not selectable |
+| [Choice `isExclusive`](#choice-isexclusive) | Choice property (`checkbox`) | Yes: excludes every other choice |
+| [`pages`](#pages) | Form structure | No |
+| [Localizable strings](#localizable-strings) | Text properties | No |
+| [Expressions](#expressions) | Language of every condition and expression | No |
+
+"Applied only in the UI" means that the form library, given the values without a browser, does not reject a value that breaks the constraint. Each such entry states how the issue check enforces it ([SPEC 6.4](../SPEC.md#64-issue-check), client-only constraints). The results come from running the library without a browser; [`src/supported-subset.test.ts`](../src/supported-subset.test.ts) keeps them true across library upgrades.
+
+### Coverage of SPEC 6.1
+
+Every item a form MUST support ([SPEC 6.1](../SPEC.md#61-form-site), Forms) and the entries that serve it:
+
+| SPEC 6.1 item | Entries |
+| --- | --- |
+| Client-side validation on every value change, including cross-field validation | [`isRequired`, `requiredIf`](#isrequired-and-requiredif); [`validators`](#validators-regex-and-expression) (`expression` is the cross-field rule). Evaluation on every value change is set by the form site ([decision 21](decisions.md#21-the-form-site-not-the-definition-sets-when-rules-are-evaluated)) |
+| Conditional logic: visibility | [`visibleIf`](#visibleif-on-a-field-or-a-page) on a field or a page; [choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) |
+| Conditional logic: enablement (a disabled choice or a read-only field) | [Choice `enableIf`](#choice-enableif); [`enableIf`](#enableif-on-a-field) on a field |
+| Conditional logic: requiredness | [`requiredIf`](#isrequired-and-requiredif) |
+| Mutually exclusive choices within a multi-select field | [Choice `isExclusive`](#choice-isexclusive) on a [`checkbox`](#checkbox) |
+| Choice lists from reference data, with type-ahead filtering | [`dropdown`](#dropdown) (type-ahead filtering is on by default). How reference data fills `choices` is not defined here ([Not covered](#not-covered-by-this-list)) |
+| Dependent choices | [`choicesVisibleIf`, choice `visibleIf`](#choice-visibleif-and-choicesvisibleif) referring to another field |
+| Computed default values | [`defaultValueExpression`](#defaultvalueexpression) |
+| Multi-page forms with conditional page visibility | [`pages`](#pages); [`visibleIf`](#visibleif-on-a-field-or-a-page) on a page |
+| Localization | [Localizable strings](#localizable-strings); the form's `defaultLocale` ([decision 20](decisions.md#20-a-form-definition-declares-its-form-id-and-default-locale-as-two-added-survey-properties)) |
+| Help text per field | [`description`](#title-and-description-help-text) |
+| Completion gating | No property: the form site blocks completion while any validation error remains ([decision 21](decisions.md#21-the-form-site-not-the-definition-sets-when-rules-are-evaluated)). The errors come from the validation entries above |
+
+## Form
+
+The root of a form definition is the form library's survey object with these properties:
+
+| Property | Required | Value |
+| --- | --- | --- |
+| `formId` | Yes | The form ID ([decision 20](decisions.md#20-a-form-definition-declares-its-form-id-and-default-locale-as-two-added-survey-properties)) |
+| `defaultLocale` | Yes | The locale of every `default` text in the file ([decision 20](decisions.md#20-a-form-definition-declares-its-form-id-and-default-locale-as-two-added-survey-properties)) |
+| `title` | Yes | [Localizable string](#localizable-strings). The form's title |
+| `description` | Yes | [Localizable string](#localizable-strings). Shown under the title |
+| `pages` | Yes | A non-empty sequence of [pages](#pages) |
+
+**Issue template output.** `title` and `description` in the default locale become the issue form's `name` and `description`, which GitHub requires ("Syntax for issue forms", read 2026-11-22).
+
+## Pages
+
+A page has these properties:
+
+| Property | Required | Value |
+| --- | --- | --- |
+| `name` | Yes | Unique among the form's pages |
+| `title` | No | [Localizable string](#localizable-strings) |
+| `visibleIf` | No | A condition ([Expressions](#expressions)). See [`visibleIf`](#visibleif-on-a-field-or-a-page) |
+| `elements` | Yes | A non-empty sequence of fields |
+
+- **SPEC 6.1:** multi-page forms.
+- **Issue body:** pages themselves do not appear.
+- **Issue check:** nothing beyond the fields' own rules and the page's `visibleIf`.
+- **Issue template output:** dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)). The fields of every page are emitted in order, and page titles are not.
+
+## Field types
+
+Every field has these properties, plus those of its type:
+
+| Property | Required | Value |
+| --- | --- | --- |
+| `type` | Yes | `text`, `comment`, `dropdown`, or `checkbox` |
+| `name` | Yes | The field's name, unique within the form. It is the field's key in the data block ([SPEC 6.3](../SPEC.md#63-issue-body-format)) and how expressions refer to it (`{name}`) |
+| `title` | Yes | [Localizable string](#localizable-strings). The field's label |
+
+and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf`, `enableIf`, and `defaultValueExpression`, described under [Features](#features).
+
+The layout of each value in the human-readable part, the representation of an empty value, and the structure of the data block are defined by [SPEC 6.3](../SPEC.md#63-issue-body-format). Below, each type states only the kind of value it yields, the JSON type of that value in the data block, and the GitHub issue form element whose layout it shares, citing the captured body in [`fixtures/github-issue-forms/bodies/`](../fixtures/github-issue-forms/bodies/) that shows it.
+
+### `text`
+
+A single-line text field. `inputType` is not supported; the field is plain text.
+
+- **SPEC 6.1:** none on its own; it is the field for a single-line value, which every listed feature applies to.
+- **Value:** single-line text. JSON string.
+- **Human-readable part:** the layout of an `input` element: the text, as in `### Input` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md); empty, as in `### Input` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md).
+- **Issue check:** **applied only in the UI:** the input element holds one line, but the library accepts a value with a line break. The issue check MUST reject a line break (LF or CR) in the value, and a value that is not a JSON string (the library does not report one).
+- **Issue template output:** an `input` element, `label` from `title`.
+
+### `comment`
+
+A multi-line text field.
+
+- **SPEC 6.1:** none on its own; it is the field for a multi-line value.
+- **Value:** multi-line text. JSON string.
+- **Human-readable part:** the layout of a `textarea` element without `render`: the text, line breaks kept, as in `### Textarea` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md); empty, as in `### Textarea` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md).
+- **Issue check:** a value that is not a JSON string MUST be rejected (the library does not report one).
+- **Issue template output:** a `textarea` element without `render`, `label` from `title`.
+
+### `dropdown`
+
+A single-choice field over a list of choices, with type-ahead filtering (the library's `searchEnabled`, on by default; the property itself is not supported).
+
+| Property | Required | Value |
+| --- | --- | --- |
+| `choices` | Yes | A non-empty sequence of [choices](#choices) |
+| `choicesVisibleIf` | No | See [choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) |
+
+- **SPEC 6.1:** choice lists with type-ahead filtering; dependent choices.
+- **Value:** single choice. JSON string: the `value` of the chosen choice.
+- **Human-readable part:** the layout of a single-selection `dropdown` element: the chosen choice's label in the default locale, as in `### Dropdown` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md); empty, as in `### Dropdown` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md).
+- **Issue check:** **applied only in the UI:** the list offers only its choices, but the library's validation accepts any value. The issue check MUST reject a value that is not the `value` of one of the field's choices. (The library's `setData` reports it as `invalidChoiceValue`, and an array as `invalidValueType`.) Hidden and disabled choices: see their entries.
+- **Issue template output:** a `dropdown` element, `label` from `title`, `options` the choices' labels in the default locale, in order.
+
+### `checkbox`
+
+A multiple-choice field over a list of choices.
+
+| Property | Required | Value |
+| --- | --- | --- |
+| `choices` | Yes | A non-empty sequence of [choices](#choices); a choice MAY also have `isExclusive` |
+| `choicesVisibleIf` | No | See [choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) |
+
+- **SPEC 6.1:** mutually exclusive choices within a multi-select field; dependent choices.
+- **Value:** multiple choice. JSON array of strings: the `value` of each chosen choice, without repetition.
+- **Human-readable part:** the chosen choices' labels in the default locale. GitHub issue forms produce two layouts for a multiple choice: a comma-separated list (`### Dropdown with multiple` in [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md), [`all-chosen.md`](../fixtures/github-issue-forms/bodies/all-chosen.md), and [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md)) and a task list of every option (`### Checkboxes` in the same files). Which one this field uses is defined by [SPEC 6.3](../SPEC.md#63-issue-body-format).
+- **Issue check:** **applied only in the UI:** the list offers only its choices, but the library's validation accepts any value, and `setData` accepts a string where an array is expected. The issue check MUST reject a value that is not a JSON array of strings, an element that is not the `value` of one of the field's choices, and a repeated element. Hidden, disabled, and exclusive choices: see their entries.
+- **Issue template output:** the GitHub issue form element whose layout [SPEC 6.3](../SPEC.md#63-issue-body-format) assigns to a multiple choice: a `dropdown` with `multiple: true` (`options` the labels) or `checkboxes` (one option per label), in choice order, `label` from `title`.
+
+### Choices
+
+A choice of a `dropdown` or a `checkbox` is either a string, which is both its value and its label, or a mapping:
+
+| Property | Required | Value |
+| --- | --- | --- |
+| `value` | Yes | A string. Unique within the field |
+| `text` | No | [Localizable string](#localizable-strings). The choice's label. If absent, the label is `value` |
+| `visibleIf` | No | See [choice `visibleIf`](#choice-visibleif-and-choicesvisibleif) |
+| `enableIf` | No | See [choice `enableIf`](#choice-enableif) |
+| `isExclusive` | No, `checkbox` only | See [choice `isExclusive`](#choice-isexclusive) |
+
+The labels of a field's choices in the default locale MUST be distinct, so that a label in the human-readable part identifies one choice. A choice `value` MUST be a string (YAML reads an unquoted `1` or `true` as another type).
+
+## Features
+
+### `title` and `description` (help text)
+
+`title` is the field's label; `description` is its help text, shown with the field.
+
+- **SPEC 6.1:** help text per field (`description`).
+- **Issue body:** the label in the default locale is the field's heading in the human-readable part ([SPEC 6.3](../SPEC.md#63-issue-body-format)). `description` does not appear.
+- **Issue check:** nothing to enforce.
+- **Issue template output:** `title` becomes the element's `label`, `description` its `description`, in the default locale.
+
+### `isRequired` and `requiredIf`
+
+`isRequired: true` makes the field required. `requiredIf` is a condition under which it is required.
+
+- **SPEC 6.1:** client-side validation; conditional requiredness (`requiredIf`).
+- **Issue body:** nothing of its own.
+- **Issue check:** evaluated by the form library on the given values: an absent value, an empty array, and text of only white space fail. The library does not apply it to a field that is read-only under the values (see [`enableIf`](#enableif-on-a-field)) or hidden (see [`visibleIf`](#visibleif-on-a-field-or-a-page)), and the issue check MUST NOT either.
+- **Issue template output:** `isRequired: true` becomes `validations: required: true`, which GitHub applies only in public repositories ("Syntax for GitHub's form schema", read 2026-11-22). `requiredIf` is dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
+
+### `validators`: `regex` and `expression`
+
+A sequence of validators. Each has `type`, an optional `text` ([localizable string](#localizable-strings), the error message), and:
+
+| `type` | Property | Fails when |
+| --- | --- | --- |
+| `regex` | `regex`: a regular expression | The value does not match. An empty value passes |
+| `expression` | `expression`: a condition ([Expressions](#expressions)) | The condition is false. It is evaluated even when the field is empty, so a rule that should leave an empty value to `isRequired` has to say so (`{x} empty or …`) |
+
+- **SPEC 6.1:** client-side validation; cross-field validation (`expression`, which can refer to any field).
+- **Issue body:** nothing of its own.
+- **Issue check:** evaluated by the form library on the given values.
+- **Issue template output:** dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
+
+### `visibleIf` on a field or a page
+
+A condition under which the field, or every field of the page, is shown.
+
+- **SPEC 6.1:** conditional visibility of fields and pages; skip logic (on a page).
+- **Issue body:** the representation of a field that is hidden under the final values is defined by [SPEC 6.3](../SPEC.md#63-issue-body-format).
+- **Issue check:** **applied only in the UI:** a hidden field takes no input, and on completion the library removes the value of every hidden field, but the library's validation accepts a value for a hidden field and does not validate it. The issue check MUST reject a value for a field that is hidden under the given values, and MUST NOT apply a hidden field's other rules.
+- **Issue template output:** dropped; the field is always emitted ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
+
+### `enableIf` on a field
+
+A condition under which the field can be edited; otherwise it is read-only.
+
+- **SPEC 6.1:** conditional enablement (a read-only field).
+- **Issue body:** nothing of its own.
+- **Issue check:** **applied only in the UI:** the constraint is that the requester cannot edit the field while it is read-only. The library keeps a value entered before the field became read-only, and the form site submits it, so the final values cannot show whether the constraint was respected. The issue check enforces the field's other rules only, and, like the library, does not apply `isRequired` or `requiredIf` while the field is read-only.
+- **Issue template output:** dropped; the field is always editable ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
+
+### `defaultValueExpression`
+
+An expression whose result is the field's initial value, recomputed while its inputs change until the requester edits the field.
+
+- **SPEC 6.1:** computed default values.
+- **Issue body:** the value, as for any value of the field's type.
+- **Issue check:** nothing to enforce: the requester MAY overwrite the value. The issue check MUST evaluate the given values as they are; the library does not fill a missing value from the expression when values are assigned to it.
+- **Issue template output:** dropped.
+- **Restriction:** the expression MUST NOT produce a choice that is disabled under the same values. The form site clears a choice when it becomes disabled, but the expression sets it again, so the issue would fail the check.
+
+### Choice `visibleIf` and `choicesVisibleIf`
+
+A choice's `visibleIf` is a condition under which that choice is offered. A field's `choicesVisibleIf` is a condition evaluated for each choice, with `{item}` standing for the choice's value. Referring to another field makes the choices dependent on it.
+
+- **SPEC 6.1:** conditional visibility of choices; dependent choices.
+- **Issue body:** nothing of its own.
+- **Issue check:** **applied only in the UI:** a hidden choice cannot be selected, and the library clears a selected choice when it becomes hidden, but the library's validation accepts it. The issue check MUST reject a value, or an array element, that is a choice hidden under the given values. The library's `setData` reports such a value as `invalidChoiceValue` only when the choice was already hidden; when the value that hides it is assigned in the same call, it removes the value without reporting it, unless `reportExpressionResultMismatches` is set.
+- **Issue template output:** dropped; every choice is emitted ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
+
+### Choice `enableIf`
+
+A condition under which the choice can be selected; otherwise it is shown disabled.
+
+- **SPEC 6.1:** conditional enablement (a disabled choice).
+- **Issue body:** nothing of its own.
+- **Issue check:** **applied only in the UI:** a disabled choice cannot be selected, but the library's validation and `setData` both accept it. The form site clears a selected choice when it becomes disabled (the library alone keeps it). The issue check MUST reject a value, or an array element, that is a choice disabled under the given values.
+- **Issue template output:** dropped; every choice can be selected ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
+
+### Choice `isExclusive`
+
+On a choice of a `checkbox`: selecting it clears every other choice, and selecting another choice clears it.
+
+- **SPEC 6.1:** mutually exclusive choices within a multi-select field.
+- **Issue body:** nothing of its own.
+- **Issue check:** **applied only in the UI:** the library enforces it when a choice is clicked, but its validation and `setData` accept an array that holds an exclusive choice and another choice. The issue check MUST reject such an array.
+- **Issue template output:** the choice is emitted as an ordinary option; the exclusion is dropped.
+
+### Localizable strings
+
+Every `title`, `description`, choice `text`, and validator `text` is a localizable string: a plain string, or a mapping from locale code to text with a `default` key, written as in the site definition ([Translations](site-definition.md#translations)). The `default` text is in the form's `defaultLocale`.
+
+- **SPEC 6.1:** localization.
+- **Issue body:** labels and choice labels appear in the default locale, whatever the display locale ([SPEC 6.3](../SPEC.md#63-issue-body-format)). Values do not depend on the display locale.
+- **Issue check:** reads labels in the default locale only.
+- **Issue template output:** the `default` texts; translations are dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
+
+### Expressions
+
+Conditions (`visibleIf`, `enableIf`, `requiredIf`, `choicesVisibleIf`, the `expression` validator) and `defaultValueExpression` are written in the form library's expression language: field references (`{name}`, and `{item}` in `choicesVisibleIf`), literals, and its comparison, logical, arithmetic, and string operators. The only function supported is `iif`.
+
+The issue check evaluates them with the form library on the given values, so they mean the same in the form site and in the issue check.
+
+## Set by the form site
+
+These library settings are set by the form site and the browserless evaluation, not by the form definition; the properties that the library reads from a definition are therefore not supported:
+
+| Setting | Value | Where it is recorded |
+| --- | --- | --- |
+| `checkErrorsMode` | `onValueChanged` | [Decision 21](decisions.md#21-the-form-site-not-the-definition-sets-when-rules-are-evaluated) |
+| `textUpdateMode` | `onTyping` | [Decision 21](decisions.md#21-the-form-site-not-the-definition-sets-when-rules-are-evaluated) |
+| `clearInvisibleValues` | The library's default, `onComplete`: hidden fields' values are removed on completion | [Decision 22](decisions.md#22-supported-field-types-and-features) |
+| `clearDisabledChoices` | `true`: a selected choice is removed when it becomes disabled. It is not a definition property in the library | [Decision 22](decisions.md#22-supported-field-types-and-features) |
+
+## Not supported
+
+Everything not listed above is unsupported. Common ones a form author may reach for, and what to use instead:
+
+| Library feature | Instead |
+| --- | --- |
+| `radiogroup` | `dropdown` |
+| `boolean` | `dropdown` with two choices |
+| `tagbox` | `checkbox` |
+| `rating`, `ranking`, `imagepicker`, `matrix`, `multipletext`, `signaturepad`, `slider` | Not available |
+| `text` with `inputType` (`number`, `date`, `email`, …) | `text` with a `regex` validator. The value is a string |
+| `maxLength`, `min`, `max`, `minLength` | `regex` or `expression` validator |
+| `panel` | Fields directly on a page |
+| `paneldynamic`, `matrixdynamic` | Not available: repeating groups are an open question ([SPEC 12](../SPEC.md#12-open-questions)) |
+| `file` | Not available: file attachments are a non-goal ([SPEC 9](../SPEC.md#9-non-goals)) |
+| `html`, `image`, `expression` (field type) | `description` for help text |
+| `showNoneItem`, `showSelectAllItem`, `showOtherItem`, `showCommentArea` | A choice with `isExclusive` for "None"; a separate `text` field for "Other" |
+| `defaultValue` | `defaultValueExpression` with a literal (`"'value'"`) |
+| `readOnly` | `enableIf: "false"` |
+| `setValueIf`, `setValueExpression`, `resetValueIf`, `triggers`, `calculatedValues` | `defaultValueExpression` |
+| `choicesByUrl`, `choicesFromQuestion` | `choices` |
+| `validators` of type `numeric`, `text`, `email`, `answercount` | `regex` or `expression` |
+| Functions other than `iif`, custom functions | Custom checks ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) for what expressions cannot express |
+| `placeholder`, `requiredErrorText`, other presentation properties | Not available |
+
+## Not covered by this list
+
+- **Reference data.** How reference data supplies a field's `choices` ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) is not defined yet. The entries above apply to the resulting choices.
+- **Issue title and fixed values.** A form definition declares them ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)); their properties are not defined yet.

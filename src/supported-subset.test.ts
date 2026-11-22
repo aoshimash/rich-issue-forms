@@ -366,7 +366,7 @@ describe("applied only in the UI", () => {
     expect(form.data).toEqual({ stage: "development" });
   });
 
-  it("read-only field: keeps a value entered before; isRequired is not applied", () => {
+  it("read-only field: keeps a value entered before; isRequired and requiredIf are not applied", () => {
     const form = createForm(
       definition([
         stage,
@@ -374,6 +374,12 @@ describe("applied only in the UI", () => {
           type: "text",
           name: "owner",
           isRequired: true,
+          enableIf: "{stage} = 'production'",
+        },
+        {
+          type: "text",
+          name: "deputy",
+          requiredIf: "{stage} = 'development'",
           enableIf: "{stage} = 'production'",
         },
       ]),
