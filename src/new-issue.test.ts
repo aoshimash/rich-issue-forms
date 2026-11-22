@@ -157,6 +157,35 @@ describe("handover", () => {
     expect(handover(longer, { title, body }).kind).toBe("clipboard");
   });
 
+  it("hands the title over too when the URL with the title only is too long", () => {
+    const longTitle = "日".repeat(1000);
+    expect(newIssueUrl(repository, longTitle).length).toBeGreaterThan(
+      MAX_URL_BYTES,
+    );
+    expect(handover(repository, { title: longTitle, body: "b" })).toEqual({
+      kind: "clipboard",
+      url: "https://github.com/octo-org/forms/issues/new",
+      body: "b",
+      title: longTitle,
+    });
+  });
+
+  it("keeps the title in a URL of exactly 8,191 bytes", () => {
+    const room = MAX_URL_BYTES - newIssueUrl(repository, "").length;
+    const fitting = "a".repeat(room);
+    expect(handover(repository, { title: fitting, body: "b" })).toEqual({
+      kind: "clipboard",
+      url: newIssueUrl(repository, fitting),
+      body: "b",
+    });
+  });
+
+  it("throws URIError for a lone surrogate", () => {
+    expect(() =>
+      handover(repository, { title: "t", body: "a\ud800b" }),
+    ).toThrow(URIError);
+  });
+
   it("counts the title", () => {
     const body = bodyFor(MAX_URL_BYTES, title, "a");
     expect(handover(repository, { title: `${title}!`, body }).kind).toBe(

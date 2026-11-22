@@ -152,6 +152,39 @@ describe("completing a form", () => {
     ]);
   });
 
+  it("reports a lone surrogate in the input without completing", () => {
+    const { completed, written, failed } = complete(sample, {
+      ...validProduction,
+      justification: "broken \ud83d emoji",
+    });
+    expect(completed).toBe(false);
+    expect(written).toEqual([]);
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toBeInstanceOf(URIError);
+  });
+
+  it("writes the new values when a refused attempt is followed by another", () => {
+    const form = createForm(sample);
+    const written: Handover[] = [];
+    writeOnCompletion(form, sample, repository, {
+      written: (handover) => written.push(handover),
+      failed: () => {},
+    });
+    form.data = { ...validProduction, instances: "1" };
+    form.currentPage = form.visiblePages[form.visiblePages.length - 1];
+    expect(form.completeLastPage()).toBe(false);
+    form.setValue("instances", "4");
+    form.currentPage = form.visiblePages[form.visiblePages.length - 1];
+    expect(form.completeLastPage()).toBe(true);
+    const issue = writeIssue(sample, { ...validProduction, instances: "4" });
+    expect(written).toEqual([
+      {
+        kind: "prefilled",
+        url: newIssueUrl(repository, issue.title, issue.body),
+      },
+    ]);
+  });
+
   it("does not complete, and reports, when the issue cannot be written", () => {
     // A definition the linter reports (label-line-break) that the form
     // library still renders.

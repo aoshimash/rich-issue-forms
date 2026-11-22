@@ -24,7 +24,7 @@ export interface GenerateOptions {
   // The built form site runtime: the script and the styles.
   runtimeDir: string;
   // `<owner>/<name>`: the repository whose new-issue page the forms open
-  // (decision 28).
+  // (decision 29).
   repository: string;
 }
 

@@ -1,5 +1,5 @@
 // The new-issue URL that the form site opens on completion (SPEC 6.1,
-// decisions 4 and 22), and the repository it belongs to (decision 28).
+// decisions 4 and 22), and the repository it belongs to (decision 29).
 import type { WrittenIssue } from "./issue-body";
 
 // The repository whose new-issue page the form site opens.
@@ -59,25 +59,30 @@ export function repositoryFromRemote(url: string): Repository {
 // page, 8,192 do not (decision 22). The limit counts the whole URL.
 export const MAX_URL_BYTES = 8191;
 
-// The new-issue URL with `title`, and `body` when given, and no other query
+// The new-issue URL with `title` and `body` when given, and no other query
 // parameter (SPEC 8). Every character of the result is ASCII, so its length is
-// its size in bytes.
+// its size in bytes. Throws URIError for text with a lone UTF-16 surrogate,
+// which has no UTF-8 encoding.
 export function newIssueUrl(
   repository: Repository,
-  title: string,
+  title?: string,
   body?: string,
 ): string {
-  let url = `https://github.com/${repository.owner}/${repository.name}/issues/new?title=${encodeURIComponent(title)}`;
-  if (body !== undefined) url += `&body=${encodeURIComponent(body)}`;
-  return url;
+  const query: string[] = [];
+  if (title !== undefined) query.push(`title=${encodeURIComponent(title)}`);
+  if (body !== undefined) query.push(`body=${encodeURIComponent(body)}`);
+  const base = `https://github.com/${repository.owner}/${repository.name}/issues/new`;
+  return query.length === 0 ? base : `${base}?${query.join("&")}`;
 }
 
 // How the written issue reaches the new-issue page: in the URL, or, when the
 // URL with the body would be longer than the limit, through the clipboard
-// with the URL carrying the title only (decision 22).
+// with the URL carrying the title only (decision 22). When even the URL with
+// the title only would be longer than the limit, the URL carries neither, and
+// the title is handed over with the body.
 export type Handover =
   | { kind: "prefilled"; url: string }
-  | { kind: "clipboard"; url: string; body: string };
+  | { kind: "clipboard"; url: string; body: string; title?: string };
 
 export function handover(
   repository: Repository,
@@ -85,9 +90,14 @@ export function handover(
 ): Handover {
   const url = newIssueUrl(repository, issue.title, issue.body);
   if (url.length <= MAX_URL_BYTES) return { kind: "prefilled", url };
+  const titleOnly = newIssueUrl(repository, issue.title);
+  if (titleOnly.length <= MAX_URL_BYTES) {
+    return { kind: "clipboard", url: titleOnly, body: issue.body };
+  }
   return {
     kind: "clipboard",
-    url: newIssueUrl(repository, issue.title),
+    url: newIssueUrl(repository),
     body: issue.body,
+    title: issue.title,
   };
 }

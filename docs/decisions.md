@@ -213,7 +213,7 @@ The form site compares the exact URL it would open against the limit. It does no
 
 Every value appears in both parts, so each character entered costs its percent-encoded size twice: 2 bytes for an ASCII letter or digit, 6 for a space, 18 for a Japanese character. With this form, the URL reaches the limit when the free-text answer, sample text included, is about 2,500 characters of English (four-letter words separated by spaces, 2.8 bytes per character) or 388 characters of Japanese.
 
-**Completion, verified** on 2026-11-22 in Chrome 157 on macOS, signed in, with a local build of the form site served from `http://localhost` whose repository argument (decision 28) was a private test repository. The form site writes the body to the clipboard and then opens the new-issue page in a new tab (`window.open`), both in the handler of the requester's click on the complete button.
+**Completion, verified** on 2026-11-22 in Chrome 157 on macOS, signed in, with a local build of the form site served from `http://localhost` whose repository argument (decision 29) was a private test repository. The form site writes the body to the clipboard and then opens the new-issue page in a new tab (`window.open`), both in the handler of the requester's click on the complete button.
 
 | Browser | URL fits: page opens with title and body | Clipboard write and opening the page in one action | Pasted body equals the written body | Copy control with the Clipboard API refused |
 | --- | --- | --- | --- | --- |
@@ -355,7 +355,7 @@ On completion, before the validation that gates completion (decision 21), the fo
 
 - *The form site and the issue check then see the same values.* The body carries normalized values, and the issue check evaluates those (form-definition.md, `validators`). Evaluated on the value as typed, a form could be completed and create an issue that fails the check, which SPEC 6.4 rules out ("An issue created through the form site already satisfies the form's rules"): a `regex` or `expression` validator that holds only with white space at either end or with CR, or a visibility condition that compares text, such as `{project} = 'web'` with `web ` typed, which hides a field in the form site that the issue check then finds included and empty. Occurrences: not measured; the sample form cannot produce the case, because its `regex` validators reject white space at either end.
 - *On completion, not on every change.* Text values change while typing (decision 21), so normalizing on every change would remove a space as soon as it is typed at the end of a value, and the requester could not type one between words.
-- *One normalization.* The form site uses the body module's own normalization, so the value it validates is the value written.
+- *One normalization.* The form site and the body module use the same normalization function, so the value the form site validates is the value written.
 - *Cost.* White space at either end disappears from the requester's value on completion, which SPEC 6.3 already does to the body. A validator that depended on it reports its error on the completion attempt rather than while typing; form-definition.md's advice that a validator SHOULD NOT depend on it stays.
 - *Considered.*
   - Leaving the value as typed and relying on that advice: no change to the form site, but the gap above stays.
@@ -363,13 +363,13 @@ On completion, before the validation that gates completion (decision 21), the fo
 
 **Revisit if** a form needs white space at either end of a value, or SPEC 6.3 stops normalizing text values.
 
-## 28. The site generator receives the repository; the form opens the new-issue page in a new tab
+## 29. The site generator receives the repository; the form opens the new-issue page in a new tab
 
 Agreed by the maintainer on 2026-11-22 (recorded on issue #27).
 
 The site generator takes the repository whose new-issue page the forms open, as `<owner>/<name>`, as its third argument, and checks its shape: an owner of letters, digits, and hyphens that does not start with a hyphen, a name of letters, digits, `.`, `_`, and `-` that is not `.` or `..`. The deploy workflow passes the repository it runs in (`github.repository`). Without the argument, the generator reads the `origin` remote of the git repository that holds the input directory, if it is a github.com URL. Definitions do not contain the repository. Every form page carries it, and the form site opens `https://github.com/<owner>/<name>/issues/new`.
 
-On completion the form site opens that page in a new tab and shows, where the form was, a link to the same URL and, when the body goes through the clipboard (decision 22), the body with a copy control. The texts it shows are its own, in English and Japanese; another display locale falls back by base language, then to English.
+On completion the form site opens that page in a new tab and shows, where the form was, a link to the same URL and, when the body goes through the clipboard (decision 22), the body with a copy control. When even the URL with the title only would be longer than 8,191 bytes, the form site opens the new-issue URL with no query parameter and shows the title with a copy control as well. Input with a lone UTF-16 surrogate, which a URL cannot carry, is reported to the requester as a character to remove; the form is not completed. The texts it shows are its own, in English and Japanese; another display locale falls back by base language, then to English.
 
 **Why.**
 

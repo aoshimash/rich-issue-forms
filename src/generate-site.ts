@@ -4,7 +4,7 @@
 //
 // The repository whose new-issue page the forms open is the third argument.
 // Without it, it is read from the `origin` remote of the git repository that
-// holds the input directory (decision 28). The built script finds the form
+// holds the input directory (decision 29). The built script finds the form
 // site runtime next to itself.
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";

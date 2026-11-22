@@ -23,6 +23,6 @@ export interface NavigationData {
 export interface FormData {
   kind: "form";
   definition: FormDefinition;
-  // Whose new-issue page the form opens on completion (decision 28).
+  // Whose new-issue page the form opens on completion (decision 29).
   repository: Repository;
 }

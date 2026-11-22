@@ -142,24 +142,81 @@ function writeClipboard(text: string): Promise<boolean> {
   }
 }
 
-// What the page shows after completion, redrawn when the locale changes.
+// What the page shows after a completion attempt, redrawn when the locale
+// changes.
 type Outcome =
   | { kind: "written"; handover: Handover; copied?: boolean }
+  | { kind: "unencodable" }
   | { kind: "failed"; detail: string };
 
-function outcomePanel(outcome: Outcome, locale: string): HTMLElement {
+// Copies the text of a selected text control. Selected first, so that the
+// text can be copied by hand if every way of writing to the clipboard is
+// refused. Copying the selection works where the Clipboard API is refused,
+// such as without clipboard permission; it is deprecated but still supported.
+function copySelected(
+  control: HTMLTextAreaElement | HTMLInputElement,
+): Promise<boolean> {
+  control.select();
+  try {
+    if (document.execCommand("copy")) return Promise.resolve(true);
+  } catch {
+    // Falls through to the Clipboard API.
+  }
+  return writeClipboard(control.value);
+}
+
+let controlIds = 0;
+
+// A read-only text control with its label and a copy control.
+function copyBlock(
+  labelText: string,
+  copyText: string,
+  value: string,
+  multiline: boolean,
+  copied?: (copied: boolean) => void,
+): HTMLElement[] {
+  const id = `rif-outcome-text-${++controlIds}`;
+  const label = element("label", "rif-outcome-label", labelText);
+  label.htmlFor = id;
+  let control: HTMLTextAreaElement | HTMLInputElement;
+  if (multiline) {
+    control = element("textarea", "rif-outcome-body");
+    control.rows = 12;
+  } else {
+    control = element("input", "rif-outcome-title");
+  }
+  control.id = id;
+  control.readOnly = true;
+  control.value = value;
+  const button = element("button", "rif-outcome-copy", copyText);
+  button.type = "button";
+  button.addEventListener("click", () => {
+    copySelected(control).then((result) => copied?.(result));
+  });
+  return [label, control, button];
+}
+
+function outcomePanel(
+  outcome: Outcome,
+  locale: string,
+  redraw: () => void,
+): HTMLElement {
   const text = (key: MessageKey) => message(key, locale);
   const panel = element("section", "rif-outcome");
-  panel.setAttribute("role", "status");
-  if (outcome.kind === "failed") {
+  if (outcome.kind !== "written") {
     panel.classList.add("rif-outcome-failed");
     panel.setAttribute("role", "alert");
-    panel.append(
-      element("p", "rif-outcome-text", text("failed")),
-      element("pre", "rif-outcome-detail", outcome.detail),
-    );
+    if (outcome.kind === "unencodable") {
+      panel.append(element("p", "rif-outcome-text", text("unencodable")));
+    } else {
+      panel.append(
+        element("p", "rif-outcome-text", text("failed")),
+        element("pre", "rif-outcome-detail", outcome.detail),
+      );
+    }
     return panel;
   }
+  panel.setAttribute("role", "status");
   const { handover } = outcome;
   panel.append(
     element(
@@ -176,39 +233,28 @@ function outcomePanel(outcome: Outcome, locale: string): HTMLElement {
   if (handover.kind === "prefilled") return panel;
 
   const status = element("p", "rif-outcome-status");
-  const showCopied = (copied: boolean | undefined) => {
-    if (copied !== undefined) {
-      outcome.copied = copied;
+  if (outcome.copied !== undefined) {
+    status.textContent = text(outcome.copied ? "copied" : "notCopied");
+  }
+  const showCopied = (copied: boolean) => {
+    outcome.copied = copied;
+    // The panel may have been redrawn for another locale meanwhile.
+    if (status.isConnected) {
       status.textContent = text(copied ? "copied" : "notCopied");
+    } else {
+      redraw();
     }
   };
-  showCopied(outcome.copied);
-  const id = "rif-outcome-body";
-  const label = element("label", "rif-outcome-label", text("body"));
-  label.htmlFor = id;
-  const body = element("textarea", "rif-outcome-body");
-  body.id = id;
-  body.readOnly = true;
-  body.rows = 12;
-  body.value = handover.body;
-  const copy = element("button", "rif-outcome-copy", text("copy"));
-  copy.type = "button";
-  copy.addEventListener("click", () => {
-    // Selected first, so that the body can be copied by hand if every way
-    // of writing to the clipboard is refused.
-    body.select();
-    // Copying the selection works where the Clipboard API is refused, such
-    // as without clipboard permission; it is deprecated but still supported.
-    let copied = false;
-    try {
-      copied = document.execCommand("copy");
-    } catch {
-      // Falls through to the Clipboard API.
-    }
-    if (copied) showCopied(true);
-    else writeClipboard(handover.body).then(showCopied);
-  });
-  panel.append(status, label, body, copy);
+  if (handover.title !== undefined) {
+    panel.append(
+      element("p", "rif-outcome-text", text("titleTooLong")),
+      ...copyBlock(text("title"), text("copyTitle"), handover.title, false),
+    );
+  }
+  panel.append(
+    status,
+    ...copyBlock(text("body"), text("copy"), handover.body, true, showCopied),
+  );
   return panel;
 }
 
@@ -226,7 +272,9 @@ function renderForm(root: HTMLElement, data: FormData): void {
   let current = displayLocale(available, defaultLocale);
   const drawOutcome = () => {
     outcomeArea.replaceChildren(
-      ...(outcome === undefined ? [] : [outcomePanel(outcome, current)]),
+      ...(outcome === undefined
+        ? []
+        : [outcomePanel(outcome, current, drawOutcome)]),
     );
   };
   const apply = (locale: string) => {
@@ -238,6 +286,12 @@ function renderForm(root: HTMLElement, data: FormData): void {
   };
   apply(current);
 
+  // Each completion attempt replaces what an earlier one showed. Added before
+  // the issue writing, whose result it would otherwise clear.
+  model.onCompleting.add(() => {
+    outcome = undefined;
+    drawOutcome();
+  });
   writeOnCompletion(model, data.definition, data.repository, {
     written(handover) {
       const written: Outcome = { kind: "written", handover };
@@ -256,12 +310,17 @@ function renderForm(root: HTMLElement, data: FormData): void {
       drawOutcome();
     },
     failed(error) {
-      // A fault, not a requester error: shown, and reported to the console.
-      console.error(error);
-      outcome = {
-        kind: "failed",
-        detail: error instanceof Error ? error.message : String(error),
-      };
+      if (error instanceof URIError) {
+        // A lone UTF-16 surrogate in the input, which a URL cannot carry.
+        outcome = { kind: "unencodable" };
+      } else {
+        // A fault, not a requester error: shown, and reported to the console.
+        console.error(error);
+        outcome = {
+          kind: "failed",
+          detail: error instanceof Error ? error.message : String(error),
+        };
+      }
       drawOutcome();
     },
   });

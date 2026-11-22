@@ -11,8 +11,13 @@ const MESSAGES = {
   },
   tooLong: {
     default:
-      "The issue body is too long to fill in automatically. The new-issue page opens in a new tab with the title only: paste the body below into its body field.",
-    ja: "Issue の本文が長いため、自動では入力できません。Issue の作成ページはタイトルだけが入った状態で新しいタブで開きます。下の本文を本文欄に貼り付けてください。",
+      "The issue body is too long to fill in automatically. The new-issue page opens in a new tab: paste the body below into its body field.",
+    ja: "Issue の本文が長いため、自動では入力できません。Issue の作成ページが新しいタブで開きます。下の本文を本文欄に貼り付けてください。",
+  },
+  titleTooLong: {
+    default:
+      "The title is too long to fill in automatically as well: copy it into the title field of the new-issue page.",
+    ja: "タイトルも長いため、自動では入力できません。Issue の作成ページのタイトル欄にコピーしてください。",
   },
   copied: {
     default: "The body is on your clipboard.",
@@ -34,6 +39,19 @@ const MESSAGES = {
   body: {
     default: "Issue body",
     ja: "Issue の本文",
+  },
+  title: {
+    default: "Issue title",
+    ja: "Issue のタイトル",
+  },
+  copyTitle: {
+    default: "Copy the title",
+    ja: "タイトルをコピー",
+  },
+  unencodable: {
+    default:
+      "Your input contains a character that cannot be sent, such as a broken emoji. Remove characters that do not display correctly, then complete the form again.",
+    ja: "送信できない文字（崩れた絵文字など）が入力に含まれています。正しく表示されない文字を削除してから、もう一度完了してください。",
   },
   failed: {
     default:
