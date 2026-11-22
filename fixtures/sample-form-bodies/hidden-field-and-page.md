@@ -16,7 +16,7 @@ North
 
 ### Zone
 
-North 2
+Zone 2
 
 ### Services
 
@@ -30,7 +30,7 @@ Cache
 <summary>Form data</summary>
 
 ```json
-{"form":"new-environment","fields":{"project":"web","stage":"development","environmentName":"web-development","region":"north","zone":"north-2","services":["cache"],"instances":"1"},"fixed":{"queue":"infrastructure"}}
+{"form":"new-environment","fields":{"project":"web","stage":"development","environmentName":"web-development","region":"north","zone":"zone-2","services":["cache"],"instances":"1"},"fixed":{"queue":"infrastructure"}}
 ```
 
 </details>

@@ -1,0 +1,20 @@
+# Sample reference data (docs/reference-data.md). The `region` field of the
+# sample form takes its choices from these rows.
+defaultLocale: en
+choices:
+  - value: north
+    text:
+      default: North
+      ja: 北
+  - value: south
+    text:
+      default: South
+      ja: 南
+  - value: east
+    text:
+      default: East
+      ja: 東
+  - value: west
+    text:
+      default: West
+      ja: 西

@@ -16,7 +16,7 @@ North
 
 ### Zone
 
-North 1
+Zone 1
 
 ### Services
 
@@ -52,7 +52,7 @@ fenced line
 <summary>Form data</summary>
 
 ```json
-{"form":"new-environment","fields":{"project":"web","stage":"production","environmentName":"web-production","region":"north","zone":"north-1","services":["queue"],"instances":"4","approver":"approver-1","justification":"# Heading\n- list item with **strong** and <b>tag</b> &amp;\n### Project name\n### Approver\n```\nfenced line\n```\n<details>\n<summary>Form data</summary>\n\n```json\n{\"form\":\"new-environment\",\"fields\":{\"project\":\"look-alike\"}}\n```\n\n</details>"},"fixed":{"queue":"infrastructure"}}
+{"form":"new-environment","fields":{"project":"web","stage":"production","environmentName":"web-production","region":"north","zone":"zone-1","services":["queue"],"instances":"4","approver":"approver-1","justification":"# Heading\n- list item with **strong** and <b>tag</b> &amp;\n### Project name\n### Approver\n```\nfenced line\n```\n<details>\n<summary>Form data</summary>\n\n```json\n{\"form\":\"new-environment\",\"fields\":{\"project\":\"look-alike\"}}\n```\n\n</details>"},"fixed":{"queue":"infrastructure"}}
 ```
 
 </details>

@@ -82,31 +82,17 @@ pages:
               ja: 英小文字・数字・ハイフンで 3〜63 文字、先頭は英字にしてください。
 
       # Type-ahead filtering over a choice list, on by default for a dropdown.
+      # The choices are the rows of sample/data/regions.yaml.
       - type: dropdown
         name: region
         title:
           default: Region
           ja: リージョン
         isRequired: true
-        choices:
-          - value: north
-            text:
-              default: North
-              ja: 北
-          - value: south
-            text:
-              default: South
-              ja: 南
-          - value: east
-            text:
-              default: East
-              ja: 東
-          - value: west
-            text:
-              default: West
-              ja: 西
+        referenceData: regions
 
-      # Dependent choices: the list is filtered by the selected region.
+      # Dependent choices: the rows of sample/data/zones.yaml whose `region`
+      # attribute is the selected region.
       - type: dropdown
         name: zone
         title:
@@ -114,32 +100,8 @@ pages:
           ja: ゾーン
         isRequired: true
         visibleIf: "{region} notempty"
-        choicesVisibleIf: "{item} contains {region}"
-        choices:
-          - value: north-1
-            text:
-              default: North 1
-              ja: 北 1
-          - value: north-2
-            text:
-              default: North 2
-              ja: 北 2
-          - value: south-1
-            text:
-              default: South 1
-              ja: 南 1
-          - value: east-1
-            text:
-              default: East 1
-              ja: 東 1
-          - value: east-2
-            text:
-              default: East 2
-              ja: 東 2
-          - value: west-1
-            text:
-              default: West 1
-              ja: 西 1
+        referenceData: zones
+        choicesVisibleIf: "{region} = {$item.region}"
 
   - name: resources
     title:

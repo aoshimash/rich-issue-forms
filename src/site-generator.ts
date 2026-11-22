@@ -17,7 +17,8 @@ export const RUNTIME_SCRIPT = "form-site.js";
 export const RUNTIME_STYLES = "form-site.css";
 
 export interface GenerateOptions {
-  // Holds `site.yaml` (the site definition) and `forms/*.yaml` (form definitions).
+  // Holds `site.yaml` (the site definition), `forms/*.yaml` (form
+  // definitions), and `data/*.yaml` (reference data files).
   inputDir: string;
   // Must not exist yet, or be empty.
   outDir: string;

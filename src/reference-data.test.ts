@@ -6,12 +6,14 @@
 // document has to be revised with it.
 import {
   type ListModel,
+  Model,
   type QuestionCheckboxModel,
   type QuestionDropdownModel,
   Serializer,
 } from "survey-core";
 import { beforeAll, describe, expect, it } from "vitest";
-import { createForm, type FormDefinition } from "./form";
+import { createForm, type FormDefinition, registeredAttributes } from "./form";
+import { resolveReferenceData } from "./reference-data";
 
 function definition(elements: unknown[]): FormDefinition {
   return {
@@ -76,10 +78,11 @@ function dependent() {
   };
 }
 
-// Runs before `region` is registered below.
+// Runs before `region` is registered below. The library's own model, without
+// src/form.ts, which registers every attribute of a definition.
 describe("a choice key that is not a registered choice property", () => {
   it("is dropped, so a condition cannot read it", () => {
-    const form = createForm(
+    const form = new Model(
       definition([
         region,
         {
@@ -153,5 +156,87 @@ describe("a registered choice attribute", () => {
     expect(shown()).toEqual(["north-1", "north-2"]);
     list.inputStringRendered = "North";
     expect(shown()).toEqual([]);
+  });
+});
+
+describe("createForm", () => {
+  it("registers the attributes of a definition's choices, and nothing else", () => {
+    createForm(
+      definition([
+        region,
+        {
+          type: "checkbox",
+          name: "sites",
+          choicesVisibleIf: "{region} = {$item.area}",
+          choices: [
+            { value: "a", area: "north", isExclusive: false },
+            { value: "b", area: "south" },
+          ],
+        },
+      ]),
+    );
+    expect(registeredAttributes.has("area")).toBe(true);
+    // A property of the library's choice class is not an attribute.
+    expect(registeredAttributes.has("isExclusive")).toBe(false);
+    expect(registeredAttributes.has("value")).toBe(false);
+  });
+
+  it("filters choices by an attribute it registered", () => {
+    const form = createForm(
+      definition([
+        region,
+        {
+          type: "dropdown",
+          name: "site",
+          choicesVisibleIf: "{region} = {$item.place}",
+          choices: [
+            { value: "a", place: "north" },
+            { value: "b", place: "south" },
+          ],
+        },
+      ]),
+    );
+    form.setValue("region", "south");
+    const site = form.getQuestionByName("site") as QuestionDropdownModel;
+    expect(values(site.visibleChoices)).toEqual(["b"]);
+  });
+});
+
+describe("resolveReferenceData", () => {
+  const data = new Map([["zones", { defaultLocale: "en", choices: zones }]]);
+
+  it("sets a field's choices to the rows, in order, without referenceData", () => {
+    const given = definition([
+      { type: "dropdown", name: "zone", referenceData: "zones" },
+      { type: "text", name: "other" },
+    ]);
+    const resolved = resolveReferenceData(given, data);
+    expect(resolved.pages).toEqual([
+      {
+        name: "p0",
+        elements: [
+          { type: "dropdown", name: "zone", choices: zones },
+          { type: "text", name: "other" },
+        ],
+      },
+    ]);
+    // The given definition and the data are not changed.
+    expect(
+      (given.pages as { elements: { referenceData?: string }[] }[])[0]
+        ?.elements[0]?.referenceData,
+    ).toBe("zones");
+    const choices = (
+      resolved.pages as { elements: { choices: unknown[] }[] }[]
+    )[0]?.elements[0]?.choices;
+    expect(choices).not.toBe(zones);
+  });
+
+  it("throws for a name it has no data for", () => {
+    expect(() =>
+      resolveReferenceData(
+        definition([{ type: "dropdown", name: "x", referenceData: "nope" }]),
+        data,
+      ),
+    ).toThrow('no reference data named "nope"');
   });
 });
