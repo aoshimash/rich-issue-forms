@@ -122,7 +122,7 @@ If the prefilled URL would exceed the usable length, the site MUST still let the
 
 The issue body consists of two parts: the **human-readable part**, followed by the **data block**. The form site and the issue check's draft mode (6.4) MUST write both parts, byte for byte as specified in this section. An issue created from an emitted issue form (6.5), or written by hand, has only the human-readable part.
 
-The form ID in the data block is what associates an issue with its form. Issue labels MUST NOT be used for this association; they remain available for the repository's own use.
+The form ID in the data block is what associates an issue with its form. In a body without a data block, the form ID section (see "Form ID section") does so instead. Issue labels MUST NOT be used for this association; they remain available for the repository's own use.
 
 Throughout this section, a line ends with LF (U+000A), the body contains no CR (U+000D), and the body does not end with a line break.
 
@@ -205,6 +205,16 @@ The JSON text therefore contains no white space outside strings, escapes only `"
 
 **The body.** If there is at least one included field, the body is the human-readable part, one empty line, and the data block. Otherwise it is the data block alone. The separation of the two parts by one empty line is the one GitHub keeps for a `<details>` element after a section (**Verified**, `<details>` test).
 
+**Form ID section.** An issue created from an emitted issue form (6.5) ends with the *form ID section*, after the sections of the fields:
+
+~~~~
+### Form ID
+
+<form ID>
+~~~~
+
+It is the section GitHub writes for a single-selection `dropdown` whose label is `Form ID` and whose only option is the form ID (**Verified**, form ID capture in [section 13](#13-references)). The heading text is fixed and does not depend on the default locale. `Form ID` is therefore a reserved label: a form definition MUST NOT declare a field whose label in the default locale is `Form ID`. The form site and the issue check's draft mode MUST NOT write a form ID section; a body they write carries the form ID in the data block only.
+
 **Reading a body.** A body is untrusted input (section 8).
 
 - A reader MUST read CR LF as LF.
@@ -213,6 +223,8 @@ The JSON text therefore contains no white space outside strings, escapes only `"
 - A reader MUST parse the JSON text as JSON (RFC 8259) and MUST NOT evaluate it. The JSON text need not be byte-equal to what a writer produces. It is malformed if it is not valid JSON, contains a duplicate member name in any object, is not an object whose members are `form` (a string), `fields` (an object), and optionally `fixed` (an object) and no others, or has a member of `fields` whose value is not `null`, a string, a number, or an array of strings and numbers. The issue check MUST NOT report a pass for a malformed data block. A reader MUST NOT read the form ID of a malformed data block, and the issue check MUST report a body with a malformed data block as a fail. A missing, extra, or unknown member of `fields` is not malformed; it is evaluated against the form's rules.
 - Because the human-readable part is determined by the data block and the form definition, a reader detects disagreement between the two parts (6.4) by writing the human-readable part from the data block's values, after normalizing them, and comparing it with the one in the body. If a member of `fields` for a field of the form has a value that a writer cannot write (a value that is not of the kind the field yields, a choice the field does not have, a choice named twice, or a line break in a text value), the parts are not compared; the issue check MUST report that value and MUST NOT report a pass.
 - A text, multi-line text, or code value in the data block that is not its normalized value (see "Kinds of value") is a violation. The form's rules are evaluated on its normalized value.
+- In a body without a data block, the form ID section is the part of the body from the last line that is exactly `### Form ID` to the end of the body. Its value is the text after that line, after removing from its start and end the characters that `String.prototype.trim` removes. If that value is a form ID that a form definition declares, it is the body's form ID. A body without a data block that has no such line, or whose form ID section has any other value, has no form ID that a reader can determine. The sections of the fields are read from the human-readable part before the form ID section.
+- In a body with a data block, a reader MUST NOT read a form ID section. A line `### Form ID` in its human-readable part is compared with the written human-readable part like any other text.
 - In a body without a data block, a reader finds the sections by searching, for each field in the order in which the form definition declares the fields, for its heading line `### <label>` after the previous section's heading.
 - In a body without a data block, the rendered value of a section is its text between its heading line and the next section's heading line (or the end of the human-readable part), without the line breaks at its start and end. A reader MUST read the rendered value of a multiple choice as the labels of the chosen choices in any order, and MUST read the rendered value of a text or multi-line text after removing from its start and end the characters that `String.prototype.trim` removes; a value that is then the empty string or the empty rendered value MUST be read as empty. The rendered value of a single choice or multiple choice MUST be the empty rendered value, or name only labels of the field's choices, each at most once; any other rendered value is a violation. An issue created from an emitted issue form writes chosen choices in the order of selection and does not remove white space (see above).
 - In a body without a data block, a section for a field that is not an included field, with the empty rendered value, is read as if it were absent. An issue created from an emitted issue form has such sections, because the emitted form has no conditional visibility. With a value that is not empty, such a section is a violation.
@@ -227,7 +239,7 @@ An issue created through the form site already satisfies the form's rules, so th
 - **Command-line interface.** It MUST be runnable as a command, without a browser.
 - **GitHub Actions workflow.** The skill MAY generate a workflow that runs the issue check when an issue is opened or edited. The maintainer chooses whether the workflow is installed.
 - **Body parts.** It reads whichever parts of the body are present. If both are present and their values differ, that is a violation.
-- **Unidentified form.** If the form ID cannot be determined, it MUST report that as a distinct result and MUST NOT report a pass. A form ID that no form definition declares MUST be reported as an unidentified form. Until the form ID of a body without a data block is defined ([section 12](#12-open-questions)), the issue check MUST report every such body as an unidentified form.
+- **Unidentified form.** If the form ID cannot be determined, it MUST report that as a distinct result and MUST NOT report a pass. A form ID that no form definition declares MUST be reported as an unidentified form. A body without a data block is identified by its form ID section (6.3); a body without a data block and without a form ID section, or whose form ID section names no declared form, MUST be reported as an unidentified form.
 - **Client-only constraints.** It MUST enforce constraints that the form site applies only in the UI. A disabled choice, for example, MUST be rejected as a value.
 - **No side effects.** It only reports. It MUST NOT comment on, label, close, or otherwise modify the issue. The project provides no other CI.
 
@@ -237,6 +249,7 @@ A form MAY opt in to emitting a GitHub issue form, so that the same request can 
 
 - The emitted issue form is a lossy projection of the form definition. Pages, conditional logic, conditional requiredness, translations, validation rules other than `required`, and reference-data features are dropped. The skill MUST tell the form author about this loss when the option is enabled.
 - For every field that a GitHub issue form can represent, the same value MUST produce the same section of the human-readable part as the form site does. A field that is not an included field (6.3) has a section only in an issue created from the emitted issue form.
+- The emitted issue form MUST end with a single-selection `dropdown` whose label is `Form ID`, whose only option is the form ID, and whose `default` is `0`, so that the created issue ends with the form ID section (6.3). The web UI offers no way to clear such a `dropdown` (**Verified**, section 10). The requirement above, that both paths produce the same sections, covers the sections of the fields, not the form ID section.
 
 ### 6.6 Agent Skill
 
@@ -245,7 +258,7 @@ rich-issue-forms is distributed as an Agent Skill.
 - **Setup.** The skill copies the form site, the issue check, and the workflow that deploys the form site into the repository as vendored files, and records their version. After setup, the repository MUST have no runtime dependency on this project. The workflow that runs the issue check (6.4) is installed only if the maintainer chooses it.
 - **Update.** Re-running the skill replaces the vendored files. It MUST NOT modify the site definition, form definitions, custom checks, or reference data. Updating is optional.
 - **Authoring.** The skill elicits requirements, writes the form definition, adds the form to the site definition, runs the verification below, and confirms the behavior. During authoring, the form author MUST be able to view the form site in a local preview that reloads when the site definition or a form definition changes.
-- **Verification.** (a) Lint: the site definition is consistent (6.2), and each form definition uses only supported field types and features. (b) Fixture tests: given sample inputs, the rules produce the expected results. (c) Parity test: for a form that emits an issue form, both paths produce the same human-readable part.
+- **Verification.** (a) Lint: the site definition is consistent (6.2), and each form definition uses only supported field types and features. (b) Fixture tests: given sample inputs, the rules produce the expected results. (c) Parity test: for a form that emits an issue form, both paths produce the same sections for the fields (6.5).
 - **Warnings.** At setup, and whenever reference data is added, the skill MUST warn that a publicly accessible Pages site exposes the site definition, form definitions, and reference data. At setup, if the repository already deploys a Pages site, the skill MUST warn that a repository has one Pages site and that the form site has to share it.
 
 The skill SHOULD work with more than one agent product. Product-specific capabilities, such as browser automation to confirm behavior, MAY be used when available and MUST NOT be required.
@@ -341,7 +354,6 @@ v1 is complete when a sample form in this repository passes through every flow i
 | Question | How to answer it |
 | --- | --- |
 | Whether GitHub removes ` ``` ` from a code value before or after removing white space, and whether it removes white space other than spaces and LF (6.3). Either can change the bytes a writer must produce for a code value that starts or ends with ` ``` ` or with such white space | Capture issues from the test issue form with such code values |
-| How the issue check determines the form of a body without a data block. Candidates: a one-option `dropdown` with `default` that carries the form ID, a `checkboxes` option label, or a `title` prefix (section 10 records what each does), or the sequence of section headings | The maintainer chooses one, or keeps every such body an unidentified form (6.4) |
 | Display locale selection from the browser's preferred languages in real browsers | Open a form with different browser language settings |
 | Local preview with reload, without product-specific agent capabilities | Prototype it and use it from two different agent products |
 

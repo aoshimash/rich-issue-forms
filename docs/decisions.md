@@ -405,3 +405,30 @@ On completion the form site opens that page in a new tab and shows, where the fo
 **Unverified:** GitHub Enterprise Server; the form site opens github.com only.
 
 **Revisit if** a repository needs its forms to open another repository's new-issue page, or a browser blocks the new tab in a way the link does not cover.
+
+## 33. A body without a data block names its form in a `Form ID` section from a one-option `dropdown`
+
+Agreed by the maintainer on 2026-11-22.
+
+The emitted issue form ends with a single-selection `dropdown` labeled `Form ID`, whose only option is the form ID and whose `default` is `0`. The created issue then ends with the section `### Form ID` and the form ID, and a reader takes the form ID of a body without a data block from that section (SPEC 6.3, 6.4, 6.5). `Form ID` is a reserved label. The form site never writes the section.
+
+**Why.**
+
+- *A `dropdown` with one option and a default.* An issue form has no hidden or read-only element and its `markdown` is not submitted (SPEC 10), so the form ID has to be the value of an element. This is the one value that the requester cannot change in the form: the menu lists only that option, and clicking it keeps it selected (**Verified** on 2026-11-22, form ID capture in `fixtures/github-issue-forms/`). The form author does nothing, because the emitter adds it. Cost to the requester: one extra section in the form and the issue. A requester can still delete it by editing the body after creation, and the issue is then unidentified, as every such body was before.
+- *Last, with a fixed English heading.* Last, so that the sections of the fields are read as before and the form ID section is found from the end of the body. Fixed, like the summary `Form data` of the data block (decision 23), so that a reader finds it without knowing the form's default locale.
+- *Read only in a body without a data block.* The data block stays the one association for bodies the form site writes. A form ID section there is text the writer does not write, so it is a disagreement.
+- *The same forgeability as the data block.* Anyone can write either, and a pass concerns the input, not the author (SPEC 8).
+- *The parity test covers the fields' sections only.* The form ID section exists only in the emitted path; writing it from the form site too would add length to every prefilled URL (SPEC 10) for an optional path that is off by default (decision 10).
+- *The reason `no-data-block` is kept* for a body with neither a data block nor a form ID section, so the issue check's output format does not change (decision 28).
+
+*Considered:*
+
+- *A `checkboxes` option labeled with the form ID.* Also written without requester action, checked or not. Rejected: it shows as an unchecked box in the form and a task-list item in the issue, which asks to be clicked and reads as a question.
+- *A prefix in the top-level `title`.* The requester can delete or overwrite it, and the issue check's input would have to become the title and the body.
+- *Matching the sequence of section headings against every form definition.* Nothing extra for the requester. Rejected: two forms with the same labels in the same order cannot be told apart, and changing a label makes older issues unidentified.
+- *Keeping every body without a data block unidentified.* Issue template output (SPEC 6.5) would then be of no use to the issue check.
+- *Labels, `projects`, `type`, `assignees`, the template name.* Labels are excluded by decision 6 and `projects` needs write permission (SPEC 8). `type` is one of the issue types of the repository's owner and `assignees` names people, so neither is a per-form value. GitHub stores the template's name nowhere an API returns (**Verified**, form ID capture).
+
+This answers the trigger of decision 28 (how an issue without a data block carries its form ID). The issue check, the linter, and the issue template output do not implement it yet.
+
+**Revisit if** GitHub adds a hidden or read-only element to issue forms, lets the requester clear a `dropdown` with a default, or records the template an issue was created from.
