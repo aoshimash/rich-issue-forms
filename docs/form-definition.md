@@ -92,7 +92,7 @@ Every field has these properties, plus those of its type:
 
 and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf`, `enableIf`, and `defaultValueExpression`, described under [Features](#features).
 
-The issue body format ([SPEC 6.3](../SPEC.md#63-issue-body-format)) defines, for each kind of value, how it is normalized, how it is rendered in the human-readable part (empty or not), and how it is written in the data block, where an empty value is `null`. Below, each type states which of those kinds it yields, the JSON type of a non-empty value, and the GitHub issue form element whose layout it shares, citing the captured body in [`fixtures/github-issue-forms/bodies/`](../fixtures/github-issue-forms/bodies/) that shows it. No supported type yields the kinds *code* or *boolean set*.
+The issue body format ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Kinds of value") defines, for each kind of value, how it is normalized, how it is rendered in the human-readable part (empty or not), and how it is written in the data block, where an empty value is `null`. Below, each type states which of those kinds it yields, the JSON type of a non-empty value, and the GitHub issue form element whose layout it shares, citing the captured body in [`fixtures/github-issue-forms/bodies/`](../fixtures/github-issue-forms/bodies/) that shows it. No supported type yields the kinds *code* or *boolean set*.
 
 The labels of a form's fields in the default locale MUST be distinct, so that a heading in the human-readable part identifies one field.
 
@@ -197,7 +197,7 @@ A sequence of validators. Each has `type`, an optional `text` ([localizable stri
 
 - **SPEC 6.1:** client-side validation; cross-field validation (`expression`, which can refer to any field).
 - **Issue body:** nothing of its own.
-- **Issue check:** evaluated by the form library on the given values, except on a field that is hidden or read-only under them.
+- **Issue check:** evaluated by the form library on the given values, except on a field that is hidden or read-only under them. The given values are those read from the issue, so a text value is the one normalized by [SPEC 6.3](../SPEC.md#63-issue-body-format) (line breaks as LF, leading and trailing white space removed), while the form site evaluates the value as typed. A validator SHOULD NOT depend on leading or trailing white space or on CR, or it can pass in the form site and fail in the issue check.
 - **Issue template output:** dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
 
 ### `visibleIf` on a field or a page
@@ -205,7 +205,7 @@ A sequence of validators. Each has `type`, an optional `text` ([localizable stri
 A condition under which the field, or every field of the page, is shown.
 
 - **SPEC 6.1:** conditional visibility of fields and pages; skip logic (on a page).
-- **Issue body:** a field that is hidden under the final values, or on a page that is, is not an included field and appears in neither part ([SPEC 6.3](../SPEC.md#63-issue-body-format)).
+- **Issue body:** a field that is hidden under the final values, or on a page that is, is not an included field and appears in neither part ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Included fields").
 - **Issue check:** **applied only in the UI:** a hidden field takes no input, and on completion the library removes the value of every hidden field, but the library's validation accepts a value for a hidden field and does not validate it. The issue check MUST reject a value for a field that is hidden under the given values (a member in the data block, or a section with a value that is not empty), and MUST NOT apply a hidden field's other rules.
 - **Issue template output:** dropped; the field is always emitted ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
 
