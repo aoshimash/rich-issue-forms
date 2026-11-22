@@ -1,0 +1,67 @@
+// The form site's own texts shown after completion. A form's display locale
+// comes from its definition, so a locale without texts here falls back by
+// base language, then to English.
+import { type LocalizableString, localize } from "./locale";
+
+const MESSAGES = {
+  opened: {
+    default:
+      "The new-issue page opens in a new tab. Review the issue there and create it.",
+    ja: "Issue の作成ページが新しいタブで開きます。内容を確認して Issue を作成してください。",
+  },
+  tooLong: {
+    default:
+      "The issue body is too long to fill in automatically. The new-issue page opens in a new tab: paste the body below into its body field.",
+    ja: "Issue の本文が長いため、自動では入力できません。Issue の作成ページが新しいタブで開きます。下の本文を本文欄に貼り付けてください。",
+  },
+  titleTooLong: {
+    default:
+      "The title is too long to fill in automatically as well: copy it into the title field of the new-issue page.",
+    ja: "タイトルも長いため、自動では入力できません。Issue の作成ページのタイトル欄にコピーしてください。",
+  },
+  copied: {
+    default: "The body is on your clipboard.",
+    ja: "本文をクリップボードにコピーしました。",
+  },
+  notCopied: {
+    default:
+      "The body could not be put on your clipboard. Select it below and copy it.",
+    ja: "本文をクリップボードにコピーできませんでした。下の本文を選択してコピーしてください。",
+  },
+  openPage: {
+    default: "Open the new-issue page",
+    ja: "Issue の作成ページを開く",
+  },
+  copy: {
+    default: "Copy the body",
+    ja: "本文をコピー",
+  },
+  body: {
+    default: "Issue body",
+    ja: "Issue の本文",
+  },
+  title: {
+    default: "Issue title",
+    ja: "Issue のタイトル",
+  },
+  copyTitle: {
+    default: "Copy the title",
+    ja: "タイトルをコピー",
+  },
+  unencodable: {
+    default:
+      "Your input contains a character that cannot be sent, such as a broken emoji. Remove characters that do not display correctly, then complete the form again.",
+    ja: "送信できない文字（崩れた絵文字など）が入力に含まれています。正しく表示されない文字を削除してから、もう一度完了してください。",
+  },
+  failed: {
+    default:
+      "The issue could not be written. This is a fault of the form site, not of your input. Please report it with the message below.",
+    ja: "Issue を作成できませんでした。入力内容ではなくフォームサイトの不具合です。下のメッセージを添えて報告してください。",
+  },
+} satisfies Record<string, LocalizableString>;
+
+export type MessageKey = keyof typeof MESSAGES;
+
+export function message(key: MessageKey, locale: string): string {
+  return localize(MESSAGES[key], locale, "en");
+}

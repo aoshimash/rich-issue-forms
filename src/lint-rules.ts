@@ -37,6 +37,7 @@ export const rules = {
   "duplicate-page-name": "error",
   "duplicate-field-name": "error",
   "duplicate-field-label": "error",
+  "label-line-break": "error",
   "choices-or-reference-data": "error",
   "reference-data-not-implemented": "error",
   "duplicate-choice-value": "error",

@@ -72,3 +72,55 @@ body {
   margin-top: 0.25rem;
   color: #59636e;
 }
+
+/* What the page shows after completion. */
+.rif-outcome {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.rif-outcome-failed {
+  border-color: #cf222e;
+}
+
+.rif-outcome-text {
+  margin: 0 0 0.75rem;
+}
+
+.rif-outcome-link {
+  font-weight: 600;
+  color: #0969da;
+}
+
+.rif-outcome-status {
+  margin: 0.75rem 0;
+}
+
+.rif-outcome-label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.rif-outcome-body,
+.rif-outcome-title,
+.rif-outcome-detail {
+  box-sizing: border-box;
+  width: 100%;
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+}
+
+.rif-outcome-detail {
+  white-space: pre-wrap;
+}
+
+.rif-outcome-copy {
+  display: block;
+  margin: 0.5rem 0 0.75rem;
+  font: inherit;
+  padding: 0.25rem 0.75rem;
+}

@@ -6,8 +6,11 @@ import "survey-core/survey-core.css";
 import "survey-core/i18n";
 import "./form-site.css";
 import { renderSurvey } from "survey-js-ui";
+import { writeOnCompletion } from "./completion";
 import { createForm } from "./form";
 import { localize, pickLocale } from "./locale";
+import { type MessageKey, message } from "./messages";
+import type { Handover } from "./new-issue";
 import type { FormData, NavigationData, PageData } from "./page-data";
 
 const STORAGE_KEY = "rich-issue-forms:locale";
@@ -126,26 +129,207 @@ function renderNavigation(root: HTMLElement, data: NavigationData): void {
   draw(displayLocale(data.locales, data.defaultLocale));
 }
 
+// Puts text on the clipboard. Resolves to false when the browser refuses or
+// has no clipboard access.
+function writeClipboard(text: string): Promise<boolean> {
+  try {
+    return navigator.clipboard.writeText(text).then(
+      () => true,
+      () => false,
+    );
+  } catch {
+    return Promise.resolve(false);
+  }
+}
+
+// What the page shows after a completion attempt, redrawn when the locale
+// changes.
+type Outcome =
+  | { kind: "written"; handover: Handover; copied?: boolean }
+  | { kind: "unencodable" }
+  | { kind: "failed"; detail: string };
+
+// Copies the text of a selected text control. Selected first, so that the
+// text can be copied by hand if every way of writing to the clipboard is
+// refused. Copying the selection works where the Clipboard API is refused,
+// such as without clipboard permission; it is deprecated but still supported.
+function copySelected(
+  control: HTMLTextAreaElement | HTMLInputElement,
+): Promise<boolean> {
+  control.select();
+  try {
+    if (document.execCommand("copy")) return Promise.resolve(true);
+  } catch {
+    // Falls through to the Clipboard API.
+  }
+  return writeClipboard(control.value);
+}
+
+let controlIds = 0;
+
+// A read-only text control with its label and a copy control.
+function copyBlock(
+  labelText: string,
+  copyText: string,
+  value: string,
+  multiline: boolean,
+  copied?: (copied: boolean) => void,
+): HTMLElement[] {
+  const id = `rif-outcome-text-${++controlIds}`;
+  const label = element("label", "rif-outcome-label", labelText);
+  label.htmlFor = id;
+  let control: HTMLTextAreaElement | HTMLInputElement;
+  if (multiline) {
+    control = element("textarea", "rif-outcome-body");
+    control.rows = 12;
+  } else {
+    control = element("input", "rif-outcome-title");
+  }
+  control.id = id;
+  control.readOnly = true;
+  control.value = value;
+  const button = element("button", "rif-outcome-copy", copyText);
+  button.type = "button";
+  button.addEventListener("click", () => {
+    copySelected(control).then((result) => copied?.(result));
+  });
+  return [label, control, button];
+}
+
+function outcomePanel(
+  outcome: Outcome,
+  locale: string,
+  redraw: () => void,
+): HTMLElement {
+  const text = (key: MessageKey) => message(key, locale);
+  const panel = element("section", "rif-outcome");
+  if (outcome.kind !== "written") {
+    panel.classList.add("rif-outcome-failed");
+    panel.setAttribute("role", "alert");
+    if (outcome.kind === "unencodable") {
+      panel.append(element("p", "rif-outcome-text", text("unencodable")));
+    } else {
+      panel.append(
+        element("p", "rif-outcome-text", text("failed")),
+        element("pre", "rif-outcome-detail", outcome.detail),
+      );
+    }
+    return panel;
+  }
+  panel.setAttribute("role", "status");
+  const { handover } = outcome;
+  panel.append(
+    element(
+      "p",
+      "rif-outcome-text",
+      text(handover.kind === "prefilled" ? "opened" : "tooLong"),
+    ),
+  );
+  const link = element("a", "rif-outcome-link", text("openPage"));
+  link.href = handover.url;
+  link.target = "_blank";
+  link.rel = "noopener";
+  panel.append(link);
+  if (handover.kind === "prefilled") return panel;
+
+  const status = element("p", "rif-outcome-status");
+  if (outcome.copied !== undefined) {
+    status.textContent = text(outcome.copied ? "copied" : "notCopied");
+  }
+  const showCopied = (copied: boolean) => {
+    outcome.copied = copied;
+    // The panel may have been redrawn for another locale meanwhile.
+    if (status.isConnected) {
+      status.textContent = text(copied ? "copied" : "notCopied");
+    } else {
+      redraw();
+    }
+  };
+  if (handover.title !== undefined) {
+    panel.append(
+      element("p", "rif-outcome-text", text("titleTooLong")),
+      ...copyBlock(text("title"), text("copyTitle"), handover.title, false),
+    );
+  }
+  panel.append(
+    status,
+    ...copyBlock(text("body"), text("copy"), handover.body, true, showCopied),
+  );
+  return panel;
+}
+
 function renderForm(root: HTMLElement, data: FormData): void {
   const model = createForm(data.definition);
+  // The form site shows its own panel instead of the library's completed page.
+  model.showCompletedPage = false;
   const defaultLocale = data.definition.defaultLocale;
   const available = [
     defaultLocale,
     ...model.getUsedLocales().filter((locale) => locale !== defaultLocale),
   ];
+  const outcomeArea = element("div", "rif-outcome-area");
+  let outcome: Outcome | undefined;
+  let current = displayLocale(available, defaultLocale);
+  const drawOutcome = () => {
+    outcomeArea.replaceChildren(
+      ...(outcome === undefined
+        ? []
+        : [outcomePanel(outcome, current, drawOutcome)]),
+    );
+  };
   const apply = (locale: string) => {
+    current = locale;
     model.locale = locale;
     setDocumentLocale(locale);
     document.title = model.locTitle.renderedHtml || data.definition.formId;
+    drawOutcome();
   };
-  const locale = displayLocale(available, defaultLocale);
-  apply(locale);
+  apply(current);
+
+  // Each completion attempt replaces what an earlier one showed. Added before
+  // the issue writing, whose result it would otherwise clear.
+  model.onCompleting.add(() => {
+    outcome = undefined;
+    drawOutcome();
+  });
+  writeOnCompletion(model, data.definition, data.repository, {
+    written(handover) {
+      const written: Outcome = { kind: "written", handover };
+      outcome = written;
+      // The clipboard write starts before the page opens, both on the
+      // requester's completion action (decision 22).
+      if (handover.kind === "clipboard") {
+        writeClipboard(handover.body).then((copied) => {
+          if (outcome === written && written.copied === undefined) {
+            written.copied = copied;
+            drawOutcome();
+          }
+        });
+      }
+      window.open(handover.url, "_blank", "noopener");
+      drawOutcome();
+    },
+    failed(error) {
+      if (error instanceof URIError) {
+        // A lone UTF-16 surrogate in the input, which a URL cannot carry.
+        outcome = { kind: "unencodable" };
+      } else {
+        // A fault, not a requester error: shown, and reported to the console.
+        console.error(error);
+        outcome = {
+          kind: "failed",
+          detail: error instanceof Error ? error.message : String(error),
+        };
+      }
+      drawOutcome();
+    },
+  });
 
   const header = element("header", "rif-header rif-form-header");
   if (available.length > 1)
-    header.append(localeSwitcher(available, locale, apply));
+    header.append(localeSwitcher(available, current, apply));
   const container = element("div", "rif-form");
-  root.replaceChildren(header, container);
+  root.replaceChildren(header, outcomeArea, container);
   renderSurvey(model, container);
 }
 

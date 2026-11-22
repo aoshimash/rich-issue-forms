@@ -30,9 +30,11 @@ beforeEach(() => {
   }
 });
 
-function generate(inputDir = sampleDir): string {
+const REPOSITORY = "octo-org/forms.site";
+
+function generate(inputDir = sampleDir, repository = REPOSITORY): string {
   const outDir = join(work, "site");
-  generateSite({ inputDir, outDir, runtimeDir });
+  generateSite({ inputDir, outDir, runtimeDir, repository });
   return outDir;
 }
 
@@ -152,8 +154,38 @@ describe("generateSite", () => {
   it("refuses an output directory that is not empty", () => {
     const outDir = generate();
     expect(() =>
-      generateSite({ inputDir: sampleDir, outDir, runtimeDir }),
+      generateSite({
+        inputDir: sampleDir,
+        outDir,
+        runtimeDir,
+        repository: REPOSITORY,
+      }),
     ).toThrow(/not empty/);
+  });
+
+  it("gives each form the repository whose new-issue page it opens", () => {
+    const html = readFileSync(
+      join(generate(), "forms/new-environment/index.html"),
+      "utf8",
+    );
+    expect(pageData(html)).toMatchObject({
+      kind: "form",
+      repository: { owner: "octo-org", name: "forms.site" },
+    });
+  });
+
+  it.each([
+    "octo-org",
+    "octo-org/forms/extra",
+    "octo-org/..",
+    "octo-org/forms?labels=bug",
+    "-octo/forms",
+    "",
+  ])("rejects the repository %j and writes nothing", (repository) => {
+    expect(() => generate(sampleDir, repository)).toThrow(
+      /not a repository in the form <owner>\/<name>/,
+    );
+    expect(existsSync(join(work, "site"))).toBe(false);
   });
 
   it("keeps text from closing the data element", () => {

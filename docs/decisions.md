@@ -213,7 +213,15 @@ The form site compares the exact URL it would open against the limit. It does no
 
 Every value appears in both parts, so each character entered costs its percent-encoded size twice: 2 bytes for an ASCII letter or digit, 6 for a space, 18 for a Japanese character. With this form, the URL reaches the limit when the free-text answer, sample text included, is about 2,500 characters of English (four-letter words separated by spaces, 2.8 bytes per character) or 388 characters of Japanese.
 
-**Unverified:** whether writing to the clipboard and then opening the new-issue page from the same completion action works in each major browser; whether a pasted body arrives in the body field unchanged (line endings included); the limit for a repository whose owner and name have a different length.
+**Completion, verified** on 2026-11-22 in Chrome 157 on macOS, signed in, with a local build of the form site served from `http://localhost` whose repository argument (decision 29) was a private test repository. The form site writes the body to the clipboard and then opens the new-issue page in a new tab (`window.open`), both in the handler of the requester's click on the complete button.
+
+| Browser | URL fits: page opens with title and body | Clipboard write and opening the page in one action | Pasted body equals the written body | Copy control with the Clipboard API refused |
+| --- | --- | --- | --- | --- |
+| Chrome 157, macOS | Yes; an issue created from it has a body equal to `writeIssue`'s output (read back through the REST API), and a 7,935-byte URL opened with its 5,655-character body | Both happen: the page opens with the title only and the form site reports the body as copied | Yes, an issue created from the pasted body (Japanese text, LF, `"`, `&`, `<`, `%`, `+`, `#`, trailing spaces normalized) equals `writeIssue`'s output, read back through the REST API | Yes: with `navigator.clipboard.writeText` replaced by one that rejects, the form site reports that the body could not be copied, the copy control copies the selected body (`document.execCommand("copy")`), and pasting it gives the whole body |
+| Safari | Unverified | Unverified | Unverified | Unverified |
+| Firefox | Unverified | Unverified | Unverified | Unverified |
+
+**Unverified:** the completion rows above for Safari and Firefox, and in Chrome a clipboard write that the browser itself refuses (the refusal was simulated); the deployed site, which is served from another origin than the local build; the limit for a repository whose owner and name have a different length.
 
 **Revisit if** a browser fails below 8,192 bytes (the threshold becomes the lowest limit measured), a major browser does not allow the clipboard write on completion, or GitHub changes the limit.
 
@@ -347,7 +355,7 @@ On completion, before the validation that gates completion (decision 21), the fo
 
 - *The form site and the issue check then see the same values.* The body carries normalized values, and the issue check evaluates those (form-definition.md, `validators`). Evaluated on the value as typed, a form could be completed and create an issue that fails the check, which SPEC 6.4 rules out ("An issue created through the form site already satisfies the form's rules"): a `regex` or `expression` validator that holds only with white space at either end or with CR, or a visibility condition that compares text, such as `{project} = 'web'` with `web ` typed, which hides a field in the form site that the issue check then finds included and empty. Occurrences: not measured; the sample form cannot produce the case, because its `regex` validators reject white space at either end.
 - *On completion, not on every change.* Text values change while typing (decision 21), so normalizing on every change would remove a space as soon as it is typed at the end of a value, and the requester could not type one between words.
-- *One normalization.* The form site uses the body module's own normalization, so the value it validates is the value written.
+- *One normalization.* The form site and the body module use the same normalization function, so the value the form site validates is the value written.
 - *Cost.* White space at either end disappears from the requester's value on completion, which SPEC 6.3 already does to the body. A validator that depended on it reports its error on the completion attempt rather than while typing; form-definition.md's advice that a validator SHOULD NOT depend on it stays.
 - *Considered.*
   - Leaving the value as typed and relying on that advice: no change to the form site, but the gap above stays.
@@ -373,3 +381,22 @@ The issue check is a prebuilt script (decision 14), `check-issue.js`, built like
 - *A text value in a data block that is not normalized is a violation, `not-normalized`; the other rules are evaluated on its normalized value.* The writer writes only normalized values (SPEC 6.3), so such a value comes from editing the body. The human-readable part is written from the normalized value, and validators are evaluated on it (form-definition.md); a consumer that reads the data block would read the value as given, which the rules did not see, so the body does not pass. *Considered:* normalizing silently, which passes a value a consumer reads differently.
 
 **Revisit if** a reader needs another output format, SPEC section 12 settles how an issue without a data block carries its form ID, or a writer needs to write text values that are not normalized.
+
+## 29. The site generator receives the repository; the form opens the new-issue page in a new tab
+
+Agreed by the maintainer on 2026-11-22.
+
+The site generator takes the repository whose new-issue page the forms open, as `<owner>/<name>`, as its third argument, and checks its shape: an owner of letters, digits, and hyphens that does not start with a hyphen, a name of letters, digits, `.`, `_`, and `-` that is not `.` or `..`. The deploy workflow passes the repository it runs in (`github.repository`). Without the argument, the generator reads the `origin` remote of the git repository that holds the input directory, if it is a github.com URL. Definitions do not contain the repository. Every form page carries it, and the form site opens `https://github.com/<owner>/<name>/issues/new`.
+
+On completion the form site opens that page in a new tab and shows, where the form was, a link to the same URL and, when the body goes through the clipboard (decision 22), the body with a copy control. When even the URL with the title only would be longer than 8,191 bytes, the form site opens the new-issue URL with no query parameter and shows the title with a copy control as well. Input with a lone UTF-16 surrogate, which a URL cannot carry, is reported to the requester as a character to remove; the form is not completed. The texts it shows are its own, in English and Japanese; another display locale falls back by base language, then to English.
+
+**Why.**
+
+- *The repository as an argument.* A renamed, forked, or transferred repository keeps working without editing a definition, and a stale value cannot send issues to another repository. The shape check keeps anything that could change the URL's path or add a query parameter (SPEC 8) out of the URL; it is not GitHub's complete naming rule.
+- *A new tab.* When the body goes through the clipboard, the body and its copy control must stay visible while the requester pastes, so the form site page cannot be replaced. The fitting case behaves the same, so the requester sees one behavior. The link covers a browser that blocks the new tab.
+- *Own texts in two locales.* The form library's texts cover its own interface only. The form site's texts are few; a form whose display locale has none of them still shows them, in English.
+- *A write failure is shown, not hidden.* `writeIssue` throws only for a definition it cannot use or a value of the wrong kind, and the form produces neither for a definition that lints clean. The form site then does not complete the form, shows that the issue could not be written with the error message, and logs the error, so that the fault is reported rather than turned into a broken issue.
+
+**Unverified:** GitHub Enterprise Server; the form site opens github.com only.
+
+**Revisit if** a repository needs its forms to open another repository's new-issue page, or a browser blocks the new tab in a way the link does not cover.

@@ -1,4 +1,9 @@
-import { Model, Serializer, surveyLocalization } from "survey-core";
+import {
+  Model,
+  type Question,
+  Serializer,
+  surveyLocalization,
+} from "survey-core";
 
 // A form definition is the form library's survey JSON with four properties
 // added: `formId`, `defaultLocale`, `issueTitle`, and `fixedValues`
@@ -43,6 +48,11 @@ for (const name of ["formId", "defaultLocale", "issueTitle", "fixedValues"]) {
 // issue check rejects a disabled choice as a value (SPEC 6.4), so an issue
 // created through the form site would fail the check.
 //
+// On completion, each text value is replaced by its normalized value before
+// the validation that gates completion, so that the rules see the values the
+// body carries (decision 27). The library has already validated the current
+// page on the values as typed by then; those errors were shown while typing.
+//
 // Completion is blocked while any visible page has an error. With these
 // settings the library validates only the current page on completion, so a
 // rule broken on an earlier page would not stop it.
@@ -54,8 +64,23 @@ export function createForm(definition: FormDefinition): Model {
   model.clearInvisibleValues = "onComplete";
   model.clearDisabledChoices = true;
   model.onCompleting.add((sender, options) => {
+    for (const question of sender.getAllQuestions() as Question[]) {
+      const type = question.getType();
+      if (type !== "text" && type !== "comment") continue;
+      const value = question.value;
+      if (typeof value !== "string") continue;
+      const normalized = normalizeText(value);
+      if (normalized !== value) question.value = normalized;
+    }
     // Shows the errors and moves to the first page that has one.
     if (!sender.validate(true, true, undefined, true)) options.allow = false;
   });
   return model;
+}
+
+// SPEC 6.3: CR LF and CR become LF, then white space at either end is
+// removed. The body writer and the form site's completion both use it, so the
+// value the form validates is the value written (decision 27).
+export function normalizeText(value: string): string {
+  return value.replace(/\r\n?/g, "\n").trim();
 }

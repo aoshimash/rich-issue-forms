@@ -295,6 +295,7 @@ class FormChecker {
       checkLocalizable(value.title, [...path, "title"], reporter);
       const label = defaultText(value.title);
       if (label !== undefined) {
+        checkLabelLineBreak(label, [...path, "title"], "field", reporter);
         const other = this.fieldLabels.get(label);
         if (other !== undefined) {
           reporter.report(
@@ -657,6 +658,23 @@ class FormChecker {
   }
 }
 
+// A line break in a label would end its heading line or split a rendered
+// value in the human-readable part, and the body writer refuses it.
+function checkLabelLineBreak(
+  label: string,
+  path: Path,
+  of: "field" | "choice",
+  reporter: Reporter,
+): void {
+  if (/[\n\r]/.test(label)) {
+    reporter.report(
+      "label-line-break",
+      path,
+      `the ${of} label in the default locale contains a line break (LF or CR)`,
+    );
+  }
+}
+
 function checkChoiceLabel(
   label: string,
   path: Path,
@@ -671,6 +689,7 @@ function checkChoiceLabel(
     );
   }
   labels.add(label);
+  checkLabelLineBreak(label, path, "choice", reporter);
   if (label.includes(", ")) {
     reporter.report(
       "choice-label-separator",

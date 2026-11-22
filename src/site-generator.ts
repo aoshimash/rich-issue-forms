@@ -2,6 +2,7 @@ import { cpSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { formatFinding, lintDefinitions } from "./lint";
 import { type LocalizableString, localesOf, localize } from "./locale";
+import { parseRepository } from "./new-issue";
 import type { NavigationData, PageData } from "./page-data";
 import {
   DefinitionError,
@@ -22,6 +23,9 @@ export interface GenerateOptions {
   outDir: string;
   // The built form site runtime: the script and the styles.
   runtimeDir: string;
+  // `<owner>/<name>`: the repository whose new-issue page the forms open
+  // (decision 29).
+  repository: string;
 }
 
 function escapeHtml(text: string): string {
@@ -85,7 +89,9 @@ export function generateSite({
   inputDir,
   outDir,
   runtimeDir,
+  repository: repositoryText,
 }: GenerateOptions): void {
+  const repository = parseRepository(repositoryText);
   // The definitions are checked by the linter, the one implementation of
   // their rules. Any error stops generation; warnings do not.
   const { findings, site, forms } = lintDefinitions(inputDir);
@@ -136,7 +142,7 @@ export function generateSite({
       "../../",
       definition.defaultLocale,
       defaultText(definition.title) ?? formId,
-      { kind: "form", definition },
+      { kind: "form", definition, repository },
     );
     pages.push({ path: ["forms", formId], html });
   }

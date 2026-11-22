@@ -7,7 +7,7 @@
 // (docs/form-definition.md): text (`text`), multi-line text (`comment`),
 // single choice (`dropdown`), and multiple choice (`checkbox`).
 import type { Question } from "survey-core";
-import { createForm, type FormDefinition } from "./form";
+import { createForm, type FormDefinition, normalizeText } from "./form";
 import {
   type JsonObject,
   type JsonValue,
@@ -118,12 +118,8 @@ export class UnwritableValueError extends Error {
   }
 }
 
-// SPEC 6.3: CR LF and CR become LF, then white space at either end is
-// removed. Exported so that the form site can validate the value that is
-// written (docs/decisions.md, decision 27).
-export function normalizeText(value: string): string {
-  return value.replace(/\r\n?/g, "\n").trim();
-}
+// Defined with the form model, which normalizes on completion (decision 27).
+export { normalizeText };
 
 function dataValue(field: Field, value: unknown): DataValue {
   if (value === undefined || value === null) return null;

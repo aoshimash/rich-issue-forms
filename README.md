@@ -2,7 +2,7 @@
 
 Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue Forms cannot express: validation while typing, branching, completion, multiple pages, and multiple languages.
 
-> **Status: early implementation.** The form site renders navigation pages and forms from their definitions. Creating the issue is not implemented yet. See [SPEC.md](SPEC.md).
+> **Status: early implementation.** The form site renders navigation pages and forms from their definitions, and completing a form opens the repository's new-issue page with the title and body filled in. See [SPEC.md](SPEC.md).
 
 ## What it is
 
@@ -32,6 +32,12 @@ npm run build        # the form site runtime, the site generator, the linter, an
 npm run lint-sample  # lint the sample definitions (docs/lint-rules.md)
 npm run check-sample # check a sample issue body (docs/issue-check.md)
 npm run sample       # the sample form site, into dist/sample-site/
+```
+
+The forms open the new-issue page of the repository given as `<owner>/<name>`, by default the GitHub repository of the `origin` remote. To send them to another repository, such as a test repository of your own:
+
+```sh
+npm run sample -- <owner>/<name>
 ```
 
 Serve `dist/sample-site/` with any static file server, at the root or under a sub-path, for example `python3 -m http.server -d dist/sample-site`.
