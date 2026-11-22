@@ -76,6 +76,12 @@ The linter ([lint-rules.md](lint-rules.md#emitted-issue-forms)) compares the emi
 
 The site generator does not compare them: an outdated emitted file does not stop the deploy of the form site.
 
+That the emitted issue form and the form site write the same sections for the same values is checked by the [parity test](parity-test.md), on the form's fixture-test cases:
+
+```sh
+node .github/rich-issue-forms/check-issue.js --parity rich-issue-forms rich-issue-forms/cases
+```
+
 A change to a form definition that changes its emitted issue form (a label, a choice, a description, `isRequired`, `visibleIf`, the title, the issue title) therefore needs the command to be run again and its output committed. A new version of the vendored files can change the emitted file too, so the command is run again after an update.
 
 ## Restrictions

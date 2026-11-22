@@ -4,6 +4,8 @@ Raw issue bodies produced by GitHub, kept byte-for-byte as test fixtures. Every 
 
 Captured on 2026-11-22.
 
+The parity test's model of GitHub's output ([docs/parity-test.md](../../docs/parity-test.md#what-the-model-rests-on)) is compared with these bodies byte for byte by `src/github-issue-form.test.ts`. A new capture of an issue created from an issue form belongs here, with its date and method, and in that test.
+
 ## Element types covered
 
 The element types listed in "Syntax for GitHub's form schema" (https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-githubs-form-schema), read on 2026-11-22: `markdown`, `textarea`, `input`, `dropdown`, `checkboxes`, `upload`.

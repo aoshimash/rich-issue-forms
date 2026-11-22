@@ -3,6 +3,7 @@
 //   check-issue [--job-summary <file>] <definitions-dir> [<body-file>]
 //   check-issue --draft <form-id> <definitions-dir> [<values-file>]
 //   check-issue --cases <definitions-dir> <cases-path>
+//   check-issue --parity <definitions-dir> <cases-path>
 //
 // Without a file, or with `-`, the input is read from standard input. The
 // result is printed as one JSON object on standard output, and as a readable
@@ -30,6 +31,7 @@ import {
 import { formatJobSummary } from "./job-summary";
 import { formatFinding, lintDefinitions } from "./lint";
 import { observedErrors, ticks } from "./load-checks";
+import { type ParityFinding, type ParityResult, runParityTest } from "./parity";
 import { parseStrictJson } from "./strict-json";
 
 // Exit statuses. Every status other than PASS means "not a pass".
@@ -44,6 +46,7 @@ export type Output =
   | CheckResult
   | DraftResult
   | FixtureResult
+  | ParityResult
   | { result: "could-not-run"; message: string };
 
 export interface CommandResult {
@@ -63,6 +66,7 @@ export const usage = [
   "usage: check-issue [--job-summary <file>] <definitions-dir> [<body-file>]",
   "       check-issue --draft <form-id> <definitions-dir> [<values-file>]",
   "       check-issue --cases <definitions-dir> <cases-path>",
+  "       check-issue --parity <definitions-dir> <cases-path>",
 ].join("\n");
 
 export interface RunOptions {
@@ -141,6 +145,7 @@ async function run(
       options: {
         draft: { type: "string" },
         cases: { type: "boolean" },
+        parity: { type: "boolean" },
         "job-summary": { type: "string" },
       },
       allowPositionals: true,
@@ -162,7 +167,8 @@ async function run(
       modes > 1 ||
       jobSummaries > 1 ||
       (jobSummaries === 1 && modes === 1) ||
-      (options.cases === true && positionals.length !== 2)
+      ((options.cases === true || options.parity === true) &&
+        positionals.length !== 2)
     ) {
       throw new Error(usage);
     }
@@ -175,6 +181,15 @@ async function run(
         status: exitStatus[output.result],
         output,
         summary: [...summary, ...describeFixtures(output)],
+      };
+    }
+    if (options.parity === true) {
+      // The parity test (docs/parity-test.md) runs on the same case files.
+      const output = runParityTest(definitionsDir, forms, caseFiles(inputPath));
+      return {
+        status: exitStatus[output.result],
+        output,
+        summary: [...summary, ...describeParity(output)],
       };
     }
     const input = readInput(inputPath);
@@ -207,6 +222,7 @@ export function jobSummaryPathOf(args: string[]): string | undefined {
       options: {
         draft: { type: "string" },
         cases: { type: "boolean" },
+        parity: { type: "boolean" },
         "job-summary": { type: "string" },
       },
       allowPositionals: true,
@@ -294,6 +310,41 @@ function describeFixtures(output: FixtureResult): string[] {
     `${output.result}: ${output.cases} case(s) run, ${differences} difference(s), ${invalid} invalid case file finding(s)`,
   );
   return lines;
+}
+
+function describeParity(output: ParityResult): string[] {
+  const lines = output.findings.flatMap(describeParityFinding);
+  lines.push(
+    `${output.result}: ${output.forms} form(s) and ${output.cases} case(s) compared, ${output.notWritable} case(s) with values the form site cannot write, ${output.findings.length} finding(s)`,
+  );
+  return lines;
+}
+
+function describeParityFinding(finding: ParityFinding): string[] {
+  switch (finding.type) {
+    case "invalid-case-file":
+      return [
+        `${finding.file}: ${finding.path}: ${finding.reason}: ${finding.message}`,
+      ];
+    case "no-cases":
+      return [
+        `form ${JSON.stringify(finding.form)} emits an issue form but has no case to compare`,
+      ];
+    case "unreadable-issue-form":
+      return [`${finding.file}: cannot be read: ${finding.message}`];
+    case "element":
+      return [
+        `${finding.file}: element ${finding.reason}${finding.id === null ? "" : ` ${JSON.stringify(finding.id)}`}`,
+      ];
+    case "difference":
+      return [
+        `${finding.file}: case ${JSON.stringify(finding.case)}: field ${JSON.stringify(finding.field)} differs`,
+        `  form site: ${JSON.stringify(finding.expected)}`,
+        finding.actual === null
+          ? `  GitHub: cannot be entered: ${finding.message}`
+          : `  GitHub:    ${JSON.stringify(finding.actual)}`,
+      ];
+  }
 }
 
 function describeFixtureFinding(finding: FixtureFinding): string[] {
