@@ -408,7 +408,7 @@ On completion the form site opens that page in a new tab and shows, where the fo
 
 ## 31. Layout of a repository, and how the vendored files are packaged and released
 
-Proposed; not yet agreed by the maintainer.
+Agreed by the maintainer on 2026-11-22.
 
 ### Layout of a repository
 
