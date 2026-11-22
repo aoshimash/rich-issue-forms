@@ -735,7 +735,7 @@ A form opts in with `emitIssueForm: true`, a fifth survey property registered li
 
 ## 38. The parity test compares the form site's writer with a model of GitHub's output tied to the captures, on the fixture-test cases, as a mode of the issue check
 
-**Proposed** in the pull request for issue #64; not yet agreed by the maintainer.
+Agreed by the maintainer on 2026-11-22.
 
 `check-issue --parity <definitions-dir> <cases-path>` runs the parity test of SPEC 6.6 (c). For each form that emits an issue form and for the values of each of its fixture-test cases, it writes the form site's sections with the body writer, computes the sections GitHub writes for the same values through the committed emitted issue form with a model of GitHub's output, and reports each field whose sections differ, each mismatch between the emitted issue form's elements and the fields, and each emitting form without a case. The model reproduces only what the captures in `fixtures/github-issue-forms/` show, and a test compares it with every capture it covers byte for byte. [parity-test.md](parity-test.md) states what is compared and what the test can and cannot show; [issue-check.md](issue-check.md#parity-test-mode) the mode and its output.
 
