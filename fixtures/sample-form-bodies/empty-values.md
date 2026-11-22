@@ -6,10 +6,6 @@ _No response_
 
 None
 
-### Environment name
-
-_No response_
-
 ### Region
 
 None
@@ -30,7 +26,7 @@ _No response_
 <summary>Form data</summary>
 
 ```json
-{"form":"new-environment","fields":{"project":null,"stage":null,"environmentName":null,"region":null,"services":null,"instances":null,"networkRange":null},"fixed":{"queue":"infrastructure"}}
+{"form":"new-environment","fields":{"project":null,"stage":null,"region":null,"services":null,"instances":null,"networkRange":null},"fixed":{"queue":"infrastructure"}}
 ```
 
 </details>

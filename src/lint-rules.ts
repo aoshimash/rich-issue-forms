@@ -60,6 +60,8 @@ export const rules = {
   "check-own-field": "error",
   "duplicate-check-field": "error",
   "missing-check": "error",
+  "dependent-field-not-hidden": "warning",
+  "dependency-on-later-page": "warning",
 
   // Custom check files
   "invalid-check-file": "error",

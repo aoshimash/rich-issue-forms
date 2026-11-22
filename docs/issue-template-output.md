@@ -104,7 +104,7 @@ An issue form can express much less than a form. Everything below is in the form
 | --- | --- |
 | Pages and page titles | One page with every field, in declared order |
 | Conditional visibility of a field or a page (`visibleIf`) | Every field is shown. A field the form would hide has a section in the created issue, which the issue check reads as absent when it is empty and reports when it is not |
-| Requiredness of a field that can be hidden | Not required, so that the requester is not made to fill in a field the form would hide |
+| Requiredness of a field that can be hidden | Not required, so that the requester is not made to fill in a field the form would hide. This includes every field hidden until the fields it depends on are answered ([Dependent fields](form-definition.md#dependent-fields)), such as a required field whose value is computed from other fields |
 | Conditional requiredness (`requiredIf`) | Not required |
 | Conditional enablement of a field (`enableIf`) | Always editable |
 | Hidden and disabled choices (choice `visibleIf`, `choicesVisibleIf`, choice `enableIf`), and dependent choices | Every choice is offered |

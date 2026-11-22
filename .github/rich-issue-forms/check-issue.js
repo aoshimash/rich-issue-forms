@@ -13999,7 +13999,7 @@ var ExpressionSyntaxError = class extends Error {
 		this.location = { start: { offset } };
 	}
 };
-function parse$2(text) {
+function parse$3(text) {
 	return new ExpressionParser(text).parseInput();
 }
 var OP_OR2 = 1;
@@ -14819,7 +14819,7 @@ var ConditionsParser = class {
 	parseExpression(text) {
 		this.conditionError = void 0;
 		try {
-			return parse$2(this.patchExpression(text));
+			return parse$3(this.patchExpression(text));
 		} catch (e) {
 			if (e instanceof ExpressionSyntaxError) this.conditionError = new ConditionsParserError(e.location.start.offset, e.message);
 			else if (e instanceof RangeError) this.conditionError = new ConditionsParserError(void 0, "The expression is nested too deeply to parse.");
@@ -91319,6 +91319,8 @@ var rules = {
 	"check-own-field": "error",
 	"duplicate-check-field": "error",
 	"missing-check": "error",
+	"dependent-field-not-hidden": "warning",
+	"dependency-on-later-page": "warning",
 	"invalid-check-file": "error",
 	"check-load-failure": "error",
 	"check-not-a-function": "error",
@@ -91933,6 +91935,8 @@ var FormChecker = class {
 	expressions = [];
 	fieldLabels = /* @__PURE__ */ new Map();
 	pageNames = /* @__PURE__ */ new Set();
+	dependents = [];
+	page = 0;
 	emitsIssueForm = false;
 	check(value) {
 		const result = {
@@ -91957,10 +91961,12 @@ var FormChecker = class {
 		}
 		if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
 		if (expectKey(value, "pages", [], reporter)) expectSequence(value.pages, ["pages"], reporter)?.forEach((page, index) => {
+			this.page = index;
 			this.checkPage(page, ["pages", index]);
 		});
 		for (const expression of this.expressions) this.checkExpression(expression);
 		for (const pending of this.checkFields) this.checkCheckFields(pending);
+		for (const dependent of this.dependents) this.checkDependent(dependent);
 		if (expectKey(value, "issueTitle", [], reporter) && expectString(value.issueTitle, ["issueTitle"], reporter)) this.checkIssueTitle(value.issueTitle);
 		return result;
 	}
@@ -92018,7 +92024,9 @@ var FormChecker = class {
 		const info = {
 			name: "",
 			type: typeof value.type === "string" ? value.type : void 0,
-			hasRegexValidator: false
+			hasRegexValidator: false,
+			page: this.page,
+			required: value.isRequired === true
 		};
 		if (expectKey(value, "name", path, reporter) && this.checkName(value.name, [...path, "name"])) {
 			info.name = value.name;
@@ -92049,6 +92057,38 @@ var FormChecker = class {
 		]) if (has(value, key)) this.queueExpression(value[key], [...path, key]);
 		if (has(value, "validators")) info.hasRegexValidator = this.checkValidators(value.validators, [...path, "validators"], typeof value.name === "string" && value.name !== "" ? value.name : void 0);
 		if (type === "dropdown" || type === "checkbox") this.checkChoiceField(value, type, path);
+		if (info.name !== "" && this.fields.get(info.name) === info) {
+			const sources = dependencySources(value);
+			if (sources.length > 0) this.dependents.push({
+				info,
+				path,
+				visibleIf: typeof value.visibleIf === "string" ? value.visibleIf : void 0,
+				sources
+			});
+		}
+	}
+	checkDependent({ info, path, visibleIf, sources }) {
+		const samePage = /* @__PURE__ */ new Map();
+		const laterPage = /* @__PURE__ */ new Map();
+		for (const source of sources) {
+			const names = source.names ?? (source.expression === void 0 ? [] : fieldReferences(source.expression));
+			for (const name of names) {
+				const other = this.fields.get(name);
+				if (other === void 0 || other === info || !other.required) continue;
+				const into = other.page === info.page ? samePage : other.page > info.page ? laterPage : void 0;
+				if (into === void 0) continue;
+				const vias = into.get(name) ?? [];
+				if (!vias.includes(source.via)) vias.push(source.via);
+				into.set(name, vias);
+			}
+		}
+		if (laterPage.size > 0) this.reporter.report("dependency-on-later-page", path, `"${info.name}" depends on ${describeDependencies(laterPage)}, on a later page, which the requester answers after this one; move "${info.name}" to that page or a later one`);
+		const guarded = visibleIf === void 0 ? /* @__PURE__ */ new Set() : guards(visibleIf);
+		const unguarded = new Map([...samePage].filter(([name]) => !guarded.has(name)));
+		if (unguarded.size === 0) return;
+		const terms = [...unguarded.keys()].map((name) => `{${name}} notempty`);
+		const suggestion = visibleIf === void 0 ? terms.join(" and ") : `${terms.join(" and ")} and (${visibleIf})`;
+		this.reporter.report("dependent-field-not-hidden", visibleIf === void 0 ? path : [...path, "visibleIf"], `"${info.name}" depends on ${describeDependencies(unguarded)}, on the same page, and ${visibleIf === void 0 ? "has no visibleIf to hide it" : "its visibleIf does not hide it"} until ${unguarded.size === 1 ? "that field is" : "those fields are"} answered; for example, visibleIf: "${suggestion}"`);
 	}
 	checkValidators(value, path, owner) {
 		const reporter = this.reporter;
@@ -92267,6 +92307,79 @@ var FormChecker = class {
 		return file.attributes ?? "unknown";
 	}
 };
+function dependencySources(field) {
+	const sources = [];
+	const add = (via, value) => {
+		if (typeof value === "string") sources.push({
+			via,
+			expression: value
+		});
+	};
+	add("choicesVisibleIf", field.choicesVisibleIf);
+	if (Array.isArray(field.choices)) for (const choice of field.choices) {
+		if (!isRecord(choice)) continue;
+		add("a choice's visibleIf", choice.visibleIf);
+		add("a choice's enableIf", choice.enableIf);
+	}
+	add("defaultValueExpression", field.defaultValueExpression);
+	add("requiredIf", field.requiredIf);
+	if (Array.isArray(field.validators)) for (const validator of field.validators) {
+		if (!isRecord(validator)) continue;
+		if (validator.type === "expression") add("an expression validator", validator.expression);
+		if (validator.type === "check" && Array.isArray(validator.fields)) sources.push({
+			via: "a check validator's fields",
+			names: validator.fields.filter((name) => typeof name === "string")
+		});
+	}
+	return sources;
+}
+function parse$1(expression) {
+	return new ConditionsParser().parseExpression(expression) ?? void 0;
+}
+function fieldReferences(expression) {
+	const ast = parse$1(expression);
+	if (ast === void 0) return [];
+	const operands = [];
+	ast.addOperandsToList(operands);
+	return operands.filter((operand) => operand instanceof Variable).map((operand) => operand.variable).filter((name) => name !== "item" && !name.startsWith("$item."));
+}
+function isNonEmptyLiteral(operand) {
+	if (!(operand instanceof Const) || operand instanceof Variable) return false;
+	const value = operand.correctValue;
+	return typeof value === "string" && value !== "" || typeof value === "number";
+}
+function guards(condition) {
+	const ast = parse$1(condition);
+	return ast === void 0 ? /* @__PURE__ */ new Set() : guardsOf(ast);
+}
+function guardsOf(operand) {
+	if (operand instanceof UnaryOperand) {
+		const inner = operand.expression;
+		return operand.operator === "notempty" && inner instanceof Variable ? /* @__PURE__ */ new Set([inner.variable]) : /* @__PURE__ */ new Set();
+	}
+	if (!(operand instanceof BinaryOperand)) return /* @__PURE__ */ new Set();
+	const left = operand.leftOperand;
+	const right = operand.rightOperand;
+	if (operand.isConjunction) {
+		const a = guardsOf(left);
+		const b = guardsOf(right);
+		return operand.conjunction === "and" ? /* @__PURE__ */ new Set([...a, ...b]) : new Set([...a].filter((name) => b.has(name)));
+	}
+	switch (operand.operator) {
+		case "equal":
+			if (left instanceof Variable && isNonEmptyLiteral(right)) return /* @__PURE__ */ new Set([left.variable]);
+			if (right instanceof Variable && isNonEmptyLiteral(left)) return /* @__PURE__ */ new Set([right.variable]);
+			return /* @__PURE__ */ new Set();
+		case "contains": return left instanceof Variable && isNonEmptyLiteral(right) ? /* @__PURE__ */ new Set([left.variable]) : /* @__PURE__ */ new Set();
+		case "anyof":
+		case "allof": return left instanceof Variable && right instanceof ArrayOperand && right.values.length > 0 && right.values.every(isNonEmptyLiteral) ? /* @__PURE__ */ new Set([left.variable]) : /* @__PURE__ */ new Set();
+		default: return /* @__PURE__ */ new Set();
+	}
+}
+function describeDependencies(dependencies) {
+	const parts = [...dependencies].map(([name, vias]) => `"${name}" (${vias.join(", ")})`);
+	return parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
 function checkLabelLineBreak(label, path, of, reporter) {
 	if (/[\n\r]/.test(label)) reporter.report("label-line-break", path, `the ${of} label in the default locale contains a line break (LF or CR)`);
 }
