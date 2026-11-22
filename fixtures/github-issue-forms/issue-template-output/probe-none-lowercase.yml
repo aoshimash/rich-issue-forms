@@ -1,0 +1,10 @@
+name: "Probe none lowercase"
+description: "A dropdown option spelled none in lowercase, without default."
+body:
+  - type: "dropdown"
+    id: "pick"
+    attributes:
+      label: "Pick"
+      options:
+        - "none"
+        - "x"

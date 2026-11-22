@@ -1,0 +1,14 @@
+name: "Probe none default"
+description: "A one-option dropdown whose option is none, with default 0."
+body:
+  - type: "input"
+    id: "name"
+    attributes:
+      label: "Name"
+  - type: "dropdown"
+    id: "form-id"
+    attributes:
+      label: "Form ID"
+      options:
+        - "none"
+      default: 0
