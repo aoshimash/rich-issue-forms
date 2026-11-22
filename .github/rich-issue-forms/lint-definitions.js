@@ -90174,6 +90174,20 @@ function addIconsToThemeSet(name, iconsData) {
 	const set = SvgThemeSets[name];
 	for (const iconId in iconsData) set[iconId] = iconsData[iconId];
 }
+// src/form.ts
+for (const name of [
+	"formId",
+	"defaultLocale",
+	"issueTitle",
+	"fixedValues"
+]) if (!Serializer.findProperty("survey", name)) Serializer.addProperty("survey", {
+	name,
+	visible: false
+});
+var registeredAttributes = /* @__PURE__ */ new Set();
+function normalizeText(value) {
+	return value.replace(/\r\n?/g, "\n").trim();
+}
 // src/custom-check.ts
 var registry = /* @__PURE__ */ new Map();
 var CheckFault = class extends Error {
@@ -90211,7 +90225,7 @@ function checkValueOf(question) {
 		return chosen.length === 0 ? null : Object.freeze(chosen);
 	}
 	if (typeof value !== "string") return null;
-	const text = type === "text" || type === "comment" ? value.replace(/\r\n?/g, "\n").trim() : value;
+	const text = type === "text" || type === "comment" ? normalizeText(value) : value;
 	return text === "" ? null : text;
 }
 function checkValues(question, names) {
@@ -90874,17 +90888,6 @@ function checkChoiceLabel(label, path, labels, among, reporter) {
 function checkFormDefinition(value, referenceData) {
 	return new FormChecker(referenceData).check(value);
 }
-// src/form.ts
-for (const name of [
-	"formId",
-	"defaultLocale",
-	"issueTitle",
-	"fixedValues"
-]) if (!Serializer.findProperty("survey", name)) Serializer.addProperty("survey", {
-	name,
-	visible: false
-});
-var registeredAttributes = /* @__PURE__ */ new Set();
 // src/lint-reference-data.ts
 var ROOT_KEYS = ["defaultLocale", "choices"];
 var CONDITIONS = [
@@ -91084,13 +91087,13 @@ var byUrl = /* @__PURE__ */ new Map();
 function record(error) {
 	const description = describeError(error);
 	observed.push(description);
-	if (loading !== void 0) {
-		loading.failures.push(`its top-level code left an error: ${description}`);
-		return;
-	}
 	const text = stackOf(error);
 	for (const [url, check] of byUrl) if (text.includes(url) || text.includes(check.file)) {
-		check.failures.push(`its top-level code left an error that was raised later: ${description}`);
+		check.failures.push(`its top-level code left an error${check === loading ? "" : " that was raised later"}: ${description}`);
+		return;
+	}
+	if (loading !== void 0) {
+		loading.failures.push(`its top-level code left an error: ${description}`);
 		return;
 	}
 	if (latest !== void 0 && latest.checks.size > 0) latest.unattributed.push(description);
@@ -91102,7 +91105,7 @@ function installGuard() {
 	process.on("uncaughtException", record);
 }
 function untilIdle() {
-	return new Promise((done) => process.once("beforeExit", () => done()));
+	return new Promise((done) => process.once("beforeExit", () => setImmediate(done)));
 }
 async function ticks() {
 	for (let index = 0; index < 3; index++) await new Promise((done) => setImmediate(done));

@@ -92,18 +92,20 @@ function record(error: unknown): void {
   const description = describeError(error);
   observed.push(description);
   listener?.(description);
-  if (loading !== undefined) {
-    loading.failures.push(`its top-level code left an error: ${description}`);
-    return;
-  }
+  // A check its stack names, first: an earlier check's timer can fire while
+  // another check is being imported.
   const text = stackOf(error);
   for (const [url, check] of byUrl) {
     if (text.includes(url) || text.includes(check.file)) {
       check.failures.push(
-        `its top-level code left an error that was raised later: ${description}`,
+        `its top-level code left an error${check === loading ? "" : " that was raised later"}: ${description}`,
       );
       return;
     }
+  }
+  if (loading !== undefined) {
+    loading.failures.push(`its top-level code left an error: ${description}`);
+    return;
   }
   // Without a loaded check, no check's code ran: the error is not one.
   if (latest !== undefined && latest.checks.size > 0)
@@ -140,8 +142,14 @@ export function isLoading(): boolean {
 
 // Resolves when Node.js has nothing left to run (its `beforeExit` event). Only
 // a command that runs to its end uses it; a server never gets there.
+//
+// It resolves from a callback scheduled by the event, so that Node.js has work
+// again and does not end before what follows runs; a later untilIdle then gets
+// its own event.
 export function untilIdle(): Promise<void> {
-  return new Promise((done) => process.once("beforeExit", () => done()));
+  return new Promise((done) =>
+    process.once("beforeExit", () => setImmediate(done)),
+  );
 }
 
 // Lets the microtasks and pending callbacks of the current turn run, so that

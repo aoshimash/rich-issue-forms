@@ -11,6 +11,8 @@ import {
   SurveyValidator,
   ValidatorResult,
 } from "survey-core";
+// form.ts imports this module too; normalizeText is only called at run time.
+import { normalizeText } from "./form";
 
 // A value as the data block's `fields` member holds it (SPEC 6.3).
 export type CheckValue = null | string | readonly string[];
@@ -90,9 +92,7 @@ export function checkValueOf(question: Question): CheckValue {
   }
   if (typeof value !== "string") return null;
   const text =
-    type === "text" || type === "comment"
-      ? value.replace(/\r\n?/g, "\n").trim()
-      : value;
+    type === "text" || type === "comment" ? normalizeText(value) : value;
   return text === "" ? null : text;
 }
 
@@ -216,29 +216,42 @@ export function checksOf(definition: DefinitionShape): string[] {
   return [...names];
 }
 
-interface RevalidatedModel {
-  getAllQuestions(): Question[];
-  onValueChanged: {
-    add(handler: (sender: unknown, options: { name: string }) => void): void;
-  };
+interface Event<T> {
+  add(handler: (sender: unknown, options: T) => void): void;
 }
 
-// The form site re-runs a field's validators when a field that one of its
-// `check` validators names in `fields` changes, as the library does for an
-// `expression` validator that refers to another field: only when the field
+interface RevalidatedModel {
+  getAllQuestions(): Question[];
+  onValueChanged: Event<{ name: string }>;
+  onQuestionVisibleChanged: Event<{ name: string }>;
+  onPageVisibleChanged: Event<{ page: { questions: Question[] } }>;
+}
+
+// The form site re-runs a field's validators when the value a `check`
+// validator of the field receives for a field it names in `fields` can have
+// changed: that field's value changed, or it or its page was hidden or shown
+// (a field that is not included is given null). As the library does for an
+// `expression` validator that refers to another field, only when the field
 // has a value or shows an error.
 export function revalidateDependents(model: RevalidatedModel): void {
-  model.onValueChanged.add((_sender, options) => {
+  const changed = (names: string[]) => {
     for (const question of model.getAllQuestions()) {
-      if (question.name === options.name) continue;
-      const names = question.validators.some(
+      if (names.includes(question.name)) continue;
+      const depends = question.validators.some(
         (validator) =>
           validator instanceof CheckValidator &&
-          validator.fields.includes(options.name),
+          validator.fields.some((name) => names.includes(name)),
       );
-      if (!names) continue;
+      if (!depends) continue;
       if (question.isEmpty() && question.errors.length === 0) continue;
       question.validate(true);
     }
-  });
+  };
+  model.onValueChanged.add((_sender, options) => changed([options.name]));
+  model.onQuestionVisibleChanged.add((_sender, options) =>
+    changed([options.name]),
+  );
+  model.onPageVisibleChanged.add((_sender, options) =>
+    changed(options.page.questions.map((question) => question.name)),
+  );
 }

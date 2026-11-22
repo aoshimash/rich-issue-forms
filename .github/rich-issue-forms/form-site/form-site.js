@@ -80379,7 +80379,7 @@ function ow(e) {
 		return n.length === 0 ? null : Object.freeze(n);
 	}
 	if (typeof t != "string") return null;
-	let r = n === "text" || n === "comment" ? t.replace(/\r\n?/g, "\n").trim() : t;
+	let r = n === "text" || n === "comment" ? pw(t) : t;
 	return r === "" ? null : r;
 }
 function sw(e, t) {
@@ -80429,9 +80429,10 @@ S.findClass("checkvalidator") || S.addClass("checkvalidator", [{
 	type: "string[]"
 }], () => new cw(), "surveyvalidator");
 function lw(e) {
-	e.onValueChanged.add((t, n) => {
-		for (let t of e.getAllQuestions()) t.name !== n.name && t.validators.some((e) => e instanceof cw && e.fields.includes(n.name)) && (t.isEmpty() && t.errors.length === 0 || t.validate(!0));
-	});
+	let t = (t) => {
+		for (let n of e.getAllQuestions()) t.includes(n.name) || n.validators.some((e) => e instanceof cw && e.fields.some((e) => t.includes(e))) && (n.isEmpty() && n.errors.length === 0 || n.validate(!0));
+	};
+	e.onValueChanged.add((e, n) => t([n.name])), e.onQuestionVisibleChanged.add((e, n) => t([n.name])), e.onPageVisibleChanged.add((e, n) => t(n.page.questions.map((e) => e.name)));
 }
 // src/form.ts
 for (let e of [

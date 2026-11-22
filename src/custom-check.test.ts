@@ -142,6 +142,25 @@ describe("the form site's re-run", () => {
     expect(range.errors).toHaveLength(0);
   });
 
+  it("runs a check again when a field it names is hidden or shown, which changes its value to null", () => {
+    registerCheck("no-note", (_value, values) => values.note === null);
+    const form = createForm(
+      definition([
+        { type: "check", check: "no-note", fields: ["note"], text: "A note" },
+      ]),
+    );
+    revalidateDependents(form);
+    const range = form.getQuestionByName("range") as Question;
+    form.setValue("stage", "staging");
+    form.setValue("note", "x");
+    form.setValue("range", "10.0.0.0/24");
+    expect(range.errors.map((error) => error.text)).toEqual(["A note"]);
+    form.setValue("stage", "production");
+    expect(range.errors).toHaveLength(0);
+    form.setValue("stage", "staging");
+    expect(range.errors.map((error) => error.text)).toEqual(["A note"]);
+  });
+
   it("does not show an error on an empty field the requester has not touched", () => {
     registerCheck("never", () => false);
     const form = createForm(

@@ -83594,6 +83594,58 @@ function addIconsToThemeSet(name, iconsData) {
 	const set = SvgThemeSets[name];
 	for (const iconId in iconsData) set[iconId] = iconsData[iconId];
 }
+// src/form.ts
+for (const name of [
+	"formId",
+	"defaultLocale",
+	"issueTitle",
+	"fixedValues"
+]) if (!Serializer.findProperty("survey", name)) Serializer.addProperty("survey", {
+	name,
+	visible: false
+});
+function createForm(definition) {
+	surveyLocalization.defaultLocale = definition.defaultLocale;
+	registerAttributes(definition);
+	const model = new SurveyModel(definition);
+	model.checkErrorsMode = "onValueChanged";
+	model.textUpdateMode = "onTyping";
+	model.clearInvisibleValues = "onComplete";
+	model.clearDisabledChoices = true;
+	model.onCompleting.add((sender, options) => {
+		for (const question of sender.getAllQuestions()) {
+			const type = question.getType();
+			if (type !== "text" && type !== "comment") continue;
+			const value = question.value;
+			if (typeof value !== "string") continue;
+			const normalized = normalizeText(value);
+			if (normalized !== value) question.value = normalized;
+		}
+		if (!sender.validate(true, true, void 0, true)) options.allow = false;
+	});
+	return model;
+}
+var registeredAttributes = /* @__PURE__ */ new Set();
+function registerAttributes(definition) {
+	const pages = Array.isArray(definition.pages) ? definition.pages : [];
+	for (const page of pages) {
+		const elements = Array.isArray(page?.elements) ? page.elements : [];
+		for (const field of elements) {
+			if (!Array.isArray(field?.choices)) continue;
+			for (const choice of field.choices) {
+				if (typeof choice !== "object" || choice === null) continue;
+				for (const key of Object.keys(choice)) {
+					if (Serializer.findProperty("checkboxitem", key)) continue;
+					Serializer.addProperty("itemvalue", { name: key });
+					registeredAttributes.add(key);
+				}
+			}
+		}
+	}
+}
+function normalizeText(value) {
+	return value.replace(/\r\n?/g, "\n").trim();
+}
 // src/custom-check.ts
 var registry = /* @__PURE__ */ new Map();
 function registerCheck(name, check) {
@@ -83634,7 +83686,7 @@ function checkValueOf(question) {
 		return chosen.length === 0 ? null : Object.freeze(chosen);
 	}
 	if (typeof value !== "string") return null;
-	const text = type === "text" || type === "comment" ? value.replace(/\r\n?/g, "\n").trim() : value;
+	const text = type === "text" || type === "comment" ? normalizeText(value) : value;
 	return text === "" ? null : text;
 }
 function checkValues(question, names) {
@@ -90244,7 +90296,7 @@ var require_public_api = /* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.parseDocument = parseDocument;
 	exports.stringify = stringify;
 }));
-// src/form.ts
+// src/evaluate.ts
 var import_dist = (/* @__PURE__ */ __commonJSMin(((exports) => {
 	var composer = require_composer();
 	var Document = require_Document();
@@ -90291,58 +90343,6 @@ var import_dist = (/* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.visit = visit.visit;
 	exports.visitAsync = visit.visitAsync;
 })))();
-for (const name of [
-	"formId",
-	"defaultLocale",
-	"issueTitle",
-	"fixedValues"
-]) if (!Serializer.findProperty("survey", name)) Serializer.addProperty("survey", {
-	name,
-	visible: false
-});
-function createForm(definition) {
-	surveyLocalization.defaultLocale = definition.defaultLocale;
-	registerAttributes(definition);
-	const model = new SurveyModel(definition);
-	model.checkErrorsMode = "onValueChanged";
-	model.textUpdateMode = "onTyping";
-	model.clearInvisibleValues = "onComplete";
-	model.clearDisabledChoices = true;
-	model.onCompleting.add((sender, options) => {
-		for (const question of sender.getAllQuestions()) {
-			const type = question.getType();
-			if (type !== "text" && type !== "comment") continue;
-			const value = question.value;
-			if (typeof value !== "string") continue;
-			const normalized = normalizeText(value);
-			if (normalized !== value) question.value = normalized;
-		}
-		if (!sender.validate(true, true, void 0, true)) options.allow = false;
-	});
-	return model;
-}
-var registeredAttributes = /* @__PURE__ */ new Set();
-function registerAttributes(definition) {
-	const pages = Array.isArray(definition.pages) ? definition.pages : [];
-	for (const page of pages) {
-		const elements = Array.isArray(page?.elements) ? page.elements : [];
-		for (const field of elements) {
-			if (!Array.isArray(field?.choices)) continue;
-			for (const choice of field.choices) {
-				if (typeof choice !== "object" || choice === null) continue;
-				for (const key of Object.keys(choice)) {
-					if (Serializer.findProperty("checkboxitem", key)) continue;
-					Serializer.addProperty("itemvalue", { name: key });
-					registeredAttributes.add(key);
-				}
-			}
-		}
-	}
-}
-function normalizeText(value) {
-	return value.replace(/\r\n?/g, "\n").trim();
-}
-// src/evaluate.ts
 var rules$1 = [
 	"unknown-field",
 	"not-included",
@@ -92203,13 +92203,13 @@ var byUrl = /* @__PURE__ */ new Map();
 function record(error) {
 	const description = describeError(error);
 	observed.push(description);
-	if (loading !== void 0) {
-		loading.failures.push(`its top-level code left an error: ${description}`);
-		return;
-	}
 	const text = stackOf(error);
 	for (const [url, check] of byUrl) if (text.includes(url) || text.includes(check.file)) {
-		check.failures.push(`its top-level code left an error that was raised later: ${description}`);
+		check.failures.push(`its top-level code left an error${check === loading ? "" : " that was raised later"}: ${description}`);
+		return;
+	}
+	if (loading !== void 0) {
+		loading.failures.push(`its top-level code left an error: ${description}`);
 		return;
 	}
 	if (latest !== void 0 && latest.checks.size > 0) latest.unattributed.push(description);
@@ -92227,7 +92227,7 @@ function isLoading() {
 	return loading !== void 0;
 }
 function untilIdle() {
-	return new Promise((done) => process.once("beforeExit", () => done()));
+	return new Promise((done) => process.once("beforeExit", () => setImmediate(done)));
 }
 async function ticks() {
 	for (let index = 0; index < 3; index++) await new Promise((done) => setImmediate(done));
@@ -92606,8 +92606,9 @@ async function runIssueCheck(args, readInput = defaultReadInput, appendOutput = 
 	const lintErrors = [];
 	const jobSummary = { path: void 0 };
 	const before = observedErrors().length;
-	let result = await run(args, readInput, lintErrors, jobSummary);
-	await (options.settle ?? ticks)();
+	const settle = options.settle ?? ticks;
+	let result = await run(args, readInput, lintErrors, jobSummary, settle);
+	await settle();
 	const raised = observedErrors().slice(before);
 	if (raised.length > 0) {
 		const message = `an unhandled rejection or uncaught exception was raised while the issue check ran, for example by work a custom check left behind: ${raised[0]}${raised.length > 1 ? ` (and ${raised.length - 1} more)` : ""}`;
@@ -92636,7 +92637,7 @@ async function runIssueCheck(args, readInput = defaultReadInput, appendOutput = 
 		};
 	}
 }
-async function run(args, readInput, summary, jobSummary) {
+async function run(args, readInput, summary, jobSummary, settle) {
 	try {
 		const { values: options, positionals, tokens } = parseArgs({
 			args,
@@ -92655,7 +92656,7 @@ async function run(args, readInput, summary, jobSummary) {
 		const jobSummaries = optionNames.length - modes;
 		jobSummary.path = jobSummaries === 1 && modes === 0 ? options["job-summary"] : void 0;
 		if (definitionsDir === void 0 || positionals.length > 2 || modes > 1 || jobSummaries > 1 || jobSummaries === 1 && modes === 1 || options.cases === true && positionals.length !== 2) throw new Error(usage);
-		const forms = await loadDefinitions(definitionsDir, summary);
+		const forms = await loadDefinitions(definitionsDir, summary, settle);
 		if (options.cases === true) {
 			const output = runFixtureTests(forms, caseFiles(inputPath));
 			return {
@@ -92686,9 +92687,9 @@ async function run(args, readInput, summary, jobSummary) {
 function defaultReadInput(path) {
 	return readFileSync(path === "-" ? 0 : path, "utf8");
 }
-async function loadDefinitions(dir, summary) {
+async function loadDefinitions(dir, summary, settle) {
 	if (!statSync(dir).isDirectory()) throw new Error(`${dir} is not a directory`);
-	const { findings, forms, checks } = await lintDefinitions(dir);
+	const { findings, forms, checks } = await lintDefinitions(dir, { settle });
 	const errors = findings.filter((finding) => finding.severity === "error");
 	if (errors.length > 0) {
 		summary.push(...errors.map(formatFinding));

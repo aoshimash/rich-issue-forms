@@ -127,6 +127,22 @@ describe("the linter", () => {
     );
   });
 
+  it("names the check a later error comes from, not the check being loaded meanwhile", () => {
+    setCheck(
+      'setTimeout(() => { throw new Error("from aa"); }, 20);\nexport default () => true;\n',
+      "aa-timer",
+    );
+    setCheck(
+      "await new Promise((done) => setTimeout(done, 200));\nexport default () => true;\n",
+      "bb-slow",
+    );
+    const run = lint();
+    expect(run.stdout).toMatch(
+      /aa-timer\.mjs: error check-load-failure: custom check: its top-level code left an error that was raised later: Error: from aa/,
+    );
+    expect(run.stdout).not.toMatch(/bb-slow\.mjs: error check-load-failure/);
+  });
+
   it("reports a top-level await that never settles", () => {
     setCheck("await new Promise(() => {});\nexport default () => true;\n");
     const run = lint();
@@ -211,6 +227,18 @@ describe("the issue check", () => {
     const run = draft(values("10.20.0.0/24"));
     expect(run.status).toBe(2);
     expect(result(run.stdout).message).toMatch(/Error: later/);
+  });
+
+  it("names the check whose top-level code throws later, as a lint error", () => {
+    setCheck(
+      'setTimeout(() => { throw new Error("later"); }, 50);\nexport default () => true;\n',
+    );
+    const run = draft(values("10.20.0.0/24"));
+    expect(run.status).toBe(2);
+    expect(result(run.stdout).result).toBe("could-not-run");
+    expect(run.stderr).toMatch(
+      /network-range\.mjs: error check-load-failure: .*Error: later/,
+    );
   });
 
   it("is could-not-run for a check with an import declaration", () => {

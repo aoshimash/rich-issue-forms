@@ -66,7 +66,8 @@ export const usage = [
 ].join("\n");
 
 export interface RunOptions {
-  // Awaited once the result is known and before it is final. The process
+  // Awaited after the custom checks are loaded, before they are linted, and
+  // again once the result is known and before it is final. The process
   // waits until Node.js has nothing left to run (untilIdle in
   // src/load-checks.ts), so that work a custom check left behind has ended;
   // the default lets the current turn finish.
@@ -87,8 +88,9 @@ export async function runIssueCheck(
   const lintErrors: string[] = [];
   const jobSummary = { path: undefined as string | undefined };
   const before = observedErrors().length;
-  let result = await run(args, readInput, lintErrors, jobSummary);
-  await (options.settle ?? ticks)();
+  const settle = options.settle ?? ticks;
+  let result = await run(args, readInput, lintErrors, jobSummary, settle);
+  await settle();
   const raised = observedErrors().slice(before);
   if (raised.length > 0) {
     const message = `an unhandled rejection or uncaught exception was raised while the issue check ran, for example by work a custom check left behind: ${raised[0]}${raised.length > 1 ? ` (and ${raised.length - 1} more)` : ""}`;
@@ -127,6 +129,7 @@ async function run(
   readInput: ReadInput,
   summary: string[],
   jobSummary: { path: string | undefined },
+  settle: () => Promise<void>,
 ): Promise<CommandResult> {
   try {
     const {
@@ -163,7 +166,7 @@ async function run(
     ) {
       throw new Error(usage);
     }
-    const forms = await loadDefinitions(definitionsDir, summary);
+    const forms = await loadDefinitions(definitionsDir, summary, settle);
     if (options.cases === true) {
       // Fixture tests (docs/fixture-tests.md): the cases path is read here,
       // not through readInput, because it can be a directory.
@@ -205,10 +208,13 @@ function defaultReadInput(path: string): string {
 async function loadDefinitions(
   dir: string,
   summary: string[],
+  settle: () => Promise<void>,
 ): Promise<Map<string, FormDefinition>> {
   if (!statSync(dir).isDirectory())
     throw new Error(`${dir} is not a directory`);
-  const { findings, forms, checks } = await lintDefinitions(dir);
+  // Waiting as the linter's command does, so that an error a check's
+  // top-level code leaves behind is a lint error that names the check.
+  const { findings, forms, checks } = await lintDefinitions(dir, { settle });
   const errors = findings.filter((finding) => finding.severity === "error");
   if (errors.length > 0) {
     summary.push(...errors.map(formatFinding));
