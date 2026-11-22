@@ -1,0 +1,48 @@
+{
+  "title": "[sample-form] untouched",
+  "labels": [
+    "bug"
+  ],
+  "assignees": [
+    "aoshimash"
+  ],
+  "type": null,
+  "issue_field_values": [],
+  "performed_via_github_app": null,
+  "members": [
+    "active_lock_reason",
+    "assignee",
+    "assignees",
+    "author_association",
+    "body",
+    "closed_at",
+    "closed_by",
+    "comments",
+    "comments_url",
+    "created_at",
+    "events_url",
+    "html_url",
+    "id",
+    "issue_dependencies_summary",
+    "issue_field_values",
+    "labels",
+    "labels_url",
+    "locked",
+    "milestone",
+    "node_id",
+    "number",
+    "performed_via_github_app",
+    "pinned_comment",
+    "reactions",
+    "repository_url",
+    "state",
+    "state_reason",
+    "sub_issues_summary",
+    "timeline_url",
+    "title",
+    "type",
+    "updated_at",
+    "url",
+    "user"
+  ]
+}

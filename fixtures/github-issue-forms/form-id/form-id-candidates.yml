@@ -1,0 +1,49 @@
+name: Form ID candidates
+description: Tries each element that can carry a fixed, form-identifying text into the created issue.
+title: "[sample-form] "
+labels: ["bug"]
+assignees:
+  - aoshimash
+body:
+  - type: markdown
+    attributes:
+      value: "Form ID sample-form in a markdown element, which is displayed but not submitted."
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      description: An ordinary field for the requester's input.
+  - type: input
+    id: form-id-input
+    attributes:
+      label: Form ID (input)
+      description: An input with a pre-filled value.
+      value: sample-form
+  - type: textarea
+    id: form-id-textarea
+    attributes:
+      label: Form ID (textarea)
+      description: A textarea with a pre-filled value.
+      value: sample-form
+  - type: textarea
+    id: form-id-code
+    attributes:
+      label: Form ID (textarea with render)
+      description: A textarea with render and a pre-filled value.
+      render: text
+      value: sample-form
+  - type: dropdown
+    id: form-id-dropdown
+    attributes:
+      label: Form ID (dropdown)
+      description: A dropdown with one option, preselected with default.
+      options:
+        - sample-form
+      default: 0
+  - type: checkboxes
+    id: form-id-checkboxes
+    attributes:
+      label: Form ID (checkboxes)
+      description: A checkbox the requester has to check.
+      options:
+        - label: sample-form
