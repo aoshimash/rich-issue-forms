@@ -829,6 +829,8 @@ Agreed by the maintainer on 2026-11-22.
 
 ## 40. One design for every page, with the form library themed through its design tokens
 
+Agreed by the maintainer on 2026-11-23.
+
 Every page type of the form site has one design: navigation pages, form pages, the completion outcome, the page shown when a custom check cannot be loaded, and the local preview's notice and error page. The direction was agreed by the maintainer on 2026-11-22 (#73): neutral and restrained, system fonts, white and grey surfaces, one blue accent.
 
 - **One set of tokens.** The design tokens are CSS custom properties (`--rif-*`) on `:root` in the form site's stylesheet: colors, type sizes, spacing, radius, column width. This project's pages use them directly. The form library's theme sets the library's own design tokens (`--sjs2-*`) to references to them (`var(--rif-accent)`), so a change to a token changes both.
