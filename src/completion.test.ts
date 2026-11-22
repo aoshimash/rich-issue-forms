@@ -11,7 +11,7 @@ import {
 } from "./new-issue";
 import { sampleDefinition } from "./sample-definition";
 
-const sample = sampleDefinition();
+const sample = await sampleDefinition();
 
 const repository: Repository = {
   owner: "octo-org",
@@ -27,6 +27,7 @@ const validProduction = {
   services: ["database", "public-endpoint"],
   databaseSize: "small",
   instances: "3",
+  networkRange: "10.20.0.0/22",
   approver: "approver-1",
   justification: "Customer traffic.",
 };
@@ -118,6 +119,7 @@ describe("completing a form", () => {
     const { completed, written, failed } = complete(sample, {
       ...validProduction,
       instances: "1",
+      networkRange: "10.20.0.0/22",
     });
     expect(completed).toBe(false);
     expect(written).toEqual([]);

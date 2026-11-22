@@ -52,6 +52,15 @@ export const rules = {
   "issue-title-reference": "error",
   "issue-title-empty": "error",
   "issue-title-unbounded": "warning",
+  "check-own-field": "error",
+  "duplicate-check-field": "error",
+  "missing-check": "error",
+
+  // Custom check files
+  "invalid-check-file": "error",
+  "check-load-failure": "error",
+  "check-not-a-function": "error",
+  "unused-check": "warning",
 
   // Reference data files
   "invalid-attribute-name": "error",

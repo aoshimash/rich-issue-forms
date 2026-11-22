@@ -1,6 +1,7 @@
-import { createRequire } from "node:module";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { createRequire, registerHooks } from "node:module";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 // \0rolldown/runtime.js
 var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
 var __require = /* #__PURE__ */ (() => createRequire(import.meta.url))();
@@ -90173,6 +90174,117 @@ function addIconsToThemeSet(name, iconsData) {
 	const set = SvgThemeSets[name];
 	for (const iconId in iconsData) set[iconId] = iconsData[iconId];
 }
+// src/custom-check.ts
+var registry = /* @__PURE__ */ new Map();
+var CheckFault = class extends Error {
+	check;
+	field;
+	constructor(check, field, reason, options) {
+		super(`custom check "${check}" on field "${field}" ${reason}`, options);
+		this.check = check;
+		this.field = field;
+		this.name = "CheckFault";
+	}
+};
+var faultPolicy = (fault) => {
+	throw fault;
+};
+function describeThrown(error) {
+	let text;
+	try {
+		text = error instanceof Error ? error.message : String(error);
+	} catch {
+		text = "a value that cannot be shown";
+	}
+	return JSON.stringify(text);
+}
+function isIncluded(question) {
+	return question.isVisible && question.isParentVisible;
+}
+function checkValueOf(question) {
+	if (!isIncluded(question)) return null;
+	const value = question.value;
+	const type = question.getType();
+	if (type === "checkbox") {
+		if (!Array.isArray(value)) return null;
+		const chosen = question.choices.map((choice) => choice.value).filter((choice, index, all) => typeof choice === "string" && value.includes(choice) && all.indexOf(choice) === index);
+		return chosen.length === 0 ? null : Object.freeze(chosen);
+	}
+	if (typeof value !== "string") return null;
+	const text = type === "text" || type === "comment" ? value.replace(/\r\n?/g, "\n").trim() : value;
+	return text === "" ? null : text;
+}
+function checkValues(question, names) {
+	const values = Object.create(null);
+	const survey = question.survey;
+	for (const name of [question.name, ...names]) {
+		const other = name === question.name ? question : survey?.getQuestionByName(name);
+		values[name] = other == null ? null : checkValueOf(other);
+	}
+	return Object.freeze(values);
+}
+var CheckValidator = class extends SurveyValidator {
+	getType() {
+		return "checkvalidator";
+	}
+	get check() {
+		return this.getPropertyValue("check");
+	}
+	set check(name) {
+		this.setPropertyValue("check", name);
+	}
+	get fields() {
+		let names = this.getPropertyValue("fields");
+		if (names === void 0) {
+			names = [];
+			this.setPropertyValue("fields", names);
+		}
+		return names;
+	}
+	set fields(names) {
+		this.setPropertyValue("fields", names);
+	}
+	validate(value, name) {
+		const question = this.errorOwner;
+		const field = question?.name ?? name ?? "";
+		const owner = this.errorOwner;
+		const check = registry.get(this.check);
+		let result;
+		let fault;
+		if (check === void 0) fault = new CheckFault(this.check, field, "is not loaded");
+		else {
+			const values = checkValues(question, this.fields);
+			try {
+				result = check(values[question.name] ?? null, values);
+				if (typeof result !== "boolean") fault = new CheckFault(this.check, field, `returned ${result === null ? "null" : typeof result}, not true or false`);
+			} catch (error) {
+				fault = new CheckFault(this.check, field, `threw ${describeThrown(error)}`, { cause: error });
+			}
+		}
+		if (fault !== void 0) return new ValidatorResult(value, new CustomError(faultPolicy(fault), owner));
+		if (result === true) return null;
+		return new ValidatorResult(value, new CustomError(this.getErrorText(field), owner));
+	}
+};
+if (!Serializer.findClass("checkvalidator")) Serializer.addClass("checkvalidator", [{
+	name: "check",
+	isRequired: true
+}, {
+	name: "fields",
+	type: "string[]"
+}], () => new CheckValidator(), "surveyvalidator");
+function checksOf(definition) {
+	const names = /* @__PURE__ */ new Set();
+	const pages = Array.isArray(definition.pages) ? definition.pages : [];
+	for (const page of pages) {
+		const elements = Array.isArray(page?.elements) ? page.elements : [];
+		for (const field of elements) {
+			const validators = Array.isArray(field?.validators) ? field.validators : [];
+			for (const validator of validators) if (validator?.type === "check" && typeof validator.check === "string") names.add(validator.check);
+		}
+	}
+	return [...names];
+}
 // src/lint-rules.ts
 var rules = {
 	"yaml-syntax": "error",
@@ -90217,6 +90329,13 @@ var rules = {
 	"issue-title-reference": "error",
 	"issue-title-empty": "error",
 	"issue-title-unbounded": "warning",
+	"check-own-field": "error",
+	"duplicate-check-field": "error",
+	"missing-check": "error",
+	"invalid-check-file": "error",
+	"check-load-failure": "error",
+	"check-not-a-function": "error",
+	"unused-check": "warning",
 	"invalid-attribute-name": "error",
 	"inconsistent-attributes": "error",
 	"unreferenced-reference-data": "warning"
@@ -90383,6 +90502,12 @@ var SUPPORTED_PROPERTIES = {
 		"text",
 		"expression"
 	],
+	checkvalidator: [
+		"type",
+		"text",
+		"check",
+		"fields"
+	],
 	fixedValue: ["name", "value"]
 };
 var FIELD_TYPES = [
@@ -90393,7 +90518,8 @@ var FIELD_TYPES = [
 ];
 var VALIDATOR_CLASSES = {
 	regex: "regexvalidator",
-	expression: "expressionvalidator"
+	expression: "expressionvalidator",
+	check: "checkvalidator"
 };
 var FUNCTIONS = ["iif"];
 function checkProperties(value, place, path, reporter) {
@@ -90411,6 +90537,8 @@ var FormChecker = class {
 	referenceData;
 	reporter = new Reporter();
 	references = /* @__PURE__ */ new Set();
+	checks = [];
+	checkFields = [];
 	defaultLocale;
 	constructor(referenceData) {
 		this.referenceData = referenceData;
@@ -90422,7 +90550,8 @@ var FormChecker = class {
 	check(value) {
 		const result = {
 			reporter: this.reporter,
-			references: this.references
+			references: this.references,
+			checks: this.checks
 		};
 		const reporter = this.reporter;
 		if (!expectRecord(value, [], reporter)) return result;
@@ -90435,6 +90564,7 @@ var FormChecker = class {
 			this.checkPage(page, ["pages", index]);
 		});
 		for (const expression of this.expressions) this.checkExpression(expression);
+		for (const pending of this.checkFields) this.checkCheckFields(pending);
 		if (expectKey(value, "issueTitle", [], reporter) && expectString(value.issueTitle, ["issueTitle"], reporter)) this.checkIssueTitle(value.issueTitle);
 		return result;
 	}
@@ -90518,10 +90648,10 @@ var FormChecker = class {
 			"enableIf",
 			"defaultValueExpression"
 		]) if (has(value, key)) this.queueExpression(value[key], [...path, key]);
-		if (has(value, "validators")) info.hasRegexValidator = this.checkValidators(value.validators, [...path, "validators"]);
+		if (has(value, "validators")) info.hasRegexValidator = this.checkValidators(value.validators, [...path, "validators"], typeof value.name === "string" && value.name !== "" ? value.name : void 0);
 		if (type === "dropdown" || type === "checkbox") this.checkChoiceField(value, type, path);
 	}
-	checkValidators(value, path) {
+	checkValidators(value, path, owner) {
 		const reporter = this.reporter;
 		if (!Array.isArray(value)) {
 			reporter.report("invalid-type", path, `expected a sequence, found ${describe(value)}`);
@@ -90533,8 +90663,12 @@ var FormChecker = class {
 			if (!expectRecord(validator, itemPath, reporter)) return;
 			if (!expectKey(validator, "type", itemPath, reporter)) return;
 			const type = validator.type;
-			if (type !== "regex" && type !== "expression") {
-				reporter.report("unsupported-validator-type", [...itemPath, "type"], typeof type === "string" ? `validator type "${type}" is not supported; supported: regex, expression` : `expected a validator type, found ${describe(type)}`);
+			if (!Object.hasOwn(VALIDATOR_CLASSES, type)) {
+				reporter.report("unsupported-validator-type", [...itemPath, "type"], typeof type === "string" ? `validator type "${type}" is not supported; supported: regex, expression, check` : `expected a validator type, found ${describe(type)}`);
+				return;
+			}
+			if (type === "check") {
+				this.checkCheckValidator(validator, itemPath, owner);
 				return;
 			}
 			checkProperties(validator, VALIDATOR_CLASSES[type], itemPath, reporter);
@@ -90549,6 +90683,42 @@ var FormChecker = class {
 			} else if (expectKey(validator, "expression", itemPath, reporter)) this.queueExpression(validator.expression, [...itemPath, "expression"]);
 		});
 		return hasRegex;
+	}
+	checkCheckValidator(validator, path, owner) {
+		const reporter = this.reporter;
+		checkProperties(validator, "checkvalidator", path, reporter);
+		if (expectKey(validator, "check", path, reporter) && checkIdentifier(validator.check, [...path, "check"], "a check name", reporter)) this.checks.push({
+			name: validator.check,
+			path: [...path, "check"]
+		});
+		if (expectKey(validator, "text", path, reporter)) checkLocalizable(validator.text, [...path, "text"], reporter);
+		if (!has(validator, "fields")) return;
+		const fieldsPath = [...path, "fields"];
+		if (!Array.isArray(validator.fields)) {
+			reporter.report("invalid-type", fieldsPath, `expected a sequence of field names, found ${describe(validator.fields)}`);
+			return;
+		}
+		const names = [];
+		validator.fields.forEach((name, index) => {
+			if (typeof name === "string") names.push({
+				name,
+				path: [...fieldsPath, index]
+			});
+			else reporter.report("invalid-type", [...fieldsPath, index], `expected a field name, found ${describe(name)}; quote the value`);
+		});
+		this.checkFields.push({
+			names,
+			owner
+		});
+	}
+	checkCheckFields({ names, owner }) {
+		const seen = /* @__PURE__ */ new Set();
+		for (const { name, path } of names) {
+			if (!this.fields.has(name)) this.reporter.report("unknown-reference", path, `"${name}" is not the name of a field of the form`);
+			else if (name === owner) this.reporter.report("check-own-field", path, `"${name}" is the field the validator is on, whose value the check always receives`);
+			else if (seen.has(name)) this.reporter.report("duplicate-check-field", path, `"${name}" is already named in these fields`);
+			seen.add(name);
+		}
 	}
 	checkChoiceField(value, type, path) {
 		const reporter = this.reporter;
@@ -90883,6 +91053,140 @@ function checkSiteDefinition(value) {
 	if (expectKey(value, "top", [], reporter)) checkPage(value.top, ["top"], true, check);
 	return check;
 }
+// src/load-checks.ts
+var CHECKS_DIR = "checks";
+function isUsable(check) {
+	return check.run !== void 0 && check.failures.length === 0;
+}
+function describeError(error) {
+	let text;
+	try {
+		text = error instanceof Error ? `${error.name}: ${error.message}` : `${typeof error === "string" ? "" : "non-error value: "}${String(error)}`;
+	} catch {
+		text = "a value that cannot be shown";
+	}
+	const [first = ""] = text.split(/\r\n?|\n/);
+	return first.length > 500 ? `${first.slice(0, 500)}…` : first;
+}
+function stackOf(error) {
+	try {
+		if (error instanceof Error) return `${error.message}\n${error.stack ?? ""}`;
+		return String(error);
+	} catch {
+		return "";
+	}
+}
+var observed = [];
+var guarded = false;
+var loading;
+var latest;
+var byUrl = /* @__PURE__ */ new Map();
+function record(error) {
+	const description = describeError(error);
+	observed.push(description);
+	if (loading !== void 0) {
+		loading.failures.push(`its top-level code left an error: ${description}`);
+		return;
+	}
+	const text = stackOf(error);
+	for (const [url, check] of byUrl) if (text.includes(url) || text.includes(check.file)) {
+		check.failures.push(`its top-level code left an error that was raised later: ${description}`);
+		return;
+	}
+	if (latest !== void 0 && latest.checks.size > 0) latest.unattributed.push(description);
+}
+function installGuard() {
+	if (guarded) return;
+	guarded = true;
+	process.on("unhandledRejection", record);
+	process.on("uncaughtException", record);
+}
+function untilIdle() {
+	return new Promise((done) => process.once("beforeExit", () => done()));
+}
+async function ticks() {
+	for (let index = 0; index < 3; index++) await new Promise((done) => setImmediate(done));
+}
+var checkUrls = /* @__PURE__ */ new Set();
+var hooked = false;
+function withoutQuery(url) {
+	return url.replace(/[?#].*$/s, "");
+}
+function refuseImportsFromChecks() {
+	if (hooked) return;
+	hooked = true;
+	registerHooks({ resolve(specifier, context, nextResolve) {
+		const parent = context.parentURL;
+		if (parent !== void 0 && checkUrls.has(withoutQuery(parent))) throw new Error(`a custom check must not import anything: ${withoutQuery(parent)} imports ${JSON.stringify(specifier)}`);
+		return nextResolve(specifier, context);
+	} });
+}
+var generation = 0;
+async function loadChecks(inputDir) {
+	installGuard();
+	refuseImportsFromChecks();
+	const dir = join(inputDir, CHECKS_DIR);
+	const result = {
+		dir,
+		checks: /* @__PURE__ */ new Map(),
+		invalidFiles: [],
+		unattributed: []
+	};
+	latest = result;
+	byUrl.clear();
+	if (!existsSync(dir) || !statSync(dir).isDirectory()) return result;
+	generation += 1;
+	for (const entry of readdirSync(dir).sort()) {
+		const file = join(dir, entry);
+		if (!statSync(file).isFile()) continue;
+		const name = entry.endsWith(".mjs") ? entry.slice(0, -4) : void 0;
+		if (name === void 0 || !IDENTIFIER.test(name)) {
+			result.invalidFiles.push(file);
+			continue;
+		}
+		const check = {
+			name,
+			file,
+			notAFunction: false,
+			failures: []
+		};
+		result.checks.set(name, check);
+		const url = pathToFileURL(realpathSync(resolve(file))).href;
+		checkUrls.add(url);
+		byUrl.set(url, check);
+		await importCheck(check, `${url}?load=${generation}`);
+	}
+	return result;
+}
+async function importCheck(check, url) {
+	loading = check;
+	try {
+		let idle;
+		const stalled = new Promise((done) => {
+			idle = () => done("stalled");
+			process.once("beforeExit", idle);
+		});
+		let loaded;
+		try {
+			loaded = await Promise.race([import(
+				/* @vite-ignore */
+				url
+), stalled]);
+		} finally {
+			if (idle !== void 0) process.off("beforeExit", idle);
+		}
+		if (loaded === "stalled") check.failures.push("its top-level code never finished");
+		else {
+			const exported = loaded.default;
+			if (typeof exported === "function") check.run = exported;
+			else check.notAFunction = true;
+		}
+	} catch (error) {
+		check.failures.push(`it cannot be loaded: ${describeError(error)}`);
+	}
+	await ticks();
+	loading = void 0;
+}
 // src/reference-data.ts
 var DATA_DIR = "data";
 function resolveReferenceData(definition, data) {
@@ -91043,15 +91347,22 @@ function lintReferenceData(inputDir) {
 		sources
 	};
 }
-function lintDefinitions(inputDir) {
+async function lintDefinitions(inputDir, options = {}) {
+	const loaded = await loadChecks(inputDir);
+	await (options.settle ?? ticks)();
+	return lintLoaded(inputDir, loaded);
+}
+function lintLoaded(inputDir, loaded) {
 	const findings = [];
 	const result = {
 		findings,
-		forms: /* @__PURE__ */ new Map()
+		forms: /* @__PURE__ */ new Map(),
+		checks: /* @__PURE__ */ new Map()
 	};
 	const data = lintReferenceData(inputDir);
 	const lookup = new Map([...data.files].map(([name, file]) => [name, file.info]));
 	const referenced = /* @__PURE__ */ new Set();
+	const usedChecks = /* @__PURE__ */ new Set();
 	const formsDir = join(inputDir, FORMS_DIR);
 	const formFiles = yamlFiles(formsDir);
 	const declared = /* @__PURE__ */ new Map();
@@ -91069,6 +91380,14 @@ function lintDefinitions(inputDir) {
 		const check = checkFormDefinition(source.value, lookup);
 		source.add(check.reporter.issues);
 		for (const name of check.references) referenced.add(name);
+		for (const use of check.checks) {
+			usedChecks.add(use.name);
+			if (!loaded.checks.has(use.name)) source.addIssue({
+				rule: "missing-check",
+				path: use.path,
+				message: `no file ${use.name}.mjs in ${loaded.dir}`
+			});
+		}
 		if (check.formId === void 0) {
 			unknownFormId = true;
 			continue;
@@ -91117,6 +91436,18 @@ function lintDefinitions(inputDir) {
 		path: [],
 		message: `no form definition refers to the reference data "${name}"`
 	});
+	const checkFindings = [];
+	for (const file of loaded.invalidFiles) checkFindings.push(finding(file, "invalid-check-file", "every file of the checks directory is a custom check named <check name>.mjs, where the check name is lowercase ASCII letters and digits in groups joined by single hyphens"));
+	for (const [name, check] of loaded.checks) {
+		for (const failure of check.failures) checkFindings.push(finding(check.file, "check-load-failure", `custom check: ${failure}`));
+		if (check.notAFunction) checkFindings.push(finding(check.file, "check-not-a-function", "the default export of a custom check must be a function"));
+		if (formsChecked && !usedChecks.has(name)) checkFindings.push(finding(check.file, "unused-check", `no form definition uses the custom check "${name}"`));
+		if (isUsable(check)) result.checks.set(name, {
+			file: check.file,
+			run: check.run
+		});
+	}
+	for (const description of loaded.unattributed) checkFindings.push(finding(loaded.dir, "check-load-failure", `an error was raised after the custom checks were loaded, from no check that can be named: ${description}`));
 	const usable = /* @__PURE__ */ new Map();
 	for (const [name, { source }] of data.files) if (!source.hasErrors) usable.set(name, source.value);
 	for (const source of formSources) {
@@ -91125,9 +91456,11 @@ function lintDefinitions(inputDir) {
 		const definition = source.value;
 		if (declared.get(definition.formId)?.source !== source) continue;
 		if (![...referencesOf(definition)].every((name) => usable.has(name))) continue;
+		if (!checksOf(definition).every((name) => result.checks.has(name))) continue;
 		result.forms.set(definition.formId, resolveReferenceData(definition, usable));
 	}
 	for (const source of data.sources) findings.push(...source.findings);
+	findings.push(...checkFindings);
 	return result;
 }
 function referencesOf(definition) {
@@ -91148,7 +91481,8 @@ if (inputDir === void 0 || args.length !== 1) {
 }
 try {
 	if (!statSync(inputDir).isDirectory()) throw new Error(`${inputDir} is not a directory`);
-	const { findings } = lintDefinitions(inputDir);
+	installGuard();
+	const { findings } = await lintDefinitions(inputDir, { settle: untilIdle });
 	for (const finding of findings) console.log(formatFinding(finding));
 	if (findings.length > 0) {
 		const errors = findings.filter((f) => f.severity === "error").length;

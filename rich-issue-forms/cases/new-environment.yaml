@@ -15,6 +15,7 @@ cases:
       zone: "zone-1"
       services: ["cache", "queue"]
       instances: "1"
+      networkRange: "10.20.0.0/22"
     expect: pass
 
   - name: staging with a database asks for its size and allows a public endpoint
@@ -27,6 +28,7 @@ cases:
       services: ["database", "public-endpoint"]
       databaseSize: "medium"
       instances: "1"
+      networkRange: "10.20.0.0/22"
     expect: pass
 
   - name: production asks for approval and at least two instances
@@ -39,6 +41,7 @@ cases:
       services: ["database", "cache"]
       databaseSize: "large"
       instances: "2"
+      networkRange: "10.20.0.0/22"
       approver: "approver-1"
       justification: "Customer traffic."
     expect: pass
@@ -52,6 +55,7 @@ cases:
       zone: "zone-6"
       services: ["none"]
       instances: "1"
+      networkRange: "10.20.0.0/22"
     expect: pass
 
   - name: the environment name can differ from the derived one
@@ -63,6 +67,7 @@ cases:
       zone: "zone-2"
       services: ["none"]
       instances: "1"
+      networkRange: "10.20.0.0/22"
     expect: pass
 
   # Failing inputs: one for each kind of rule the form uses.
@@ -75,6 +80,7 @@ cases:
       zone: "zone-1"
       services: ["none"]
       instances: "1"
+      networkRange: "10.20.0.0/22"
     expect:
       - field: project
         rule: required
@@ -88,6 +94,7 @@ cases:
       zone: "zone-1"
       services: ["none"]
       instances: "1"
+      networkRange: "10.20.0.0/22"
     expect:
       - field: project
         rule: regex
@@ -101,11 +108,59 @@ cases:
       zone: "zone-4"
       services: ["none"]
       instances: "1"
+      networkRange: "10.20.0.0/22"
       approver: "approver-1"
       justification: "Customer traffic."
     expect:
       - field: instances
         rule: expression
+
+  # The custom check of the network range (rich-issue-forms/checks/
+  # network-range.mjs), a rule the expressions cannot express. It reads the
+  # stage: a /24 is enough for staging, not for production.
+  - name: staging accepts a /24 network range
+    values:
+      project: "web"
+      stage: "staging"
+      environmentName: "web-staging"
+      region: "east"
+      zone: "zone-4"
+      services: ["none"]
+      instances: "1"
+      networkRange: "10.20.0.0/24"
+    expect: pass
+
+  - name: production rejects a /24 network range with the custom check
+    values:
+      project: "web"
+      stage: "production"
+      environmentName: "web-production"
+      region: "east"
+      zone: "zone-4"
+      services: ["none"]
+      instances: "2"
+      networkRange: "10.20.0.0/24"
+      approver: "approver-1"
+      justification: "Customer traffic."
+    expect:
+      - field: networkRange
+        rule: check
+        check: network-range
+
+  - name: a network range with a bit set after the prefix fails the custom check
+    values:
+      project: "web"
+      stage: "staging"
+      environmentName: "web-staging"
+      region: "east"
+      zone: "zone-4"
+      services: ["none"]
+      instances: "1"
+      networkRange: "10.20.0.1/22"
+    expect:
+      - field: networkRange
+        rule: check
+        check: network-range
 
   - name: a database size without a database
     values:
@@ -117,6 +172,7 @@ cases:
       services: ["cache"]
       databaseSize: "small"
       instances: "1"
+      networkRange: "10.20.0.0/22"
     expect:
       - field: databaseSize
         rule: not-included
@@ -130,6 +186,7 @@ cases:
       zone: "zone-1"
       services: ["none"]
       instances: "1"
+      networkRange: "10.20.0.0/22"
       approver: "approver-1"
     expect:
       - field: approver
@@ -144,6 +201,7 @@ cases:
       zone: "zone-1"
       services: ["public-endpoint"]
       instances: "1"
+      networkRange: "10.20.0.0/22"
     expect:
       - field: services
         rule: disabled-choice
@@ -159,6 +217,7 @@ cases:
       zone: "zone-4"
       services: ["none"]
       instances: "1"
+      networkRange: "10.20.0.0/22"
     expect:
       - field: zone
         rule: hidden-choice
@@ -174,6 +233,7 @@ cases:
       zone: "zone-1"
       services: ["none", "cache"]
       instances: "1"
+      networkRange: "10.20.0.0/22"
     expect:
       - field: services
         rule: exclusive-choice

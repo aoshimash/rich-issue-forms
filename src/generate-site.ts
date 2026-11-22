@@ -14,6 +14,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { installGuard, untilIdle } from "./load-checks";
 import { repositoryFromRemote } from "./new-issue";
 import { startPreview } from "./preview";
 import { generateSite } from "./site-generator";
@@ -76,12 +77,17 @@ if (!values.preview) {
   ) {
     usage();
   }
+  // Custom checks run their top-level code when the definitions are linted;
+  // what they leave behind is waited for and reported before anything is
+  // written (docs/custom-checks.md).
+  installGuard();
   try {
-    generateSite({
+    await generateSite({
       inputDir,
       outDir,
       runtimeDir,
       repository: repositoryArg ?? originRepository(inputDir),
+      settle: untilIdle,
     });
   } catch (error) {
     fail(error);

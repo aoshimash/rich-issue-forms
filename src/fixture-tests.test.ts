@@ -15,7 +15,7 @@ import { sampleDefinition, sampleDir } from "./sample-definition";
 
 const sampleCases = join(sampleDir, "cases");
 
-const forms = new Map([["new-environment", sampleDefinition()]]);
+const forms = new Map([["new-environment", await sampleDefinition()]]);
 
 // Values that pass: a development environment with no services.
 const passing = `
@@ -25,7 +25,8 @@ const passing = `
       region: "north"
       zone: "zone-1"
       services: ["none"]
-      instances: "1"`;
+      instances: "1"
+      networkRange: "10.20.0.0/22"`;
 
 let dir: string;
 
@@ -57,15 +58,15 @@ const problem = (path: string, reason: string) => ({
 });
 
 describe("the sample form's cases", () => {
-  it("all give the expected result", () => {
-    const result = runIssueCheck(["--cases", sampleDir, sampleCases]);
-    expect(result.output).toEqual({ result: "pass", cases: 13, findings: [] });
+  it("all give the expected result", async () => {
+    const result = await runIssueCheck(["--cases", sampleDir, sampleCases]);
+    expect(result.output).toEqual({ result: "pass", cases: 16, findings: [] });
     expect(result.status).toBe(exitStatus.pass);
   });
 });
 
 describe("comparing results", () => {
-  it("reports a wrong expectation with the case name, the expected and the actual result", () => {
+  it("reports a wrong expectation with the case name, the expected and the actual result", async () => {
     const file = write(
       "new-environment.yaml",
       `form: new-environment
@@ -105,7 +106,7 @@ cases:
     });
   });
 
-  it("compares violations as an exact set, in any order", () => {
+  it("compares violations as an exact set, in any order", async () => {
     const values = passing
       .replace('"web"', '"Web"')
       .replace('["none"]', '["none", "cache"]');
@@ -134,7 +135,7 @@ cases:
     expect(result.findings[0]).toMatchObject({ case: "one of the two" });
   });
 
-  it("reports as many violations as expected but other ones", () => {
+  it("reports as many violations as expected but other ones", async () => {
     const file = write(
       "cases.yaml",
       `form: new-environment
@@ -155,7 +156,7 @@ cases:
     ]);
   });
 
-  it("evaluates an unquoted number as a number, which a text field rejects", () => {
+  it("evaluates an unquoted number as a number, which a text field rejects", async () => {
     const file = write(
       "cases.yaml",
       `form: new-environment
@@ -172,7 +173,7 @@ cases:
     ]);
   });
 
-  it("can expect a value for a name the form does not declare", () => {
+  it("can expect a value for a name the form does not declare", async () => {
     const file = write(
       "cases.yaml",
       `form: new-environment
@@ -192,10 +193,11 @@ cases:
     });
   });
 
-  it("is the result of the issue check in draft mode", () => {
+  it("is the result of the issue check in draft mode", async () => {
     const values = { project: "Web", stage: "staging" };
-    const draft = runIssueCheck(["--draft", "new-environment", sampleDir], () =>
-      JSON.stringify(values),
+    const draft = await runIssueCheck(
+      ["--draft", "new-environment", sampleDir],
+      () => JSON.stringify(values),
     );
     const file = write(
       "cases.yaml",
@@ -214,7 +216,7 @@ cases:
 });
 
 describe("invalid case files", () => {
-  it("reports a file that is not valid YAML, and runs the other files", () => {
+  it("reports a file that is not valid YAML, and runs the other files", async () => {
     const broken = write("a.yaml", "form: [new-environment\n");
     const good = write(
       "b.yaml",
@@ -235,13 +237,13 @@ describe("invalid case files", () => {
     });
   });
 
-  it("reports a duplicate key as invalid YAML", () => {
+  it("reports a duplicate key as invalid YAML", async () => {
     expect(invalid("form: a\nform: b\ncases: []\n")).toEqual([
       problem("(root)", "yaml-syntax"),
     ]);
   });
 
-  it("reports a file that is not a mapping, or lacks or adds a member", () => {
+  it("reports a file that is not a mapping, or lacks or adds a member", async () => {
     expect(invalid("- form\n")).toEqual([problem("(root)", "wrong-type")]);
     expect(invalid("form: new-environment\nextra: 1\n")).toEqual([
       problem("(root)", "missing-member"),
@@ -249,7 +251,7 @@ describe("invalid case files", () => {
     ]);
   });
 
-  it("reports a form that no definition declares", () => {
+  it("reports a form that no definition declares", async () => {
     expect(invalid("form: no-such-form\ncases: []\n")).toEqual([
       problem("form", "unknown-form"),
     ]);
@@ -258,7 +260,7 @@ describe("invalid case files", () => {
     ]);
   });
 
-  it("reports a file without cases", () => {
+  it("reports a file without cases", async () => {
     expect(invalid("form: new-environment\ncases: []\n")).toEqual([
       problem("cases", "no-cases"),
     ]);
@@ -267,7 +269,7 @@ describe("invalid case files", () => {
     ]);
   });
 
-  it("reports each invalid case and runs the valid ones", () => {
+  it("reports each invalid case and runs the valid ones", async () => {
     const read = readCaseFile(
       forms,
       "cases.yaml",
@@ -312,7 +314,7 @@ cases:
     expect(read.cases.map((item) => item.name)).toEqual(["valid"]);
   });
 
-  it("reports an expectation naming an unknown field or rule", () => {
+  it("reports an expectation naming an unknown field or rule", async () => {
     expect(
       invalid(`form: new-environment
 cases:
@@ -348,7 +350,85 @@ cases:
     ]);
   });
 
-  it("reports an empty expectation, which is written `pass`", () => {
+  it("reads a check violation with the check name, which only the rule check has", async () => {
+    expect(
+      invalid(`form: new-environment
+cases:
+  - name: check expectations
+    values: {}
+    expect:
+      - field: networkRange
+        rule: check
+        check: network-range
+      - field: networkRange
+        rule: check
+        check: other-check
+      - field: networkRange
+        rule: check
+        check: network-range
+      - field: networkRange
+        rule: check
+      - field: networkRange
+        rule: check
+        check: 1
+      - field: project
+        rule: required
+        check: network-range
+`),
+    ).toEqual([
+      problem("cases[0].expect[2]", "duplicate-violation"),
+      problem("cases[0].expect[3]", "missing-member"),
+      problem("cases[0].expect[4].check", "wrong-type"),
+      problem("cases[0].expect[5].check", "unexpected-member"),
+    ]);
+  });
+
+  it("compares a check violation by its check name", async () => {
+    const run = (check: string) =>
+      runFixtureTests(forms, [
+        write(
+          "cases.yaml",
+          `form: new-environment
+cases:
+  - name: production with a /24
+    values:${passing
+      .replace('stage: "development"', 'stage: "production"')
+      .replace(
+        'environmentName: "web-development"',
+        'environmentName: "web-production"',
+      )
+      .replace(
+        'instances: "1"',
+        'instances: "2"\n      approver: "approver-1"\n      justification: "x"',
+      )
+      .replace("10.20.0.0/22", "10.20.0.0/24")}
+    expect:
+      - field: networkRange
+        rule: check
+        check: ${check}
+`,
+        ),
+      ]);
+    expect(run("network-range")).toMatchObject({ result: "pass" });
+    expect(run("other-check")).toMatchObject({
+      result: "fail",
+      findings: [
+        {
+          type: "difference",
+          actual: [
+            {
+              type: "violation",
+              field: "networkRange",
+              rule: "check",
+              check: "network-range",
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("reports an empty expectation, which is written `pass`", async () => {
     expect(
       invalid(
         "form: new-environment\ncases:\n  - name: a\n    values: {}\n    expect: []\n",
@@ -356,7 +436,7 @@ cases:
     ).toEqual([problem("cases[0].expect", "empty-expectation")]);
   });
 
-  it("never evaluates a value: an expression is a string like any other", () => {
+  it("never evaluates a value: an expression is a string like any other", async () => {
     const file = write(
       "cases.yaml",
       `form: new-environment
@@ -373,9 +453,9 @@ cases:
 });
 
 describe("the --cases command", () => {
-  it("exits 1 for a difference or an invalid case file", () => {
+  it("exits 1 for a difference or an invalid case file", async () => {
     write("cases.yaml", "form: no-such-form\ncases: []\n");
-    const result = runIssueCheck(["--cases", sampleDir, dir]);
+    const result = await runIssueCheck(["--cases", sampleDir, dir]);
     expect(result.status).toBe(exitStatus.fail);
     expect(result.output).toMatchObject({ result: "fail", cases: 0 });
     expect(result.summary.at(-1)).toBe(
@@ -383,11 +463,11 @@ describe("the --cases command", () => {
     );
   });
 
-  it("reads every .yaml file of a directory, in name order", () => {
+  it("reads every .yaml file of a directory, in name order", async () => {
     write("b.yaml", "form: no-such-form\ncases: []\n");
     write("a.yaml", "- not a mapping\n");
     write("c.yml", "not read\n");
-    const result = runIssueCheck(["--cases", sampleDir, dir]);
+    const result = await runIssueCheck(["--cases", sampleDir, dir]);
     expect(
       (result.output as { findings: FixtureFinding[] }).findings.map(
         (finding) => finding.file,
@@ -395,22 +475,22 @@ describe("the --cases command", () => {
     ).toEqual([join(dir, "a.yaml"), join(dir, "b.yaml")]);
   });
 
-  it("could not run without a cases path, with --draft, or without case files", () => {
+  it("could not run without a cases path, with --draft, or without case files", async () => {
     for (const args of [
       ["--cases", sampleDir],
       ["--cases", "--draft", "new-environment", sampleDir, sampleCases],
       ["--cases", sampleDir, dir],
       ["--cases", sampleDir, join(dir, "missing.yaml")],
     ]) {
-      const result = runIssueCheck(args);
+      const result = await runIssueCheck(args);
       expect(result.status).toBe(exitStatus["could-not-run"]);
       expect(result.output.result).toBe("could-not-run");
     }
   });
 
-  it("could not run on definitions with a lint error", () => {
+  it("could not run on definitions with a lint error", async () => {
     write("site.yaml", "defaultLocale: en\n");
-    const result = runIssueCheck(["--cases", dir, sampleCases]);
+    const result = await runIssueCheck(["--cases", dir, sampleCases]);
     expect(result.status).toBe(exitStatus["could-not-run"]);
   });
 });

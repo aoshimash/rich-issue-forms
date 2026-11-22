@@ -3,7 +3,9 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -35,9 +37,12 @@ beforeEach(() => {
 
 const REPOSITORY = "octo-org/forms.site";
 
-function generate(inputDir = sampleDir, repository = REPOSITORY): string {
+async function generate(
+  inputDir = sampleDir,
+  repository = REPOSITORY,
+): Promise<string> {
   const outDir = join(work, "site");
-  generateSite({ inputDir, outDir, runtimeDir, repository });
+  await generateSite({ inputDir, outDir, runtimeDir, repository });
   return outDir;
 }
 
@@ -68,8 +73,8 @@ const PAGES = [
 ];
 
 describe("generateSite", () => {
-  it("writes every navigation page and form as the index of its URL path", () => {
-    const outDir = generate();
+  it("writes every navigation page and form as the index of its URL path", async () => {
+    const outDir = await generate();
     for (const path of PAGES) {
       expect(existsSync(join(outDir, path, "index.html")), path).toBe(true);
     }
@@ -79,8 +84,8 @@ describe("generateSite", () => {
 
   it.each(["https://example.test/", "https://example.test/sub/path/"])(
     "resolves every reference to a generated file under %s",
-    (base) => {
-      const outDir = generate();
+    async (base) => {
+      const outDir = await generate();
       for (const path of PAGES) {
         const pageUrl = new URL(path, base);
         const html = readFileSync(join(outDir, path, "index.html"), "utf8");
@@ -106,8 +111,8 @@ describe("generateSite", () => {
     },
   );
 
-  it("embeds the navigation page or the form for the runtime", () => {
-    const outDir = generate();
+  it("embeds the navigation page or the form for the runtime", async () => {
+    const outDir = await generate();
     const top = pageData(readFileSync(join(outDir, "index.html"), "utf8"));
     expect(top).toMatchObject({
       kind: "navigation",
@@ -123,8 +128,57 @@ describe("generateSite", () => {
     });
   });
 
-  it("writes the reference data rows into the form page as choices", () => {
-    const outDir = generate();
+  it("copies each custom check a form uses byte for byte, and lists it in the form page", async () => {
+    const outDir = await generate();
+    expect(
+      readFileSync(join(outDir, "_assets/checks/network-range.js")),
+    ).toEqual(readFileSync(join(sampleDir, "checks/network-range.mjs")));
+    const form = pageData(
+      readFileSync(join(outDir, "forms/new-environment/index.html"), "utf8"),
+    );
+    expect(form).toMatchObject({
+      checks: [
+        { name: "network-range", url: "../../_assets/checks/network-range.js" },
+      ],
+    });
+  });
+
+  it("does not publish a check no form uses", async () => {
+    const inputDir = join(work, "input");
+    cpSync(sampleDir, inputDir, { recursive: true });
+    writeFileSync(
+      join(inputDir, "checks/spare.mjs"),
+      "export default () => true;\n",
+    );
+    const outDir = await generate(inputDir);
+    expect(readdirSync(join(outDir, "_assets/checks"))).toEqual([
+      "network-range.js",
+    ]);
+  });
+
+  it("publishes no checks directory for forms without checks", async () => {
+    const inputDir = join(work, "input");
+    cpSync(sampleDir, inputDir, { recursive: true });
+    rmSync(join(inputDir, "checks"), { recursive: true });
+    const form = join(inputDir, "forms/new-environment.yaml");
+    writeFileSync(
+      form,
+      readFileSync(form, "utf8").replace(
+        /\n {8}validators:\n {10}- type: check\n(?: {12}.*\n)+(?: {14}.*\n)*/,
+        "\n",
+      ),
+    );
+    const outDir = await generate(inputDir);
+    expect(existsSync(join(outDir, "_assets/checks"))).toBe(false);
+    expect(
+      pageData(
+        readFileSync(join(outDir, "forms/new-environment/index.html"), "utf8"),
+      ),
+    ).toMatchObject({ checks: [] });
+  });
+
+  it("writes the reference data rows into the form page as choices", async () => {
+    const outDir = await generate();
     const html = readFileSync(
       join(outDir, "forms/new-environment/index.html"),
       "utf8",
@@ -156,7 +210,7 @@ describe("generateSite", () => {
     expect(existsSync(join(outDir, "data"))).toBe(false);
   });
 
-  it("writes the reference data of the input directory it is given", () => {
+  it("writes the reference data of the input directory it is given", async () => {
     const inputDir = join(work, "input");
     cpSync(sampleDir, inputDir, { recursive: true });
     const file = join(inputDir, "data/zones.yaml");
@@ -166,41 +220,41 @@ describe("generateSite", () => {
     );
     const data = pageData(
       readFileSync(
-        join(generate(inputDir), "forms/new-environment/index.html"),
+        join(await generate(inputDir), "forms/new-environment/index.html"),
         "utf8",
       ),
     );
     expect(JSON.stringify(data)).toContain('"default":"Zone 7"');
   });
 
-  it("rejects reference data the linter reports an error for", () => {
+  it("rejects reference data the linter reports an error for", async () => {
     const inputDir = join(work, "input");
     cpSync(sampleDir, inputDir, { recursive: true });
     writeFileSync(join(inputDir, "data/zones.yaml"), "defaultLocale: en\n");
-    expect(() => generate(inputDir)).toThrow(/missing-key/);
+    await expect(generate(inputDir)).rejects.toThrow(/missing-key/);
   });
 
-  it("rejects a choice whose form does not exist", () => {
+  it("rejects a choice whose form does not exist", async () => {
     const inputDir = join(work, "input");
     cpSync(sampleDir, inputDir, { recursive: true });
     writeFileSync(
       join(inputDir, "site.yaml"),
       "defaultLocale: en\ntop:\n  title: t\n  description: d\n  choices:\n    - label: x\n      form: missing\n",
     );
-    expect(() => generate(inputDir)).toThrow(DefinitionError);
+    await expect(generate(inputDir)).rejects.toThrow(DefinitionError);
   });
 
-  it("rejects two form definitions with the same form ID", () => {
+  it("rejects two form definitions with the same form ID", async () => {
     const inputDir = join(work, "input");
     cpSync(sampleDir, inputDir, { recursive: true });
     cpSync(
       join(inputDir, "forms/new-environment.yaml"),
       join(inputDir, "forms/copy.yaml"),
     );
-    expect(() => generate(inputDir)).toThrow(DefinitionError);
+    await expect(generate(inputDir)).rejects.toThrow(DefinitionError);
   });
 
-  it("rejects a form definition the linter reports an error for", () => {
+  it("rejects a form definition the linter reports an error for", async () => {
     const inputDir = join(work, "input");
     cpSync(sampleDir, inputDir, { recursive: true });
     const form = join(inputDir, "forms/new-environment.yaml");
@@ -208,24 +262,24 @@ describe("generateSite", () => {
       form,
       readFileSync(form, "utf8").replace("type: comment", "type: rating"),
     );
-    expect(() => generate(inputDir)).toThrow(/unsupported-field-type/);
+    await expect(generate(inputDir)).rejects.toThrow(/unsupported-field-type/);
   });
 
-  it("refuses an output directory that is not empty", () => {
-    const outDir = generate();
-    expect(() =>
+  it("refuses an output directory that is not empty", async () => {
+    const outDir = await generate();
+    await expect(
       generateSite({
         inputDir: sampleDir,
         outDir,
         runtimeDir,
         repository: REPOSITORY,
       }),
-    ).toThrow(/not empty/);
+    ).rejects.toThrow(/not empty/);
   });
 
-  it("gives each form the repository whose new-issue page it opens", () => {
+  it("gives each form the repository whose new-issue page it opens", async () => {
     const html = readFileSync(
-      join(generate(), "forms/new-environment/index.html"),
+      join(await generate(), "forms/new-environment/index.html"),
       "utf8",
     );
     expect(pageData(html)).toMatchObject({
@@ -241,14 +295,14 @@ describe("generateSite", () => {
     "octo-org/forms?labels=bug",
     "-octo/forms",
     "",
-  ])("rejects the repository %j and writes nothing", (repository) => {
-    expect(() => generate(sampleDir, repository)).toThrow(
+  ])("rejects the repository %j and writes nothing", async (repository) => {
+    await expect(generate(sampleDir, repository)).rejects.toThrow(
       /not a repository in the form <owner>\/<name>/,
     );
     expect(existsSync(join(work, "site"))).toBe(false);
   });
 
-  it("keeps text from closing the data element", () => {
+  it("keeps text from closing the data element", async () => {
     const inputDir = join(work, "input");
     cpSync(sampleDir, inputDir, { recursive: true });
     const site = readFileSync(join(inputDir, "site.yaml"), "utf8");
@@ -256,7 +310,10 @@ describe("generateSite", () => {
       join(inputDir, "site.yaml"),
       site.replace("default: Requests", 'default: "</script><b>x"'),
     );
-    const html = readFileSync(join(generate(inputDir), "index.html"), "utf8");
+    const html = readFileSync(
+      join(await generate(inputDir), "index.html"),
+      "utf8",
+    );
     expect(html).not.toContain("</script><b>");
     expect(pageData(html)).toMatchObject({
       title: { default: "</script><b>x" },

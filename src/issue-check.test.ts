@@ -17,7 +17,7 @@ import { checkBody, checkDraft, type Finding } from "./issue-check";
 import { exitStatus, runIssueCheck } from "./issue-check-command";
 import { sampleDefinition, sampleDir } from "./sample-definition";
 
-const sample = sampleDefinition();
+const sample = await sampleDefinition();
 const { fixedValues: _, ...sampleWithoutFixedValues } = sample;
 
 const forms = new Map([["new-environment", sample]]);
@@ -39,6 +39,7 @@ const filled = {
   services: ["public-endpoint", "database", "queue", "cache"],
   databaseSize: "medium",
   instances: "3",
+  networkRange: "10.20.0.0/22",
   approver: "approver-1",
   justification: "Customer traffic.\nIt needs a service level agreement.",
 };
@@ -66,7 +67,7 @@ describe("bodies written by the body writer", () => {
     "non-ascii",
     "markdown-and-look-alike",
   ]) {
-    it(`passes ${name}`, () => {
+    it(`passes ${name}`, async () => {
       expect(checkBody(forms, fixture(name))).toEqual({
         result: "pass",
         form: "new-environment",
@@ -75,7 +76,7 @@ describe("bodies written by the body writer", () => {
     });
   }
 
-  it("passes no-fixed-values against the form without fixed values", () => {
+  it("passes no-fixed-values against the form without fixed values", async () => {
     const withoutFixed = new Map([
       ["new-environment", sampleWithoutFixedValues as FormDefinition],
     ]);
@@ -84,7 +85,7 @@ describe("bodies written by the body writer", () => {
     );
   });
 
-  it("fails empty-values on the required fields, in declaration order", () => {
+  it("fails empty-values on the required fields, in declaration order", async () => {
     expect(checkBody(forms, fixture("empty-values"))).toEqual({
       result: "fail",
       form: "new-environment",
@@ -95,18 +96,19 @@ describe("bodies written by the body writer", () => {
         "region",
         "services",
         "instances",
+        "networkRange",
       ].map((field) => violation(field, "required")),
     });
   });
 
-  it("reads CR LF as LF", () => {
+  it("reads CR LF as LF", async () => {
     const body = fixture("every-field-filled").replaceAll("\n", "\r\n");
     expect(checkBody(forms, body).result).toBe("pass");
   });
 });
 
 describe("a rule violation in the data block", () => {
-  it("fails with the field name and the rule", () => {
+  it("fails with the field name and the rule", async () => {
     // Both parts are edited alike, so they agree; only the rule fails.
     const body = fixture("every-field-filled")
       .replace("### Project name\n\nweb\n", "### Project name\n\nWeb\n")
@@ -118,7 +120,7 @@ describe("a rule violation in the data block", () => {
     });
   });
 
-  it("reports a field the form does not declare", () => {
+  it("reports a field the form does not declare", async () => {
     const body = withJson(fixture("every-field-filled"), (json) =>
       json.replace('"fields":{', '"fields":{"owner":"me",'),
     );
@@ -127,7 +129,7 @@ describe("a rule violation in the data block", () => {
     ]);
   });
 
-  it("reports a member for a hidden field, even null", () => {
+  it("reports a member for a hidden field, even null", async () => {
     const body = withJson(fixture("hidden-field-and-page"), (json) =>
       json.replace('"instances":"1"', '"instances":"1","databaseSize":null'),
     );
@@ -139,7 +141,7 @@ describe("a rule violation in the data block", () => {
     ]);
   });
 
-  it("reports a text value in the data block that is not normalized", () => {
+  it("reports a text value in the data block that is not normalized", async () => {
     // The rules are evaluated on the normalized value, which passes them, and
     // the human-readable part written from it agrees; the raw value is not
     // one a writer writes.
@@ -153,7 +155,7 @@ describe("a rule violation in the data block", () => {
     });
   });
 
-  it("reports a value that cannot be rendered and does not compare the parts", () => {
+  it("reports a value that cannot be rendered and does not compare the parts", async () => {
     const body = withJson(fixture("every-field-filled"), (json) =>
       json.replace('"stage":"production"', '"stage":"prod"'),
     );
@@ -189,11 +191,11 @@ describe("choices from reference data", () => {
       (json) => json.replace('"zone":"zone-4"', `"zone":"${value}"`),
     );
 
-  it("passes a row that the dependent-choice condition leaves visible", () => {
+  it("passes a row that the dependent-choice condition leaves visible", async () => {
     expect(checkBody(forms, withZone("Zone 5", "zone-5")).result).toBe("pass");
   });
 
-  it("rejects a row hidden by the dependent-choice condition", () => {
+  it("rejects a row hidden by the dependent-choice condition", async () => {
     // zone-1 is a row of zones.yaml whose region is north, not east. A hidden
     // choice is no value, so the required field is reported empty as well.
     expect(checkBody(forms, withZone("Zone 1", "zone-1"))).toEqual({
@@ -206,7 +208,7 @@ describe("choices from reference data", () => {
     });
   });
 
-  it("rejects a value that is not a row", () => {
+  it("rejects a value that is not a row", async () => {
     const body = withJson(fixture("every-field-filled"), (json) =>
       json.replace('"zone":"zone-4"', '"zone":"east-1"'),
     );
@@ -216,7 +218,7 @@ describe("choices from reference data", () => {
     });
   });
 
-  it("reads the rows from the definitions directory it is given", () => {
+  it("reads the rows from the definitions directory it is given", async () => {
     const dir = join(work, "definitions");
     cpSync(sampleDir, dir, { recursive: true });
     const file = join(dir, "data/zones.yaml");
@@ -225,22 +227,24 @@ describe("choices from reference data", () => {
       readFileSync(file, "utf8").replace("region: north", "region: east"),
     );
     // zone-1 is now a row of the east region.
-    const run = runIssueCheck(["--draft", "new-environment", dir], () =>
+    const run = await runIssueCheck(["--draft", "new-environment", dir], () =>
       JSON.stringify({ ...filled, zone: "zone-1" }),
     );
     expect(run.status).toBe(0);
   });
 
-  it("rejects, in draft mode, a value that is not a row and a hidden row", () => {
-    const check = (zone: string) =>
-      runIssueCheck(["--draft", "new-environment", sampleDir], () =>
-        JSON.stringify({ ...filled, zone }),
+  it("rejects, in draft mode, a value that is not a row and a hidden row", async () => {
+    const check = async (zone: string) =>
+      (
+        await runIssueCheck(["--draft", "new-environment", sampleDir], () =>
+          JSON.stringify({ ...filled, zone }),
+        )
       ).output;
-    expect(check("zone-9")).toMatchObject({
+    expect(await check("zone-9")).toMatchObject({
       result: "fail",
       findings: expect.arrayContaining([violation("zone", "not-a-choice")]),
     });
-    expect(check("zone-6")).toMatchObject({
+    expect(await check("zone-6")).toMatchObject({
       result: "fail",
       findings: expect.arrayContaining([violation("zone", "hidden-choice")]),
     });
@@ -248,7 +252,7 @@ describe("choices from reference data", () => {
 });
 
 describe("disagreement between the two parts", () => {
-  it("reports an edited human-readable part", () => {
+  it("reports an edited human-readable part", async () => {
     const body = fixture("every-field-filled").replace(
       "### Zone\n\nZone 4",
       "### Zone\n\nZone 5",
@@ -260,7 +264,7 @@ describe("disagreement between the two parts", () => {
     });
   });
 
-  it("reports text after the data block", () => {
+  it("reports text after the data block", async () => {
     const body = `${fixture("every-field-filled")}\nAdded later.`;
     expect(checkBody(forms, body)).toEqual({
       result: "fail",
@@ -269,7 +273,7 @@ describe("disagreement between the two parts", () => {
     });
   });
 
-  it("does not report the line break that ends the last line", () => {
+  it("does not report the line break that ends the last line", async () => {
     expect(checkBody(forms, `${fixture("every-field-filled")}\n`).result).toBe(
       "pass",
     );
@@ -290,7 +294,7 @@ describe("a malformed data block", () => {
       (json: string) => json.replace('{"form"', '{"extra":1,"form"'),
       "unexpected-member",
     ],
-  ])("fails %s, without a form", (_name, edit, reason) => {
+  ])("fails %s, without a form", async (_name, edit, reason) => {
     const result = checkBody(
       forms,
       withJson(fixture("every-field-filled"), edit),
@@ -303,7 +307,7 @@ describe("a malformed data block", () => {
     });
   });
 
-  it("fails an unterminated block", () => {
+  it("fails an unterminated block", async () => {
     const body = fixture("every-field-filled").replace("\n\n</details>", "");
     expect(checkBody(forms, body)).toEqual({
       result: "fail",
@@ -312,7 +316,7 @@ describe("a malformed data block", () => {
     });
   });
 
-  it("also reports text after it", () => {
+  it("also reports text after it", async () => {
     const body = `${withJson(fixture("every-field-filled"), (json) => json.slice(1))}\nMore.`;
     expect(checkBody(forms, body).findings).toEqual([
       { type: "malformed-data-block", reason: "invalid-json" },
@@ -322,7 +326,7 @@ describe("a malformed data block", () => {
 });
 
 describe("no identifiable form", () => {
-  it("reports a body without a data block as unidentified", () => {
+  it("reports a body without a data block as unidentified", async () => {
     const { humanReadablePart } = readBody(fixture("every-field-filled"));
     expect(checkBody(forms, humanReadablePart)).toEqual({
       result: "unidentified-form",
@@ -332,11 +336,11 @@ describe("no identifiable form", () => {
     });
   });
 
-  it("reports an empty body as unidentified", () => {
+  it("reports an empty body as unidentified", async () => {
     expect(checkBody(forms, "").result).toBe("unidentified-form");
   });
 
-  it("reports a form ID no definition declares as unidentified", () => {
+  it("reports a form ID no definition declares as unidentified", async () => {
     const body = withJson(fixture("every-field-filled"), (json) =>
       json.replace('"form":"new-environment"', '"form":"old-environment"'),
     );
@@ -368,7 +372,7 @@ describe("fixed values", () => {
       '{"team":"x","queue":"infrastructure"}',
       [fixedViolation("team")],
     ],
-  ])("reports %s", (_name, fixed, findings) => {
+  ])("reports %s", async (_name, fixed, findings) => {
     expect(checkBody(forms, body(fixed))).toEqual({
       result: "fail",
       form: "new-environment",
@@ -376,7 +380,7 @@ describe("fixed values", () => {
     });
   });
 
-  it("does not compare the order of the members", () => {
+  it("does not compare the order of the members", async () => {
     const two = new Map([
       [
         "new-environment",
@@ -395,7 +399,7 @@ describe("fixed values", () => {
     ).toBe("pass");
   });
 
-  it("reports a fixed member when the form declares no fixed value", () => {
+  it("reports a fixed member when the form declares no fixed value", async () => {
     const withoutFixed = new Map([
       ["new-environment", sampleWithoutFixedValues as FormDefinition],
     ]);
@@ -410,7 +414,7 @@ describe("fixed values", () => {
 });
 
 describe("draft mode", () => {
-  it("writes the body writer's output and passes valid values", () => {
+  it("writes the body writer's output and passes valid values", async () => {
     const result = checkDraft(forms, "new-environment", filled);
     expect(result).toEqual({
       result: "pass",
@@ -422,7 +426,7 @@ describe("draft mode", () => {
     expect(result.issue?.title).toBe("New environment: web-production");
   });
 
-  it("normalizes text values before evaluating them", () => {
+  it("normalizes text values before evaluating them", async () => {
     const values = {
       ...filled,
       project: " web\r\n",
@@ -435,7 +439,7 @@ describe("draft mode", () => {
     expect(result.issue?.body).toBe(fixture("every-field-filled"));
   });
 
-  it("fails values for fields that are not included, and still writes the body", () => {
+  it("fails values for fields that are not included, and still writes the body", async () => {
     const values = {
       ...filled,
       stage: "development",
@@ -451,7 +455,7 @@ describe("draft mode", () => {
     expect(result.issue).toEqual(writeIssue(sample, values));
   });
 
-  it("fails values that cannot be written, without a body", () => {
+  it("fails values that cannot be written, without a body", async () => {
     const result = checkDraft(forms, "new-environment", {
       ...filled,
       instances: 3,
@@ -464,7 +468,7 @@ describe("draft mode", () => {
     });
   });
 
-  it("reports a form ID no definition declares as unidentified", () => {
+  it("reports a form ID no definition declares as unidentified", async () => {
     expect(checkDraft(forms, "old-environment", filled)).toEqual({
       result: "unidentified-form",
       form: "old-environment",
@@ -488,8 +492,8 @@ describe("the command", () => {
     return path;
   }
 
-  it("exits 0 for a pass, with the result as JSON", () => {
-    const run = runIssueCheck([
+  it("exits 0 for a pass, with the result as JSON", async () => {
+    const run = await runIssueCheck([
       sampleDir,
       file("body.md", fixture("every-field-filled")),
     ]);
@@ -503,17 +507,17 @@ describe("the command", () => {
     expect(run.summary).toEqual(['pass (form "new-environment")']);
   });
 
-  it("reads the body from standard input without a file or with -", () => {
+  it("reads the body from standard input without a file or with -", async () => {
     const read = (path: string) => {
       expect(path).toBe("-");
       return fixture("every-field-filled");
     };
-    expect(runIssueCheck([sampleDir], read).status).toBe(0);
-    expect(runIssueCheck([sampleDir, "-"], read).status).toBe(0);
+    expect((await runIssueCheck([sampleDir], read)).status).toBe(0);
+    expect((await runIssueCheck([sampleDir, "-"], read)).status).toBe(0);
   });
 
-  it("exits 1 for a fail, with each finding in the summary", () => {
-    const run = runIssueCheck([
+  it("exits 1 for a fail, with each finding in the summary", async () => {
+    const run = await runIssueCheck([
       sampleDir,
       file("body.md", fixture("empty-values")),
     ]);
@@ -524,8 +528,8 @@ describe("the command", () => {
     );
   });
 
-  it("exits 3 for a body with no identifiable form", () => {
-    const run = runIssueCheck([sampleDir, file("body.md", "Hello")]);
+  it("exits 3 for a body with no identifiable form", async () => {
+    const run = await runIssueCheck([sampleDir, file("body.md", "Hello")]);
     expect(run.status).toBe(3);
     expect(run.output).toEqual({
       result: "unidentified-form",
@@ -535,7 +539,7 @@ describe("the command", () => {
     });
   });
 
-  it("exits 2 and does not check against definitions that do not lint clean", () => {
+  it("exits 2 and does not check against definitions that do not lint clean", async () => {
     const dir = join(work, "definitions");
     cpSync(sampleDir, dir, { recursive: true });
     const formFile = join(dir, "forms/new-environment.yaml");
@@ -543,7 +547,7 @@ describe("the command", () => {
       formFile,
       readFileSync(formFile, "utf8").replace("type: text", "type: rating"),
     );
-    const run = runIssueCheck([
+    const run = await runIssueCheck([
       dir,
       file("body.md", fixture("every-field-filled")),
     ]);
@@ -565,20 +569,20 @@ describe("the command", () => {
     ["too many arguments", [sampleDir, "a", "b"]],
     ["an unknown option", ["--fix", sampleDir]],
     ["a definitions directory that does not exist", [join(sampleDir, "nope")]],
-  ])("exits 2 for %s", (_name, args) => {
-    const run = runIssueCheck(args, () => fixture("every-field-filled"));
+  ])("exits 2 for %s", async (_name, args) => {
+    const run = await runIssueCheck(args, () => fixture("every-field-filled"));
     expect(run.status).toBe(2);
     expect(run.output.result).toBe("could-not-run");
   });
 
-  it("exits 2 when the input cannot be read", () => {
-    const run = runIssueCheck([sampleDir, join(work, "missing.md")]);
+  it("exits 2 when the input cannot be read", async () => {
+    const run = await runIssueCheck([sampleDir, join(work, "missing.md")]);
     expect(run.status).toBe(2);
     expect(run.output.result).toBe("could-not-run");
   });
 
-  it("ends an error thrown while reading the input as could-not-run", () => {
-    const run = runIssueCheck([sampleDir], () => {
+  it("ends an error thrown while reading the input as could-not-run", async () => {
+    const run = await runIssueCheck([sampleDir], () => {
       throw new Error("broken");
     });
     expect(run).toEqual({
@@ -589,8 +593,8 @@ describe("the command", () => {
   });
 
   describe("in draft mode", () => {
-    it("outputs the result and the issue title and body", () => {
-      const run = runIssueCheck([
+    it("outputs the result and the issue title and body", async () => {
+      const run = await runIssueCheck([
         "--draft",
         "new-environment",
         sampleDir,
@@ -605,9 +609,10 @@ describe("the command", () => {
       });
     });
 
-    it("exits 1 for values that fail", () => {
-      const run = runIssueCheck(["--draft", "new-environment", sampleDir], () =>
-        JSON.stringify({ ...filled, project: "Web" }),
+    it("exits 1 for values that fail", async () => {
+      const run = await runIssueCheck(
+        ["--draft", "new-environment", sampleDir],
+        () => JSON.stringify({ ...filled, project: "Web" }),
       );
       expect(run.status).toBe(1);
       expect(run.output).toMatchObject({
@@ -615,8 +620,11 @@ describe("the command", () => {
       });
     });
 
-    it("exits 3 for an unknown form ID", () => {
-      const run = runIssueCheck(["--draft", "other", sampleDir], () => "{}");
+    it("exits 3 for an unknown form ID", async () => {
+      const run = await runIssueCheck(
+        ["--draft", "other", sampleDir],
+        () => "{}",
+      );
       expect(run.status).toBe(3);
     });
 
@@ -624,8 +632,8 @@ describe("the command", () => {
       ["not JSON", "{"],
       ["not an object", '["web"]'],
       ["a name given twice", '{"project":"web","project":"api"}'],
-    ])("exits 2 for values that are %s", (_name, text) => {
-      const run = runIssueCheck(
+    ])("exits 2 for values that are %s", async (_name, text) => {
+      const run = await runIssueCheck(
         ["--draft", "new-environment", sampleDir],
         () => text,
       );

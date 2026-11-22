@@ -11,6 +11,7 @@
 // runs it as a process.
 import { appendFileSync, readFileSync, statSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { registerCheck } from "./custom-check";
 import {
   caseFiles,
   type FixtureFinding,
@@ -28,6 +29,7 @@ import {
 } from "./issue-check";
 import { formatJobSummary } from "./job-summary";
 import { formatFinding, lintDefinitions } from "./lint";
+import { observedErrors, ticks } from "./load-checks";
 import { parseStrictJson } from "./strict-json";
 
 // Exit statuses. Every status other than PASS means "not a pass".
@@ -63,17 +65,39 @@ export const usage = [
   "       check-issue --cases <definitions-dir> <cases-path>",
 ].join("\n");
 
+export interface RunOptions {
+  // Awaited once the result is known and before it is final. The process
+  // waits until Node.js has nothing left to run (untilIdle in
+  // src/load-checks.ts), so that work a custom check left behind has ended;
+  // the default lets the current turn finish.
+  settle?: () => Promise<void>;
+}
+
 // Runs the command. Any error, in the arguments, the input, the definitions,
 // or the check itself, ends as "could-not-run": never as a pass. So does a
-// job summary that cannot be written.
-export function runIssueCheck(
+// job summary that cannot be written, and an unhandled rejection or uncaught
+// exception while the command runs, such as one from work a custom check
+// left behind (docs/custom-checks.md, "Work left behind").
+export async function runIssueCheck(
   args: string[],
   readInput: ReadInput = defaultReadInput,
   appendOutput: AppendOutput = appendFileSync,
-): CommandResult {
+  options: RunOptions = {},
+): Promise<CommandResult> {
   const lintErrors: string[] = [];
   const jobSummary = { path: undefined as string | undefined };
-  const result = run(args, readInput, lintErrors, jobSummary);
+  const before = observedErrors().length;
+  let result = await run(args, readInput, lintErrors, jobSummary);
+  await (options.settle ?? ticks)();
+  const raised = observedErrors().slice(before);
+  if (raised.length > 0) {
+    const message = `an unhandled rejection or uncaught exception was raised while the issue check ran, for example by work a custom check left behind: ${raised[0]}${raised.length > 1 ? ` (and ${raised.length - 1} more)` : ""}`;
+    result = {
+      status: exitStatus["could-not-run"],
+      output: { result: "could-not-run", message },
+      summary: [...lintErrors, `could-not-run: ${message}`],
+    };
+  }
   if (jobSummary.path === undefined) {
     return result;
   }
@@ -98,12 +122,12 @@ export function runIssueCheck(
   }
 }
 
-function run(
+async function run(
   args: string[],
   readInput: ReadInput,
   summary: string[],
   jobSummary: { path: string | undefined },
-): CommandResult {
+): Promise<CommandResult> {
   try {
     const {
       values: options,
@@ -139,7 +163,7 @@ function run(
     ) {
       throw new Error(usage);
     }
-    const forms = loadDefinitions(definitionsDir, summary);
+    const forms = await loadDefinitions(definitionsDir, summary);
     if (options.cases === true) {
       // Fixture tests (docs/fixture-tests.md): the cases path is read here,
       // not through readInput, because it can be a directory.
@@ -175,14 +199,16 @@ function defaultReadInput(path: string): string {
 }
 
 // The form definitions, by form ID. Definitions that the linter reports an
-// error for are not checked against: the command does not run.
-function loadDefinitions(
+// error for are not checked against: the command does not run. Linting loads
+// every custom check of the definitions, with every import from one refused;
+// the checks are then registered for the evaluation.
+async function loadDefinitions(
   dir: string,
   summary: string[],
-): Map<string, FormDefinition> {
+): Promise<Map<string, FormDefinition>> {
   if (!statSync(dir).isDirectory())
     throw new Error(`${dir} is not a directory`);
-  const { findings, forms } = lintDefinitions(dir);
+  const { findings, forms, checks } = await lintDefinitions(dir);
   const errors = findings.filter((finding) => finding.severity === "error");
   if (errors.length > 0) {
     summary.push(...errors.map(formatFinding));
@@ -190,6 +216,7 @@ function loadDefinitions(
       `the definitions in ${dir} have ${errors.length} lint error(s)`,
     );
   }
+  for (const [name, { run }] of checks) registerCheck(name, run);
   return forms;
 }
 

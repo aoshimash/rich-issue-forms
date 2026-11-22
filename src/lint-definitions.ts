@@ -2,6 +2,7 @@
 // Exit status: 0 no findings, 1 findings, 2 could not run.
 import { statSync } from "node:fs";
 import { formatFinding, lintDefinitions } from "./lint";
+import { installGuard, untilIdle } from "./load-checks";
 
 const args = process.argv.slice(2);
 const [inputDir] = args;
@@ -12,7 +13,11 @@ if (inputDir === undefined || args.length !== 1) {
 try {
   if (!statSync(inputDir).isDirectory())
     throw new Error(`${inputDir} is not a directory`);
-  const { findings } = lintDefinitions(inputDir);
+  // Loading the custom checks runs their top-level code; the findings are
+  // reported once Node.js has nothing left to run, so that what a check
+  // leaves behind is one of them (docs/custom-checks.md).
+  installGuard();
+  const { findings } = await lintDefinitions(inputDir, { settle: untilIdle });
   for (const finding of findings) console.log(formatFinding(finding));
   if (findings.length > 0) {
     const errors = findings.filter((f) => f.severity === "error").length;
