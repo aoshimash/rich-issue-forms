@@ -829,7 +829,7 @@ Agreed by the maintainer on 2026-11-22.
 
 ## 41. A field is hidden until the fields it depends on are answered: a rule for form authors, checked by a lint warning
 
-**Proposed** in the pull request for issue #74; not yet agreed by the maintainer. The direction (a rule written with `visibleIf`, a warning and not an error, no automatic hiding, no change to the issue body format or the issue check) was agreed by the maintainer on 2026-11-22 (issue #74); the exact rule below is proposed.
+Agreed by the maintainer on 2026-11-23.
 
 A field that depends on another field of its page, through `choicesVisibleIf`, a choice's `visibleIf` or `enableIf`, `defaultValueExpression`, `requiredIf`, an `expression` validator, or a `check` validator's `fields`, SHOULD have a `visibleIf` that is false while that field is empty; only dependencies with `isRequired: true` count. A dependency on a later page SHOULD NOT exist. The linter reports the first as `dependent-field-not-hidden` and the second as `dependency-on-later-page`, both warnings, deciding from how the `visibleIf` is written. [form-definition.md](form-definition.md#dependent-fields) states the rule, the conditions accepted, and the pattern.
 
