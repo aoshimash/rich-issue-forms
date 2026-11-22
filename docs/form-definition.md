@@ -312,4 +312,5 @@ Everything not listed above is unsupported. Common ones a form author may reach 
 
 ## Not covered by this list
 
+- **Reference data as an allow list.** [SPEC section 4](../SPEC.md#4-terminology) defines reference data as supplying choice lists and allow lists. Choice lists are defined in [reference-data.md](reference-data.md); checking a value against reference data as an allow list is not defined yet.
 - **Issue title and fixed values.** A form definition declares them ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)); their properties are not defined yet.

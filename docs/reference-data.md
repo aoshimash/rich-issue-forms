@@ -43,9 +43,9 @@ A row MUST NOT have the other choice properties of a form definition (`visibleIf
 
 **Attributes.**
 
-- An attribute name MUST match `^[a-z][A-Za-z0-9]*$`, so that an expression can refer to it ([`{$item.<attribute>}`](#dependent-choices)).
+- An attribute name MUST match `^[a-z][A-Za-z0-9]*$`.
 - An attribute name MUST NOT be the name of a property or member that the form library's choice object already has. Examples: `id`, `title`, `visible`, `data`, `owner`. The linter checks a name against the form library itself, not against this list.
-- Every row of a file MUST have the same attribute names, so that the rows form a table.
+- Every row of a file MUST have the same attribute names.
 - A `value` and every attribute value MUST be a string. YAML reads an unquoted `1`, `true`, or `null` as another type, so quote such a value.
 
 ## A field that takes its choices from reference data
@@ -56,7 +56,7 @@ A `dropdown` or a `checkbox` MAY have `referenceData` instead of `choices`:
 | --- | --- | --- |
 | `referenceData` | Exactly one of `choices` and `referenceData` | A reference data name |
 
-The field then has the choices it would have with `choices` set to the file's rows, in the order of the file, with each attribute a property of its choice. Everything [form-definition.md](form-definition.md) states about the field's type and its choices applies to those choices: the kind of value, the human-readable part and the data block, the issue check (a value MUST be the `value` of one of the rows, and MUST NOT be a choice hidden under the given values), and the issue template output (every row is an option, in order).
+The field then has the choices it would have with `choices` set to the file's rows, in the order of the file, with each attribute a property of its choice. Everything [form-definition.md](form-definition.md) states about the field's type and its choices applies to those choices: the kind of value, the human-readable part and the data block, the issue check (a value MUST be the `value` of one of the rows, and MUST NOT be a choice hidden under the given values), and the issue template output (every row is an option, in order). In the issue template output, dependent choices and type-ahead filtering are dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
 
 Any number of fields and forms MAY refer to the same reference data file.
 
@@ -109,11 +109,11 @@ The linter MUST report:
 - A `text` written as a mapping without the `default` key.
 - An attribute name that does not match the pattern or is a property or member of the form library's choice object, and a row whose attribute names differ from those of another row of the same file.
 
-The linter SHOULD report a reference data file that no form refers to. It is still served, so it is still public ([Visibility](#visibility)).
+The linter SHOULD report a reference data file that no form refers to.
 
 ## Size
 
-Dependent choices and type-ahead filtering were verified for one file of 10,000 rows referred to by a `dropdown` and a `checkbox`, filtered by a field with 50 values, by running the form library without a browser (**Verified**, [decision 26](decisions.md#26-reference-data-is-the-form-librarys-own-choice-format-in-yaml-files-resolved-at-deploy-time)). How long a form site page with that many rows takes to load and respond in a browser, and whether the issue template output can emit that many options, are **Unverified**.
+The data size for which dependent choices and type-ahead filtering are verified, and what is unverified, are recorded in [decision 26](decisions.md#26-reference-data-is-the-form-librarys-own-choice-format-in-yaml-files-resolved-at-deploy-time).
 
 ## Example
 
