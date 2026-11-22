@@ -98,7 +98,13 @@ A repository's deploy workflow checks out the repository, sets up the Node.js ve
 
 **Why.** SPEC 6.6 requires no runtime dependency and unchanged copies. Installing packages per repository would give each repository its own lockfile to maintain, and could resolve to different versions in different repositories. A generation step at deploy time is needed because every navigation page and form needs a file at its own path (decision 19), and because definitions that fail to parse then fail the deploy instead of reaching a requester.
 
-**Unverified.** The deploy workflow does not exist yet. That it runs with nothing installed from a registry is verified when it is built.
+**Verified** on 2026-11-22 with this repository's deploy workflow (`.github/workflows/deploy-form-site.yml`), on a push to the default branch, with Pages enabled with GitHub Actions as the source (`build_type: workflow`):
+
+- The job that runs the site generator and uploads its output installs nothing from a package registry. It checks out the repository, sets up Node.js 26, receives the prebuilt files, and runs the generator. A separate job, specific to this repository, builds the prebuilt files from source and hands them over as a workflow artifact, standing in for the committed vendored files.
+- The deploying job needs only the `pages: write` and `id-token: write` permissions; the other jobs need only `contents: read`.
+- Unauthenticated requests under the repository's sub-path return HTTP 200 for the top page, each navigation page, the sample form, and the form site's files under `_assets/`, which are served although the directory name starts with `_`. A path without the trailing `/` returns HTTP 301 to the path with `/`; a path with no file returns HTTP 404. The deployed runtime bundle is byte-identical to a local build of the same commit, and the sample form renders in a browser.
+
+**Unverified:** the workflow in a repository that has committed the vendored files rather than building them, and a manual run (`workflow_dispatch`).
 
 **Revisit if** a repository has to publish the form site without GitHub Actions; the generated site would then have to be committed.
 
