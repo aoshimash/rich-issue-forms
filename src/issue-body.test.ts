@@ -858,7 +858,7 @@ describe("issue title", () => {
 describe("normalization", () => {
   it("is applied before rendering a data block's value for comparison", () => {
     // The data block holds a value that is not normalized; the part written
-    // from it is normalized, so the parts agree. src/evaluate.ts evaluates
+    // from it is normalized, so the parts agree. The issue check evaluates
     // the value as it is in the data block.
     const body = fixture("hidden-field-and-page").replace(
       '"instances":"1"',
@@ -942,5 +942,47 @@ describe("included fields", () => {
     expect(writeIssue(chain, { c: "show", a: "z", b: "y" }).body).toContain(
       '"fields":{"c":"show","a":"z","b":"y"}',
     );
+  });
+
+  function oneOf(
+    elements: Record<string, unknown>[],
+    values: Record<string, unknown>,
+  ) {
+    return writeIssue(
+      {
+        formId: "f",
+        defaultLocale: "en",
+        issueTitle: "T",
+        pages: [{ name: "p", elements }],
+      },
+      values,
+    ).body;
+  }
+
+  it("do not get a removed value back when they become visible again", () => {
+    // b is hidden (c is empty) and removed; a then becomes visible, but its
+    // value was removed while b hid it, as the library's completion does.
+    expect(
+      oneOf(
+        [
+          { type: "text", name: "c", title: "C" },
+          { type: "text", name: "a", title: "A", visibleIf: "{b} empty" },
+          { type: "text", name: "b", title: "B", visibleIf: "{c} = 'show'" },
+        ],
+        { a: "1", b: "2" },
+      ),
+    ).toContain('"fields":{"c":null,"a":null}');
+  });
+
+  it("settle when two fields hide each other", () => {
+    expect(
+      oneOf(
+        [
+          { type: "text", name: "x", title: "X", visibleIf: "{y} empty" },
+          { type: "text", name: "y", title: "Y", visibleIf: "{x} empty" },
+        ],
+        { x: "1", y: "2" },
+      ),
+    ).toContain('"fields":{"x":null,"y":null}');
   });
 });

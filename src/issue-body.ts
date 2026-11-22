@@ -232,10 +232,19 @@ export function writeIssue(
       failures.set(field.name, error);
     }
   }
-  const included = includedFields(definition, converted);
+  const { included, kept } = completion(
+    definition,
+    fields.map((field) => field.name),
+    converted,
+  );
   const written: [Field, DataValue][] = [];
   for (const field of fields) {
     if (!included.has(field.name)) continue;
+    // A value removed while its field was hidden stays removed.
+    if (!kept.has(field.name)) {
+      written.push([field, null]);
+      continue;
+    }
     const failure = failures.get(field.name);
     if (failure !== undefined) throw failure;
     written.push([field, converted.get(field.name) ?? null]);
@@ -250,45 +259,45 @@ export function writeIssue(
   };
 }
 
-// The names of the included fields: the field's visibility condition and its
-// page's are true under the values of the included fields (SPEC 6.3: "when
-// the form is completed"; on completion the library removes the values of
-// hidden fields, and conditions see what remains). The library evaluates the
-// conditions; the values of fields found hidden are removed and the
-// conditions evaluated again until the set of included fields stops
-// changing.
+// What completing the form leaves: the included fields (SPEC 6.3: the
+// field's visibility condition and its page's are true "when the form is
+// completed") and the fields that keep their value. On completion the library
+// removes the value of every hidden field and evaluates the conditions again,
+// until no further value is removed; a removed value does not come back when
+// its field becomes visible again (`clearInvisibleQuestionValues` in
+// survey-core 3.2.7). This does the same, so values that have already been
+// through the library's completion come out unchanged.
 //
 // Assigning data to a new model fills a field that has no value from its
 // `defaultValueExpression`; assigning the same data again removes that value
 // (observed with survey-core 3.2.7; the issue check's evaluation relies on
 // the same), so the conditions see exactly the given values.
-function includedFields(
+function completion(
   definition: FormDefinition,
+  names: string[],
   values: ReadonlyMap<string, DataValue>,
-): Set<string> {
-  let included = new Set(values.keys());
-  for (let round = 0; round <= values.size; round++) {
+): { included: Set<string>; kept: Set<string> } {
+  // A field whose value could not be converted starts as kept, without a
+  // value for the conditions; the caller throws if it is included.
+  let kept = new Set(names);
+  // `kept` only shrinks, so this ends within names.length + 1 rounds.
+  for (;;) {
     const form = createForm(definition);
     const data: Record<string, unknown> = Object.create(null);
     for (const [name, value] of values) {
-      if (value !== null && included.has(name)) data[name] = value;
+      if (value !== null && kept.has(name)) data[name] = value;
     }
     form.data = data;
     form.data = data;
-    const visible = new Set(
+    const included = new Set(
       (form.getAllQuestions() as Question[])
         .filter((question) => question.isVisible && question.isParentVisible)
         .map((question) => question.name),
     );
-    if (
-      visible.size === included.size &&
-      [...visible].every((name) => included.has(name))
-    ) {
-      return visible;
-    }
-    included = visible;
+    const next = new Set([...kept].filter((name) => included.has(name)));
+    if (next.size === kept.size) return { included, kept };
+    kept = next;
   }
-  throw new Error("the visibility conditions do not settle on the values");
 }
 
 function body(definition: FormDefinition, written: [Field, DataValue][]) {
