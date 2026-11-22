@@ -499,7 +499,9 @@ A custom check is a file `rich-issue-forms/checks/<check-name>.mjs`, next to `fo
 - *Node.js 26.13.1.* The committed linter, issue check, and site generator, run as processes by `src/custom-check-process.test.ts`: an `import` declaration of a relative path, `node:fs`, a package, an `https:` URL, and a `data:` URL, and an awaited top-level `import()`, were refused by the resolve hook and reported as `check-load-failure`; a handled top-level `import()` loaded. A rejection left unhandled by top-level code, a timer that throws later, a rejection with a non-error value, and a top-level `await` that never settles were each reported in the check's file, and the linter ended with exit status 1, not a crash. In the issue check, an `import()` left unhandled in the function and a timer that throws after the function returned each made the result `could-not-run` with exit status 2, printed once; the prototype printed `pass` and ended with exit status 1. A check's `console.log` went to standard error. Node.js names a module by its real path, so the hook compares the importing module's URL with the real path of each check file (on macOS, `/var` is a symbolic link to `/private/var`).
 - *The order of a `checkbox` array* given to a check is the choice-list order, each choice once, without elements that are not choices (`src/custom-check.test.ts`).
 
-**Unverified:** a deployed GitHub Pages site serving `_assets/checks/*.js` (decision 14 verified the runtime `.js` file, served from the same directory); Safari and Firefox.
+- *Deployed, in a test repository.* The vendored files of this change and the sample definitions, pushed to a private test repository owned by a personal account and deployed by the vendored deploy workflow: in Chrome 157, the form page under the repository's sub-path imported `_assets/checks/network-range.js` (HTTP 200) and showed the form.
+
+**Unverified:** this repository's deployed site, which is verified after the pull request is merged; Safari and Firefox.
 
 **Revisit if** a form needs a rule that depends on reference data inside a check, a check has to run asynchronously, or a check that did not return is observed.
 
@@ -689,4 +691,6 @@ The vendored workflow `.github/workflows/rich-issue-forms-issue-check.yml` (deci
 
 **Unverified:** who receives the notification of a failed run started by an `issues` event when the issue author is not a collaborator; a repository whose default branch is not `main`.
 
-**Revisit if** custom checks are implemented (the run then executes repository code from the default branch, under the same permissions and time limit), maintainers ask for runs on `reopened`, or a repository needs failed runs for unidentified forms.
+**Verified with custom checks** (decision 30) on 2026-11-22 in the same test repository, with the vendored files of issue #60 and a check that writes its `value` and `values` with `console.log` and `console.error`: an issue whose network range was `::error title=injected::from the issue ##[warning]legacy` started a run whose log shows those lines, each starting with `::error`, between `::stop-commands::***` and `::***::`. The run's only annotation was "Process completed with exit code 1."; the job summary showed "Fail" with the one `check` finding. An issue with a valid network range passed. The job kept `contents: read`, no secrets, and its 10-minute limit.
+
+**Revisit if** the permissions, secrets, or time limit of the job change (the run executes custom checks, repository code from the default branch), maintainers ask for runs on `reopened`, or a repository needs failed runs for unidentified forms.
