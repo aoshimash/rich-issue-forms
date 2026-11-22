@@ -13999,7 +13999,7 @@ var ExpressionSyntaxError = class extends Error {
 		this.location = { start: { offset } };
 	}
 };
-function parse$1(text) {
+function parse$2(text) {
 	return new ExpressionParser(text).parseInput();
 }
 var OP_OR2 = 1;
@@ -14819,7 +14819,7 @@ var ConditionsParser = class {
 	parseExpression(text) {
 		this.conditionError = void 0;
 		try {
-			return parse$1(this.patchExpression(text));
+			return parse$2(this.patchExpression(text));
 		} catch (e) {
 			if (e instanceof ExpressionSyntaxError) this.conditionError = new ConditionsParserError(e.location.start.offset, e.message);
 			else if (e instanceof RangeError) this.conditionError = new ConditionsParserError(void 0, "The expression is nested too deeply to parse.");
@@ -90772,15 +90772,29 @@ function labelOf(field, value) {
 function renderedValue(field, value) {
 	switch (field.type) {
 		case "text":
-		case "comment": return value ?? NO_RESPONSE;
-		case "dropdown": return value === null ? NONE : labelOf(field, value);
-		case "checkbox": return value === null ? NO_RESPONSE : value.map((item) => labelOf(field, item)).join(", ");
+		case "comment": return value ?? NO_RESPONSE$1;
+		case "dropdown": return value === null ? NONE$1 : labelOf(field, value);
+		case "checkbox": return value === null ? NO_RESPONSE$1 : value.map((item) => labelOf(field, item)).join(", ");
 	}
 }
-var NO_RESPONSE = "_No response_";
-var NONE = "None";
+var NO_RESPONSE$1 = "_No response_";
+var NONE$1 = "None";
 function writeIssue(definition, values) {
 	const fields = fieldsOf(definition);
+	const written = includedValues(definition, fields, values);
+	return {
+		title: issueTitle(definition, fields, new Map(written.map(([f, v]) => [f.name, v]))),
+		body: body(definition, written)
+	};
+}
+function writeSections(definition, values) {
+	return includedValues(definition, fieldsOf(definition), values).map(([field, value]) => ({
+		field,
+		value,
+		text: section(field, value)
+	}));
+}
+function includedValues(definition, fields, values) {
 	const converted = /* @__PURE__ */ new Map();
 	const failures = /* @__PURE__ */ new Map();
 	for (const field of fields) {
@@ -90804,10 +90818,7 @@ function writeIssue(definition, values) {
 		if (failure !== void 0) throw failure;
 		written.push([field, converted.get(field.name) ?? null]);
 	}
-	return {
-		title: issueTitle(definition, fields, new Map(written.map(([f, v]) => [f.name, v]))),
-		body: body(definition, written)
-	};
+	return written;
 }
 function completion(definition, names, values) {
 	let kept = new Set(names);
@@ -90832,7 +90843,10 @@ function body(definition, written) {
 	return `${humanReadablePart(written)}\n\n${block}`;
 }
 function humanReadablePart(written) {
-	return written.map(([field, value]) => `### ${field.label}\n\n${renderedValue(field, value)}`).join("\n\n");
+	return written.map(([field, value]) => section(field, value)).join("\n\n");
+}
+function section(field, value) {
+	return `### ${field.label}\n\n${renderedValue(field, value)}`;
 }
 var DATA_BLOCK_START = [
 	"<details>",
@@ -91004,10 +91018,106 @@ function compareParts(definition, read) {
 	}
 	return found;
 }
+var FORM_ID_HEADING = "### Form ID";
+function readFormIdSection(humanReadablePart) {
+	const lines = humanReadablePart.split("\n");
+	const line = lines.lastIndexOf(FORM_ID_HEADING);
+	if (line === -1) return null;
+	return {
+		value: lines.slice(line + 1).join("\n").trim(),
+		sectionsPart: lines.slice(0, line).join("\n")
+	};
+}
+function readSections(definition, humanReadablePart) {
+	const lines = humanReadablePart.split("\n");
+	const headings = [];
+	let from = 0;
+	for (const field of fieldsOf(definition)) {
+		const line = lines.indexOf(`### ${field.label}`, from);
+		if (line === -1) continue;
+		headings.push([field, line]);
+		from = line + 1;
+	}
+	const sections = [];
+	const values = Object.create(null);
+	headings.forEach(([field, line], index) => {
+		const next = headings[index + 1]?.[1] ?? lines.length;
+		const section = readSection(field, lines.slice(line + 1, next).join("\n"));
+		sections.push(section);
+		if ("value" in section && section.value !== null) values[field.name] = section.value;
+	});
+	const leading = lines.slice(0, headings[0]?.[1] ?? lines.length).join("\n");
+	return {
+		sections,
+		values,
+		leadingText: leading.trim() === "" ? null : leading
+	};
+}
+function readSection(field, text) {
+	const name = field.name;
+	if (field.type === "text" || field.type === "comment") {
+		const value = text.trim();
+		return {
+			name,
+			text,
+			value: value === "" || value === NO_RESPONSE$1 ? null : value
+		};
+	}
+	const rendered = withoutLineBreaksAtEnds(text);
+	if (rendered === (field.type === "dropdown" ? NONE$1 : NO_RESPONSE$1)) return {
+		name,
+		text,
+		value: null
+	};
+	const labels = field.type === "dropdown" ? [rendered] : rendered.split(", ");
+	if (new Set(labels).size !== labels.length) return {
+		name,
+		text,
+		problem: "repeated-label"
+	};
+	const chosen = [];
+	for (const label of labels) {
+		const choice = field.choices.find((item) => item.label === label);
+		if (choice === void 0) return {
+			name,
+			text,
+			problem: "unknown-label"
+		};
+		chosen.push(choice.value);
+	}
+	if (field.type === "dropdown") return {
+		name,
+		text,
+		value: chosen[0] ?? null
+	};
+	return {
+		name,
+		text,
+		value: field.choices.map((item) => item.value).filter((value) => chosen.includes(value))
+	};
+}
+function withoutLineBreaksAtEnds(text) {
+	let start = 0;
+	let end = text.length;
+	while (start < end && text[start] === "\n") start++;
+	while (end > start && text[end - 1] === "\n") end--;
+	return text.slice(start, end);
+}
+// src/site-definition.ts
+var IDENTIFIER = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+function isLocaleCode(value) {
+	if (typeof value !== "string" || value === "") return false;
+	try {
+		Intl.getCanonicalLocales(value);
+		return true;
+	} catch {
+		return false;
+	}
+}
 // src/issue-check.ts
 function checkBody(forms, body) {
 	const read = readBody(body);
-	if (read.kind === "no-data-block") return unidentified(null, "no-data-block");
+	if (read.kind === "no-data-block") return checkSections(forms, read.humanReadablePart);
 	if (read.kind === "malformed-data-block") {
 		const findings = [{
 			type: "malformed-data-block",
@@ -91035,6 +91145,27 @@ function checkBody(forms, body) {
 		...notNormalized(definition, read.data.fields),
 		...checkFixed(definition, read.data.fixed)
 	]);
+}
+function checkSections(forms, humanReadablePart) {
+	const section = readFormIdSection(humanReadablePart);
+	if (section === null) return unidentified(null, "no-data-block");
+	const form = section.value;
+	if (!IDENTIFIER.test(form)) return unidentified(null, "invalid-form-id-section");
+	const definition = forms.get(form);
+	if (definition === void 0) return unidentified(form, "unknown-form");
+	const read = readSections(definition, section.sectionsPart);
+	const violations = [...read.sections.flatMap((found) => "problem" in found ? [{
+		type: "violation",
+		field: found.name,
+		rule: found.problem
+	}] : []), ...evaluate(definition, read.values).map((violation) => ({
+		type: "violation",
+		...violation
+	}))];
+	const order = new Map(fieldsOf(definition).map((field, index) => [field.name, index]));
+	const position = (finding) => "field" in finding ? order.get(finding.field) ?? -1 : -1;
+	violations.sort((a, b) => position(a) - position(b));
+	return outcome(form, [...read.leadingText === null ? [] : [{ type: "unread-text" }], ...violations]);
 }
 function checkDraft(forms, form, values) {
 	const definition = forms.get(form);
@@ -91482,6 +91613,7 @@ function quoted(value) {
 	return escapeText(JSON.stringify(value) ?? "null");
 }
 function describeFinding$1(finding) {
+	if (finding.type === "unread-text") return "Text before the first section, which belongs to no field";
 	const { type: _, ...rest } = finding;
 	return Object.entries(rest).map(([key, value]) => `${escapeText(key)} ${quoted(value)}`).join(", ");
 }
@@ -91493,7 +91625,11 @@ function formatJobSummary(output, lintErrors = []) {
 			lines.push(`**Pass.**${form} The issue satisfies its form's rules.`);
 			break;
 		case "unidentified-form":
-			lines.push(output.reason === "no-data-block" ? "**Unidentified form** (`no-data-block`). The body has no data block, so no form is identified. It was not checked, and it is not a pass." : `**Unidentified form** (\`unknown-form\`).${form} No form definition declares this form ID. The issue was not checked, and it is not a pass.`);
+			lines.push({
+				"no-data-block": "**Unidentified form** (`no-data-block`). The body has neither a data block nor a `### Form ID` section, so no form is identified. It was not checked, and it is not a pass.",
+				"invalid-form-id-section": "**Unidentified form** (`invalid-form-id-section`). The body has no data block, and the text after its last `### Form ID` line is not a form ID, so no form is identified. It was not checked, and it is not a pass.",
+				"unknown-form": `**Unidentified form** (\`unknown-form\`).${form} No form definition declares this form ID. The issue was not checked, and it is not a pass.`
+			}[output.reason]);
 			break;
 		case "fail": {
 			lines.push(`**Fail.**${form} ${output.findings.length} finding(s).`, "", "| Finding | Details |", "| --- | --- |");
@@ -91506,17 +91642,6 @@ function formatJobSummary(output, lintErrors = []) {
 	}
 	lines.push("");
 	return lines.join("\n");
-}
-// src/site-definition.ts
-var IDENTIFIER = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-function isLocaleCode(value) {
-	if (typeof value !== "string" || value === "") return false;
-	try {
-		Intl.getCanonicalLocales(value);
-		return true;
-	} catch {
-		return false;
-	}
 }
 // src/lint-values.ts
 function isRecord(value) {
@@ -92833,6 +92958,243 @@ function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;
 	return `${finding.file}${position}: ${finding.severity} ${finding.rule}: ${finding.message} (at ${finding.path})`;
 }
+// src/github-issue-form.ts
+var InvalidIssueFormError = class extends Error {
+	constructor(message) {
+		super(message);
+		this.name = "InvalidIssueFormError";
+	}
+};
+function readIssueForm(text) {
+	let root;
+	try {
+		root = (0, import_dist.parse)(text, { version: "1.1" });
+	} catch (error) {
+		throw new InvalidIssueFormError(`not valid YAML: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
+	}
+	const body = root?.body;
+	if (!Array.isArray(body)) throw new InvalidIssueFormError("`body` is not a sequence");
+	return body.map((item, index) => {
+		const where = `body[${index}]`;
+		if (typeof item !== "object" || item === null) throw new InvalidIssueFormError(`${where} is not a mapping`);
+		const { type, id, attributes, validations } = item;
+		if (typeof type !== "string") throw new InvalidIssueFormError(`${where}.type is not a string`);
+		if (id !== void 0 && typeof id !== "string") throw new InvalidIssueFormError(`${where}.id is not a string`);
+		const attrs = attributes ?? {};
+		const { label, options, multiple, render, value } = attrs;
+		if (type !== "markdown" && typeof label !== "string") throw new InvalidIssueFormError(`${where}.attributes.label is not a string`);
+		if (options !== void 0 && type === "dropdown" && !(Array.isArray(options) && options.every((option) => typeof option === "string"))) throw new InvalidIssueFormError(`${where}.attributes.options is not a sequence of strings`);
+		const element = {
+			type,
+			options: type === "dropdown" ? options ?? [] : [],
+			multiple: multiple === true,
+			required: validations?.required === true
+		};
+		if (id !== void 0) element.id = id;
+		if (typeof label === "string") element.label = label;
+		if (render !== void 0) element.render = String(render);
+		if (value !== void 0 && (type === "input" || type === "textarea")) {
+			if (typeof value !== "string") throw new InvalidIssueFormError(`${where}.attributes.value is not a string`);
+			element.value = value;
+		}
+		if (attrs.default !== void 0 && type === "dropdown") {
+			const option = element.options[attrs.default];
+			if (!Number.isInteger(attrs.default) || option === void 0) throw new InvalidIssueFormError(`${where}.attributes.default is not the index of an option`);
+			element.defaultOption = option;
+		}
+		return element;
+	});
+}
+var NotModeledError = class extends Error {
+	reason;
+	constructor(reason, message) {
+		super(message);
+		this.reason = reason;
+		this.name = "NotModeledError";
+	}
+};
+function modeledKind(element) {
+	switch (element.type) {
+		case "markdown": return null;
+		case "input": return "text";
+		case "textarea":
+			if (element.render !== void 0) break;
+			return "text";
+		case "dropdown": return element.multiple ? "multiple" : "single";
+	}
+	throw new NotModeledError("element-not-modeled", `a ${element.type}${element.render === void 0 ? "" : " with render"} element is not modeled`);
+}
+function githubSection(element, input) {
+	const kind = modeledKind(element);
+	if (kind === null) return null;
+	return `### ${element.label}\n\n${githubValue(element, kind, input)}`;
+}
+function githubValue(element, kind, input) {
+	if (kind === "text") {
+		if (Array.isArray(input)) throw new NotModeledError("cannot-enter", "options for a text element");
+		const text = input ?? element.value ?? "";
+		if (element.type === "input" && /[\n\r]/.test(text)) throw new NotModeledError("cannot-enter", "a line break in an input");
+		return text === "" ? NO_RESPONSE : text;
+	}
+	const selected = input ?? initialSelection(element, kind);
+	if (!Array.isArray(selected)) throw new NotModeledError("cannot-enter", "text for a dropdown");
+	for (const option of selected) if (!element.options.includes(option)) throw new NotModeledError("cannot-enter", `the dropdown has no option ${JSON.stringify(option)}`);
+	if (new Set(selected).size !== selected.length) throw new NotModeledError("cannot-enter", "an option selected twice");
+	if (kind === "single") {
+		if (selected.length === 0 && element.defaultOption !== void 0) throw new NotModeledError("cannot-enter", "no option for a dropdown with a default, which cannot be cleared");
+		if (selected.length === 0 && element.required) throw new NotModeledError("cannot-enter", "no option for a required dropdown, which is shown with its first option selected");
+		if (selected.length > 1) throw new NotModeledError("cannot-enter", "more than one option for a single-selection dropdown");
+		return selected[0] ?? NONE;
+	}
+	return selected.length === 0 ? NO_RESPONSE : selected.join(", ");
+}
+function initialSelection(element, kind) {
+	if (element.defaultOption !== void 0) return [element.defaultOption];
+	const first = element.options[0];
+	if (kind === "single" && element.required && first !== void 0) return [first];
+	return [];
+}
+var NO_RESPONSE = "_No response_";
+var NONE = "None";
+// src/parity.ts
+function runParityTest(definitionsDir, forms, files) {
+	const findings = [];
+	const caseLists = /* @__PURE__ */ new Map();
+	for (const file of files) {
+		const read = readCaseFile(forms, file, readFileSync(file, "utf8"));
+		for (const finding of read.invalid) if (finding.type === "invalid-case-file") findings.push(finding);
+		if (read.form === void 0) continue;
+		const lists = caseLists.get(read.form) ?? [];
+		lists.push({
+			file,
+			cases: read.cases
+		});
+		caseLists.set(read.form, lists);
+	}
+	const result = {
+		result: "pass",
+		forms: 0,
+		cases: 0,
+		notWritable: 0,
+		findings
+	};
+	for (const [formId, definition] of forms) {
+		if (definition.emitIssueForm !== true) continue;
+		const lists = caseLists.get(formId) ?? [];
+		if (lists.every((list) => list.cases.length === 0)) {
+			findings.push({
+				type: "no-cases",
+				form: formId
+			});
+			continue;
+		}
+		const file = join(issueFormDir(definitionsDir), issueFormFileName(formId));
+		let elements;
+		try {
+			if (!existsSync(file) || !statSync(file).isFile()) throw new InvalidIssueFormError("the file does not exist");
+			elements = readIssueForm(readFileSync(file, "utf8"));
+		} catch (error) {
+			if (!(error instanceof InvalidIssueFormError)) throw error;
+			findings.push({
+				type: "unreadable-issue-form",
+				form: formId,
+				file,
+				message: error.message
+			});
+			continue;
+		}
+		result.forms++;
+		const compared = result.cases;
+		const byField = compareElements(definition, elements, formId, file, findings);
+		for (const list of lists) for (const item of list.cases) {
+			let sections;
+			try {
+				sections = writeSections(definition, item.values);
+			} catch (error) {
+				if (!(error instanceof UnwritableValueError)) throw error;
+				result.notWritable++;
+				continue;
+			}
+			result.cases++;
+			findings.push(...compareSections(sections, byField, list.file, item.name));
+		}
+		if (result.cases === compared) findings.push({
+			type: "no-cases",
+			form: formId
+		});
+	}
+	if (findings.length > 0) result.result = "fail";
+	return result;
+}
+function compareElements(definition, elements, form, file, findings) {
+	const report = (reason, id) => findings.push({
+		type: "element",
+		form,
+		file,
+		reason,
+		id
+	});
+	const names = fieldsOf(definition).map((field) => field.name);
+	const byField = /* @__PURE__ */ new Map();
+	const order = [];
+	for (const element of elements) {
+		if (element.type === "markdown") continue;
+		if (element.id === "form-id") continue;
+		const id = element.id ?? null;
+		if (id === null || !names.includes(id) || byField.has(id)) {
+			report("unexpected", id);
+			continue;
+		}
+		order.push(id);
+		try {
+			modeledKind(element);
+			byField.set(id, element);
+		} catch (error) {
+			if (!(error instanceof NotModeledError)) throw error;
+			report("not-modeled", id);
+		}
+	}
+	for (const name of names) if (!order.includes(name)) report("missing", name);
+	if (names.filter((name) => order.includes(name)).some((name, index) => order[index] !== name)) report("order", null);
+	return byField;
+}
+function compareSections(sections, byField, file, name) {
+	const found = [];
+	for (const { field, value, text } of sections) {
+		const element = byField.get(field.name);
+		if (element === void 0) continue;
+		const difference = {
+			type: "difference",
+			file,
+			case: name,
+			field: field.name,
+			expected: text
+		};
+		let actual;
+		try {
+			actual = githubSection(element, input(field, value));
+		} catch (error) {
+			if (!(error instanceof NotModeledError)) throw error;
+			found.push({
+				...difference,
+				actual: null,
+				message: error.message
+			});
+			continue;
+		}
+		if (actual !== text) found.push({
+			...difference,
+			actual
+		});
+	}
+	return found;
+}
+function input(field, value) {
+	if (field.type === "text" || field.type === "comment") return value ?? "";
+	if (value === null) return [];
+	const chosen = typeof value === "string" ? [value] : value;
+	return field.choices.filter((choice) => chosen.includes(choice.value)).map((choice) => choice.label);
+}
 // src/issue-check-command.ts
 var exitStatus = {
 	pass: 0,
@@ -92843,7 +93205,8 @@ var exitStatus = {
 var usage = [
 	"usage: check-issue [--job-summary <file>] <definitions-dir> [<body-file>]",
 	"       check-issue --draft <form-id> <definitions-dir> [<values-file>]",
-	"       check-issue --cases <definitions-dir> <cases-path>"
+	"       check-issue --cases <definitions-dir> <cases-path>",
+	"       check-issue --parity <definitions-dir> <cases-path>"
 ].join("\n");
 async function runIssueCheck(args, readInput = defaultReadInput, appendOutput = appendFileSync, options = {}) {
 	const lintErrors = [];
@@ -92887,6 +93250,7 @@ async function run(args, readInput, summary, jobSummary, settle) {
 			options: {
 				draft: { type: "string" },
 				cases: { type: "boolean" },
+				parity: { type: "boolean" },
 				"job-summary": { type: "string" }
 			},
 			allowPositionals: true,
@@ -92898,7 +93262,7 @@ async function run(args, readInput, summary, jobSummary, settle) {
 		const modes = optionNames.filter((name) => name !== "job-summary").length;
 		const jobSummaries = optionNames.length - modes;
 		jobSummary.path = jobSummaries === 1 && modes === 0 ? options["job-summary"] : void 0;
-		if (definitionsDir === void 0 || positionals.length > 2 || modes > 1 || jobSummaries > 1 || jobSummaries === 1 && modes === 1 || options.cases === true && positionals.length !== 2) throw new Error(usage);
+		if (definitionsDir === void 0 || positionals.length > 2 || modes > 1 || jobSummaries > 1 || jobSummaries === 1 && modes === 1 || (options.cases === true || options.parity === true) && positionals.length !== 2) throw new Error(usage);
 		const forms = await loadDefinitions(definitionsDir, summary, settle);
 		if (options.cases === true) {
 			const output = runFixtureTests(forms, caseFiles(inputPath));
@@ -92906,6 +93270,14 @@ async function run(args, readInput, summary, jobSummary, settle) {
 				status: exitStatus[output.result],
 				output,
 				summary: [...summary, ...describeFixtures(output)]
+			};
+		}
+		if (options.parity === true) {
+			const output = runParityTest(definitionsDir, forms, caseFiles(inputPath));
+			return {
+				status: exitStatus[output.result],
+				output,
+				summary: [...summary, ...describeParity(output)]
 			};
 		}
 		const input = readInput(inputPath);
@@ -92934,6 +93306,7 @@ function jobSummaryPathOf(args) {
 			options: {
 				draft: { type: "string" },
 				cases: { type: "boolean" },
+				parity: { type: "boolean" },
 				"job-summary": { type: "string" }
 			},
 			allowPositionals: true,
@@ -92979,6 +93352,24 @@ function describeFixtures(output) {
 	lines.push(`${output.result}: ${output.cases} case(s) run, ${differences} difference(s), ${invalid} invalid case file finding(s)`);
 	return lines;
 }
+function describeParity(output) {
+	const lines = output.findings.flatMap(describeParityFinding);
+	lines.push(`${output.result}: ${output.forms} form(s) and ${output.cases} case(s) compared, ${output.notWritable} case(s) with values the form site cannot write, ${output.findings.length} finding(s)`);
+	return lines;
+}
+function describeParityFinding(finding) {
+	switch (finding.type) {
+		case "invalid-case-file": return [`${finding.file}: ${finding.path}: ${finding.reason}: ${finding.message}`];
+		case "no-cases": return [`form ${JSON.stringify(finding.form)} emits an issue form but has no case to compare`];
+		case "unreadable-issue-form": return [`${finding.file}: cannot be read: ${finding.message}`];
+		case "element": return [`${finding.file}: element ${finding.reason}${finding.id === null ? "" : ` ${JSON.stringify(finding.id)}`}`];
+		case "difference": return [
+			`${finding.file}: case ${JSON.stringify(finding.case)}: field ${JSON.stringify(finding.field)} differs`,
+			`  form site: ${JSON.stringify(finding.expected)}`,
+			finding.actual === null ? `  GitHub: cannot be entered: ${finding.message}` : `  GitHub:    ${JSON.stringify(finding.actual)}`
+		];
+	}
+}
 function describeFixtureFinding(finding) {
 	if (finding.type === "invalid-case-file") return [`${finding.file}: ${finding.path}: ${finding.reason}: ${finding.message}`];
 	const { expected, actual } = finding;
@@ -92991,6 +93382,7 @@ function describeFixtureFinding(finding) {
 }
 function describeFinding(finding) {
 	const { type, ...rest } = finding;
+	if (Object.keys(rest).length === 0) return type;
 	return `${type}: ${Object.entries(rest).map(([key, value]) => `${key} ${JSON.stringify(value)}`).join(", ")}`;
 }
 // src/check-issue.ts
