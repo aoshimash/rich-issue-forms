@@ -221,7 +221,12 @@ Every value appears in both parts, so each character entered costs its percent-e
 | Safari | Unverified | Unverified | Unverified | Unverified |
 | Firefox | Unverified | Unverified | Unverified | Unverified |
 
-**Unverified:** the completion rows above for Safari and Firefox, and in Chrome a clipboard write that the browser itself refuses (the refusal was simulated); the deployed site, which is served from another origin than the local build; the limit for a repository whose owner and name have a different length.
+**Deployed site, verified** on 2026-11-22 in Chrome 157 on macOS, signed in, on this repository's form site at `https://aoshimash.github.io/rich-issue-forms/`, deployed from the merge of the change that added completion. The sample form opens this repository's own new-issue page, so no issue was created; each check stopped at the prefilled page.
+
+- URL fits: completing the sample form opened `https://github.com/aoshimash/rich-issue-forms/issues/new` in a new tab with the title prefilled and the body field equal to `writeIssue`'s output for the same values, compared in the page.
+- URL too long (9,133 bytes with the body): the page opened in a new tab with the title only and the body field empty, and the form site reported the body as copied. Pasting into the body field gave text equal to `writeIssue`'s output for the same values, compared in the page.
+
+**Unverified:** the completion rows above for Safari and Firefox, and in Chrome a clipboard write that the browser itself refuses (the refusal was simulated); an issue created from the deployed site and read back (issues were created and read back only from the local build, in the test repository); the limit for a repository whose owner and name have a different length.
 
 **Revisit if** a browser fails below 8,192 bytes (the threshold becomes the lowest limit measured), a major browser does not allow the clipboard write on completion, or GitHub changes the limit.
 
