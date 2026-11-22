@@ -1,0 +1,241 @@
+# Sample form definition. It has the form library's own structure (decision 1),
+# written in YAML (decision 2). `formId` and `defaultLocale` are the two
+# properties the form site adds to the library's survey object.
+formId: new-environment
+defaultLocale: en
+
+title:
+  default: Request a new environment
+  ja: 新しい環境の依頼
+description:
+  default: Tell us what the environment is for and what it needs.
+  ja: 環境の用途と必要なものを入力してください。
+
+pages:
+  - name: basics
+    title:
+      default: Basics
+      ja: 基本情報
+    elements:
+      - type: text
+        name: project
+        title:
+          default: Project name
+          ja: プロジェクト名
+        description:
+          default: Lowercase letters, digits, and hyphens. 3 to 30 characters, starting with a letter.
+          ja: 英小文字・数字・ハイフンで 3〜30 文字。先頭は英字。
+        isRequired: true
+        validators:
+          - type: regex
+            regex: "^[a-z][a-z0-9-]{2,29}$"
+            text:
+              default: Use 3 to 30 lowercase letters, digits, or hyphens, starting with a letter.
+              ja: 英小文字・数字・ハイフンで 3〜30 文字、先頭は英字にしてください。
+
+      - type: radiogroup
+        name: stage
+        title:
+          default: Stage
+          ja: ステージ
+        isRequired: true
+        choices:
+          - value: development
+            text:
+              default: Development
+              ja: 開発
+          - value: staging
+            text:
+              default: Staging
+              ja: ステージング
+          - value: production
+            text:
+              default: Production
+              ja: 本番
+
+      # A value derived from other fields. The requester can overwrite it.
+      - type: text
+        name: environmentName
+        title:
+          default: Environment name
+          ja: 環境名
+        description:
+          default: Filled in from the project and the stage. You can change it.
+          ja: プロジェクト名とステージから自動で入力されます。変更できます。
+        isRequired: true
+        defaultValueExpression: "iif({project} notempty and {stage} notempty, {project} + '-' + {stage}, '')"
+        validators:
+          - type: regex
+            regex: "^[a-z][a-z0-9-]{2,62}$"
+            text:
+              default: Use 3 to 63 lowercase letters, digits, or hyphens, starting with a letter.
+              ja: 英小文字・数字・ハイフンで 3〜63 文字、先頭は英字にしてください。
+
+      # Type-ahead filtering over a choice list.
+      - type: dropdown
+        name: region
+        title:
+          default: Region
+          ja: リージョン
+        isRequired: true
+        searchEnabled: true
+        choices:
+          - value: north
+            text:
+              default: North
+              ja: 北
+          - value: south
+            text:
+              default: South
+              ja: 南
+          - value: east
+            text:
+              default: East
+              ja: 東
+          - value: west
+            text:
+              default: West
+              ja: 西
+
+      # Dependent choices: the list is filtered by the selected region.
+      - type: dropdown
+        name: zone
+        title:
+          default: Zone
+          ja: ゾーン
+        isRequired: true
+        visibleIf: "{region} notempty"
+        choicesVisibleIf: "{item} contains {region}"
+        choices:
+          - value: north-1
+            text:
+              default: North 1
+              ja: 北 1
+          - value: north-2
+            text:
+              default: North 2
+              ja: 北 2
+          - value: south-1
+            text:
+              default: South 1
+              ja: 南 1
+          - value: east-1
+            text:
+              default: East 1
+              ja: 東 1
+          - value: east-2
+            text:
+              default: East 2
+              ja: 東 2
+          - value: west-1
+            text:
+              default: West 1
+              ja: 西 1
+
+  - name: resources
+    title:
+      default: Resources
+      ja: リソース
+    elements:
+      # "None" excludes every other choice. "Public endpoint" cannot be
+      # selected for a development environment.
+      - type: checkbox
+        name: services
+        title:
+          default: Services
+          ja: サービス
+        description:
+          default: Choose every service the environment needs.
+          ja: 環境に必要なサービスをすべて選んでください。
+        isRequired: true
+        showNoneItem: true
+        noneText:
+          default: None
+          ja: なし
+        choices:
+          - value: database
+            text:
+              default: Database
+              ja: データベース
+          - value: cache
+            text:
+              default: Cache
+              ja: キャッシュ
+          - value: queue
+            text:
+              default: Queue
+              ja: キュー
+          - value: public-endpoint
+            text:
+              default: Public endpoint
+              ja: 公開エンドポイント
+            enableIf: "{stage} != 'development'"
+
+      # A field that exists only when a condition holds.
+      - type: dropdown
+        name: databaseSize
+        title:
+          default: Database size
+          ja: データベースのサイズ
+        isRequired: true
+        visibleIf: "{services} contains 'database'"
+        choices:
+          - value: small
+            text:
+              default: Small
+              ja: 小
+          - value: medium
+            text:
+              default: Medium
+              ja: 中
+          - value: large
+            text:
+              default: Large
+              ja: 大
+
+      # A rule over two fields: production needs at least two instances. An
+      # empty value is left to `isRequired`, so the rule does not report it.
+      - type: text
+        name: instances
+        inputType: number
+        title:
+          default: Number of instances
+          ja: インスタンス数
+        isRequired: true
+        min: 1
+        max: 10
+        validators:
+          - type: expression
+            expression: "{instances} empty or {stage} != 'production' or {instances} >= 2"
+            text:
+              default: A production environment needs at least 2 instances.
+              ja: 本番環境には 2 つ以上のインスタンスが必要です。
+
+  # A page shown only for production.
+  - name: approval
+    visibleIf: "{stage} = 'production'"
+    title:
+      default: Production approval
+      ja: 本番環境の承認
+    elements:
+      - type: text
+        name: approver
+        title:
+          default: Approver
+          ja: 承認者
+        description:
+          default: The GitHub username of the person who approves this environment.
+          ja: この環境を承認する人の GitHub ユーザー名。
+        isRequired: true
+        validators:
+          - type: regex
+            regex: "^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$"
+            text:
+              default: Enter a GitHub username.
+              ja: GitHub ユーザー名を入力してください。
+      - type: comment
+        name: justification
+        title:
+          default: Why does this need production?
+          ja: 本番環境が必要な理由
+        isRequired: true

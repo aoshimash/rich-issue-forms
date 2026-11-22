@@ -1,0 +1,52 @@
+# Sample site definition. The format is described in docs/site-definition.md.
+defaultLocale: en
+
+top:
+  title:
+    default: Requests
+    ja: 依頼
+  description:
+    default: Choose what you need. Each choice leads to the right form.
+    ja: 必要なものを選んでください。選択に応じて適切なフォームに進みます。
+  choices:
+    - label:
+        default: Infrastructure
+        ja: インフラ
+      description:
+        default: Environments and the services they run
+        ja: 環境と、そこで動くサービス
+      page:
+        id: infrastructure
+        title:
+          default: Infrastructure requests
+          ja: インフラの依頼
+        description:
+          default: Choose the kind of infrastructure you need.
+          ja: 必要なインフラの種類を選んでください。
+        choices:
+          - label:
+              default: A new environment
+              ja: 新しい環境
+            form: new-environment
+          - label:
+              default: Environments
+              ja: 環境
+            description:
+              default: Everything about environments
+              ja: 環境に関するすべて
+            page:
+              id: environments
+              title:
+                default: Environment requests
+                ja: 環境の依頼
+              description:
+                default: Choose what to do with an environment.
+                ja: 環境に対して行うことを選んでください。
+              choices:
+                - label:
+                    default: Create a new environment
+                    ja: 新しい環境を作成
+                  description:
+                    default: Uses the same form as "A new environment".
+                    ja: 「新しい環境」と同じフォームを使います。
+                  form: new-environment
