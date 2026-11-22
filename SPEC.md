@@ -36,7 +36,7 @@ rich-issue-forms provides forms expressive enough to keep the requester's cognit
 | Repository | A GitHub repository in which rich-issue-forms is set up |
 | Form | One input form offered by a repository |
 | Form definition | The single file that defines one form. It is the single source of truth for that form |
-| Form ID | A string that identifies a form, unique within the repository |
+| Form ID | A string that identifies a form, unique within the repository. It is a segment of the form's URL path, so it consists only of lowercase ASCII letters and digits, in groups joined by single hyphens |
 | Field | One input element of a form. It has a stable, locale-independent name and yields one value |
 | Fixed value | A name–value pair that the form definition sets and the requester cannot edit. It is written into the issue |
 | Rule | A validation rule or a piece of conditional logic declared in a form definition |
@@ -46,7 +46,7 @@ rich-issue-forms provides forms expressive enough to keep the requester's cognit
 | Navigation page | A page of the form site that presents choices. Each choice leads to another navigation page or to a form |
 | Top page | The navigation page at the root of the form site |
 | Site definition | The single file, one per repository, that defines the navigation pages. It is the single source of truth for the form site's navigation |
-| Default locale | The locale, declared per form, in which the issue body's human-readable part is written |
+| Default locale | The locale used when no translation matches the display locale. Each form declares one, in which the issue body's human-readable part is also written. The site definition declares one for the navigation pages |
 | Display locale | The locale in which the form site renders a form for a given requester |
 | Issue check | Evaluation of a form's rules against an issue or a draft, without a browser |
 | Skill | The Agent Skill through which rich-issue-forms is distributed. A coding agent runs it to set up, update, and author forms |
@@ -105,7 +105,7 @@ If the prefilled URL would exceed the usable length, the site MUST still let the
 **Site definition.**
 
 - A repository MUST have exactly one site definition. The form site's navigation MUST be derived from it.
-- It declares the navigation pages, an identifier for each that is used in its URL path, their choices, and the translations of their text. It refers to forms by form ID.
+- It declares the navigation pages, an identifier for each that is used in its URL path, their choices, the translations of their text, and the default locale of the navigation pages. It refers to forms by form ID.
 - A linter MUST report a choice whose target does not exist, and SHOULD report a form that no choice targets.
 - It MUST be editable by hand, without the skill.
 

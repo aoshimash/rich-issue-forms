@@ -12,6 +12,7 @@ Rules for agents and contributors working in this repository.
 - **SPEC.md** states what the project provides. Write it as a description of the product for a reader who knows nothing about how it came to be. No history, no rejected alternatives, no arguments, no circumstances of any particular user or repository.
 - **SPEC.md is read by AI agents as well as people.** Use the established technical term where one exists, use the terms defined in its Terminology section with exactly that meaning, and state requirements with RFC 2119 key words. Do not paraphrase a defined term. Why: plain paraphrases leave room for more than one interpretation.
 - **docs/decisions.md** holds technology choices and the reasons for them.
+- **Format references** (such as [docs/site-definition.md](docs/site-definition.md)) describe the files that form authors edit: structure, rules, and examples. They state the format, not the reasons for it, which go in docs/decisions.md.
 - Implementation details (file layout, function names, library APIs, workflow syntax) belong in neither.
 
 ## Rules
