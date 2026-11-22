@@ -150,7 +150,7 @@ and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf
 
 The issue body format ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Kinds of value") defines, for each kind of value, how it is normalized, how it is rendered in the human-readable part (empty or not), and how it is written in the data block, where an empty value is `null`. Below, each type states which of those kinds it yields, the JSON type of a non-empty value, and the GitHub issue form element whose layout it shares, citing the captured body in [`fixtures/github-issue-forms/bodies/`](../fixtures/github-issue-forms/bodies/) that shows it. No supported type yields the kinds *code* or *boolean set*.
 
-The labels of a form's fields in the default locale MUST be distinct, so that a heading in the human-readable part identifies one field. A field's label in the default locale MUST NOT contain a line break (LF or CR), which would end its heading line.
+The labels of a form's fields in the default locale MUST be distinct, so that a heading in the human-readable part identifies one field. A field's label in the default locale MUST NOT contain a line break (LF or CR), which would end its heading line. A field's label in the default locale MUST NOT be `Form ID`, which is the heading of the form ID section ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Form ID section").
 
 ### `text`
 
