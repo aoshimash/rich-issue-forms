@@ -7,6 +7,7 @@ import {
   Serializer,
   Variable,
 } from "survey-core";
+import type { ReferenceDataInfo } from "./lint-reference-data";
 import { type Path, Reporter } from "./lint-rules";
 import {
   checkIdentifier,
@@ -112,8 +113,10 @@ interface ExpressionScope {
   // `{item}`: in `choicesVisibleIf`.
   item: boolean;
   // `{$item.<attribute>}`: in the `choicesVisibleIf` of a field with
-  // `referenceData` (docs/reference-data.md, Dependent choices).
-  itemAttributes: boolean;
+  // `referenceData` (docs/reference-data.md, Dependent choices), with the
+  // attributes of that file, or "unknown" when they cannot be read. Absent
+  // elsewhere.
+  attributes?: ReadonlySet<string> | "unknown";
 }
 
 interface PendingExpression {
@@ -127,17 +130,30 @@ export interface FormCheck {
   reporter: Reporter;
   // Set when the definition declares a valid form ID.
   formId?: string;
+  // The reference data names its fields refer to.
+  references: Set<string>;
 }
+
+// The reference data files of the input directory, by reference data name.
+export type ReferenceDataLookup = ReadonlyMap<string, ReferenceDataInfo>;
 
 class FormChecker {
   readonly reporter = new Reporter();
+  private readonly references = new Set<string>();
+  private defaultLocale: string | undefined;
+
+  constructor(private readonly referenceData: ReferenceDataLookup) {}
+
   private readonly fields = new Map<string, FieldInfo>();
   private readonly expressions: PendingExpression[] = [];
   private readonly fieldLabels = new Map<string, Path>();
   private readonly pageNames = new Set<string>();
 
   check(value: unknown): FormCheck {
-    const result: FormCheck = { reporter: this.reporter };
+    const result: FormCheck = {
+      reporter: this.reporter,
+      references: this.references,
+    };
     const reporter = this.reporter;
     if (!expectRecord(value, [], reporter)) return result;
     checkProperties(value, "survey", [], reporter);
@@ -147,8 +163,12 @@ class FormChecker {
     ) {
       result.formId = value.formId;
     }
-    if (expectKey(value, "defaultLocale", [], reporter))
-      checkLocale(value.defaultLocale, ["defaultLocale"], reporter);
+    if (
+      expectKey(value, "defaultLocale", [], reporter) &&
+      checkLocale(value.defaultLocale, ["defaultLocale"], reporter)
+    ) {
+      this.defaultLocale = value.defaultLocale;
+    }
     for (const key of ["title", "description"]) {
       if (has(value, key)) checkLocalizable(value[key], [key], reporter);
     }
@@ -403,13 +423,14 @@ class FormChecker {
         `a ${type} must have exactly one of "choices" and "referenceData", found ${hasChoices ? "both" : "neither"}`,
       );
     }
-    if (hasReferenceData)
-      checkReferenceData([...path, "referenceData"], reporter);
+    const attributes = hasReferenceData
+      ? this.checkReferenceData(value.referenceData, [...path, "referenceData"])
+      : undefined;
     if (has(value, "choicesVisibleIf")) {
       this.queueExpression(
         value.choicesVisibleIf,
         [...path, "choicesVisibleIf"],
-        { item: true, itemAttributes: hasReferenceData },
+        attributes === undefined ? { item: true } : { item: true, attributes },
       );
     }
     if (hasChoices)
@@ -488,14 +509,14 @@ class FormChecker {
         values.add(choiceValue);
       }
       if (label !== undefined)
-        checkChoiceLabel(label, labelPath, labels, reporter);
+        checkChoiceLabel(label, labelPath, labels, "field", reporter);
     });
   }
 
   private queueExpression(
     value: unknown,
     path: Path,
-    scope: ExpressionScope = { item: false, itemAttributes: false },
+    scope: ExpressionScope = { item: false },
   ): void {
     if (expectString(value, path, this.reporter))
       this.expressions.push({ text: value, path, scope });
@@ -550,12 +571,21 @@ class FormChecker {
       return;
     }
     if (name.startsWith("$item.")) {
-      // Whether the attribute exists is checked with reference data.
-      if (!scope.itemAttributes) {
+      const attribute = name.slice("$item.".length);
+      if (scope.attributes === undefined) {
         reporter.report(
           "misplaced-item-reference",
           path,
           `{${name}} may be used only in the choicesVisibleIf of a field with referenceData`,
+        );
+      } else if (
+        scope.attributes !== "unknown" &&
+        !scope.attributes.has(attribute)
+      ) {
+        reporter.report(
+          "unknown-attribute",
+          path,
+          `{${name}} does not refer to an attribute of the field's reference data`,
         );
       }
       return;
@@ -656,6 +686,39 @@ class FormChecker {
       );
     }
   }
+
+  // Checks a field's `referenceData` against the reference data files.
+  // Returns the attributes `{$item.<attribute>}` may refer to.
+  private checkReferenceData(
+    value: unknown,
+    path: Path,
+  ): ReadonlySet<string> | "unknown" {
+    const reporter = this.reporter;
+    if (!checkIdentifier(value, path, "a reference data name", reporter))
+      return "unknown";
+    this.references.add(value);
+    const file = this.referenceData.get(value);
+    if (file === undefined) {
+      reporter.report(
+        "missing-reference-data",
+        path,
+        `no reference data file is named "${value}.yaml"`,
+      );
+      return "unknown";
+    }
+    if (
+      file.defaultLocale !== undefined &&
+      this.defaultLocale !== undefined &&
+      file.defaultLocale !== this.defaultLocale
+    ) {
+      reporter.report(
+        "reference-data-locale",
+        path,
+        `the reference data "${value}" has the default locale "${file.defaultLocale}", and this form "${this.defaultLocale}"`,
+      );
+    }
+    return file.attributes ?? "unknown";
+  }
 }
 
 // A line break in a label would end its heading line or split a rendered
@@ -675,17 +738,20 @@ function checkLabelLineBreak(
   }
 }
 
-function checkChoiceLabel(
+// The label rules of a choice (docs/form-definition.md, Choices), among the
+// choices of a field or the rows of a reference data file.
+export function checkChoiceLabel(
   label: string,
   path: Path,
   labels: Set<string>,
+  among: "field" | "file",
   reporter: Reporter,
 ): void {
   if (labels.has(label)) {
     reporter.report(
       "duplicate-choice-label",
       path,
-      `another choice of this field has the label "${label}" in the default locale`,
+      `another ${among === "field" ? "choice of this field" : "row of this file"} has the label "${label}" in the default locale`,
     );
   }
   labels.add(label);
@@ -706,19 +772,10 @@ function checkChoiceLabel(
   }
 }
 
-// Reference data (docs/reference-data.md) is not implemented yet. Until it
-// is, `referenceData` is reported here and nowhere else; implementing it
-// replaces this function with the checks of that document.
-function checkReferenceData(path: Path, reporter: Reporter): void {
-  reporter.report(
-    "reference-data-not-implemented",
-    path,
-    "referenceData is not implemented yet; use choices",
-    "key",
-  );
-}
-
-// Checks one parsed form definition.
-export function checkFormDefinition(value: unknown): FormCheck {
-  return new FormChecker().check(value);
+// Checks one parsed form definition against the reference data files.
+export function checkFormDefinition(
+  value: unknown,
+  referenceData: ReferenceDataLookup,
+): FormCheck {
+  return new FormChecker(referenceData).check(value);
 }

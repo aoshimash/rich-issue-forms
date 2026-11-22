@@ -406,6 +406,117 @@ On completion the form site opens that page in a new tab and shows, where the fo
 
 **Revisit if** a repository needs its forms to open another repository's new-issue page, or a browser blocks the new tab in a way the link does not cover.
 
+## 31. Layout of a repository, and how the vendored files are packaged and released
+
+Agreed by the maintainer on 2026-11-22.
+
+### Layout of a repository
+
+```
+.github/
+  workflows/
+    rich-issue-forms-deploy.yml        vendored
+    rich-issue-forms-issue-check.yml   vendored, only if the maintainer chooses it
+  rich-issue-forms/                    vendored, replaced as a whole on update
+    version.json                       the version record
+    generate-site.js
+    lint-definitions.js
+    check-issue.js
+    form-site/
+      form-site.js
+      form-site.css
+rich-issue-forms/                      the repository's own; update never writes here
+  site.yaml                            the site definition
+  forms/<form-id>.yaml                 form definitions
+  data/<name>.yaml                     reference data (decision 26)
+  ...                                  custom checks (issue #43) and fixture test cases (issue #46), each in its own subdirectory
+```
+
+Every path is fixed. Neither directory, nor any workflow file name, is a setting.
+
+**Why.**
+
+- *Two disjoint directories.* SPEC 6.6 requires update to replace the vendored files without modifying the site definition, form definitions, custom checks, or reference data. With the vendored files in a directory of their own, update replaces that directory and the vendored workflow files, and writes nothing under the definitions directory, whatever a later version adds to either. Custom checks and fixture test cases are the repository's own files too (issues #43 and #46), so whatever form those decisions give them, they go under the definitions directory; their subdirectory names are theirs to decide.
+- *The definitions directory at the root, named `rich-issue-forms/`.* Form authors edit it by hand (SPEC 6.2), so it is where they look first. The name says what it belongs to and is unlikely to collide with a directory a repository already has, as `forms/` or `data/` would. It holds exactly what the site generator, the linter, and the issue check already read from their definitions argument (`site.yaml`, `forms/`, `data/`).
+- *The vendored scripts under `.github/rich-issue-forms/`.* They are run only by the workflows, by the skill, and during authoring through the skill, not edited, so they sit next to the workflows rather than next to the definitions. The directory keeps the layout of the build output (`form-site/` next to `generate-site.js`), because the site generator finds the runtime relative to itself.
+- *Workflow files directly in `.github/workflows/`, prefixed `rich-issue-forms-`.* GitHub reads workflows only from that directory: "You must store workflow files in the `.github/workflows` directory of your repository." (GitHub Docs, "Workflow syntax for GitHub Actions", read 2026-11-22). The documentation says nothing about subdirectories; a workflow in `.github/workflows/sub/` was not registered and did not run on a push (**Verified** on 2026-11-22 in a private test repository: the workflow list held only the workflow at the top level). The directory is shared with the repository's own workflows, so the prefix keeps the names from colliding and shows which files are vendored.
+- *Fixed paths, not settings.* `on.push.paths` takes glob patterns, and the documentation shows no expression or variable in it (GitHub Docs, "Workflow syntax for GitHub Actions", read 2026-11-22), so a definitions path that varied per repository could not be named in the deploy workflow's trigger; the workflow would have to run on every push. A fixed path also leaves the skill nothing to ask and nothing to record. Repositories that need the definitions elsewhere: not measured; no repository other than this one uses the project.
+
+**Considered and left out.**
+
+- One directory with a vendored subdirectory (`rich-issue-forms/vendor/`): everything in one place, but update writes inside the directory form authors edit, and replacing "the directory" by mistake would delete the definitions.
+- A hidden top-level directory (`.rich-issue-forms/`) for the vendored files: equally disjoint, but a second hidden directory at the root where `.github/` already holds repository automation.
+- A configurable definitions path, as a repository variable: costs the path filter of the deploy trigger, as above.
+
+### What marks a file as vendored, and the version record
+
+A file is vendored if and only if the version record lists it. The version record is `.github/rich-issue-forms/version.json`, a JSON object with two members: `version`, the release it came from (below), and `files`, an object from each vendored file's path relative to the repository root to the SHA-256 of its content in lowercase hexadecimal. It lists the files installed in that repository and not itself. Each vendored workflow also starts with a comment saying that it is vendored, must not be edited, and where the version is recorded.
+
+**Why.**
+
+- *A list, not only a directory.* The workflows cannot live in the vendored directory, and the issue check workflow is installed only if the maintainer chooses it (SPEC 6.6). The list says which files update replaces, which file a later release no longer ships and update removes, and whether the issue check workflow is installed.
+- *Hashes.* AGENTS.md requires the vendored files to be copied unchanged. With the hash of each copied file, the skill and a reviewer can tell an edited vendored file from an unchanged one before update replaces it. Vendored files edited in a repository: not measured. The record is written by the skill at setup and update, not maintained by hand, so it adds no recurring cost.
+- *JSON.* The record is written and read by programs; nothing in it needs a comment.
+- *A comment in each workflow.* A workflow is the vendored file most likely to be opened and edited by someone who has not seen the record.
+
+**Considered and left out.** A version string alone (a `VERSION` file): it cannot say which workflows are installed. A comment header in every vendored file as the only mark: it needs no record, but the scripts would have to be read to find their version, and an edited file would not be detectable.
+
+### Differences between repositories without editing a vendored file
+
+| Difference | How it is expressed |
+| --- | --- |
+| Default branch | The deploy workflow runs on a push to any branch that changes `rich-issue-forms/**` or the workflow itself, and on `workflow_dispatch`; its jobs run only if `github.ref_name` equals `github.event.repository.default_branch` |
+| Definitions path | None: the path is fixed (above) |
+| Whether the issue check workflow is installed | Whether its file exists, as recorded in the version record |
+| The repository the forms open | `github.repository`, passed to the site generator (decision 29) |
+| Base path of the Pages site | None: every reference is relative (decision 19) |
+
+**Why.** A trigger's `branches` filter takes glob patterns only (GitHub Docs, "Workflow syntax for GitHub Actions", read 2026-11-22), so a literal branch name would be right for some repositories and wrong for others, and the skill would have to edit the file. The documentation does not name `repository.default_branch` in the `push` or `workflow_dispatch` payload; it says only that payloads contain the `repository` object. **Verified** on 2026-11-22 in a private test repository whose default branch is `main`, with a workflow triggered by `push` without a branch filter and by `workflow_dispatch`: `github.event.repository.default_branch` was `main` for a push to `main`, a push to another branch, and a manual run on each; a job with the condition above ran for both events on `main` and was skipped for both on the other branch. Cost: a push to another branch that changes the definitions starts a run whose jobs are skipped.
+
+**Considered and left out.** The skill writing the branch name into the workflow at setup: the workflow would then differ per repository, which AGENTS.md rules out. Relying on the `github-pages` environment's protection rules alone: GitHub recommends a rule "so that only the default branch can deploy" but the default rules are not documented ("Configuring a publishing source for your GitHub Pages site", read 2026-11-22), and a rejected deployment would fail the run instead of skipping it.
+
+### How this project produces the prebuilt files, and where the skill takes them from
+
+- This repository is laid out as a repository above. `npm run build` writes the prebuilt files into `.github/rich-issue-forms/`, and they are committed. The CI job builds them on every pull request and fails if the result differs from the committed files. This repository's deploy workflow is the vendored deploy workflow itself, so it runs here exactly as it runs in any repository, building nothing.
+- The skill is the directory `skills/rich-issue-forms/` in this repository, in the Agent Skills format: a `SKILL.md` and supporting files. Its `assets/` holds the files of the latest release: the vendored files and the release's version record listing every one of them. They change only in a release.
+- A release is a pull request that sets the version, rebuilds, and copies the vendored files and version record into the skill's `assets/`. CI fails a pull request that changes the skill's `assets/` unless they are identical to the vendored files committed in the same commit. The merge commit is tagged `v<version>`.
+
+**Measured** on 2026-11-22 with a build of commit `14bd3c2`:
+
+| File | Bytes | gzip -9 |
+| --- | --- | --- |
+| `generate-site.js` | 3,331,005 | 679,956 |
+| `lint-definitions.js` | 3,325,331 | 677,999 |
+| `check-issue.js` | 3,353,590 | 685,314 |
+| `form-site/form-site.js` | 3,194,400 | 693,987 |
+| `form-site/form-site.css` | 571,016 | 55,406 |
+| Total | 13,775,342 | 2,792,662 |
+
+- *Size in git history.* The five files committed to an empty repository packed to 1.39 MiB after `git gc --aggressive`. Committing the build of commit `079885e` on top of them, 21 source files and about 2,000 changed lines earlier, left the pack at 1.39 MiB (1,425 KiB before, 1,426 KiB after): the bundles are not minified, so a change in the source is a small change in the bundle and git stores it as a delta. A release adds no blobs for the bundles, because the files copied into `assets/` are identical to the committed vendored files.
+- *Reproducibility.* Two builds of the same commit on macOS with Node.js 25.8.1 were byte-identical, and identical to the build of the same source made by this repository's deploy workflow on GitHub Actions (`ubuntu-latest`, Node.js 26), downloaded from run 44989508907 (commit `63664eb`, whose source differs from `14bd3c2` only in `docs/`). The CI comparison therefore has no false difference from the build machine.
+
+**Why.**
+
+- *Committed build output in the skill directory.* An agent that has installed the skill has the files to copy, with nothing to download, build, or install at setup, which is what decision 14 asks of a repository after setup and what keeps setup working in an agent that may not download or run arbitrary code. The Agent Skills specification allows any files in a skill directory and names `assets/` for static resources ("templates, resources", agentskills.io/specification, read 2026-11-22). Claude Code copies an installed plugin into its cache and does not copy files outside the plugin directory ("Plugin loading reference", Claude Code docs, read 2026-11-22), so the files have to be inside the skill directory.
+- *The skill directory changes only in a release.* An agent product that installs a skill from a repository takes the directory as it is on the branch it reads; in Claude Code, a relative-path plugin source resolves inside the marketplace's own files, and a marketplace added from a repository is read at a ref that "Defaults to the repository's default branch" ("Marketplace reference", Claude Code docs, read 2026-11-22). Whoever installs from the default branch therefore gets a release, not work in progress.
+- *This repository commits its own vendored copy.* Its deploy workflow is then the vendored file, not a variant of it, so every deploy here checks the workflow in a repository that builds nothing (the unverified item of decision 14), and the release copies files that this repository already deploys. Cost: a contributor who changes the source runs the build and commits its output, and the CI job adds one comparison step. Who needs it: the maintainer, so that a release ships what was deployed and tested. Occurrences of a vendored workflow failing in a repository that builds nothing: not measured; no such repository exists yet.
+- *Two comparisons, both in the existing CI job.* One ties the committed vendored files to the source; the other ties a release's `assets/` to those files. Releases whose files differ from their source: not measured; there has been no release.
+- *Identified by a SemVer version and a `v<version>` tag.* The version is the one string that the version record, the tag, and the skill's `assets/` share; a repository's record shows which tag its files came from. A version number rather than a commit hash lets a maintainer tell an update from a downgrade.
+- *Skill format and location.* `skills/rich-issue-forms/` satisfies the specification's naming rule ("Must match the parent directory name"; 1 to 64 lowercase letters, digits, and single hyphens). The specification does not say where a skill is installed; its integration guide names `.agents/skills/` as "a widely-adopted convention for cross-client skill sharing" (agentskills.io/integrate-skills, read 2026-11-22), and Claude Code reads `~/.claude/skills/<name>/` and `.claude/skills/<name>/`, or a plugin's `skills/<name>/` ("Skills", Claude Code docs, read 2026-11-22). Any of these takes the skill directory unchanged, so the directory is the unit every product installs; product-specific packaging, such as a Claude Code marketplace file that lists it, only points at it (decision 11).
+
+**Considered and left out.**
+
+- A release asset downloaded by the skill at setup: no build output in git, but setup needs the network and a download from a URL, the installed skill is incomplete by itself, and the skill must check the archive against a hash it carries.
+- A package on a registry (npm), fetched at setup: needs a registry account and publishing credentials, and setup depends on the registry and runs a package manager.
+- The skill building the files from source at setup: needs this project's development dependencies in the repository's environment, and two setups could produce different files.
+- Git LFS for the bundles: Claude Code does not download LFS content when it installs from a repository; "LFS-tracked files arrive as pointer files" ("Host and maintain a marketplace", Claude Code docs, read 2026-11-22).
+- The build output only in the skill's `assets/`, with this repository's deploy workflow building from source as it does now: no second committed copy, but this repository's deploy workflow stays a variant of the vendored one, and the vendored workflow would run unchanged only in other repositories.
+- Committing the build output to the skill's `assets/` on every pull request: one copy, but whoever installs from the default branch gets unreleased files.
+
+**Unverified:** installing the skill with Claude Code from this repository, and with any second agent product; whether every installer copies the skill's files unchanged (Claude Code's documentation does not say how it treats dotfiles; the skill's `assets/` therefore holds the files under names without a leading dot, and the skill places them); the deploy workflow in a repository that holds only the vendored files and definitions (decision 14).
+
+**Revisit if** a repository needs its definitions at another path, an agent product cannot install a skill directory of this size, the build stops being reproducible across machines, or the committed bundles grow the repository much faster than measured above.
+
 ## 33. A body without a data block names its form in a `Form ID` section from a one-option `dropdown`
 
 Agreed by the maintainer on 2026-11-22.
