@@ -505,7 +505,9 @@ A custom check is a file `rich-issue-forms/checks/<check-name>.mjs`, next to `fo
 
 - *Deployed, in a test repository.* The vendored files of this change and the sample definitions, pushed to a private test repository owned by a personal account and deployed by the vendored deploy workflow: in Chrome 157, the form page under the repository's sub-path imported `_assets/checks/network-range.js` (HTTP 200) and showed the form.
 
-**Unverified:** this repository's deployed site, which is verified after the pull request is merged; Safari and Firefox.
+- *This repository's deployed site.* After pull request #69 was merged, the deploy run on the merge commit `602117a` published the form site. In Chrome 157, https://aoshimash.github.io/rich-issue-forms/forms/new-environment/ imported `_assets/checks/network-range.js` from the repository's sub-path. The ten sets of stage and network range of the local check gave the same result in the page as `check-issue.js --draft` built from that commit gave on Node.js 26.13.1: four passed and six failed the check, the failures each `{"type":"violation","field":"networkRange","rule":"check","check":"network-range"}`. Switching the stage from `production` to `staging` removed the error on `10.20.0.0/24` and switching back showed it again. With `10.20.0.0/24` and the stage `production`, completion was blocked; with `  10.20.0.0/22  `, the form completed. The body it wrote was byte-identical to the one the local build wrote and passed `check-issue.js`, and the same body with `/24` in both parts failed with the `check` violation. The new-issue page was not opened: `window.open` was replaced to capture its URL.
+
+**Unverified:** Safari and Firefox.
 
 **Revisit if** a form needs a rule that depends on reference data inside a check, a check has to run asynchronously, or a check that did not return is observed.
 
