@@ -84,19 +84,28 @@ export function writeIssueForm(definition: FormDefinition): string {
   // hide it. The issue form has no conditional visibility, so requiring a
   // field that the form can hide would make the requester enter a value that
   // the issue check rejects as a value for a hidden field.
-  const elements = (
-    definition.pages as { elements: unknown[]; visibleIf?: unknown }[]
-  ).flatMap((page) =>
-    (page.elements as Record<string, unknown>[]).map((element) => ({
-      element,
-      required:
+  // By field name; fieldsOf has already checked that names are unique.
+  const required = new Map<string, boolean>();
+  for (const page of definition.pages as {
+    elements?: Record<string, unknown>[];
+    visibleIf?: unknown;
+  }[]) {
+    for (const element of page.elements ?? []) {
+      required.set(
+        String(element.name),
         element.isRequired === true &&
-        page.visibleIf === undefined &&
-        element.visibleIf === undefined,
-    })),
+          page.visibleIf === undefined &&
+          element.visibleIf === undefined,
+      );
+    }
+  }
+  const elements = new Map(
+    (definition.pages as { elements?: Record<string, unknown>[] }[])
+      .flatMap((page) => page.elements ?? [])
+      .map((element) => [String(element.name), element]),
   );
-  const body = fieldsOf(definition).map((field, index) => {
-    const { element, required } = elements[index] as (typeof elements)[number];
+  const body = fieldsOf(definition).map((field) => {
+    const element = elements.get(field.name) ?? {};
     if (!ELEMENT_ID.test(field.name) || field.name === FORM_ID_ELEMENT_ID) {
       throw new Error(`field "${field.name}": not usable as an element id`);
     }
@@ -111,7 +120,7 @@ export function writeIssueForm(definition: FormDefinition): string {
       type: TYPES[field.type],
       id: field.name,
       attributes,
-      ...(required && { validations: { required: true } }),
+      ...(required.get(field.name) && { validations: { required: true } }),
     };
   });
   body.push({

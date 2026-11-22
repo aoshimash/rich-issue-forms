@@ -330,6 +330,14 @@ describe("emitIssueForms", () => {
     expect(lintRules()).toEqual([]);
   });
 
+  it("does not report an issue form as orphaned while its reference data has an error", () => {
+    emitIssueForms(input);
+    writeFileSync(join(input, "data", "regions.yaml"), "choices: [\n");
+    expect(lintRules()).not.toContain("issue-form-orphaned");
+    expect(() => emitIssueForms(input)).toThrow(/yaml-syntax/);
+    expect(existsSync(emitted())).toBe(true);
+  });
+
   it("does not report an issue form as orphaned while its form has an error", () => {
     emitIssueForms(input);
     writeFileSync(

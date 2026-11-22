@@ -90373,12 +90373,11 @@ function writeIssueForm(definition) {
 	const name = defaultText(definition.title);
 	const description = defaultText(definition.description);
 	if (!nonBlank(name) || !nonBlank(description)) throw new Error("a form that emits an issue form needs a title and a description");
-	const elements = definition.pages.flatMap((page) => page.elements.map((element) => ({
-		element,
-		required: element.isRequired === true && page.visibleIf === void 0 && element.visibleIf === void 0
-	})));
-	const body = fieldsOf(definition).map((field, index) => {
-		const { element, required } = elements[index];
+	const required = /* @__PURE__ */ new Map();
+	for (const page of definition.pages) for (const element of page.elements ?? []) required.set(String(element.name), element.isRequired === true && page.visibleIf === void 0 && element.visibleIf === void 0);
+	const elements = new Map(definition.pages.flatMap((page) => page.elements ?? []).map((element) => [String(element.name), element]));
+	const body = fieldsOf(definition).map((field) => {
+		const element = elements.get(field.name) ?? {};
 		if (!ELEMENT_ID.test(field.name) || field.name === "form-id") throw new Error(`field "${field.name}": not usable as an element id`);
 		const attributes = { label: field.label };
 		const help = defaultText(element.description);
@@ -90389,7 +90388,7 @@ function writeIssueForm(definition) {
 			type: TYPES[field.type],
 			id: field.name,
 			attributes,
-			...required && { validations: { required: true } }
+			...required.get(field.name) && { validations: { required: true } }
 		};
 	});
 	body.push({
