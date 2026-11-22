@@ -1108,6 +1108,28 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
     },
   ],
 
+  // Dependent fields
+  [
+    "a field that depends on a required field of its page without being hidden until it is answered",
+    "dependent-field-not-hidden",
+    FORM,
+    FIELD(0),
+    (d) => {
+      field(d, 3).isRequired = true;
+      field(d, 0).defaultValueExpression = "{region}";
+    },
+  ],
+  [
+    "a field that depends on a required field of a later page",
+    "dependency-on-later-page",
+    FORM,
+    FIELD(0),
+    (d) => {
+      field(d, 0, 1).isRequired = true;
+      field(d, 0).defaultValueExpression = "{notes}";
+    },
+  ],
+
   // Reference data files
   [
     "a reference data file name that is not a reference data name",
@@ -1909,6 +1931,251 @@ describe("supported properties", () => {
     expect(Serializer.findProperty("checkbox", "choices")?.className).toBe(
       "checkboxitem",
     );
+  });
+});
+
+// docs/form-definition.md, Dependent fields.
+describe("dependent fields", () => {
+  const a = {
+    type: "dropdown",
+    name: "a",
+    title: "A",
+    isRequired: true,
+    choices: ["x", "y"],
+  };
+  const c = { type: "text", name: "c", title: "C", isRequired: true };
+
+  // The dependent-field findings for a form whose pages hold these fields.
+  function dependencyFindings(...pages: Definition[][]): Finding[] {
+    const d = valid();
+    form(d).issueTitle = "Request";
+    form(d).pages = pages.map((elements, index) => ({
+      name: `p${index}`,
+      elements,
+    }));
+    return lint(d).filter(
+      (f) =>
+        f.rule === "dependent-field-not-hidden" ||
+        f.rule === "dependency-on-later-page",
+    );
+  }
+
+  const b = (properties: Definition): Definition => ({
+    type: "dropdown",
+    name: "b",
+    title: "B",
+    choices: ["x", "y"],
+    ...properties,
+  });
+
+  it.each<[string, Definition, string]>([
+    [
+      "choicesVisibleIf",
+      { choicesVisibleIf: "{item} != {a}" },
+      "choicesVisibleIf",
+    ],
+    [
+      "a choice's visibleIf",
+      { choices: [{ value: "x", visibleIf: "{a} = 'y'" }] },
+      "a choice's visibleIf",
+    ],
+    [
+      "a choice's enableIf",
+      { choices: [{ value: "x", enableIf: "{a} = 'y'" }] },
+      "a choice's enableIf",
+    ],
+    [
+      "defaultValueExpression",
+      { defaultValueExpression: "{a}" },
+      "defaultValueExpression",
+    ],
+    ["requiredIf", { requiredIf: "{a} = 'x'" }, "requiredIf"],
+    [
+      "an expression validator",
+      {
+        validators: [
+          { type: "expression", expression: "{b} empty or {b} != {a}" },
+        ],
+      },
+      "an expression validator",
+    ],
+    [
+      "a check validator's fields",
+      {
+        validators: [
+          { type: "check", check: "rule", text: "t", fields: ["a"] },
+        ],
+      },
+      "a check validator's fields",
+    ],
+  ])("warns for a dependency through %s", (_name, properties, via) => {
+    expect(dependencyFindings([a, b(properties)])).toEqual([
+      expect.objectContaining({
+        rule: "dependent-field-not-hidden",
+        severity: "warning",
+        path: "pages[0].elements[1]",
+        message: `"b" depends on "a" (${via}), on the same page, and has no visibleIf to hide it until that field is answered; for example, visibleIf: "{a} notempty"`,
+      }),
+    ]);
+  });
+
+  it.each([
+    "{a} empty",
+    "{a} != 'x'",
+    "{a} = ''",
+    "{a} notcontains 'x'",
+    "{a} anyof []",
+    "{a} > 0",
+    "!({a} empty)",
+    "iif({a} notempty, true, false)",
+    "{a} = {c}",
+    "{a} notempty or {c} notempty",
+    "{c} notempty",
+  ])(
+    "warns when visibleIf is %s, which does not hide the field while a is empty",
+    (visibleIf) => {
+      expect(
+        dependencyFindings([
+          a,
+          c,
+          b({ visibleIf, defaultValueExpression: "{a}" }),
+        ]),
+      ).toEqual([
+        expect.objectContaining({
+          rule: "dependent-field-not-hidden",
+          path: "pages[0].elements[2].visibleIf",
+          message: `"b" depends on "a" (defaultValueExpression), on the same page, and its visibleIf does not hide it until that field is answered; for example, visibleIf: "{a} notempty and (${visibleIf})"`,
+        }),
+      ]);
+    },
+  );
+
+  it.each([
+    "{a} notempty",
+    "{a} = 'x'",
+    "'x' = {a}",
+    "{a} = 1",
+    "{a} = 0",
+    "{a} contains 'x'",
+    "{a} anyof ['x', 'y']",
+    "{a} allof ['x']",
+    "{c} notempty and {a} = 'y'",
+    "({a} = 'x' or {a} = 'y') and {c} empty",
+    "{a} notempty and ({c} notempty or {c} empty)",
+  ])("does not warn when visibleIf is %s", (visibleIf) => {
+    expect(
+      dependencyFindings([
+        a,
+        c,
+        b({ visibleIf, defaultValueExpression: "{a}" }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("names every field it depends on that the condition does not wait for, with the ways it depends on it", () => {
+    const d = { type: "text", name: "d", title: "D", isRequired: true };
+    expect(
+      dependencyFindings([
+        a,
+        c,
+        d,
+        b({
+          visibleIf: "{d} notempty",
+          defaultValueExpression: "{a} + {c} + {d}",
+          requiredIf: "{a} = 'x'",
+        }),
+      ]),
+    ).toEqual([
+      expect.objectContaining({
+        rule: "dependent-field-not-hidden",
+        message: `"b" depends on "a" (defaultValueExpression, requiredIf) and "c" (defaultValueExpression), on the same page, and its visibleIf does not hide it until those fields are answered; for example, visibleIf: "{a} notempty and {c} notempty and ({d} notempty)"`,
+      }),
+    ]);
+  });
+
+  it("warns for a dependency on a later page, whatever the condition", () => {
+    expect(
+      dependencyFindings(
+        [b({ visibleIf: "{a} notempty", defaultValueExpression: "{a}" })],
+        [a],
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        rule: "dependency-on-later-page",
+        severity: "warning",
+        path: "pages[0].elements[0]",
+        message: `"b" depends on "a" (defaultValueExpression), on a later page, which the requester answers after this one; move "b" to that page or a later one`,
+      }),
+    ]);
+  });
+
+  it("does not warn for a dependency on an earlier page", () => {
+    expect(
+      dependencyFindings([a], [b({ defaultValueExpression: "{a}" })]),
+    ).toEqual([]);
+  });
+
+  it("does not count a field that is not required by isRequired: true", () => {
+    const optional = { ...a, isRequired: false };
+    const conditional = {
+      type: "text",
+      name: "c",
+      title: "C",
+      requiredIf: "{a} = 'x'",
+    };
+    expect(
+      dependencyFindings([
+        optional,
+        conditional,
+        b({ defaultValueExpression: "{a} + {c}" }),
+      ]),
+    ).toEqual([]);
+    expect(
+      dependencyFindings([b({ defaultValueExpression: "{a}" })], [optional]),
+    ).toEqual([]);
+  });
+
+  it("does not count the field's own visibleIf and enableIf, or references to itself", () => {
+    expect(
+      dependencyFindings([
+        a,
+        b({
+          enableIf: "{a} = 'x'",
+          validators: [
+            { type: "expression", expression: "{b} empty or {b} = 'x'" },
+          ],
+        }),
+        { type: "text", name: "e", title: "E", visibleIf: "{a} = 'y'" },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("checks only direct dependencies: each link of a chain waits for the field it reads", () => {
+    const bLink = b({
+      isRequired: true,
+      visibleIf: "{a} notempty",
+      defaultValueExpression: "{a}",
+    });
+    const cLink = {
+      type: "text",
+      name: "c",
+      title: "C",
+      visibleIf: "{b} notempty",
+      defaultValueExpression: "{b}",
+    };
+    expect(dependencyFindings([a, bLink, cLink])).toEqual([]);
+  });
+
+  it("counts nothing for an expression that cannot be parsed", () => {
+    const d = valid();
+    form(d).issueTitle = "Request";
+    form(d).pages = [
+      { name: "p", elements: [a, b({ defaultValueExpression: "{a} +" })] },
+    ];
+    expect(lint(d).map((f) => f.rule)).not.toContain(
+      "dependent-field-not-hidden",
+    );
+    expect(lint(d).map((f) => f.rule)).toContain("expression-syntax");
   });
 });
 

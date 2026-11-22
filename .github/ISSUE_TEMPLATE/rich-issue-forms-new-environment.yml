@@ -26,8 +26,6 @@ body:
     attributes:
       label: "Environment name"
       description: "Filled in from the project and the stage. You can change it."
-    validations:
-      required: true
   - type: "dropdown"
     id: "region"
     attributes:

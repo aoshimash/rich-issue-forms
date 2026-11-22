@@ -85,6 +85,8 @@ describe("bodies written by the body writer", () => {
     );
   });
 
+  // `environmentName` is hidden while the project and the stage are empty, so
+  // it is not required.
   it("fails empty-values on the required fields, in declaration order", async () => {
     expect(checkBody(forms, fixture("empty-values"))).toEqual({
       result: "fail",
@@ -92,7 +94,6 @@ describe("bodies written by the body writer", () => {
       findings: [
         "project",
         "stage",
-        "environmentName",
         "region",
         "services",
         "instances",
@@ -573,6 +574,8 @@ describe("a body without a data block", () => {
     expect(checkBody(forms, body).findings).toEqual([
       violation("stage", "unknown-label"),
       violation("stage", "required"),
+      // Without a stage, Environment name is hidden.
+      violation("environmentName", "not-included"),
     ]);
   });
 
@@ -611,6 +614,8 @@ describe("a body without a data block", () => {
     expect(checkBody(forms, body).findings).toEqual([
       violation("stage", "unknown-label"),
       violation("stage", "required"),
+      // Without a stage, Environment name is hidden.
+      violation("environmentName", "not-included"),
     ]);
   });
 
@@ -653,6 +658,7 @@ describe("a body without a data block", () => {
       violation("project", "line-break"),
       violation("project", "regex"),
       violation("stage", "required"),
+      violation("environmentName", "not-included"),
     ]);
   });
 
@@ -667,6 +673,8 @@ describe("a body without a data block", () => {
     expect(result.findings).toEqual([
       { type: "unread-text" },
       violation("project", "required"),
+      // Without a project name, Environment name is hidden.
+      violation("environmentName", "not-included"),
     ]);
   });
 });

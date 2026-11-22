@@ -1,10 +1,14 @@
 // The checks of one form definition (docs/form-definition.md). The checks
 // across form definitions and against the site definition are in lint.ts.
 import {
+  ArrayOperand,
+  BinaryOperand,
   ConditionsParser,
+  Const,
   FunctionOperand,
   type Operand,
   Serializer,
+  UnaryOperand,
   Variable,
 } from "survey-core";
 // Registers the `check` validator class, whose properties are checked below.
@@ -114,6 +118,27 @@ interface FieldInfo {
   name: string;
   type: string | undefined;
   hasRegexValidator: boolean;
+  // The index of its page.
+  page: number;
+  // `isRequired: true`.
+  required: boolean;
+}
+
+// What makes a field depend on another (docs/form-definition.md, Dependent
+// fields): a condition or expression, or a `check` validator's `fields`.
+interface DependencySource {
+  // How the field refers to the other, as the finding names it.
+  via: string;
+  expression?: string;
+  names?: string[];
+}
+
+// A field with dependency sources, checked once every field is known.
+interface PendingDependent {
+  info: FieldInfo;
+  path: Path;
+  visibleIf: string | undefined;
+  sources: DependencySource[];
 }
 
 // What an expression may refer to besides fields.
@@ -173,6 +198,9 @@ class FormChecker {
   private readonly expressions: PendingExpression[] = [];
   private readonly fieldLabels = new Map<string, Path>();
   private readonly pageNames = new Set<string>();
+  private readonly dependents: PendingDependent[] = [];
+  // The index of the page being checked.
+  private page = 0;
   // Whether the form emits an issue form (decision 35).
   private emitsIssueForm = false;
 
@@ -223,6 +251,7 @@ class FormChecker {
     if (expectKey(value, "pages", [], reporter)) {
       const pages = expectSequence(value.pages, ["pages"], reporter);
       pages?.forEach((page, index) => {
+        this.page = index;
         this.checkPage(page, ["pages", index]);
       });
     }
@@ -230,6 +259,7 @@ class FormChecker {
     // they are checked once every field is known.
     for (const expression of this.expressions) this.checkExpression(expression);
     for (const pending of this.checkFields) this.checkCheckFields(pending);
+    for (const dependent of this.dependents) this.checkDependent(dependent);
     if (
       expectKey(value, "issueTitle", [], reporter) &&
       expectString(value.issueTitle, ["issueTitle"], reporter)
@@ -338,6 +368,8 @@ class FormChecker {
       name: "",
       type: typeof value.type === "string" ? value.type : undefined,
       hasRegexValidator: false,
+      page: this.page,
+      required: value.isRequired === true,
     };
     if (
       expectKey(value, "name", path, reporter) &&
@@ -423,6 +455,75 @@ class FormChecker {
       );
     if (type === "dropdown" || type === "checkbox")
       this.checkChoiceField(value, type, path);
+    if (info.name !== "" && this.fields.get(info.name) === info) {
+      const sources = dependencySources(value);
+      if (sources.length > 0) {
+        this.dependents.push({
+          info,
+          path,
+          visibleIf:
+            typeof value.visibleIf === "string" ? value.visibleIf : undefined,
+          sources,
+        });
+      }
+    }
+  }
+
+  // docs/form-definition.md, Dependent fields. Only references to fields of
+  // the form with `isRequired: true` count; an expression that cannot be
+  // parsed has already been reported and counts for nothing.
+  private checkDependent({
+    info,
+    path,
+    visibleIf,
+    sources,
+  }: PendingDependent): void {
+    const samePage = new Map<string, string[]>();
+    const laterPage = new Map<string, string[]>();
+    for (const source of sources) {
+      const names =
+        source.names ??
+        (source.expression === undefined
+          ? []
+          : fieldReferences(source.expression));
+      for (const name of names) {
+        const other = this.fields.get(name);
+        if (other === undefined || other === info || !other.required) continue;
+        const into =
+          other.page === info.page
+            ? samePage
+            : other.page > info.page
+              ? laterPage
+              : undefined;
+        if (into === undefined) continue;
+        const vias = into.get(name) ?? [];
+        if (!vias.includes(source.via)) vias.push(source.via);
+        into.set(name, vias);
+      }
+    }
+    if (laterPage.size > 0) {
+      this.reporter.report(
+        "dependency-on-later-page",
+        path,
+        `"${info.name}" depends on ${describeDependencies(laterPage)}, on a later page, which the requester answers after this one; move "${info.name}" to that page or a later one`,
+      );
+    }
+    const guarded =
+      visibleIf === undefined ? new Set<string>() : guards(visibleIf);
+    const unguarded = new Map(
+      [...samePage].filter(([name]) => !guarded.has(name)),
+    );
+    if (unguarded.size === 0) return;
+    const terms = [...unguarded.keys()].map((name) => `{${name}} notempty`);
+    const suggestion =
+      visibleIf === undefined
+        ? terms.join(" and ")
+        : `${terms.join(" and ")} and (${visibleIf})`;
+    this.reporter.report(
+      "dependent-field-not-hidden",
+      visibleIf === undefined ? path : [...path, "visibleIf"],
+      `"${info.name}" depends on ${describeDependencies(unguarded)}, on the same page, and ${visibleIf === undefined ? "has no visibleIf to hide it" : "its visibleIf does not hide it"} until ${unguarded.size === 1 ? "that field is" : "those fields are"} answered; for example, visibleIf: "${suggestion}"`,
+    );
   }
 
   // Returns whether the field has a `regex` validator.
@@ -894,6 +995,131 @@ class FormChecker {
     }
     return file.attributes ?? "unknown";
   }
+}
+
+// The references of a field that make it depend on other fields
+// (docs/form-definition.md, Dependent fields). Its own `visibleIf`, which is
+// how it waits for them, and its `enableIf` are not among them.
+function dependencySources(field: UnknownRecord): DependencySource[] {
+  const sources: DependencySource[] = [];
+  const add = (via: string, value: unknown) => {
+    if (typeof value === "string") sources.push({ via, expression: value });
+  };
+  add("choicesVisibleIf", field.choicesVisibleIf);
+  if (Array.isArray(field.choices)) {
+    for (const choice of field.choices) {
+      if (!isRecord(choice)) continue;
+      add("a choice's visibleIf", choice.visibleIf);
+      add("a choice's enableIf", choice.enableIf);
+    }
+  }
+  add("defaultValueExpression", field.defaultValueExpression);
+  add("requiredIf", field.requiredIf);
+  if (Array.isArray(field.validators)) {
+    for (const validator of field.validators) {
+      if (!isRecord(validator)) continue;
+      if (validator.type === "expression")
+        add("an expression validator", validator.expression);
+      if (validator.type === "check" && Array.isArray(validator.fields)) {
+        sources.push({
+          via: "a check validator's fields",
+          names: validator.fields.filter(
+            (name: unknown): name is string => typeof name === "string",
+          ),
+        });
+      }
+    }
+  }
+  return sources;
+}
+
+function parse(expression: string): Operand | undefined {
+  return new ConditionsParser().parseExpression(expression) ?? undefined;
+}
+
+// The names in `{name}` references of an expression, other than `{item}` and
+// `{$item.<attribute>}`. None when it cannot be parsed.
+function fieldReferences(expression: string): string[] {
+  const ast = parse(expression);
+  if (ast === undefined) return [];
+  const operands: Operand[] = [];
+  ast.addOperandsToList(operands);
+  return operands
+    .filter((operand) => operand instanceof Variable)
+    .map((operand) => (operand as Variable).variable)
+    .filter((name) => name !== "item" && !name.startsWith("$item."));
+}
+
+// A literal that no empty value equals or contains: a string other than ""
+// or a number.
+function isNonEmptyLiteral(operand: unknown): boolean {
+  if (!(operand instanceof Const) || operand instanceof Variable) return false;
+  const value = operand.correctValue;
+  return (
+    (typeof value === "string" && value !== "") || typeof value === "number"
+  );
+}
+
+// The fields a condition is false for while they are empty, decided from how
+// it is written (docs/form-definition.md, Dependent fields): `{a} notempty`;
+// `{a} = x` and `x = {a}`, `{a} contains x`, where x is a non-empty literal;
+// `{a} anyof [...]` and `{a} allof [...]` over non-empty literals; any operand
+// of `and`; every operand of `or`. Anything else hides no field. Nothing is
+// evaluated.
+export function guards(condition: string): Set<string> {
+  const ast = parse(condition);
+  return ast === undefined ? new Set() : guardsOf(ast);
+}
+
+function guardsOf(operand: Operand): Set<string> {
+  if (operand instanceof UnaryOperand) {
+    const inner = operand.expression;
+    return operand.operator === "notempty" && inner instanceof Variable
+      ? new Set([inner.variable])
+      : new Set();
+  }
+  if (!(operand instanceof BinaryOperand)) return new Set();
+  const left: unknown = operand.leftOperand;
+  const right: unknown = operand.rightOperand;
+  if (operand.isConjunction) {
+    const a = guardsOf(left as Operand);
+    const b = guardsOf(right as Operand);
+    return operand.conjunction === "and"
+      ? new Set([...a, ...b])
+      : new Set([...a].filter((name) => b.has(name)));
+  }
+  switch (operand.operator) {
+    case "equal":
+      if (left instanceof Variable && isNonEmptyLiteral(right))
+        return new Set([left.variable]);
+      if (right instanceof Variable && isNonEmptyLiteral(left))
+        return new Set([right.variable]);
+      return new Set();
+    case "contains":
+      return left instanceof Variable && isNonEmptyLiteral(right)
+        ? new Set([left.variable])
+        : new Set();
+    case "anyof":
+    case "allof":
+      return left instanceof Variable &&
+        right instanceof ArrayOperand &&
+        right.values.length > 0 &&
+        right.values.every(isNonEmptyLiteral)
+        ? new Set([left.variable])
+        : new Set();
+    default:
+      return new Set();
+  }
+}
+
+// `"a" (defaultValueExpression) and "b" (requiredIf, choicesVisibleIf)`.
+function describeDependencies(dependencies: Map<string, string[]>): string {
+  const parts = [...dependencies].map(
+    ([name, vias]) => `"${name}" (${vias.join(", ")})`,
+  );
+  return parts.length <= 1
+    ? parts.join("")
+    : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 
 // A line break in a label would end its heading line or split a rendered
