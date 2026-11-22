@@ -58,6 +58,8 @@ Same structure as the library's JSON definition, written as YAML.
 
 ## 11. Not tied to one agent product
 
+The local preview below was agreed by the maintainer on 2026-11-22.
+
 The local preview (SPEC 6.6) is a mode of the site generator: `generate-site --preview [--port <port>] <input-dir> [<owner>/<name>]`. It generates the form site into a new temporary directory, serves it on `127.0.0.1` with the Node.js built-in HTTP server, watches the input directory, and regenerates when the site definition, a form definition, or reference data changes. Open pages reload through server-sent events, which browsers receive with `EventSource`. On a definition error it shows the findings in the terminal and in place of every page. It runs until it is stopped and then removes its temporary directories. An agent needs only to run a long-running command and to edit files; the form author watches the page in any browser.
 
 **Why.**
