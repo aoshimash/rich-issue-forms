@@ -92684,6 +92684,25 @@ async function run(args, readInput, summary, jobSummary, settle) {
 		};
 	}
 }
+function jobSummaryPathOf(args) {
+	try {
+		const { values, tokens } = parseArgs({
+			args,
+			options: {
+				draft: { type: "string" },
+				cases: { type: "boolean" },
+				"job-summary": { type: "string" }
+			},
+			allowPositionals: true,
+			strict: true,
+			tokens: true
+		});
+		const names = tokens.flatMap((token) => token.kind === "option" ? [token.name] : []);
+		return names.length === 1 && names[0] === "job-summary" ? values["job-summary"] : void 0;
+	} catch {
+		return;
+	}
+}
 function defaultReadInput(path) {
 	return readFileSync(path === "-" ? 0 : path, "utf8");
 }
@@ -92752,6 +92771,19 @@ process.on("beforeExit", () => {
 		result: "could-not-run",
 		message
 	}, [`could-not-run: ${message}`]);
+});
+process.on("exit", (code) => {
+	if (printed) return;
+	const message = `the process was ended with exit status ${code} before the issue check printed its result; a custom check may have called process.exit`;
+	const output = {
+		result: "could-not-run",
+		message
+	};
+	const path = jobSummaryPathOf(process.argv.slice(2));
+	if (path !== void 0) try {
+		appendFileSync(path, formatJobSummary(output));
+	} catch {}
+	print(exitStatus["could-not-run"], output, [`could-not-run: ${message}`]);
 });
 var { status, output, summary } = await runIssueCheck(process.argv.slice(2), void 0, void 0, { settle: () => {
 	settling = true;

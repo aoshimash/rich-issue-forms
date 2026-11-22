@@ -1,12 +1,12 @@
 {
   "version": "0.1.0-dev",
   "files": {
-    ".github/rich-issue-forms/check-issue.js": "754e2bc426ac6d15efd4d8f8618be953ab37e84e362c27dea4e3c61a8101dfcb",
+    ".github/rich-issue-forms/check-issue.js": "6f985342474427d8432a17bf673fde51aa2b4ab6810fd45c56a1a194a1911cb1",
     ".github/rich-issue-forms/form-site/form-site.css": "7413f303b8e965da3b533b297b82ca9646b928fc30761f6d213fe1dddc890568",
     ".github/rich-issue-forms/form-site/form-site.js": "4eed7335f9658211f272b4437b812a314363a111e7b69182484242211aeb9f46",
-    ".github/rich-issue-forms/generate-site.js": "43e614536276fa9dec19b7b3412863953aa4bd0e506e6eb3bcd3eaf18bbeff3c",
-    ".github/rich-issue-forms/lint-definitions.js": "cdf36364fb514fcedd09587e15eb95962f024d9846cc9c3585d9eeb4d2eeee2a",
+    ".github/rich-issue-forms/generate-site.js": "12efeb0d933dc364a650485c85d66123ce65b0973c0cb5349a8ad4a94937c540",
+    ".github/rich-issue-forms/lint-definitions.js": "2bffa0199bca190ef91ccae4664c0cb0f3ec789f759124d3e242fddad847cc07",
     ".github/workflows/rich-issue-forms-deploy.yml": "75b2a19ff244d61e4a3f2f9dace6216db37b909d0018ca2bc54738df2338ebf5",
-    ".github/workflows/rich-issue-forms-issue-check.yml": "39b0787156eb4911e1756a0acd99a711e7673d006b8f93d251cf6605acdef731"
+    ".github/workflows/rich-issue-forms-issue-check.yml": "1078a1b6d9221fd85c60a426e22bf66b7d61ecd7e67494c9ff8fc308fdd12b14"
   }
 }

@@ -17,7 +17,18 @@ try {
   // reported once Node.js has nothing left to run, so that what a check
   // leaves behind is one of them (docs/custom-checks.md).
   installGuard();
+  // A custom check that calls process.exit while it is loaded must not end
+  // the linter with exit status 0, which means "no finding".
+  let done = false;
+  process.on("exit", (code) => {
+    if (done) return;
+    console.error(
+      `the linter was ended with exit status ${code} before it reported its findings; a custom check may have called process.exit`,
+    );
+    process.exitCode = 2;
+  });
   const { findings } = await lintDefinitions(inputDir, { settle: untilIdle });
+  done = true;
   for (const finding of findings) console.log(formatFinding(finding));
   if (findings.length > 0) {
     const errors = findings.filter((f) => f.severity === "error").length;

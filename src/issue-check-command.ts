@@ -197,6 +197,33 @@ async function run(
   }
 }
 
+// The job summary file the arguments ask for, if the command would write
+// one; undefined for arguments it would refuse. For a result written outside
+// runIssueCheck (src/check-issue.ts).
+export function jobSummaryPathOf(args: string[]): string | undefined {
+  try {
+    const { values, tokens } = parseArgs({
+      args,
+      options: {
+        draft: { type: "string" },
+        cases: { type: "boolean" },
+        "job-summary": { type: "string" },
+      },
+      allowPositionals: true,
+      strict: true,
+      tokens: true,
+    });
+    const names = tokens.flatMap((token) =>
+      token.kind === "option" ? [token.name] : [],
+    );
+    return names.length === 1 && names[0] === "job-summary"
+      ? values["job-summary"]
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function defaultReadInput(path: string): string {
   return readFileSync(path === "-" ? 0 : path, "utf8");
 }

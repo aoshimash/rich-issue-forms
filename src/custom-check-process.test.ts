@@ -9,6 +9,7 @@ import {
   cpSync,
   existsSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -152,6 +153,13 @@ describe("the linter", () => {
     );
   });
 
+  it("does not end with exit status 0 when a check calls process.exit(0) while it is loaded", () => {
+    setCheck("process.exit(0);\nexport default () => true;\n");
+    const run = lint();
+    expect(run.status).toBe(2);
+    expect(run.stderr).toMatch(/ended with exit status 0 before it reported/);
+  });
+
   it("reports a rejection with a value that is not an error", () => {
     setCheck('Promise.reject("no");\nexport default () => true;\n');
     expect(lint().stdout).toMatch(
@@ -252,6 +260,39 @@ describe("the issue check", () => {
     expect(run.stderr).toMatch(/check-load-failure/);
   });
 
+  it.each([
+    ["the check of an issue body", "body"],
+    ["draft mode", "draft"],
+    ["fixture test mode", "cases"],
+  ])(
+    "is could-not-run, exit status 2, when a check calls process.exit(0), in %s",
+    (_name, mode) => {
+      setCheck("export default function () { process.exit(0); }\n");
+      const summary = join(work, "summary.md");
+      const run =
+        mode === "draft"
+          ? draft(values("10.20.0.0/24"))
+          : mode === "cases"
+            ? node("check-issue.js", [
+                "--cases",
+                definitions,
+                join(definitions, "cases"),
+              ])
+            : node("check-issue.js", [
+                "--job-summary",
+                summary,
+                definitions,
+                join(root, "fixtures/sample-form-bodies/every-field-filled.md"),
+              ]);
+      expect(run.status).toBe(2);
+      const output = result(run.stdout);
+      expect(output.result).toBe("could-not-run");
+      expect(output.message).toMatch(/process\.exit/);
+      if (mode === "body")
+        expect(readFileSync(summary, "utf8")).toContain("**Could not run.**");
+    },
+  );
+
   it("keeps a check's console output off standard output", () => {
     setCheck(`export default function (value, values) {
   console.log("::warning::from the check", value, values);
@@ -291,5 +332,16 @@ describe("the site generator", () => {
     expect(failed.status).toBe(1);
     expect(failed.stderr).toMatch(/check-load-failure/);
     expect(existsSync(join(work, "other"))).toBe(false);
+  });
+
+  it("does not end with exit status 0 when a check calls process.exit(0) while it is loaded", () => {
+    setCheck("process.exit(0);\nexport default () => true;\n");
+    const run = node("generate-site.js", [
+      definitions,
+      join(work, "site"),
+      "octo-org/forms",
+    ]);
+    expect(run.status).toBe(1);
+    expect(existsSync(join(work, "site"))).toBe(false);
   });
 });

@@ -91930,6 +91930,12 @@ if (!values.preview) {
 	const [inputDir, outDir, repositoryArg] = positionals;
 	if (inputDir === void 0 || outDir === void 0 || positionals.length > 3 || values.port !== void 0) usage();
 	installGuard();
+	let done = false;
+	process.on("exit", (code) => {
+		if (done) return;
+		console.error(`the site generator was ended with exit status ${code} before it finished; a custom check may have called process.exit`);
+		process.exitCode = 1;
+	});
 	try {
 		await generateSite({
 			inputDir,
@@ -91938,7 +91944,9 @@ if (!values.preview) {
 			repository: repositoryArg ?? originRepository(inputDir),
 			settle: untilIdle
 		});
+		done = true;
 	} catch (error) {
+		done = true;
 		fail(error);
 	}
 } else {

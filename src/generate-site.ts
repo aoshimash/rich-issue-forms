@@ -81,6 +81,16 @@ if (!values.preview) {
   // what they leave behind is waited for and reported before anything is
   // written (docs/custom-checks.md).
   installGuard();
+  // A custom check that calls process.exit while it is loaded must not end
+  // the generator with exit status 0, as if the site had been written.
+  let done = false;
+  process.on("exit", (code) => {
+    if (done) return;
+    console.error(
+      `the site generator was ended with exit status ${code} before it finished; a custom check may have called process.exit`,
+    );
+    process.exitCode = 1;
+  });
   try {
     await generateSite({
       inputDir,
@@ -89,7 +99,9 @@ if (!values.preview) {
       repository: repositoryArg ?? originRepository(inputDir),
       settle: untilIdle,
     });
+    done = true;
   } catch (error) {
+    done = true;
     fail(error);
   }
 } else {
