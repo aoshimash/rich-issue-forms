@@ -271,7 +271,7 @@ A form definition may use four field types (`text`, `comment`, `dropdown`, `chec
 
 ## 26. Reference data is the form library's own choice format, in YAML files resolved at deploy time
 
-Proposed; not yet agreed by the maintainer.
+Agreed by the maintainer on 2026-11-22.
 
 A reference data file is a YAML file in `data/` with a `defaultLocale` and a sequence of rows. A row is a choice in the form library's format (`value`, localizable `text`) with string attributes added. A `dropdown` or `checkbox` names a file with `referenceData` instead of `choices`, and has the file's rows as its choices. Dependent choices are the library's `choicesVisibleIf` comparing another field with an attribute through `{$item.<attribute>}`. The site generator writes the choices into each form's page at deploy time; the issue check reads the same files when it runs. The format is in [reference-data.md](reference-data.md).
 
