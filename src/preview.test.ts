@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { registeredAttributes } from "./form";
 import {
   EVENTS_PATH,
   isDefinitionChange,
@@ -23,6 +24,7 @@ import { generateSite, RUNTIME_SCRIPT, RUNTIME_STYLES } from "./site-generator";
 const sampleDir = fileURLToPath(new URL("../sample", import.meta.url));
 const REPOSITORY = "octo-org/forms";
 const FORM = join("forms", "new-environment.yaml");
+const ZONES = join("data", "zones.yaml");
 
 let work: string;
 let inputDir: string;
@@ -204,6 +206,62 @@ describe("startPreview", () => {
       ).text();
       expect(html).toContain("Request a changed environment");
       expect(html).toContain('const build = "2"');
+    } finally {
+      events.close();
+    }
+  });
+
+  it("regenerates when reference data changes", async () => {
+    const { url } = await start();
+    const events = await openEvents(url);
+    try {
+      expect(await events.next()).toBe("1");
+      const file = join(inputDir, ZONES);
+      writeFileSync(
+        file,
+        readFileSync(file, "utf8").replace(
+          "default: Zone 1",
+          "default: Zone One",
+        ),
+      );
+      expect(await events.next()).toBe("2");
+      const html = await (
+        await fetch(new URL("forms/new-environment/", url))
+      ).text();
+      expect(html).toContain("Zone One");
+    } finally {
+      events.close();
+    }
+  });
+
+  // The linter does not count attribute names that the form model registered
+  // earlier in the same process as the library's own. The preview lints again
+  // on every change, so its findings must not depend on earlier builds.
+  it("reports reference data findings after earlier regenerations", async () => {
+    const current = await start();
+    current.regenerate();
+    current.regenerate();
+    expect(current.error).toBeUndefined();
+    const events = await openEvents(current.url);
+    try {
+      expect(await events.next()).toBe("3");
+      const file = join(inputDir, ZONES);
+      const original = readFileSync(file, "utf8");
+
+      writeFileSync(file, original.replaceAll("    region:", "    area:"));
+      expect(await events.next()).toBe("4");
+      expect(current.error).toContain("unknown-attribute");
+
+      writeFileSync(file, original.replaceAll("    region:", "    owner:"));
+      expect(await events.next()).toBe("5");
+      expect(current.error).toContain("invalid-attribute-name");
+
+      writeFileSync(file, original);
+      expect(await events.next()).toBe("6");
+      expect(current.error).toBeUndefined();
+      // Generating a site never builds the form model, which is what
+      // registers attributes.
+      expect(registeredAttributes.size).toBe(0);
     } finally {
       events.close();
     }
