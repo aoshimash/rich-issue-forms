@@ -2055,6 +2055,7 @@ describe("dependent fields", () => {
     "{a} = 'x'",
     "'x' = {a}",
     "{a} = 1",
+    "{a} = 0",
     "{a} contains 'x'",
     "{a} anyof ['x', 'y']",
     "{a} allof ['x']",

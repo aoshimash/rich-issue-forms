@@ -12,6 +12,7 @@ import {
 } from "survey-core";
 import { describe, expect, it } from "vitest";
 import { createForm, type FormDefinition } from "./form";
+import { guards } from "./lint-form";
 
 function definition(...pages: unknown[][]): FormDefinition {
   return {
@@ -266,6 +267,7 @@ describe("enforced by the library on given values", () => {
     ["{a} = 'x'", true],
     ["'x' = {a}", true],
     ["{a} = 1", true],
+    ["{a} = 0", true],
     ["{a} contains 'x'", true],
     ["{a} anyof ['x']", true],
     ["{a} allof ['x']", true],
@@ -288,6 +290,8 @@ describe("enforced by the library on given values", () => {
         return form.getQuestionByName("b").isVisible;
       });
       expect(shown.some((visible) => visible)).toBe(!hides);
+      // The linter accepts exactly these.
+      expect(guards(visibleIf).has("a")).toBe(hides);
     },
   );
 
