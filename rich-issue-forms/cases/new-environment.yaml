@@ -72,10 +72,10 @@ cases:
 
   # Failing inputs: one for each kind of rule the form uses.
 
+  # Without a project name, the environment name is hidden and has no value.
   - name: a missing required field
     values:
       stage: "development"
-      environmentName: "web-development"
       region: "north"
       zone: "zone-1"
       services: ["none"]

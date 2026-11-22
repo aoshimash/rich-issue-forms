@@ -98,6 +98,8 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | `check-own-field` | error | A name in the `fields` of a `check` validator that is the `name` of the field the validator is on | [The `check` validator](custom-checks.md#the-check-validator) |
 | `duplicate-check-field` | error | A name listed twice in the `fields` of one `check` validator. Reported at the second | [The `check` validator](custom-checks.md#the-check-validator) |
 | `missing-check` | error | The `check` of a `check` validator that names no file `<check>.mjs` in the `checks` directory | [The `check` validator](custom-checks.md#the-check-validator) |
+| `dependent-field-not-hidden` | warning | A field that depends on a field of its page with `isRequired: true`, whose `visibleIf` is absent or is not a condition the linter accepts as waiting for that field. One finding per field, at its `visibleIf` or, without one, at the field; the message names each dependency with the properties that refer to it, and suggests a `visibleIf` | [Dependent fields](form-definition.md#dependent-fields) |
+| `dependency-on-later-page` | warning | A field that depends on a field with `isRequired: true` on a later page. One finding per field, at the field; the message names each such dependency | [Dependent fields](form-definition.md#dependent-fields) |
 
 A `check` validator without `check` or `text` is `missing-key`; a `fields` that is not a sequence, or an element of it that is not a string, is `invalid-type`.
 
@@ -147,4 +149,5 @@ Rules stated in the format references that the linter does not check:
 | What a custom check's function returns, whether it is deterministic, whether it throws, and whether it uses `import()` when called ([custom-checks.md](custom-checks.md#what-the-linter-reports)) | The linter loads a check and does not call it |
 | An emitted issue form's `name` is distinct from the names of the repository's other issue templates ("Syntax for issue forms") | The linter compares the emitted issue forms with each other (`duplicate-issue-form-name`); it does not read templates the repository wrote itself |
 | An emitted field label does not contain a word GitHub forbids in the label of an `input` or `textarea` ("Common validation errors when creating issue forms", such as "password") | GitHub does not publish the list |
+| Whether a `visibleIf` that the linter does not accept as waiting for a dependency is in fact false while the dependency is empty ([Dependent fields](form-definition.md#dependent-fields)) | Deciding it needs the condition's result for every value; such a condition is reported as `dependent-field-not-hidden`, and prefixing it with `{<dependency>} notempty and` resolves the finding |
 | A repository has exactly one site definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) | The linter reads one input directory; a definition elsewhere in the repository is not visible to it |

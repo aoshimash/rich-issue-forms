@@ -209,6 +209,88 @@ describe("enforced by the library on given values", () => {
     expect(form.data).toEqual({ project: "web" });
   });
 
+  // docs/form-definition.md, Dependent fields; decision 41.
+  it("defaultValueExpression: applied when its field becomes visible, and recomputed until the requester edits it", () => {
+    const form = createForm(
+      definition([
+        { type: "text", name: "project" },
+        stage,
+        {
+          type: "text",
+          name: "environment",
+          visibleIf: "{project} notempty and {stage} notempty",
+          defaultValueExpression:
+            "iif({project} notempty and {stage} notempty, {project} + '-' + {stage}, '')",
+        },
+      ]),
+    );
+    const environment = form.getQuestionByName("environment");
+    form.setValue("project", "web");
+    expect([environment.isVisible, environment.value]).toEqual([
+      false,
+      undefined,
+    ]);
+    form.setValue("stage", "development");
+    expect([environment.isVisible, environment.value]).toEqual([
+      true,
+      "web-development",
+    ]);
+    form.setValue("stage", "production");
+    expect(environment.value).toBe("web-production");
+    // Hidden again while a field it reads is empty, and filled in again
+    // when that field is answered.
+    form.clearValue("stage");
+    expect([environment.isVisible, environment.value]).toEqual([false, ""]);
+    form.setValue("stage", "development");
+    expect([environment.isVisible, environment.value]).toEqual([
+      true,
+      "web-development",
+    ]);
+    // Once edited, it no longer follows, even after being hidden and shown.
+    environment.value = "web-sandbox";
+    form.setValue("stage", "production");
+    form.clearValue("project");
+    expect(environment.isVisible).toBe(false);
+    form.setValue("project", "shop");
+    expect([environment.isVisible, environment.value]).toEqual([
+      true,
+      "web-sandbox",
+    ]);
+  });
+
+  // The conditions the linter accepts as hiding a field until another is
+  // answered (docs/form-definition.md, Dependent fields) are false for every
+  // empty value of that field; those it does not accept are true for one.
+  it.each([
+    ["{a} notempty", true],
+    ["{a} = 'x'", true],
+    ["'x' = {a}", true],
+    ["{a} = 1", true],
+    ["{a} contains 'x'", true],
+    ["{a} anyof ['x']", true],
+    ["{a} allof ['x']", true],
+    ["{a} != 'x'", false],
+    ["{a} notcontains 'x'", false],
+    ["{a} anyof []", false],
+    ["{a} = {c}", false],
+  ])(
+    "visibleIf %s hides the field while the field it reads is empty: %s",
+    (visibleIf, hides) => {
+      const shown = [undefined, "", []].map((value) => {
+        const form = createForm(
+          definition([
+            { type: "checkbox", name: "a", choices: ["x", "y"] },
+            { type: "text", name: "c" },
+            { type: "text", name: "b", visibleIf },
+          ]),
+        );
+        if (value !== undefined) form.setValue("a", value);
+        return form.getQuestionByName("b").isVisible;
+      });
+      expect(shown.some((visible) => visible)).toBe(!hides);
+    },
+  );
+
   it("assigning the same data again keeps a choice that the data hides or disables", () => {
     const form = createForm(
       definition([

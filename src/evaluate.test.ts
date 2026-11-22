@@ -318,19 +318,19 @@ describe("rules the library evaluates", () => {
   });
 
   it("isRequired: absent, null, blank text, and an empty array", () => {
-    const { project: _, databaseSize: __, ...rest } = staging;
+    const { instances: _, databaseSize: __, ...rest } = staging;
     expect(
       evaluate(sample, {
         ...rest,
-        stage: null,
+        networkRange: null,
         environmentName: "   ",
         services: [],
       }),
     ).toEqual([
-      { field: "project", rule: "required" },
-      { field: "stage", rule: "required" },
       { field: "environmentName", rule: "required" },
       { field: "services", rule: "required" },
+      { field: "instances", rule: "required" },
+      { field: "networkRange", rule: "required" },
     ]);
   });
 
