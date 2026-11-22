@@ -104,6 +104,7 @@ An issue form can express much less than a form. Everything below is in the form
 | Hidden and disabled choices (choice `visibleIf`, `choicesVisibleIf`, choice `enableIf`), and dependent choices | Every choice is offered |
 | Mutually exclusive choices (`isExclusive`) | An ordinary option; it can be selected with others |
 | Validation rules (`validators`: `regex`, `expression`) | Not applied |
+| Custom checks ([custom-checks.md](custom-checks.md)) | Not run |
 | Type-ahead filtering and choice lists from reference data | The rows of the reference data file, as of the last time the command ran, as a plain list |
 | Computed default values (`defaultValueExpression`) | Empty |
 | Translations | Default-locale text only |

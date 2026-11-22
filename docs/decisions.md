@@ -650,7 +650,7 @@ The emitted issue form ends with a single-selection `dropdown` labeled `Form ID`
 - *Keeping every body without a data block unidentified.* Issue template output (SPEC 6.5) would then be of no use to the issue check.
 - *Labels, `projects`, `type`, `assignees`, the template name.* Labels are excluded by decision 6 and `projects` needs write permission (SPEC 8). `type` is one of the issue types of the repository's owner and `assignees` names people, so neither is a per-form value. GitHub stores the template's name nowhere an API returns (**Verified**, form ID capture).
 
-This answers the trigger of decision 28 (how an issue without a data block carries its form ID). The issue check, the linter, and the issue template output do not implement it yet.
+This answers the trigger of decision 28 (how an issue without a data block carries its form ID). The issue template output and the linter's rule for the reserved label implement it (decision 35); the issue check does not read the form ID section yet (issue #63).
 
 **Revisit if** GitHub adds a hidden or read-only element to issue forms, lets the requester clear a `dropdown` with a default, or records the template an issue was created from.
 
@@ -688,7 +688,7 @@ The vendored workflow `.github/workflows/rich-issue-forms-issue-check.yml` (deci
 
 **Proposed** in the pull request for issue #61; not yet agreed by the maintainer.
 
-A form opts in with `emitIssueForm: true`, a sixth survey property registered like those of decisions 20 and 25; absent is `false`. `generate-site.js --issue-forms rich-issue-forms` writes `.github/ISSUE_TEMPLATE/rich-issue-forms-<form-id>.yml` for each form that opts in and removes the ones it wrote for forms that no longer do; the form author commits the result. A file is the emitter's only if its name has that prefix and its first line is a fixed marker comment. The linter's command reports a missing, outdated, or orphaned emitted file and a file in the way; the site generator does not. [issue-template-output.md](issue-template-output.md) states the format and lists everything the emitted issue form drops.
+A form opts in with `emitIssueForm: true`, a fifth survey property registered like those of decisions 20 and 25; absent is `false`. `generate-site.js --issue-forms rich-issue-forms` writes `.github/ISSUE_TEMPLATE/rich-issue-forms-<form-id>.yml` for each form that opts in and removes the ones it wrote for forms that no longer do; the form author commits the result. A file is the emitter's only if its name has that prefix and its first line is a fixed marker comment. The linter's command reports a missing, outdated, or orphaned emitted file and a file in the way; the site generator does not. [issue-template-output.md](issue-template-output.md) states the format and lists everything the emitted issue form drops.
 
 **Why.**
 
