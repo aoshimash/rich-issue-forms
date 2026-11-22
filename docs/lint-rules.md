@@ -1,6 +1,6 @@
 # Linter: finding identifiers
 
-The findings the linter ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions), [SPEC 6.6](../SPEC.md#66-agent-skill) Verification (a)) reports, and the documented rules it does not check. Readers: form authors and the skill, who read the linter's output, and whoever implements or changes the linter. The rules themselves are defined in [site-definition.md](site-definition.md), [form-definition.md](form-definition.md), and [reference-data.md](reference-data.md); this document names them.
+The findings the linter ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions), [SPEC 6.6](../SPEC.md#66-agent-skill) Verification (a)) reports, and the documented rules it does not check. Readers: form authors and the skill, who read the linter's output, and whoever implements or changes the linter. The rules themselves are defined in [site-definition.md](site-definition.md), [form-definition.md](form-definition.md), [reference-data.md](reference-data.md), and [custom-checks.md](custom-checks.md); this document names them.
 
 The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described in RFC 2119. Terms are used as defined in [SPEC section 4](../SPEC.md#4-terminology).
 
@@ -10,13 +10,13 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 node lint-definitions.js <input-dir>
 ```
 
-`<input-dir>` holds the site definition as `site.yaml`, the form definitions as `forms/*.yaml`, and the reference data files as `data/*.yaml`, the layout the site generator reads. The `data` directory MAY be absent. The linter reads every file and reports every finding of the run, one per line:
+`<input-dir>` holds the site definition as `site.yaml`, the form definitions as `forms/*.yaml`, the reference data files as `data/*.yaml`, and the custom checks as `checks/*.mjs`, the layout the site generator reads. The `data` and `checks` directories MAY be absent. The linter reads every file, loads every custom check in Node.js, which runs its top-level code ([custom-checks.md](custom-checks.md#what-the-linter-reports)), and reports every finding of the run, one per line, once Node.js has nothing left to run:
 
 ```text
 <file>:<line>:<column>: <severity> <identifier>: <message> (at <path>)
 ```
 
-- `<line>` and `<column>` are 1-based and point at the offending key or value. For a missing key, they point at the mapping that lacks it. A finding that has no place in a file (`missing-site-definition`) has neither.
+- `<line>` and `<column>` are 1-based and point at the offending key or value. For a missing key, they point at the mapping that lacks it. A finding that has no place in a file (`missing-site-definition`, and every finding in a custom check file) has neither.
 - `<path>` is where the value is within the document, such as `pages[0].elements[1].type`; `(root)` is the document itself.
 - `<severity>` is `error` for a rule stated with MUST and `warning` for a rule stated with SHOULD.
 
@@ -42,7 +42,7 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | `empty-sequence` | error | `choices`, `pages`, `elements`, or `fixedValues` that is an empty sequence, including the `choices` of a reference data file | The format references |
 | `localizable-missing-default` | error | A localizable string written as a mapping without the `default` key | [Translations](site-definition.md#translations), [Localizable strings](form-definition.md#localizable-strings) |
 | `invalid-locale` | error | A `defaultLocale`, or a key of a localizable-string mapping other than `default`, that is not a well-formed locale code | [Translations](site-definition.md#translations) |
-| `invalid-identifier` | error | A navigation page identifier, form ID, or reference data name that does not match the pattern or is not a string. For a reference data file, the name is its file name without `.yaml`; the finding is at the file's root, and no field can refer to the file | [Identifiers](site-definition.md#identifiers), [Files](reference-data.md#files) |
+| `invalid-identifier` | error | A navigation page identifier, form ID, reference data name, or the `check` of a `check` validator that does not match the pattern or is not a string. For a reference data file, the name is its file name without `.yaml`; the finding is at the file's root, and no field can refer to the file | [Identifiers](site-definition.md#identifiers), [Files](reference-data.md#files) |
 
 ### Site definition
 
@@ -64,10 +64,10 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | `duplicate-form-id` | error | A form ID that an earlier form definition, in file name order, already declares | [SPEC section 4](../SPEC.md#4-terminology), Form ID |
 | `unsupported-property` | error | A property not listed in form-definition.md at the place it appears, including a listed property at another place (`isExclusive` on a `dropdown` choice, `referenceData` on a `text`). The message says whether the form library has the property. Also a row of a reference data file with `visibleIf`, `enableIf`, or `isExclusive` | [Rule](form-definition.md#rule), [Row](reference-data.md#row) |
 | `unsupported-field-type` | error | A field `type` other than `text`, `comment`, `dropdown`, `checkbox`. The field's other properties are not checked | [Field types](form-definition.md#field-types) |
-| `unsupported-validator-type` | error | A validator `type` other than `regex` and `expression` | [`validators`](form-definition.md#validators-regex-and-expression) |
+| `unsupported-validator-type` | error | A validator `type` other than `regex`, `expression`, and `check` | [`validators`](form-definition.md#validators-regex-and-expression), [The `check` validator](custom-checks.md#the-check-validator) |
 | `unsupported-function` | error | A function other than `iif` in a condition or expression | [Expressions](form-definition.md#expressions) |
 | `expression-syntax` | error | A condition or expression that the form library's parser cannot parse | [Expressions](form-definition.md#expressions) |
-| `unknown-reference` | error | A reference `{name}` in a condition or expression whose name is not the `name` of a field of the form, compared exactly, case included | [Expressions](form-definition.md#expressions) |
+| `unknown-reference` | error | A reference `{name}` in a condition or expression, or a name in the `fields` of a `check` validator, that is not the `name` of a field of the form, compared exactly, case included | [Expressions](form-definition.md#expressions), [The `check` validator](custom-checks.md#the-check-validator) |
 | `misplaced-item-reference` | error | `{item}` outside `choicesVisibleIf`; `{$item.<attribute>}` outside the `choicesVisibleIf` of a field with `referenceData` | [Expressions](form-definition.md#expressions), [Dependent choices](reference-data.md#dependent-choices) |
 | `unknown-attribute` | error | `{$item.<attribute>}` in the `choicesVisibleIf` of a field with `referenceData`, where no row of that file has the attribute. `value` and `text` are not attributes. Not reported while the file is not valid YAML or its `choices` is not a non-empty sequence | [Dependent choices](reference-data.md#dependent-choices) |
 | `invalid-regex` | error | A `regex` validator's `regex` that is not a valid regular expression, compiled as the form library compiles it | [`validators`](form-definition.md#validators-regex-and-expression) |
@@ -88,6 +88,22 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | `issue-title-reference` | error | A reference in `issueTitle` to a name that is not a field of the form, or to a `comment` field | [Issue title](form-definition.md#issue-title) |
 | `issue-title-empty` | error | An `issueTitle` with nothing but white space outside its references | [Issue title](form-definition.md#issue-title) |
 | `issue-title-unbounded` | warning | A reference in `issueTitle` to a `text` field that has no `regex` validator | [Issue title](form-definition.md#issue-title), Length |
+| `check-own-field` | error | A name in the `fields` of a `check` validator that is the `name` of the field the validator is on | [The `check` validator](custom-checks.md#the-check-validator) |
+| `duplicate-check-field` | error | A name listed twice in the `fields` of one `check` validator. Reported at the second | [The `check` validator](custom-checks.md#the-check-validator) |
+| `missing-check` | error | The `check` of a `check` validator that names no file `<check>.mjs` in the `checks` directory | [The `check` validator](custom-checks.md#the-check-validator) |
+
+A `check` validator without `check` or `text` is `missing-key`; a `fields` that is not a sequence, or an element of it that is not a string, is `invalid-type`.
+
+### Custom check files
+
+Each finding below is reported in the file of the `checks` directory, without a line and column, at `(root)`. A form definition that uses a check with one of these errors is not checked against or published.
+
+| Identifier | Severity | Reported for | Defined in |
+| --- | --- | --- | --- |
+| `invalid-check-file` | error | A file in the `checks` directory whose name is not a check name followed by `.mjs`. It is not loaded, and no validator can name it. A directory in the `checks` directory is not read | [Files](custom-checks.md#files) |
+| `check-load-failure` | error | A custom check that cannot be loaded: a syntax error, an error thrown by its top-level code, a top-level `await` that never settles, or an import that makes loading fail, which every `import` declaration does, also of a URL. Also a rejection its top-level code leaves unhandled, or an exception thrown later (for example by a timer), observed once nothing is left to run; it is reported in the file it came from, or in the `checks` directory when its source cannot be named. The message is the error's first line | [The module](custom-checks.md#the-module), [What the linter reports](custom-checks.md#what-the-linter-reports) |
+| `check-not-a-function` | error | A custom check whose default export is not a function, including one without a default export | [The module](custom-checks.md#the-module) |
+| `unused-check` | warning | A custom check that no form definition uses. Not reported while a form definition has an error, since the field that uses the check may not have been checked | [What the linter reports](custom-checks.md#what-the-linter-reports) |
 
 ### Reference data files
 
@@ -112,5 +128,5 @@ Rules stated in the format references that the linter does not check:
 | A long list SHOULD be a `dropdown` rather than a `checkbox` ([Type-ahead filtering](reference-data.md#type-ahead-filtering)) | The format does not say how long a list is long |
 | Reference data MUST NOT hold anything that may not be public ([Visibility](reference-data.md#visibility)) | Whether a value may be public is not a property of the file |
 | No field's label in the default locale is `Form ID` ([Field types](form-definition.md#field-types)) | Not implemented yet. The label is reserved for the form ID section of an issue created from an emitted issue form ([SPEC 6.3](../SPEC.md#63-issue-body-format)), and the issue template output does not exist yet. To be reported as an error |
-| Every rule of [custom-checks.md](custom-checks.md): the `check` validator's properties, the files in the `checks` directory, loading each check, and the recommendation to report a check that no form uses | Custom checks are not implemented. A `check` validator is reported as `unsupported-validator-type`, and the `checks` directory is not read |
+| What a custom check's function returns, whether it is deterministic, whether it throws, and whether it uses `import()` when called ([custom-checks.md](custom-checks.md#what-the-linter-reports)) | The linter loads a check and does not call it |
 | A repository has exactly one site definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) | The linter reads one input directory; a definition elsewhere in the repository is not visible to it |

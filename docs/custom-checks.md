@@ -4,7 +4,7 @@ What a custom check ([SPEC section 4](../SPEC.md#4-terminology)) is, where its f
 
 The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described in RFC 2119. Terms are used as defined in [SPEC section 4](../SPEC.md#4-terminology). Field types, properties, and validators are named as in [form-definition.md](form-definition.md), at the form library version pinned there (`survey-core` 3.2.7).
 
-**Status.** This format is defined and not implemented. Until it is, the linter reports a `check` validator as `unsupported-validator-type` ([lint-rules.md](lint-rules.md)), so no form that uses one can be deployed or checked.
+The linter's identifiers for the findings below are in [lint-rules.md](lint-rules.md#custom-check-files). A case file of the fixture tests expects a `check` violation with its check name ([fixture-tests.md](fixture-tests.md#expected-violation)).
 
 ## What it is
 

@@ -19,7 +19,7 @@ A form definition MUST use only the properties listed in this document, at the p
 | [`referenceData`](reference-data.md) | Field property (`dropdown`, `checkbox`) | As for `choices`: see the field type |
 | [`title`, `description`](#title-and-description-help-text) | Field properties | No |
 | [`isRequired`, `requiredIf`](#isrequired-and-requiredif) | Field properties | No |
-| [`validators`: `regex`, `expression`](#validators-regex-and-expression) | Field property | No |
+| [`validators`: `regex`, `expression`](#validators-regex-and-expression), [`check`](custom-checks.md#the-check-validator) | Field property | No |
 | [`visibleIf`](#visibleif-on-a-field-or-a-page) | Field and page property | Yes: no value while hidden |
 | [`enableIf`](#enableif-on-a-field) | Field property | Yes: no editing while read-only; no rule applies |
 | [`defaultValueExpression`](#defaultvalueexpression) | Field property | No |
@@ -373,4 +373,4 @@ Everything not listed above is unsupported. Common ones a form author may reach 
 ## Not covered by this list
 
 - **Reference data as an allow list.** [SPEC section 4](../SPEC.md#4-terminology) defines reference data as supplying choice lists and allow lists. Choice lists are defined in [reference-data.md](reference-data.md); checking a value against reference data as an allow list is not defined yet.
-- **Custom checks.** The `check` validator is defined in [custom-checks.md](custom-checks.md) and not implemented; until it is, the linter reports it as `unsupported-validator-type`.
+- **Custom checks.** The `check` validator, and the files it names, are defined in [custom-checks.md](custom-checks.md).
