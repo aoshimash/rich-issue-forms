@@ -11,7 +11,8 @@
     "build": "vite build && vite build --mode generator && vite build --mode linter && vite build --mode issue-check",
     "lint-sample": "node dist/lint-definitions.js sample",
     "check-sample": "node dist/check-issue.js sample fixtures/sample-form-bodies/every-field-filled.md",
-    "sample": "rm -rf dist/sample-site && node dist/generate-site.js sample dist/sample-site"
+    "sample": "rm -rf dist/sample-site && node dist/generate-site.js sample dist/sample-site",
+    "preview-sample": "node dist/generate-site.js --preview sample"
   },
   "dependencies": {
     "survey-core": "3.2.7",

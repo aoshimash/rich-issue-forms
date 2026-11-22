@@ -1,0 +1,278 @@
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { request } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  EVENTS_PATH,
+  isDefinitionChange,
+  type Preview,
+  previewAdditions,
+  startPreview,
+} from "./preview";
+import { generateSite, RUNTIME_SCRIPT, RUNTIME_STYLES } from "./site-generator";
+
+const sampleDir = fileURLToPath(new URL("../sample", import.meta.url));
+const REPOSITORY = "octo-org/forms";
+const FORM = join("forms", "new-environment.yaml");
+
+let work: string;
+let inputDir: string;
+let runtimeDir: string;
+let preview: Preview | undefined;
+const logs: string[] = [];
+
+beforeEach(() => {
+  work = mkdtempSync(join(tmpdir(), "preview-test-"));
+  inputDir = join(work, "definitions");
+  cpSync(sampleDir, inputDir, { recursive: true });
+  // Stands in for the built runtime, which these tests do not need.
+  runtimeDir = join(work, "runtime");
+  mkdirSync(runtimeDir);
+  writeFileSync(join(runtimeDir, RUNTIME_SCRIPT), "// runtime");
+  writeFileSync(join(runtimeDir, RUNTIME_STYLES), "");
+  logs.length = 0;
+});
+
+afterEach(async () => {
+  await preview?.close();
+  preview = undefined;
+});
+
+async function start(port = 0): Promise<Preview> {
+  preview = await startPreview({
+    inputDir,
+    runtimeDir,
+    repository: REPOSITORY,
+    port,
+    log: (message) => logs.push(message),
+  });
+  return preview;
+}
+
+// The build numbers the preview announces, as an open page receives them.
+async function openEvents(base: string) {
+  const controller = new AbortController();
+  const response = await fetch(new URL(EVENTS_PATH, base), {
+    signal: controller.signal,
+  });
+  expect(response.headers.get("content-type")).toBe("text/event-stream");
+  const reader = response.body
+    ?.pipeThrough(new TextDecoderStream())
+    .getReader();
+  if (reader === undefined) throw new Error("no body");
+  let buffer = "";
+  return {
+    async next(): Promise<string> {
+      for (;;) {
+        const end = buffer.indexOf("\n\n");
+        if (end >= 0) {
+          const event = buffer.slice(0, end);
+          buffer = buffer.slice(end + 2);
+          return event.replace(/^data: /, "");
+        }
+        const { value, done } = await reader.read();
+        if (done) throw new Error("events ended");
+        buffer += value;
+      }
+    },
+    close: () => controller.abort(),
+  };
+}
+
+// A request with a path and headers exactly as given, which fetch would
+// normalize or refuse.
+function rawGet(
+  base: string,
+  path: string,
+  headers: Record<string, string> = {},
+): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const url = new URL(base);
+    request(
+      { host: url.hostname, port: url.port, path, headers },
+      (response) => {
+        response.resume();
+        resolve(response.statusCode ?? 0);
+      },
+    )
+      .on("error", reject)
+      .end();
+  });
+}
+
+function previewDirs(): string[] {
+  return readdirSync(tmpdir()).filter((name) =>
+    name.startsWith("rich-issue-forms-preview-"),
+  );
+}
+
+describe("isDefinitionChange", () => {
+  it.each([
+    "site.yaml",
+    "forms",
+    join("forms", "a.yaml"),
+    "data",
+    join("data", "regions.yaml"),
+  ])("counts %s", (path) => {
+    expect(isDefinitionChange(path)).toBe(true);
+  });
+
+  it.each(["README.md", "site.yaml~", "formsx", join(".git", "index")])(
+    "ignores %s",
+    (path) => {
+      expect(isDefinitionChange(path)).toBe(false);
+    },
+  );
+
+  it("counts a change without a path", () => {
+    expect(isDefinitionChange(null)).toBe(true);
+  });
+});
+
+describe("startPreview", () => {
+  it("serves the form site on 127.0.0.1 with the preview additions", async () => {
+    const { url } = await start();
+    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
+    const response = await fetch(new URL("forms/new-environment/", url));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const html = await response.text();
+    expect(html).toContain(previewAdditions(REPOSITORY, 1));
+    expect(html).toContain("https://github.com/octo-org/forms/issues");
+    expect(html).toContain('id="form-site-data"');
+    const script = await fetch(new URL("_assets/form-site.js", url));
+    expect(script.headers.get("content-type")).toMatch(/^text\/javascript/);
+    expect(await script.text()).toBe("// runtime");
+  });
+
+  it("does not add the preview additions to a generated site", () => {
+    const outDir = join(work, "site");
+    generateSite({ inputDir, outDir, runtimeDir, repository: REPOSITORY });
+    const html = readFileSync(join(outDir, "index.html"), "utf8");
+    expect(html).not.toContain("EventSource");
+    expect(html).not.toContain("rich-issue-forms-preview");
+  });
+
+  it("answers as a static host does, and only to itself", async () => {
+    const { url } = await start();
+    const redirect = await fetch(new URL("forms/new-environment", url), {
+      redirect: "manual",
+    });
+    expect(redirect.status).toBe(301);
+    expect(redirect.headers.get("location")).toBe("/forms/new-environment/");
+    expect((await fetch(new URL("forms/none/", url))).status).toBe(404);
+    expect(await rawGet(url, "/../../etc/passwd")).toBe(404);
+    expect(await rawGet(url, "/%2e%2e/%2e%2e/etc/passwd")).toBe(404);
+    expect(await rawGet(url, "/.//forms")).toBe(404);
+    const port = new URL(url).port;
+    expect(await rawGet(url, "/", { Host: `localhost:${port}` })).toBe(200);
+    expect(await rawGet(url, "/", { Host: `attacker.example:${port}` })).toBe(
+      403,
+    );
+    expect((await fetch(url, { method: "POST" })).status).toBe(405);
+  });
+
+  it("regenerates and announces a new build when a form definition changes", async () => {
+    const { url } = await start();
+    const events = await openEvents(url);
+    try {
+      expect(await events.next()).toBe("1");
+      const file = join(inputDir, FORM);
+      writeFileSync(
+        file,
+        readFileSync(file, "utf8").replace(
+          "default: Request a new environment",
+          "default: Request a changed environment",
+        ),
+      );
+      expect(await events.next()).toBe("2");
+      const html = await (
+        await fetch(new URL("forms/new-environment/", url))
+      ).text();
+      expect(html).toContain("Request a changed environment");
+      expect(html).toContain('const build = "2"');
+    } finally {
+      events.close();
+    }
+  });
+
+  it("does not regenerate for a file that is not a definition", async () => {
+    const current = await start();
+    writeFileSync(join(inputDir, "notes.txt"), "not a definition");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(current.build).toBe(1);
+  });
+
+  it("shows definition errors in place of every page, and recovers", async () => {
+    const current = await start();
+    const events = await openEvents(current.url);
+    try {
+      expect(await events.next()).toBe("1");
+      const file = join(inputDir, FORM);
+      const original = readFileSync(file, "utf8");
+      writeFileSync(file, `${original}\nelements: 3\n`);
+      expect(await events.next()).toBe("2");
+      expect(current.error).toContain("unsupported-property");
+      expect(logs.at(-1)).toContain("unsupported-property");
+      const response = await fetch(
+        new URL("forms/new-environment/", current.url),
+      );
+      expect(response.status).toBe(500);
+      const html = await response.text();
+      expect(html).toContain("The form site cannot be generated");
+      expect(html).toContain("unsupported-property");
+      // The error page reloads too, so the page recovers on the next build.
+      expect(html).toContain('const build = "2"');
+
+      writeFileSync(file, original);
+      expect(await events.next()).toBe("3");
+      expect(current.error).toBeUndefined();
+      expect(
+        (await fetch(new URL("forms/new-environment/", current.url))).status,
+      ).toBe(200);
+    } finally {
+      events.close();
+    }
+  });
+
+  it("starts with definition errors", async () => {
+    writeFileSync(join(inputDir, "site.yaml"), "top: [");
+    const current = await start();
+    expect(current.error).toContain("yaml-syntax");
+    expect((await fetch(current.url)).status).toBe(500);
+  });
+
+  it("removes its generated sites when closed", async () => {
+    const before = previewDirs().length;
+    const current = await start();
+    expect(previewDirs().length).toBe(before + 1);
+    current.regenerate();
+    await current.close();
+    preview = undefined;
+    expect(previewDirs().length).toBe(before);
+  });
+
+  it("fails on a port in use, leaving nothing behind", async () => {
+    const first = await start();
+    const before = previewDirs().length;
+    await expect(
+      startPreview({
+        inputDir,
+        runtimeDir,
+        repository: REPOSITORY,
+        port: Number(new URL(first.url).port),
+        log: () => {},
+      }),
+    ).rejects.toThrow(/EADDRINUSE/);
+    expect(previewDirs().length).toBe(before);
+  });
+});
