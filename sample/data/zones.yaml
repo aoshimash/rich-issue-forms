@@ -1,0 +1,35 @@
+# Sample reference data (docs/reference-data.md). Each row has the attribute
+# `region`, the value of a row of regions.yaml; the `zone` field of the sample
+# form lists the rows whose `region` is the selected region.
+defaultLocale: en
+choices:
+  - value: zone-1
+    text:
+      default: Zone 1
+      ja: ゾーン 1
+    region: north
+  - value: zone-2
+    text:
+      default: Zone 2
+      ja: ゾーン 2
+    region: north
+  - value: zone-3
+    text:
+      default: Zone 3
+      ja: ゾーン 3
+    region: south
+  - value: zone-4
+    text:
+      default: Zone 4
+      ja: ゾーン 4
+    region: east
+  - value: zone-5
+    text:
+      default: Zone 5
+      ja: ゾーン 5
+    region: east
+  - value: zone-6
+    text:
+      default: Zone 6
+      ja: ゾーン 6
+    region: west
