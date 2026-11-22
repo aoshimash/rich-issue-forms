@@ -128,6 +128,25 @@ describe("generateSite", () => {
     });
   });
 
+  it("writes the header, title, and description into each page, so it is not empty while the runtime loads", async () => {
+    const outDir = await generate();
+    const top = readFileSync(join(outDir, "index.html"), "utf8");
+    expect(top).toContain('<h1 class="rif-title">Requests</h1>');
+    expect(top).toContain(
+      '<p class="rif-description">Choose what you need. Each choice leads to the right form.</p>',
+    );
+    const form = readFileSync(
+      join(outDir, "forms/new-environment/index.html"),
+      "utf8",
+    );
+    expect(form).toContain(
+      '<h1 class="rif-title">Request a new environment</h1>',
+    );
+    expect(form).toContain(
+      '<div class="rif-form rif-loading" aria-busy="true">',
+    );
+  });
+
   it("copies each custom check a form uses byte for byte, and lists it in the form page", async () => {
     const outDir = await generate();
     expect(

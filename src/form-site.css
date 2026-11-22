@@ -1,107 +1,182 @@
-/* Navigation pages and the frame around a form. The form itself uses the form
-   library's default theme. */
+/* The form site's one design: navigation pages, the frame around a form, the
+   completion outcome, and the local preview's notice and error page. The
+   tokens below are also the values of the form library's theme
+   (src/theme.ts, decision 40). */
+:root {
+  --rif-font:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue",
+    Arial, sans-serif;
+  --rif-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Contrast on white (on the page background): text 15.8:1 (14.8:1),
+     muted text 6.1:1 (5.7:1), accent 5.2:1 (4.9:1), danger 5.4:1 (5.0:1),
+     control border 3.5:1 (3.2:1). White on the accent 5.2:1. */
+  --rif-text: #1f2328;
+  --rif-text-muted: #59636e;
+  --rif-page: #f6f8fa;
+  --rif-surface: #fff;
+  --rif-hairline: #d0d7de;
+  --rif-control-border: #818b98;
+  --rif-accent: #0969da;
+  --rif-accent-strong: #0550ae;
+  --rif-accent-tint: #ddf4ff;
+  --rif-danger: #cf222e;
+  --rif-danger-tint: #ffebe9;
+
+  --rif-text-sm: 0.875rem;
+  --rif-text-md: 1rem;
+  --rif-text-lg: 1.25rem;
+  --rif-text-xl: 1.75rem;
+
+  --rif-space-1: 0.25rem;
+  --rif-space-2: 0.5rem;
+  --rif-space-3: 0.75rem;
+  --rif-space-4: 1rem;
+  --rif-space-5: 1.5rem;
+  --rif-space-6: 2rem;
+
+  --rif-radius: 6px;
+  --rif-column: 48rem;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
-  color: #1f2328;
-  background: #f6f8fa;
+  font-family: var(--rif-font);
+  font-size: var(--rif-text-md);
+  line-height: 1.5;
+  color: var(--rif-text);
+  background: var(--rif-page);
 }
 
 #form-site {
-  max-width: 48rem;
+  box-sizing: border-box;
+  max-width: var(--rif-column);
   margin: 0 auto;
-  padding: 1.5rem 1rem;
+  padding: var(--rif-space-6) var(--rif-space-4);
 }
 
+/* Keyboard focus on this project's own controls; the form library draws the
+   same ring on its controls (src/theme.ts). */
+.rif-locale:focus-visible,
+.rif-choice:focus-visible,
+.rif-outcome-link:focus-visible,
+.rif-outcome-copy:focus-visible,
+.rif-outcome-body:focus-visible,
+.rif-outcome-title:focus-visible,
+#rich-issue-forms-preview a:focus-visible {
+  outline: 2px solid var(--rif-accent);
+  outline-offset: 0;
+}
+
+/* The title and the locale switcher, on every page type. */
 .rif-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-}
-
-.rif-form-header {
-  justify-content: flex-end;
+  gap: var(--rif-space-3) var(--rif-space-4);
 }
 
 .rif-title {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: var(--rif-text-xl);
+  font-weight: 600;
+  line-height: 1.25;
 }
 
 .rif-locale {
   font: inherit;
-  padding: 0.25rem 0.5rem;
+  font-size: var(--rif-text-sm);
+  color: inherit;
+  padding: var(--rif-space-1) var(--rif-space-2);
+  border: 1px solid var(--rif-control-border);
+  border-radius: var(--rif-radius);
+  background: var(--rif-surface);
 }
 
 .rif-description {
-  margin: 0.75rem 0 1.5rem;
+  margin: var(--rif-space-2) 0 var(--rif-space-5);
+  color: var(--rif-text-muted);
 }
 
+/* Navigation page choices. */
 .rif-choices {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.75rem;
+  gap: var(--rif-space-3);
 }
 
 .rif-choice {
   display: block;
-  padding: 1rem;
-  border: 1px solid #d0d7de;
-  border-radius: 6px;
-  background: #fff;
+  padding: var(--rif-space-4) var(--rif-space-5);
+  border: 1px solid var(--rif-hairline);
+  border-radius: var(--rif-radius);
+  background: var(--rif-surface);
   color: inherit;
   text-decoration: none;
 }
 
-.rif-choice:hover,
-.rif-choice:focus-visible {
-  border-color: #0969da;
+.rif-choice:hover {
+  border-color: var(--rif-accent);
 }
 
 .rif-choice-label {
   display: block;
   font-weight: 600;
-  color: #0969da;
+  color: var(--rif-accent);
+}
+
+.rif-choice:hover .rif-choice-label {
+  text-decoration: underline;
 }
 
 .rif-choice-description {
   display: block;
-  margin-top: 0.25rem;
-  color: #59636e;
+  margin-top: var(--rif-space-1);
+  color: var(--rif-text-muted);
 }
 
-/* What the page shows after completion. */
+/* The form area before the form library has drawn the form. */
+.rif-loading {
+  min-height: 16rem;
+  border: 1px solid var(--rif-hairline);
+  border-radius: var(--rif-radius);
+  background: var(--rif-surface);
+}
+
+/* What the page shows after completion, and other notices on a form page. */
 .rif-outcome {
-  margin: 1rem 0;
-  padding: 1rem;
-  border: 1px solid #d0d7de;
-  border-radius: 6px;
-  background: #fff;
+  margin: 0 0 var(--rif-space-5);
+  padding: var(--rif-space-4) var(--rif-space-5);
+  border: 1px solid var(--rif-hairline);
+  border-radius: var(--rif-radius);
+  background: var(--rif-surface);
 }
 
 .rif-outcome-failed {
-  border-color: #cf222e;
+  border-color: var(--rif-danger);
+  border-inline-start-width: 4px;
 }
 
 .rif-outcome-text {
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--rif-space-3);
 }
 
 .rif-outcome-link {
   font-weight: 600;
-  color: #0969da;
+  color: var(--rif-accent);
 }
 
 .rif-outcome-status {
-  margin: 0.75rem 0;
+  margin: var(--rif-space-3) 0;
+  color: var(--rif-text-muted);
 }
 
 .rif-outcome-label {
   display: block;
-  margin-bottom: 0.25rem;
+  margin-bottom: var(--rif-space-1);
   font-weight: 600;
 }
 
@@ -110,17 +185,51 @@ body {
 .rif-outcome-detail {
   box-sizing: border-box;
   width: 100%;
-  font-family: ui-monospace, monospace;
-  font-size: 0.875rem;
+  margin: 0;
+  padding: var(--rif-space-2) var(--rif-space-3);
+  font-family: var(--rif-font-mono);
+  font-size: var(--rif-text-sm);
+  color: inherit;
+  border: 1px solid var(--rif-control-border);
+  border-radius: var(--rif-radius);
+  background: var(--rif-page);
 }
 
 .rif-outcome-detail {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-color: var(--rif-hairline);
 }
 
 .rif-outcome-copy {
   display: block;
-  margin: 0.5rem 0 0.75rem;
+  margin: var(--rif-space-2) 0 var(--rif-space-3);
+  padding: var(--rif-space-2) var(--rif-space-4);
   font: inherit;
-  padding: 0.25rem 0.75rem;
+  font-weight: 600;
+  color: var(--rif-accent);
+  border: 1px solid var(--rif-control-border);
+  border-radius: var(--rif-radius);
+  background: var(--rif-surface);
+  cursor: pointer;
+}
+
+.rif-outcome-copy:hover {
+  background: var(--rif-page);
+}
+
+/* Added by the local preview only (src/preview.ts). */
+#rich-issue-forms-preview {
+  margin: 0;
+  padding: var(--rif-space-2) var(--rif-space-4);
+  font-family: var(--rif-font);
+  font-size: var(--rif-text-sm);
+  line-height: 1.5;
+  color: var(--rif-text);
+  background: var(--rif-accent-tint);
+  border-bottom: 1px solid var(--rif-hairline);
+}
+
+#rich-issue-forms-preview a {
+  color: var(--rif-accent-strong);
 }

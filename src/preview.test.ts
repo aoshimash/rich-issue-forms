@@ -329,6 +329,11 @@ describe("startPreview", () => {
       expect(html).toContain("unsupported-property");
       // The error page reloads too, so the page recovers on the next build.
       expect(html).toContain('const build = "2"');
+      // It has the form site's styles, although no site was generated.
+      expect(html).toContain('href="/_assets/form-site.css"');
+      const styles = await fetch(new URL("_assets/form-site.css", current.url));
+      expect(styles.status).toBe(200);
+      expect(styles.headers.get("content-type")).toContain("text/css");
 
       writeFileSync(file, original);
       expect(await events.next()).toBe("3");

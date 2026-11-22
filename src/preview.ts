@@ -22,7 +22,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { FORMS_DIR, SITE_FILE } from "./lint";
 import { CHECKS_DIR, onObservedError } from "./load-checks";
 import { parseRepository } from "./new-issue";
-import { generateSite } from "./site-generator";
+import { ASSETS_DIR, generateSite, RUNTIME_STYLES } from "./site-generator";
 
 // Starts with `_`, so it cannot collide with a page (decision 19).
 export const EVENTS_PATH = "/_preview/events";
@@ -98,7 +98,7 @@ function escapeHtml(text: string): string {
 export function previewAdditions(repository: string, build: number): string {
   const { owner, name } = parseRepository(repository);
   const issues = `https://github.com/${owner}/${name}/issues`;
-  return `<p id="rich-issue-forms-preview" style="margin:0;padding:0.5em 1em;background:#fff8c5;color:#3b2300;font:14px/1.4 system-ui,sans-serif;border-bottom:1px solid #d4a72c">Local preview. Completing a form opens the real new-issue page of <a href="${escapeHtml(issues)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.</p>
+  return `<p id="rich-issue-forms-preview">Local preview. Completing a form opens the real new-issue page of <a href="${escapeHtml(issues)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.</p>
 <script type="module">
 const build = "${build}";
 new EventSource("${EVENTS_PATH}").onmessage = (event) => {
@@ -115,6 +115,10 @@ function addToPage(html: string, additions: string): string {
   return `${html.slice(0, end)}\n${additions}${html.slice(end)}`;
 }
 
+// Where the error page takes the form site's styles from: the runtime's own
+// file, since no site was generated. The error page is served at any path.
+const ERROR_PAGE_STYLES = `/${ASSETS_DIR}/${RUNTIME_STYLES}`;
+
 function errorPage(error: string): string {
   return `<!doctype html>
 <html lang="en">
@@ -122,12 +126,13 @@ function errorPage(error: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Definition errors</title>
+<link rel="stylesheet" href="${ERROR_PAGE_STYLES}">
 </head>
 <body>
-<main style="font:14px/1.5 system-ui,sans-serif;padding:1em">
-<h1 style="font-size:1.25em">The form site cannot be generated</h1>
-<p>Fix these definition errors; this page reloads when the definitions change.</p>
-<pre style="white-space:pre-wrap;background:#ffebe9;padding:1em">${escapeHtml(error)}</pre>
+<main id="form-site">
+<header class="rif-header"><h1 class="rif-title">The form site cannot be generated</h1></header>
+<p class="rif-description">Fix these definition errors; this page reloads when the definitions change.</p>
+<section class="rif-outcome rif-outcome-failed" role="alert"><pre class="rif-outcome-detail">${escapeHtml(error)}</pre></section>
 </main>
 </body>
 </html>
@@ -242,6 +247,12 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
       return;
     }
     const additions = previewAdditions(repository, build);
+    if (siteDir === undefined && pathname === ERROR_PAGE_STYLES) {
+      response
+        .writeHead(200, { "Content-Type": CONTENT_TYPES[".css"] })
+        .end(readFileSync(join(runtimeDir, RUNTIME_STYLES)));
+      return;
+    }
     if (siteDir === undefined) {
       response
         .writeHead(500, { "Content-Type": CONTENT_TYPES[".html"] })
