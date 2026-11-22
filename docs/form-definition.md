@@ -1,6 +1,6 @@
 # Form definition: supported field types and features
 
-The field types and features of the form library that a form definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) may use, and for each one: the SPEC requirement it serves, the value it yields and how that value appears in the issue body, how the issue check enforces it, and what the issue template output does with it. Readers: form authors, the skill that writes form definitions, and whoever implements the linter, the body writer, the issue check, and the issue template output. The reasons for including and excluding are in [docs/decisions.md](decisions.md), entry 24; for the issue title and fixed values, entry 25.
+The field types and features of the form library that a form definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) may use, and for each one: the SPEC requirement it serves, the value it yields and how that value appears in the issue body, how the issue check enforces it, and what the issue template output does with it. Readers: form authors, the skill that writes form definitions, and whoever implements the linter, the body writer, the issue check, and the issue template output. The emitted issue form as a whole, and the complete list of what it drops, are in [issue-template-output.md](issue-template-output.md). The reasons for including and excluding are in [docs/decisions.md](decisions.md), entry 24; for the issue title and fixed values, entry 25.
 
 The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described in RFC 2119. Terms are used as defined in [SPEC section 4](../SPEC.md#4-terminology). Field types, properties, and functions are named as the form library ([decision 1](decisions.md#1-form-library-surveyjs-form-library-definition-format-unchanged)) names them, at the version pinned in `package.json` (`survey-core` 3.2.7).
 
@@ -63,9 +63,10 @@ The root of a form definition is the form library's survey object with these pro
 | `description` | When the form emits an issue form | [Localizable string](#localizable-strings). Shown under the title |
 | `issueTitle` | Yes | The [issue title](#issue-title) ([decision 25](decisions.md#25-a-form-definition-declares-the-issue-title-and-fixed-values-as-two-added-survey-properties)) |
 | `fixedValues` | No | A non-empty sequence of [fixed values](#fixed-values) ([decision 25](decisions.md#25-a-form-definition-declares-the-issue-title-and-fixed-values-as-two-added-survey-properties)) |
+| `emitIssueForm` | No | `true` or `false`; absent is `false`. Whether the form emits a GitHub issue form ([issue-template-output.md](issue-template-output.md), [decision 35](decisions.md#35-an-emitted-issue-form-is-a-committed-file-written-by-a-command-and-checked-by-the-linter)) |
 | `pages` | Yes | A non-empty sequence of [pages](#pages) |
 
-**Issue template output.** `title` and `description` in the default locale become the issue form's `name` and `description`, which GitHub requires ("Syntax for issue forms", read 2026-11-22).
+**Issue template output.** `title` and `description` in the default locale become the issue form's `name` and `description`, which GitHub requires ("Syntax for issue forms", read 2026-11-22). For a form with `emitIssueForm: true`, neither may be empty or only white space, and the form ID MUST NOT be `none` in any letter case, because it is the only option of the `Form ID` element and GitHub refuses that option ([issue-template-output.md](issue-template-output.md#restrictions)). `emitIssueForm` itself is not part of the issue form.
 
 ### Issue title
 
@@ -150,6 +151,8 @@ and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf
 
 The issue body format ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Kinds of value") defines, for each kind of value, how it is normalized, how it is rendered in the human-readable part (empty or not), and how it is written in the data block, where an empty value is `null`. Below, each type states which of those kinds it yields, the JSON type of a non-empty value, and the GitHub issue form element whose layout it shares, citing the captured body in [`fixtures/github-issue-forms/bodies/`](../fixtures/github-issue-forms/bodies/) that shows it. No supported type yields the kinds *code* or *boolean set*.
 
+In a form with `emitIssueForm: true`, a field's `name` is its element's `id` in the emitted issue form, so it MUST consist only of ASCII letters, digits, `-`, and `_`, as GitHub requires of an `id` ("Syntax for GitHub's form schema", read 2026-11-22), and MUST NOT be `form-id`, the `id` of the `Form ID` element. A field label in the default locale MUST NOT then be empty or only white space.
+
 The labels of a form's fields in the default locale MUST be distinct, so that a heading in the human-readable part identifies one field. A field's label in the default locale MUST NOT contain a line break (LF or CR), which would end its heading line. A field's label in the default locale MUST NOT be `Form ID`, which is the heading of the form ID section ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Form ID section").
 
 ### `text`
@@ -160,7 +163,7 @@ A single-line text field. `inputType` is not supported; the field is plain text.
 - **Kind:** text. JSON string.
 - **Human-readable part:** the layout of an `input` element: the text, as in `### Input` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md); empty, as in `### Input` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md).
 - **Issue check:** **applied only in the UI:** the input element holds one line, but the library accepts a value with a line break. The issue check MUST reject a line break (LF or CR) in the value, and a value that is not a JSON string (the library does not report one).
-- **Issue template output:** an `input` element, `label` from `title`.
+- **Issue template output:** an `input` element, `id` from `name`, `label` from `title`.
 
 ### `comment`
 
@@ -170,7 +173,7 @@ A multi-line text field.
 - **Kind:** multi-line text. JSON string.
 - **Human-readable part:** the layout of a `textarea` element without `render`: the text, line breaks kept, as in `### Textarea` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md); empty, as in `### Textarea` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md).
 - **Issue check:** a value that is not a JSON string MUST be rejected (the library does not report one).
-- **Issue template output:** a `textarea` element without `render`, `label` from `title`.
+- **Issue template output:** a `textarea` element without `render`, `id` from `name`, `label` from `title`.
 
 ### `dropdown`
 
@@ -186,7 +189,7 @@ A single-choice field over a list of choices, with type-ahead filtering (the lib
 - **Kind:** single choice. JSON string: the `value` of the chosen choice.
 - **Human-readable part:** the layout of a single-selection `dropdown` element: the chosen choice's label in the default locale, as in `### Dropdown` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md); empty, as in `### Dropdown` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md).
 - **Issue check:** **applied only in the UI:** the list offers only its choices, but the library's validation accepts any value. The issue check MUST reject a value that is not the `value` of one of the field's choices. (The library's `setData` reports it as `invalidChoiceValue`, and an array as `invalidValueType`.) Hidden and disabled choices: see their entries.
-- **Issue template output:** a `dropdown` element, `label` from `title`, `options` the choices' labels in the default locale, in order.
+- **Issue template output:** a `dropdown` element, `id` from `name`, `label` from `title`, `options` the choices' labels in the default locale, in order.
 
 ### `checkbox`
 
@@ -202,7 +205,7 @@ A multiple-choice field over a list of choices.
 - **Kind:** multiple choice. JSON array of strings: the `value` of each chosen choice, without repetition, in the order of the choice list.
 - **Human-readable part:** the layout of a multiple-selection `dropdown` element: the chosen choices' labels in the default locale, joined by `, `, as in `### Dropdown with multiple` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md) and [`all-chosen.md`](../fixtures/github-issue-forms/bodies/all-chosen.md); empty, as in `### Dropdown with multiple` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md). It is not written as a task list (`### Checkboxes`).
 - **Issue check:** **applied only in the UI:** the list offers only its choices, but the library's validation accepts any value, and `setData` accepts a string where an array is expected and a repeated choice. The issue check MUST reject a value that is not a JSON array of strings, an element that is not the `value` of one of the field's choices, and a repeated element. Hidden, disabled, and exclusive choices: see their entries.
-- **Issue template output:** a `dropdown` element with `multiple: true`, `label` from `title`, `options` the choices' labels in the default locale, in order.
+- **Issue template output:** a `dropdown` element with `multiple: true`, `id` from `name`, `label` from `title`, `options` the choices' labels in the default locale, in order.
 
 ### Choices
 
@@ -223,6 +226,8 @@ A choice's label in the default locale:
 - MUST NOT be `None`, which is the human-readable part of an empty single choice.
 - MUST NOT contain a line break (LF or CR), which would split the rendered value.
 
+In a form with `emitIssueForm: true`, a choice's label in the default locale, including a row label of reference data, becomes an option of the emitted issue form, and MUST NOT be `none` in any letter case or, in the form definition, empty or only white space. GitHub refuses an issue form with such an option (observed on 2026-11-22: "options must not include the reserved word, 'None'" for `none`, with and without `default`).
+
 A choice `value` MUST be a string (YAML reads an unquoted `1` or `true` as another type).
 
 ## Features
@@ -234,7 +239,7 @@ A choice `value` MUST be a string (YAML reads an unquoted `1` or `true` as anoth
 - **SPEC 6.1:** help text per field (`description`).
 - **Issue body:** the label in the default locale is the field's heading in the human-readable part ([SPEC 6.3](../SPEC.md#63-issue-body-format)). `description` does not appear.
 - **Issue check:** nothing to enforce.
-- **Issue template output:** `title` becomes the element's `label`, `description` its `description`, in the default locale.
+- **Issue template output:** `title` becomes the element's `label`, `description` its `description`, in the default locale. A `description` that is empty or only white space is left out, since GitHub refuses such a string.
 
 ### `isRequired` and `requiredIf`
 
@@ -243,7 +248,7 @@ A choice `value` MUST be a string (YAML reads an unquoted `1` or `true` as anoth
 - **SPEC 6.1:** client-side validation; conditional requiredness (`requiredIf`).
 - **Issue body:** nothing of its own.
 - **Issue check:** evaluated by the form library on the given values: an absent value, an empty array, and text of only white space fail. A required `dropdown` or `checkbox` whose value has no element that is a choice it offers fails too, so a value outside the choices or a hidden choice on such a field is also reported as required (corrected on 2026-11-22; pinned in [`src/supported-subset.test.ts`](../src/supported-subset.test.ts)). Like every rule, it does not apply to a field that is hidden ([`visibleIf`](#visibleif-on-a-field-or-a-page)) or read-only ([`enableIf`](#enableif-on-a-field)) under the values.
-- **Issue template output:** `isRequired: true` becomes `validations: required: true`, which GitHub applies only in public repositories ("Syntax for GitHub's form schema", read 2026-11-22). `requiredIf` is dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
+- **Issue template output:** `isRequired: true` becomes `validations: required: true`, which GitHub applies only in public repositories ("Syntax for GitHub's form schema", read 2026-11-22), unless the field or its page has `visibleIf`: such a field is not required in the issue form, because the issue form shows it always, and requiring it would make the requester enter a value that the issue check rejects when the form would hide the field. `requiredIf` is dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
 
 ### `validators`: `regex` and `expression`
 
@@ -266,7 +271,7 @@ A condition under which the field, or every field of the page, is shown.
 - **SPEC 6.1:** conditional visibility of fields and pages; skip logic (on a page).
 - **Issue body:** a field that is hidden under the final values, or on a page that is, is not an included field and appears in neither part ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Included fields").
 - **Issue check:** **applied only in the UI:** a hidden field takes no input, and on completion the library removes the value of every hidden field, but the library's validation accepts a value for a hidden field and does not validate it. The issue check MUST reject a value for a field that is hidden under the given values (a member in the data block, or a section with a value that is not empty), and MUST NOT apply a hidden field's other rules.
-- **Issue template output:** dropped; the field is always emitted ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
+- **Issue template output:** dropped; the field is always emitted, and not required ([SPEC 6.5](../SPEC.md#65-issue-template-output); [`isRequired`](#isrequired-and-requiredif)).
 
 ### `enableIf` on a field
 
