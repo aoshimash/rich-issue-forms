@@ -80341,6 +80341,99 @@ function QC(e) {
 z.platform = "js-ui", z.prototype.render = function(e = null) {
 	this.renderCallback ? this.renderCallback() : qC(this, e);
 }, Jv("3.2.7", "survey-js-ui");
+// src/custom-check.ts
+var $C = /* @__PURE__ */ new Map();
+function ew(e, t) {
+	$C.set(e, t);
+}
+var tw = class extends Error {
+	check;
+	field;
+	constructor(e, t, n, r) {
+		super(`custom check "${e}" on field "${t}" ${n}`, r), this.check = e, this.field = t, this.name = "CheckFault";
+	}
+}, nw = (e) => {
+	throw e;
+};
+function rw(e) {
+	nw = e;
+}
+function iw(e) {
+	let t;
+	try {
+		t = e instanceof Error ? e.message : String(e);
+	} catch {
+		t = "a value that cannot be shown";
+	}
+	return JSON.stringify(t);
+}
+function aw(e) {
+	return e.isVisible && e.isParentVisible;
+}
+function ow(e) {
+	if (!aw(e)) return null;
+	let t = e.value, n = e.getType();
+	if (n === "checkbox") {
+		if (!Array.isArray(t)) return null;
+		let n = e.choices.map((e) => e.value).filter((e, n, r) => typeof e == "string" && t.includes(e) && r.indexOf(e) === n);
+		return n.length === 0 ? null : Object.freeze(n);
+	}
+	if (typeof t != "string") return null;
+	let r = n === "text" || n === "comment" ? pw(t) : t;
+	return r === "" ? null : r;
+}
+function sw(e, t) {
+	let n = Object.create(null), r = e.survey;
+	for (let i of [e.name, ...t]) {
+		let t = i === e.name ? e : r?.getQuestionByName(i);
+		n[i] = t == null ? null : ow(t);
+	}
+	return Object.freeze(n);
+}
+var cw = class extends Di {
+	getType() {
+		return "checkvalidator";
+	}
+	get check() {
+		return this.getPropertyValue("check");
+	}
+	set check(e) {
+		this.setPropertyValue("check", e);
+	}
+	get fields() {
+		let e = this.getPropertyValue("fields");
+		return e === void 0 && (e = [], this.setPropertyValue("fields", e)), e;
+	}
+	set fields(e) {
+		this.setPropertyValue("fields", e);
+	}
+	validate(e, t) {
+		let n = this.errorOwner, r = n?.name ?? t ?? "", i = this.errorOwner, a = $C.get(this.check), o, s;
+		if (a === void 0) s = new tw(this.check, r, "is not loaded");
+		else {
+			let e = sw(n, this.fields);
+			try {
+				o = a(e[n.name] ?? null, e), typeof o != "boolean" && (s = new tw(this.check, r, `returned ${o === null ? "null" : typeof o}, not true or false`));
+			} catch (e) {
+				s = new tw(this.check, r, `threw ${iw(e)}`, { cause: e });
+			}
+		}
+		return s === void 0 ? o === !0 ? null : new Ei(e, new wi(this.getErrorText(r), i)) : new Ei(e, new wi(nw(s), i));
+	}
+};
+S.findClass("checkvalidator") || S.addClass("checkvalidator", [{
+	name: "check",
+	isRequired: !0
+}, {
+	name: "fields",
+	type: "string[]"
+}], () => new cw(), "surveyvalidator");
+function lw(e) {
+	let t = (t) => {
+		for (let n of e.getAllQuestions()) t.includes(n.name) || n.validators.some((e) => e instanceof cw && e.fields.some((e) => t.includes(e))) && (n.isEmpty() && n.errors.length === 0 || n.validate(!0));
+	};
+	e.onValueChanged.add((e, n) => t([n.name])), e.onQuestionVisibleChanged.add((e, n) => t([n.name])), e.onPageVisibleChanged.add((e, n) => t(n.page.questions.map((e) => e.name)));
+}
 // src/form.ts
 for (let e of [
 	"formId",
@@ -80352,8 +80445,8 @@ for (let e of [
 	name: e,
 	visible: !1
 });
-function $C(e) {
-	Te.defaultLocale = e.defaultLocale, tw(e);
+function uw(e) {
+	Te.defaultLocale = e.defaultLocale, fw(e);
 	let t = new z(e);
 	return t.checkErrorsMode = "onValueChanged", t.textUpdateMode = "onTyping", t.clearInvisibleValues = "onComplete", t.clearDisabledChoices = !0, t.onCompleting.add((e, t) => {
 		for (let t of e.getAllQuestions()) {
@@ -80361,27 +80454,27 @@ function $C(e) {
 			if (e !== "text" && e !== "comment") continue;
 			let n = t.value;
 			if (typeof n != "string") continue;
-			let r = nw(n);
+			let r = pw(n);
 			r !== n && (t.value = r);
 		}
 		e.validate(!0, !0, void 0, !0) || (t.allow = !1);
 	}), t;
 }
-var ew = /* @__PURE__ */ new Set();
-function tw(e) {
+var dw = /* @__PURE__ */ new Set();
+function fw(e) {
 	let t = Array.isArray(e.pages) ? e.pages : [];
 	for (let e of t) {
 		let t = Array.isArray(e?.elements) ? e.elements : [];
 		for (let e of t) if (Array.isArray(e?.choices)) {
-			for (let t of e.choices) if (typeof t == "object" && t) for (let e of Object.keys(t)) S.findProperty("checkboxitem", e) || (S.addProperty("itemvalue", { name: e }), ew.add(e));
+			for (let t of e.choices) if (typeof t == "object" && t) for (let e of Object.keys(t)) S.findProperty("checkboxitem", e) || (S.addProperty("itemvalue", { name: e }), dw.add(e));
 		}
 	}
 }
-function nw(e) {
+function pw(e) {
 	return e.replace(/\r\n?/g, "\n").trim();
 }
 // src/issue-body.ts
-function rw(e) {
+function mw(e) {
 	let t = e.pages;
 	if (!Array.isArray(t)) throw Error("the definition has no pages");
 	let n = [];
@@ -80404,12 +80497,12 @@ function rw(e) {
 				if (typeof t != "string") throw Error(`field "${r}": a choice value is not a string`);
 				i.push({
 					value: t,
-					label: n === void 0 ? t : iw(n, r)
+					label: n === void 0 ? t : hw(n, r)
 				});
 			}
 		}
 		if (n.some((e) => e.name === r)) throw Error(`field "${r}": declared twice`);
-		let a = iw(t.title, r);
+		let a = hw(t.title, r);
 		for (let e of [a, ...i.map((e) => e.label)]) if (/[\n\r]/.test(e)) throw Error(`field "${r}": a line break in a label`);
 		n.push({
 			name: r,
@@ -80420,72 +80513,72 @@ function rw(e) {
 	}
 	return n;
 }
-function iw(e, t) {
+function hw(e, t) {
 	if (typeof e == "string") return e;
 	let n = e?.default;
 	if (typeof n == "string") return n;
 	throw Error(`field "${t}": no text in the default locale`);
 }
-var aw = class extends Error {
+var gw = class extends Error {
 	field;
 	constructor(e, t) {
 		super(`field "${e}": ${t}`), this.field = e, this.name = "UnwritableValueError";
 	}
 };
-function ow(e, t) {
+function _w(e, t) {
 	if (t == null) return null;
 	switch (e.type) {
 		case "text":
 		case "comment": {
-			if (typeof t != "string") throw new aw(e.name, "not a string");
-			let n = nw(t);
-			if (e.type === "text" && n.includes("\n")) throw new aw(e.name, "a line break in a text");
+			if (typeof t != "string") throw new gw(e.name, "not a string");
+			let n = pw(t);
+			if (e.type === "text" && n.includes("\n")) throw new gw(e.name, "a line break in a text");
 			return n === "" ? null : n;
 		}
 		case "dropdown":
-			if (typeof t != "string") throw new aw(e.name, "not a string");
-			if (!e.choices.some((e) => e.value === t)) throw new aw(e.name, `no choice "${t}"`);
+			if (typeof t != "string") throw new gw(e.name, "not a string");
+			if (!e.choices.some((e) => e.value === t)) throw new gw(e.name, `no choice "${t}"`);
 			return t;
 		case "checkbox":
-			if (!Array.isArray(t) || !t.every((e) => typeof e == "string")) throw new aw(e.name, "not an array of strings");
-			if (new Set(t).size !== t.length) throw new aw(e.name, "a repeated choice");
-			for (let n of t) if (!e.choices.some((e) => e.value === n)) throw new aw(e.name, `no choice "${n}"`);
+			if (!Array.isArray(t) || !t.every((e) => typeof e == "string")) throw new gw(e.name, "not an array of strings");
+			if (new Set(t).size !== t.length) throw new gw(e.name, "a repeated choice");
+			for (let n of t) if (!e.choices.some((e) => e.value === n)) throw new gw(e.name, `no choice "${n}"`);
 			return t.length === 0 ? null : e.choices.map((e) => e.value).filter((e) => t.includes(e));
 	}
 }
-function sw(e, t) {
+function vw(e, t) {
 	let n = e.choices.find((e) => e.value === t);
 	if (n === void 0) throw Error(`no choice "${t}"`);
 	return n.label;
 }
-function cw(e, t) {
+function yw(e, t) {
 	switch (e.type) {
 		case "text":
-		case "comment": return t ?? lw;
-		case "dropdown": return t === null ? uw : sw(e, t);
-		case "checkbox": return t === null ? lw : t.map((t) => sw(e, t)).join(", ");
+		case "comment": return t ?? bw;
+		case "dropdown": return t === null ? xw : vw(e, t);
+		case "checkbox": return t === null ? bw : t.map((t) => vw(e, t)).join(", ");
 	}
 }
-var lw = "_No response_", uw = "None";
-function dw(e, t) {
-	let n = rw(e), r = fw(e, n, t);
+var bw = "_No response_", xw = "None";
+function Sw(e, t) {
+	let n = mw(e), r = Cw(e, n, t);
 	return {
-		title: xw(e, n, new Map(r.map(([e, t]) => [e.name, t]))),
-		body: mw(e, r)
+		title: Mw(e, n, new Map(r.map(([e, t]) => [e.name, t]))),
+		body: Tw(e, r)
 	};
 }
-function fw(e, t, n) {
+function Cw(e, t, n) {
 	let r = /* @__PURE__ */ new Map(), i = /* @__PURE__ */ new Map();
 	for (let e of t) {
 		let t = Object.hasOwn(n, e.name) ? n[e.name] : void 0;
 		try {
-			r.set(e.name, ow(e, t));
+			r.set(e.name, _w(e, t));
 		} catch (t) {
-			if (!(t instanceof aw)) throw t;
+			if (!(t instanceof gw)) throw t;
 			i.set(e.name, t);
 		}
 	}
-	let { included: a, kept: o } = pw(e, t.map((e) => e.name), r), s = [];
+	let { included: a, kept: o } = ww(e, t.map((e) => e.name), r), s = [];
 	for (let e of t) {
 		if (!a.has(e.name)) continue;
 		if (!o.has(e.name)) {
@@ -80498,10 +80591,10 @@ function fw(e, t, n) {
 	}
 	return s;
 }
-function pw(e, t, n) {
+function ww(e, t, n) {
 	let r = new Set(t);
 	for (;;) {
-		let t = $C(e), i = Object.create(null);
+		let t = uw(e), i = Object.create(null);
 		for (let [e, t] of n) t !== null && r.has(e) && (i[e] = t);
 		t.data = i, t.data = i;
 		let a = new Set(t.getAllQuestions().filter((e) => e.isVisible && e.isParentVisible).map((e) => e.name)), o = new Set([...r].filter((e) => a.has(e)));
@@ -80512,43 +80605,43 @@ function pw(e, t, n) {
 		r = o;
 	}
 }
-function mw(e, t) {
-	let n = yw(e, t);
-	return t.length === 0 ? n : `${hw(t)}\n\n${n}`;
+function Tw(e, t) {
+	let n = Aw(e, t);
+	return t.length === 0 ? n : `${Ew(t)}\n\n${n}`;
 }
-function hw(e) {
-	return e.map(([e, t]) => gw(e, t)).join("\n\n");
+function Ew(e) {
+	return e.map(([e, t]) => Dw(e, t)).join("\n\n");
 }
-function gw(e, t) {
-	return `### ${e.label}\n\n${cw(e, t)}`;
+function Dw(e, t) {
+	return `### ${e.label}\n\n${yw(e, t)}`;
 }
-var _w = [
+var Ow = [
 	"<details>",
 	"<summary>Form data</summary>",
 	"",
 	"```json"
-], vw = [
+], kw = [
 	"```",
 	"",
 	"</details>"
 ];
-function yw(e, t) {
+function Aw(e, t) {
 	if (typeof e.formId != "string") throw Error("the definition has no formId");
-	let n = [["form", JSON.stringify(e.formId)], ["fields", bw(t.map(([e, t]) => [e.name, JSON.stringify(t)]))]], r = e.fixedValues;
+	let n = [["form", JSON.stringify(e.formId)], ["fields", jw(t.map(([e, t]) => [e.name, JSON.stringify(t)]))]], r = e.fixedValues;
 	if (r !== void 0 && r.length > 0) {
 		for (let { name: e, value: t } of r) if (typeof e != "string" || typeof t != "string") throw Error("a fixed value's name or value is not a string");
-		n.push(["fixed", bw(r.map(({ name: e, value: t }) => [e, JSON.stringify(t)]))]);
+		n.push(["fixed", jw(r.map(({ name: e, value: t }) => [e, JSON.stringify(t)]))]);
 	}
 	return [
-		..._w,
-		bw(n),
-		...vw
+		...Ow,
+		jw(n),
+		...kw
 	].join("\n");
 }
-function bw(e) {
+function jw(e) {
 	return `{${e.map(([e, t]) => `${JSON.stringify(e)}:${t}`).join(",")}}`;
 }
-function xw(e, t, n) {
+function Mw(e, t, n) {
 	let r = e.issueTitle;
 	if (typeof r != "string") throw Error("the definition has no issueTitle");
 	let i = "", a = 0;
@@ -80563,40 +80656,40 @@ function xw(e, t, n) {
 		let s = r.slice(e + 1, o), c = t.find((e) => e.name === s);
 		if (c === void 0 || c.type === "comment") throw Error(`issueTitle: "{${s}}" does not refer to a text, dropdown, or checkbox field`);
 		let l = n.get(s);
-		l != null && (i += cw(c, l)), a = o + 1;
+		l != null && (i += yw(c, l)), a = o + 1;
 	}
 	return i.trim();
 }
-function Sw(e, t, n) {
+function Nw(e, t, n) {
 	let r = [];
 	t !== void 0 && r.push(`title=${encodeURIComponent(t)}`), n !== void 0 && r.push(`body=${encodeURIComponent(n)}`);
 	let i = `https://github.com/${e.owner}/${e.name}/issues/new`;
 	return r.length === 0 ? i : `${i}?${r.join("&")}`;
 }
-function Cw(e, t) {
-	let n = Sw(e, t.title, t.body);
+function Pw(e, t) {
+	let n = Nw(e, t.title, t.body);
 	if (n.length <= 8191) return {
 		kind: "prefilled",
 		url: n
 	};
-	let r = Sw(e, t.title);
+	let r = Nw(e, t.title);
 	return r.length <= 8191 ? {
 		kind: "clipboard",
 		url: r,
 		body: t.body
 	} : {
 		kind: "clipboard",
-		url: Sw(e),
+		url: Nw(e),
 		body: t.body,
 		title: t.title
 	};
 }
 // src/completion.ts
-function ww(e, t, n, r) {
+function Fw(e, t, n, r) {
 	let i;
 	e.onCompleting.add((e, a) => {
 		if (i = void 0, a.allow) try {
-			i = Cw(n, dw(t, e.data));
+			i = Pw(n, Sw(t, e.data));
 		} catch (e) {
 			a.allow = !1, r.failed(e);
 		}
@@ -80605,23 +80698,23 @@ function ww(e, t, n, r) {
 	});
 }
 // src/locale.ts
-function Tw(e) {
+function Iw(e) {
 	let t = e.indexOf("-");
 	return t > 0 ? e.slice(0, t) : e;
 }
-function Ew(e, t, n) {
-	return typeof e == "string" || t === n ? typeof e == "string" ? e : e.default : e[t] ?? e[Tw(t)] ?? e.default;
+function Lw(e, t, n) {
+	return typeof e == "string" || t === n ? typeof e == "string" ? e : e.default : e[t] ?? e[Iw(t)] ?? e.default;
 }
-function Dw(e, t, n) {
+function Rw(e, t, n) {
 	let r = new Map(t.map((e) => [e.toLowerCase(), e]));
 	for (let t of e) {
-		let e = r.get(t.toLowerCase()) ?? r.get(Tw(t).toLowerCase());
+		let e = r.get(t.toLowerCase()) ?? r.get(Iw(t).toLowerCase());
 		if (e !== void 0) return e;
 	}
 	return n;
 }
 // src/messages.ts
-var Ow = {
+var zw = {
 	opened: {
 		default: "The new-issue page opens in a new tab. Review the issue there and create it.",
 		ja: "Issue の作成ページが新しいタブで開きます。内容を確認して Issue を作成してください。"
@@ -80669,132 +80762,142 @@ var Ow = {
 	failed: {
 		default: "The issue could not be written. This is a fault of the form site, not of your input. Please report it with the message below.",
 		ja: "Issue を作成できませんでした。入力内容ではなくフォームサイトの不具合です。下のメッセージを添えて報告してください。"
+	},
+	checkFault: {
+		default: "This field could not be checked. This is a fault of the form, not of your input. Please report it to the form's maintainers.",
+		ja: "この項目を検証できませんでした。入力内容ではなくフォームの不具合です。フォームの管理者に報告してください。"
+	},
+	loadFailed: {
+		default: "This form could not be loaded. This is a fault of the form site. Please report it with the message below.",
+		ja: "フォームを読み込めませんでした。フォームサイトの不具合です。下のメッセージを添えて報告してください。"
 	}
 };
-function kw(e, t) {
-	return Ew(Ow[e], t, "en");
+function Bw(e, t) {
+	return Lw(zw[e], t, "en");
 }
 // src/form-site.ts
-var Aw = "rich-issue-forms:locale";
-function jw() {
+var Vw = "rich-issue-forms:locale";
+function Hw() {
 	try {
-		return localStorage.getItem(Aw);
+		return localStorage.getItem(Vw);
 	} catch {
 		return null;
 	}
 }
-function Mw(e) {
+function Uw(e) {
 	try {
-		localStorage.setItem(Aw, e);
+		localStorage.setItem(Vw, e);
 	} catch {}
 }
-function Nw(e, t) {
-	let n = jw();
-	return n !== null && e.includes(n) ? n : Dw(navigator.languages, e, t);
+function Ww(e, t) {
+	let n = Hw();
+	return n !== null && e.includes(n) ? n : Rw(navigator.languages, e, t);
 }
-function Pw(e, t, n) {
+function Gw(e, t, n) {
 	let r = document.createElement(e);
 	return r.className = t, n !== void 0 && (r.textContent = n), r;
 }
-function Fw(e) {
+function Kw(e) {
 	try {
 		return new Intl.DisplayNames([e], { type: "language" }).of(e) ?? e;
 	} catch {
 		return e;
 	}
 }
-function Iw(e, t, n) {
-	let r = Pw("select", "rif-locale");
+function qw(e, t, n) {
+	let r = Gw("select", "rif-locale");
 	r.setAttribute("aria-label", "Language");
 	for (let n of e) {
 		let e = document.createElement("option");
-		e.value = n, e.textContent = Fw(n), e.selected = n === t, r.append(e);
+		e.value = n, e.textContent = Kw(n), e.selected = n === t, r.append(e);
 	}
 	return r.addEventListener("change", () => {
-		Mw(r.value), n(r.value);
+		Uw(r.value), n(r.value);
 	}), r;
 }
-function Lw(e) {
+function Jw(e) {
 	document.documentElement.lang = e;
 }
-function Rw(e, t) {
+function Yw(e, t) {
 	let n = (r) => {
-		let i = (e) => Ew(e, r, t.defaultLocale);
-		Lw(r), document.title = i(t.title);
-		let a = Pw("header", "rif-header");
-		a.append(Pw("h1", "rif-title", i(t.title))), t.locales.length > 1 && a.append(Iw(t.locales, r, n));
-		let o = Pw("ul", "rif-choices");
+		let i = (e) => Lw(e, r, t.defaultLocale);
+		Jw(r), document.title = i(t.title);
+		let a = Gw("header", "rif-header");
+		a.append(Gw("h1", "rif-title", i(t.title))), t.locales.length > 1 && a.append(qw(t.locales, r, n));
+		let o = Gw("ul", "rif-choices");
 		for (let e of t.choices) {
-			let t = Pw("a", "rif-choice");
-			t.href = e.href, t.append(Pw("span", "rif-choice-label", i(e.label))), e.description !== void 0 && t.append(Pw("span", "rif-choice-description", i(e.description)));
+			let t = Gw("a", "rif-choice");
+			t.href = e.href, t.append(Gw("span", "rif-choice-label", i(e.label))), e.description !== void 0 && t.append(Gw("span", "rif-choice-description", i(e.description)));
 			let n = document.createElement("li");
 			n.append(t), o.append(n);
 		}
-		e.replaceChildren(a, Pw("p", "rif-description", i(t.description)), o);
+		e.replaceChildren(a, Gw("p", "rif-description", i(t.description)), o);
 	};
-	n(Nw(t.locales, t.defaultLocale));
+	n(Ww(t.locales, t.defaultLocale));
 }
-function zw(e) {
+function Xw(e) {
 	try {
 		return navigator.clipboard.writeText(e).then(() => !0, () => !1);
 	} catch {
 		return Promise.resolve(!1);
 	}
 }
-function Bw(e) {
+function Zw(e) {
 	e.select();
 	try {
 		if (document.execCommand("copy")) return Promise.resolve(!0);
 	} catch {}
-	return zw(e.value);
+	return Xw(e.value);
 }
-var Vw = 0;
-function Hw(e, t, n, r, i) {
-	let a = `rif-outcome-text-${++Vw}`, o = Pw("label", "rif-outcome-label", e);
+var Qw = 0;
+function $w(e, t, n, r, i) {
+	let a = `rif-outcome-text-${++Qw}`, o = Gw("label", "rif-outcome-label", e);
 	o.htmlFor = a;
 	let s;
-	r ? (s = Pw("textarea", "rif-outcome-body"), s.rows = 12) : s = Pw("input", "rif-outcome-title"), s.id = a, s.readOnly = !0, s.value = n;
-	let c = Pw("button", "rif-outcome-copy", t);
+	r ? (s = Gw("textarea", "rif-outcome-body"), s.rows = 12) : s = Gw("input", "rif-outcome-title"), s.id = a, s.readOnly = !0, s.value = n;
+	let c = Gw("button", "rif-outcome-copy", t);
 	return c.type = "button", c.addEventListener("click", () => {
-		Bw(s).then((e) => i?.(e));
+		Zw(s).then((e) => i?.(e));
 	}), [
 		o,
 		s,
 		c
 	];
 }
-function Uw(e, t, n) {
-	let r = (e) => kw(e, t), i = Pw("section", "rif-outcome");
-	if (e.kind !== "written") return i.classList.add("rif-outcome-failed"), i.setAttribute("role", "alert"), e.kind === "unencodable" ? i.append(Pw("p", "rif-outcome-text", r("unencodable"))) : i.append(Pw("p", "rif-outcome-text", r("failed")), Pw("pre", "rif-outcome-detail", e.detail)), i;
+function eT(e, t, n) {
+	let r = (e) => Bw(e, t), i = Gw("section", "rif-outcome");
+	if (e.kind !== "written") return i.classList.add("rif-outcome-failed"), i.setAttribute("role", "alert"), e.kind === "unencodable" ? i.append(Gw("p", "rif-outcome-text", r("unencodable"))) : i.append(Gw("p", "rif-outcome-text", r("failed")), Gw("pre", "rif-outcome-detail", e.detail)), i;
 	i.setAttribute("role", "status");
 	let { handover: a } = e;
-	i.append(Pw("p", "rif-outcome-text", r(a.kind === "prefilled" ? "opened" : "tooLong")));
-	let o = Pw("a", "rif-outcome-link", r("openPage"));
+	i.append(Gw("p", "rif-outcome-text", r(a.kind === "prefilled" ? "opened" : "tooLong")));
+	let o = Gw("a", "rif-outcome-link", r("openPage"));
 	if (o.href = a.url, o.target = "_blank", o.rel = "noopener", i.append(o), a.kind === "prefilled") return i;
-	let s = Pw("p", "rif-outcome-status");
+	let s = Gw("p", "rif-outcome-status");
 	e.copied !== void 0 && (s.textContent = r(e.copied ? "copied" : "notCopied"));
 	let c = (t) => {
 		e.copied = t, s.isConnected ? s.textContent = r(t ? "copied" : "notCopied") : n();
 	};
-	return a.title !== void 0 && i.append(Pw("p", "rif-outcome-text", r("titleTooLong")), ...Hw(r("title"), r("copyTitle"), a.title, !1)), i.append(s, ...Hw(r("body"), r("copy"), a.body, !0, c)), i;
+	return a.title !== void 0 && i.append(Gw("p", "rif-outcome-text", r("titleTooLong")), ...$w(r("title"), r("copyTitle"), a.title, !1)), i.append(s, ...$w(r("body"), r("copy"), a.body, !0, c)), i;
 }
-function Ww(e, t) {
-	let n = $C(t.definition);
-	n.showCompletedPage = !1;
-	let r = t.definition.defaultLocale, i = [r, ...n.getUsedLocales().filter((e) => e !== r)], a = Pw("div", "rif-outcome-area"), o, s = Nw(i, r), c = () => {
-		a.replaceChildren(...o === void 0 ? [] : [Uw(o, s, c)]);
-	}, l = (e) => {
-		s = e, n.locale = e, Lw(e), document.title = n.locTitle.renderedHtml || t.definition.formId, c();
+function tT(e, t) {
+	let n = uw(t.definition);
+	lw(n), n.showCompletedPage = !1;
+	let r = t.definition.defaultLocale, i = [r, ...n.getUsedLocales().filter((e) => e !== r)], a = Gw("div", "rif-outcome-area"), o, s = Ww(i, r), c = () => {
+		a.replaceChildren(...o === void 0 ? [] : [eT(o, s, c)]);
+	};
+	rw((e) => (console.error(e), Bw("checkFault", s)));
+	let l = (e) => {
+		s = e, n.locale = e, Jw(e), document.title = n.locTitle.renderedHtml || t.definition.formId, c();
 	};
 	l(s), n.onCompleting.add(() => {
 		o = void 0, c();
-	}), ww(n, t.definition, t.repository, {
+	}), Fw(n, t.definition, t.repository, {
 		written(e) {
 			let t = {
 				kind: "written",
 				handover: e
 			};
-			o = t, e.kind === "clipboard" && zw(e.body).then((e) => {
+			o = t, e.kind === "clipboard" && Xw(e.body).then((e) => {
 				o === t && t.copied === void 0 && (t.copied = e, c());
 			}), window.open(e.url, "_blank", "noopener"), c();
 		},
@@ -80805,13 +80908,34 @@ function Ww(e, t) {
 			}), c();
 		}
 	});
-	let u = Pw("header", "rif-header rif-form-header");
-	i.length > 1 && u.append(Iw(i, s, l));
-	let d = Pw("div", "rif-form");
+	let u = Gw("header", "rif-header rif-form-header");
+	i.length > 1 && u.append(qw(i, s, l));
+	let d = Gw("div", "rif-form");
 	e.replaceChildren(u, a, d), qC(n, d);
 }
-var Gw = document.getElementById("form-site"), Kw = document.getElementById("form-site-data");
-if (Gw !== null && Kw?.textContent) {
-	let e = JSON.parse(Kw.textContent);
-	e.kind === "navigation" ? Rw(Gw, e) : Ww(Gw, e);
+async function nT(e) {
+	for (let { name: t, url: n } of e) {
+		let e = await import(
+			/* @vite-ignore */
+			new URL(n, document.baseURI).href
+);
+		if (typeof e.default != "function") throw Error(`the default export of the custom check "${t}" is not a function`);
+		ew(t, e.default);
+	}
+}
+function rT(e, t, n) {
+	console.error(n);
+	let r = Ww([
+		t.definition.defaultLocale,
+		"en",
+		"ja"
+	], t.definition.defaultLocale);
+	Jw(r);
+	let i = Gw("section", "rif-outcome rif-outcome-failed");
+	i.setAttribute("role", "alert"), i.append(Gw("p", "rif-outcome-text", Bw("loadFailed", r)), Gw("pre", "rif-outcome-detail", n instanceof Error ? n.message : String(n))), e.replaceChildren(i);
+}
+var iT = document.getElementById("form-site"), aT = document.getElementById("form-site-data");
+if (iT !== null && aT?.textContent) {
+	let e = JSON.parse(aT.textContent);
+	e.kind === "navigation" ? Yw(iT, e) : nT(e.checks).then(() => tT(iT, e), (t) => rT(iT, e, t));
 }

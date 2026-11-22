@@ -43,8 +43,8 @@ afterEach(() => {
   rmSync(repo, { recursive: true, force: true });
 });
 
-function run(files = [cases]) {
-  const { forms } = lintDefinitions(definitions);
+async function run(files = [cases]) {
+  const { forms } = await lintDefinitions(definitions);
   return runParityTest(definitions, forms, files);
 }
 
@@ -103,8 +103,8 @@ function element(body: Element[], id: string) {
 }
 
 describe("the sample", () => {
-  it("has no difference", () => {
-    expect(run()).toEqual({
+  it("has no difference", async () => {
+    expect(await run()).toEqual({
       result: "pass",
       forms: 1,
       cases: caseCount,
@@ -113,19 +113,19 @@ describe("the sample", () => {
     });
   });
 
-  it("runs from the command, exit status 0", () => {
-    const result = runIssueCheck(["--parity", definitions, cases]);
+  it("runs from the command, exit status 0", async () => {
+    const result = await runIssueCheck(["--parity", definitions, cases]);
     expect(result.status).toBe(0);
     expect(result.output).toMatchObject({ result: "pass", cases: caseCount });
   });
 });
 
 describe("a mismatch is reported with the field", () => {
-  it("a label edited by hand", () => {
+  it("a label edited by hand", async () => {
     editBody((body) => {
       element(body, "approver").attributes.label = "Approved by";
     });
-    const result = run();
+    const result = await run();
     expect(result.result).toBe("fail");
     expect(new Set(result.findings.map((f) => f.type))).toEqual(
       new Set(["difference"]),
@@ -140,11 +140,11 @@ describe("a mismatch is reported with the field", () => {
     });
   });
 
-  it("a choice label that the dropdown does not offer", () => {
+  it("a choice label that the dropdown does not offer", async () => {
     editBody((body) => {
       (element(body, "stage").attributes.options as string[])[1] = "Stage";
     });
-    const result = run();
+    const result = await run();
     expect(result.findings).toContainEqual({
       type: "difference",
       file: cases,
@@ -156,18 +156,18 @@ describe("a mismatch is reported with the field", () => {
     });
   });
 
-  it("a multiple choice emitted as a single selection", () => {
+  it("a multiple choice emitted as a single selection", async () => {
     editBody((body) => {
       delete element(body, "services").attributes.multiple;
     });
-    const fields = run().findings.flatMap((f) =>
+    const fields = (await run()).findings.flatMap((f) =>
       f.type === "difference" ? [[f.field, f.actual === null]] : [],
     );
     // Cases with two services cannot be entered.
     expect(fields).toContainEqual(["services", true]);
   });
 
-  it("an element missing, an element that is not a field, the order, and an element not modeled", () => {
+  it("an element missing, an element that is not a field, the order, and an element not modeled", async () => {
     editBody((body) => {
       const zone = body.findIndex((item) => item.id === "zone");
       body.splice(zone, 1);
@@ -179,7 +179,7 @@ describe("a mismatch is reported with the field", () => {
       body.splice(3, 0, ...body.splice(0, 1));
       element(body, "justification").attributes.render = "text";
     });
-    const result = run();
+    const result = await run();
     const elements = result.findings.filter((f) => f.type === "element");
     expect(elements).toEqual([
       {
@@ -215,27 +215,27 @@ describe("a mismatch is reported with the field", () => {
     expect(result.findings.filter((f) => f.type === "difference")).toEqual([]);
   });
 
-  it("a default added to an optional dropdown", () => {
+  it("a default added to an optional dropdown", async () => {
     editBody((body) => {
       element(body, "zone").attributes.default = 1;
     });
-    expect(run([noZone()]).findings).toMatchObject([
+    expect((await run([noZone()])).findings).toMatchObject([
       { type: "difference", field: "zone", actual: null },
     ]);
   });
 
-  it("an optional dropdown made required, which cannot be left empty", () => {
+  it("an optional dropdown made required, which cannot be left empty", async () => {
     editBody((body) => {
       element(body, "zone").validations = { required: true };
     });
-    expect(run([noZone()]).findings).toMatchObject([
+    expect((await run([noZone()])).findings).toMatchObject([
       { type: "difference", field: "zone", actual: null },
     ]);
   });
 
-  it("an emitted issue form that is not there", () => {
+  it("an emitted issue form that is not there", async () => {
     rmSync(emitted);
-    expect(run().findings).toEqual([
+    expect((await run()).findings).toEqual([
       {
         type: "unreadable-issue-form",
         form: "new-environment",
@@ -245,17 +245,17 @@ describe("a mismatch is reported with the field", () => {
     ]);
   });
 
-  it("an emitted issue form that is not YAML", () => {
+  it("an emitted issue form that is not YAML", async () => {
     writeFileSync(emitted, "body: [");
-    expect(run().findings).toMatchObject([
+    expect((await run()).findings).toMatchObject([
       { type: "unreadable-issue-form", form: "new-environment" },
     ]);
   });
 });
 
 describe("inputs", () => {
-  it("a form that emits an issue form without cases is a finding", () => {
-    expect(run([])).toEqual({
+  it("a form that emits an issue form without cases is a finding", async () => {
+    expect(await run([])).toEqual({
       result: "fail",
       forms: 0,
       cases: 0,
@@ -264,7 +264,7 @@ describe("inputs", () => {
     });
   });
 
-  it("a form that does not emit an issue form is not compared", () => {
+  it("a form that does not emit an issue form is not compared", async () => {
     const form = join(definitions, "forms", "new-environment.yaml");
     writeFileSync(
       form,
@@ -274,7 +274,7 @@ describe("inputs", () => {
       ),
     );
     rmSync(emitted);
-    expect(run()).toEqual({
+    expect(await run()).toEqual({
       result: "pass",
       forms: 0,
       cases: 0,
@@ -283,7 +283,7 @@ describe("inputs", () => {
     });
   });
 
-  it("values the form site cannot write are counted, not compared", () => {
+  it("values the form site cannot write are counted, not compared", async () => {
     const file = join(repo, "extra.yaml");
     writeFileSync(
       file,
@@ -298,14 +298,14 @@ describe("inputs", () => {
         "    expect: pass",
       ].join("\n"),
     );
-    expect(run([file])).toMatchObject({
+    expect(await run([file])).toMatchObject({
       result: "pass",
       cases: 1,
       notWritable: 1,
     });
   });
 
-  it("a form whose cases all have values the form site cannot write is a finding", () => {
+  it("a form whose cases all have values the form site cannot write is a finding", async () => {
     const file = join(repo, "unwritable.yaml");
     writeFileSync(
       file,
@@ -317,7 +317,7 @@ describe("inputs", () => {
         "    expect: [{ field: project, rule: value-type }]",
       ].join("\n"),
     );
-    expect(run([file])).toMatchObject({
+    expect(await run([file])).toMatchObject({
       result: "fail",
       cases: 0,
       notWritable: 1,
@@ -325,17 +325,17 @@ describe("inputs", () => {
     });
   });
 
-  it("a text field emitted as a textarea writes the same sections", () => {
+  it("a text field emitted as a textarea writes the same sections", async () => {
     editBody((body) => {
       element(body, "approver").type = "textarea";
     });
-    expect(run().result).toBe("pass");
+    expect((await run()).result).toBe("pass");
   });
 
-  it("an invalid case file is reported as in fixture test mode", () => {
+  it("an invalid case file is reported as in fixture test mode", async () => {
     const file = join(repo, "broken.yaml");
     writeFileSync(file, "form: new-environment\ncases: []");
-    expect(run([cases, file]).findings).toEqual([
+    expect((await run([cases, file])).findings).toEqual([
       {
         type: "invalid-case-file",
         file,
@@ -346,7 +346,7 @@ describe("inputs", () => {
     ]);
   });
 
-  it("text is entered as the form site writes it, so untrimmed text is not a difference", () => {
+  it("text is entered as the form site writes it, so untrimmed text is not a difference", async () => {
     const file = join(repo, "white-space.yaml");
     writeFileSync(
       file,
@@ -358,7 +358,7 @@ describe("inputs", () => {
         "    expect: pass",
       ].join("\n"),
     );
-    expect(run([file])).toMatchObject({ result: "pass", cases: 1 });
+    expect(await run([file])).toMatchObject({ result: "pass", cases: 1 });
   });
 });
 
@@ -366,14 +366,16 @@ describe("the command", () => {
   it.each([
     [["--parity", "rich-issue-forms"]],
     [["--parity", "--cases", "rich-issue-forms", "cases"]],
-  ])("refuses %j, exit status 2", (args) => {
-    expect(runIssueCheck(args).status).toBe(2);
+  ])("refuses %j, exit status 2", async (args) => {
+    expect((await runIssueCheck(args)).status).toBe(2);
   });
 
-  it("exits 1 for a difference", () => {
+  it("exits 1 for a difference", async () => {
     editBody((body) => {
       element(body, "approver").attributes.label = "Approved by";
     });
-    expect(runIssueCheck(["--parity", definitions, cases]).status).toBe(1);
+    expect((await runIssueCheck(["--parity", definitions, cases])).status).toBe(
+      1,
+    );
   });
 });

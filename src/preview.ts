@@ -20,6 +20,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { FORMS_DIR, SITE_FILE } from "./lint";
+import { CHECKS_DIR, onObservedError } from "./load-checks";
 import { parseRepository } from "./new-issue";
 import { generateSite } from "./site-generator";
 
@@ -59,8 +60,9 @@ export interface Preview {
   readonly build: number;
   // The definition errors of the latest regeneration, if it failed.
   readonly error: string | undefined;
-  // Regenerates now, as a change to a definition does.
-  regenerate(): void;
+  // Regenerates now, as a change to a definition does; resolves when this
+  // regeneration and any before it have finished.
+  regenerate(): Promise<void>;
   // Stops serving and watching, and removes the generated sites.
   close(): Promise<void>;
 }
@@ -76,7 +78,9 @@ export function isDefinitionChange(relativePath: string | null): boolean {
     path === FORMS_DIR ||
     path.startsWith(`${FORMS_DIR}/`) ||
     path === DATA_DIR ||
-    path.startsWith(`${DATA_DIR}/`)
+    path.startsWith(`${DATA_DIR}/`) ||
+    path === CHECKS_DIR ||
+    path.startsWith(`${CHECKS_DIR}/`)
   );
 }
 
@@ -139,15 +143,28 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
   let siteDir: string | undefined;
   let error: string | undefined;
   const clients = new Set<ServerResponse>();
+  // Custom checks run in this process when the definitions are linted; an
+  // error one leaves behind is logged instead of stopping the preview.
+  onObservedError((description) =>
+    log(`A custom check raised an error after it was loaded: ${description}`),
+  );
 
-  function regenerate(): void {
+  // Regenerations run one at a time, in order: linting loads the custom
+  // checks, which is asynchronous.
+  let queue: Promise<void> = Promise.resolve();
+  function regenerate(): Promise<void> {
+    queue = queue.then(regenerateNow);
+    return queue;
+  }
+
+  async function regenerateNow(): Promise<void> {
     build += 1;
     // The site generator never writes into a directory that is not empty, so
     // every regeneration gets a new one.
     const outDir = join(workDir, String(build));
     const previous = siteDir;
     try {
-      generateSite({ inputDir, outDir, runtimeDir, repository });
+      await generateSite({ inputDir, outDir, runtimeDir, repository });
       siteDir = outDir;
       error = undefined;
       log(`Regenerated the form site (build ${build}).`);
@@ -166,11 +183,11 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
   let watcher: FSWatcher | undefined;
   let timer: NodeJS.Timeout | undefined;
   try {
-    regenerate();
+    await regenerate();
     watcher = watch(inputDir, { recursive: true }, (_event, filename) => {
       if (!isDefinitionChange(filename)) return;
       clearTimeout(timer);
-      timer = setTimeout(regenerate, SETTLE_MS);
+      timer = setTimeout(() => void regenerate(), SETTLE_MS);
     });
     watcher.on("error", (watchError) => {
       log(`Watching ${inputDir} failed: ${watchError.message}`);
@@ -306,6 +323,7 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
     regenerate,
     async close() {
       clearTimeout(timer);
+      onObservedError(undefined);
       watcher?.close();
       for (const client of clients) client.end();
       clients.clear();

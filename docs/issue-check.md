@@ -13,13 +13,15 @@ node check-issue.js --cases <definitions-dir> <cases-path>
 node check-issue.js --parity <definitions-dir> <cases-path>
 ```
 
-- `<definitions-dir>` holds the site definition as `site.yaml`, the form definitions as `forms/*.yaml`, and the reference data files as `data/*.yaml`, the layout the site generator and the linter read ([lint-rules.md](lint-rules.md)). A field with `referenceData` is checked against the rows of its file as read from this directory when the command runs ([reference-data.md](reference-data.md#how-the-form-site-and-the-issue-check-obtain-the-data)).
+- `<definitions-dir>` holds the site definition as `site.yaml`, the form definitions as `forms/*.yaml`, the reference data files as `data/*.yaml`, and the custom checks as `checks/*.mjs`, the layout the site generator and the linter read ([lint-rules.md](lint-rules.md)). A field with `referenceData` is checked against the rows of its file as read from this directory when the command runs ([reference-data.md](reference-data.md#how-the-form-site-and-the-issue-check-obtain-the-data)).
 - Without `<body-file>` or `<values-file>`, or with `-`, the input is read from standard input, as UTF-8.
 - `--job-summary <file>` also appends the result to `<file>` as Markdown ([Job summary](#job-summary)). It is accepted only when checking an issue body, not with `--draft`, `--cases`, or `--parity`.
-- The command needs no network access and changes nothing: it reads its input and prints its result, and with `--job-summary` appends to that one file.
+- The command needs no network access and changes nothing: it reads its input and prints its result, and with `--job-summary` appends to that one file. The custom checks it loads are repository code and run in its process ([custom-checks.md](custom-checks.md#what-the-format-does-not-guarantee)); this holds only for checks that keep to their format.
 - `--parity` reads the emitted issue forms from `.github/ISSUE_TEMPLATE/` in the parent directory of `<definitions-dir>`, which is the repository root ([decision 31](decisions.md#31-layout-of-a-repository-and-how-the-vendored-files-are-packaged-and-released)).
 
-Before checking, the command lints the definitions. If the linter reports any error, the command does not check the input and its result is `could-not-run`; the errors are printed in the summary. Warnings do not stop it.
+Before checking, the command lints the definitions, which loads every custom check with every import from it refused ([custom-checks.md](custom-checks.md#running-in-the-issue-check)). If the linter reports any error, the command does not check the input and its result is `could-not-run`; the errors are printed in the summary. Warnings do not stop it.
+
+The command prints its result once, when Node.js has nothing left to run. A custom check that throws or returns anything other than `true` or `false`, and an unhandled rejection or uncaught exception while the command runs, such as one from work a check left behind, make the result `could-not-run`; the message names the check and the field when the check itself failed. A check that ends the process with `process.exit` before the result is printed makes the result `could-not-run`, exit status 2, whatever status it passed. What a custom check writes with `console` goes to standard error, so that standard output holds only the result.
 
 ### Checking an issue body
 
@@ -71,7 +73,7 @@ In this mode the JSON object has these members in place of those of [Result](#re
 `file` is the case path, or, for a directory, the directory joined with the file's name.
 
 ```json
-{"result":"pass","cases":13,"findings":[]}
+{"result":"pass","cases":16,"findings":[]}
 {"result":"fail","cases":2,"findings":[{"type":"difference","file":"rich-issue-forms/cases/new-environment.yaml","case":"a public endpoint for development","expected":"pass","actual":[{"type":"violation","field":"services","rule":"disabled-choice"}]}]}
 {"result":"fail","cases":0,"findings":[{"type":"invalid-case-file","file":"cases/broken.yaml","path":"form","reason":"unknown-form","message":"no form definition declares new-envirnoment"}]}
 ```
@@ -156,6 +158,7 @@ Each finding is a JSON object whose `type` member says what it is. Its other mem
 | `type` | Members | Meaning |
 | --- | --- | --- |
 | `violation` | `field`, `rule` | The field breaks the rule. `field` is the field's name, or, for `unknown-field`, the name as given; `rule` is an identifier of [issue-check-rules.md](issue-check-rules.md) |
+| `violation` | `field`, `rule`, `check` | `rule` is `check`: the field fails a custom check. `check` is the check name ([custom-checks.md](custom-checks.md#violations-and-messages)) |
 | `violation` | `fixedValue`, `rule` | `rule` is `fixed-value`: the data block's `fixed` member is not as declared for this fixed value. `fixedValue` is the fixed value's name, or the member's name for an extra member; `null` for a `fixed` member without members when the form declares no fixed value |
 | `disagreement` | `reason`, and `field` for `unrenderable-value` | The two parts of the body disagree; see below |
 | `malformed-data-block` | `reason`, and the member below | The data block is malformed (SPEC 6.3); see below |
@@ -185,7 +188,7 @@ An identifier, of a result, a finding type, a reason, or a rule, MUST NOT change
 
 ## Not covered
 
-- **Custom checks** ([custom-checks.md](custom-checks.md)) are not implemented. A form definition that uses one does not lint clean, so the command does not run on it. Once custom checks are implemented, a violation of one has the rule `check` and a `check` member naming it, and a check that throws, does not return a boolean, or leaves an unhandled rejection or exception makes the result `could-not-run` ([custom-checks.md](custom-checks.md#running-in-the-issue-check)).
+- **A custom check that never returns** keeps the command from ending; it gives no result. Whatever runs it, such as the issue check workflow with its time limit, has to stop it ([custom-checks.md](custom-checks.md#when-a-check-does-not-return-a-boolean)).
 
 ## The issue check workflow
 
@@ -193,7 +196,7 @@ An identifier, of a result, a finding type, a reason, or a rule, MUST NOT change
 
 - **When it runs.** When an issue is opened or edited (the `issues` event's `opened` and `edited` activity types). Not when it is reopened, transferred, labeled, or anything else.
 - **What it checks against.** The definitions in `rich-issue-forms/` and the vendored files on the default branch: a workflow run started by an `issues` event runs on the last commit of the default branch.
-- **What it shows.** The run's job summary holds the [job summary](#job-summary) of the result; the run's log holds the JSON object and the summary. The run's name is `Issue check of issue <number>`.
+- **What it shows.** The run's job summary holds the [job summary](#job-summary) of the result; the run's log holds the summary and then the JSON object. The run's name is `Issue check of issue <number>`.
 - **Whether the run fails.**
 
   | Result | Exit status | Run |
@@ -202,6 +205,8 @@ An identifier, of a result, a finding type, a reason, or a rule, MUST NOT change
   | `fail` | 1 | Fails |
   | `could-not-run` | 2 | Fails |
   | `unidentified-form` | 3 | Succeeds. The job summary says that the issue was not checked and is not a pass |
+
+  Exit status 0 or 3 counts only when the last line the command prints on standard output is the result it stands for (`pass`, or `unidentified-form`); otherwise the run fails with exit status 2 and the job summary says it could not run. A custom check runs in the command's process and can end it before it prints its result ([custom-checks.md](custom-checks.md#what-the-format-does-not-guarantee)).
 
   A run that succeeds is therefore not a pass. Automation that needs the result reads the JSON object in the run's log or runs the command itself, not the run's conclusion or the job summary.
 - **It only reports.** It has the `contents: read` permission and no other, uses no secret, and does not comment on, label, close, or change the issue.

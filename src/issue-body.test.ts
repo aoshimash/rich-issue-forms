@@ -15,7 +15,7 @@ import {
 } from "./issue-body";
 import { sampleDefinition } from "./sample-definition";
 
-const sample = sampleDefinition();
+const sample = await sampleDefinition();
 
 const { fixedValues: _, ...sampleWithoutFixedValues } = sample;
 
@@ -74,6 +74,7 @@ const cases: Case[] = [
       services: ["public-endpoint", "database", "queue", "cache"],
       databaseSize: "medium",
       instances: "3",
+      networkRange: "10.20.0.0/22",
       approver: "approver-1",
       justification: "Customer traffic.\nIt needs a service level agreement.",
     },
@@ -87,6 +88,7 @@ const cases: Case[] = [
       services: ["database", "cache", "queue", "public-endpoint"],
       databaseSize: "medium",
       instances: "3",
+      networkRange: "10.20.0.0/22",
       approver: "approver-1",
       justification: "Customer traffic.\nIt needs a service level agreement.",
     },
@@ -111,6 +113,7 @@ const cases: Case[] = [
       region: null,
       services: null,
       instances: null,
+      networkRange: null,
     },
   },
   {
@@ -127,6 +130,7 @@ const cases: Case[] = [
       services: ["cache"],
       databaseSize: "large",
       instances: "1",
+      networkRange: "10.20.0.0/22",
       approver: "approver-1",
       justification: "Not asked.",
     },
@@ -139,6 +143,7 @@ const cases: Case[] = [
       zone: "zone-2",
       services: ["cache"],
       instances: "1",
+      networkRange: "10.20.0.0/22",
     },
   },
   {
@@ -153,6 +158,7 @@ const cases: Case[] = [
       zone: "zone-6",
       services: ["queue", "cache"],
       instances: "2",
+      networkRange: "10.20.0.0/22",
     },
     title: "New environment: web-staging",
     fields: {
@@ -163,6 +169,7 @@ const cases: Case[] = [
       zone: "zone-6",
       services: ["cache", "queue"],
       instances: "2",
+      networkRange: "10.20.0.0/22",
     },
   },
   {
@@ -179,6 +186,7 @@ const cases: Case[] = [
       services: ["database"],
       databaseSize: "small",
       instances: "2",
+      networkRange: "10.20.0.0/22",
       approver: "approver-1",
       justification:
         '本番のトラフィックに対応するため。\r\n絵文字 🚀、"引用符"、\\、タブ\tを含む。  \n',
@@ -193,6 +201,7 @@ const cases: Case[] = [
       services: ["database"],
       databaseSize: "small",
       instances: "2",
+      networkRange: "10.20.0.0/22",
       approver: "approver-1",
       justification:
         '本番のトラフィックに対応するため。\n絵文字 🚀、"引用符"、\\、タブ\tを含む。',
@@ -211,6 +220,7 @@ const cases: Case[] = [
       zone: "zone-1",
       services: ["queue"],
       instances: "4",
+      networkRange: "10.20.0.0/22",
       approver: "approver-1",
       justification: [
         "# Heading",
@@ -232,6 +242,7 @@ const cases: Case[] = [
       zone: "zone-1",
       services: ["queue"],
       instances: "4",
+      networkRange: "10.20.0.0/22",
       approver: "approver-1",
       justification: [
         "# Heading",

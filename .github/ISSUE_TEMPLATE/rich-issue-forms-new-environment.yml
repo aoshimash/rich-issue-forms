@@ -80,6 +80,13 @@ body:
     validations:
       required: true
   - type: "input"
+    id: "networkRange"
+    attributes:
+      label: "Network range"
+      description: "A private IPv4 CIDR block, such as 10.20.0.0/22."
+    validations:
+      required: true
+  - type: "input"
     id: "approver"
     attributes:
       label: "Approver"

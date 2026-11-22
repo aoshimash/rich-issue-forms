@@ -4,7 +4,7 @@ import { evaluate, rules } from "./evaluate";
 import { createForm, type FormDefinition } from "./form";
 import { sampleDefinition } from "./sample-definition";
 
-const sample = sampleDefinition();
+const sample = await sampleDefinition();
 
 function definition(...pages: unknown[][]): FormDefinition {
   return {
@@ -24,6 +24,7 @@ const staging = {
   services: ["database", "public-endpoint"],
   databaseSize: "small",
   instances: "1",
+  networkRange: "10.20.0.0/22",
 };
 
 const production = {
@@ -31,6 +32,7 @@ const production = {
   stage: "production",
   environmentName: "web-production",
   instances: "2",
+  networkRange: "10.20.0.0/22",
   approver: "approver-1",
   justification: "Customer traffic.\nAnd more.",
 };

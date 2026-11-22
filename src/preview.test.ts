@@ -126,16 +126,21 @@ describe("isDefinitionChange", () => {
     join("forms", "a.yaml"),
     "data",
     join("data", "regions.yaml"),
+    "checks",
+    join("checks", "network-range.mjs"),
   ])("counts %s", (path) => {
     expect(isDefinitionChange(path)).toBe(true);
   });
 
-  it.each(["README.md", "site.yaml~", "formsx", join(".git", "index")])(
-    "ignores %s",
-    (path) => {
-      expect(isDefinitionChange(path)).toBe(false);
-    },
-  );
+  it.each([
+    "README.md",
+    "site.yaml~",
+    "formsx",
+    "checksx",
+    join(".git", "index"),
+  ])("ignores %s", (path) => {
+    expect(isDefinitionChange(path)).toBe(false);
+  });
 
   it("counts a change without a path", () => {
     expect(isDefinitionChange(null)).toBe(true);
@@ -158,9 +163,14 @@ describe("startPreview", () => {
     expect(await script.text()).toBe("// runtime");
   });
 
-  it("does not add the preview additions to a generated site", () => {
+  it("does not add the preview additions to a generated site", async () => {
     const outDir = join(work, "site");
-    generateSite({ inputDir, outDir, runtimeDir, repository: REPOSITORY });
+    await generateSite({
+      inputDir,
+      outDir,
+      runtimeDir,
+      repository: REPOSITORY,
+    });
     const html = readFileSync(join(outDir, "index.html"), "utf8");
     expect(html).not.toContain("EventSource");
     expect(html).not.toContain("rich-issue-forms-preview");
@@ -236,13 +246,36 @@ describe("startPreview", () => {
     }
   });
 
+  it("regenerates when a custom check changes, and serves the changed check", async () => {
+    const { url } = await start();
+    const events = await openEvents(url);
+    try {
+      expect(await events.next()).toBe("1");
+      const file = join(inputDir, "checks/network-range.mjs");
+      writeFileSync(file, "export default 1;\n");
+      expect(await events.next()).toBe("2");
+      const page = await fetch(new URL("forms/new-environment/", url));
+      expect(page.status).toBe(500);
+      expect(await page.text()).toContain("check-not-a-function");
+      writeFileSync(file, "export default () => true;\n");
+      expect(await events.next()).toBe("3");
+      const check = await fetch(
+        new URL("_assets/checks/network-range.js", url),
+      );
+      expect(check.headers.get("content-type")).toMatch(/^text\/javascript/);
+      expect(await check.text()).toBe("export default () => true;\n");
+    } finally {
+      events.close();
+    }
+  });
+
   // The linter does not count attribute names that the form model registered
   // earlier in the same process as the library's own. The preview lints again
   // on every change, so its findings must not depend on earlier builds.
   it("reports reference data findings after earlier regenerations", async () => {
     const current = await start();
-    current.regenerate();
-    current.regenerate();
+    await current.regenerate();
+    await current.regenerate();
     expect(current.error).toBeUndefined();
     const events = await openEvents(current.url);
     try {
@@ -319,7 +352,7 @@ describe("startPreview", () => {
     const before = previewDirs().length;
     const current = await start();
     expect(previewDirs().length).toBe(before + 1);
-    current.regenerate();
+    await current.regenerate();
     await current.close();
     preview = undefined;
     expect(previewDirs().length).toBe(before);

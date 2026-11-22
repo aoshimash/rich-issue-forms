@@ -44,14 +44,31 @@ jobs:
       # A fail and could not run fail the run; an unidentified form, which
       # every issue without a data block is, does not. The job summary shows
       # the result in every case.
+      #
+      # Custom checks run in the command's process, and one can end it early.
+      # Status 0 or 3 counts only with the result it stands for as the last
+      # line of standard output; anything else fails the run as could not run.
+      # The summary goes to the log as it is printed; the result follows it.
       - name: Check the issue
         run: |
           token="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(16).toString("hex"))')"
           echo "::stop-commands::$token"
           status=0
-          node .github/rich-issue-forms/check-issue.js --job-summary "$GITHUB_STEP_SUMMARY" rich-issue-forms "$RUNNER_TEMP/issue-body.md" 2>&1 || status=$?
+          node .github/rich-issue-forms/check-issue.js --job-summary "$GITHUB_STEP_SUMMARY" rich-issue-forms "$RUNNER_TEMP/issue-body.md" > "$RUNNER_TEMP/result.json" || status=$?
+          cat "$RUNNER_TEMP/result.json"
+          result="$(node -e '
+            const { readFileSync } = require("node:fs");
+            const lines = readFileSync(process.argv[1], "utf8").trimEnd().split("\n");
+            let result = "none";
+            try { result = String(JSON.parse(lines.at(-1)).result); } catch {}
+            process.stdout.write(/^[a-z-]+$/.test(result) ? result : "none");
+          ' "$RUNNER_TEMP/result.json")"
           echo "::$token::"
-          case "$status" in
-            0|3) exit 0 ;;
+          case "$status:$result" in
+            0:pass|3:unidentified-form) exit 0 ;;
+            0:*|3:*)
+              echo "The issue check ended with status $status without the result it stands for; it is treated as could not run."
+              printf '%s\n' "" "**Could not run.** The issue check ended with status $status without printing its result." >> "$GITHUB_STEP_SUMMARY"
+              exit 2 ;;
             *) exit "$status" ;;
           esac
