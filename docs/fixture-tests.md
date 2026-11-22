@@ -14,6 +14,8 @@ Case files belong to the repository. They are not vendored files.
 
 A *case file* is one YAML file, read with the YAML 1.2 core schema, as the definitions are. It holds the cases of one form. A repository MAY have several case files for the same form.
 
+A repository keeps its case files in the `cases` directory of its definitions directory, next to `forms`: `rich-issue-forms/cases/`. Updating the vendored files does not write there.
+
 The runner takes a case file, or a directory: every file directly in the directory whose name ends in `.yaml` is a case file, in name order. A directory MUST contain at least one case file.
 
 Case files are data. The runner parses them and compares values; it never evaluates any part of them. An expression written as a value is a string like any other.
