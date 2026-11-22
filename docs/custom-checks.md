@@ -8,7 +8,7 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 
 ## What it is
 
-A custom check is one rule of one field that the [expressions](form-definition.md#expressions) of a form definition cannot express, written as a JavaScript function. A form definition applies it to a field with a [`check` validator](#the-check-validator). It is the form library's validator mechanism with the rule written in code: it runs where and when the field's `regex` and `expression` validators run, and fails or passes as they do.
+A custom check is one rule of one field that the [expressions](form-definition.md#expressions) of a form definition cannot express, written as a JavaScript function. A form definition applies it to a field with a [`check` validator](#the-check-validator). It is the form library's validator mechanism with the rule written in code: it runs where and when the field's `regex` and `expression` validators run, and its failure is shown and blocks completion as theirs does. Unlike them, it is given normalized values while the requester types too ([What it receives and returns](#what-it-receives-and-returns)).
 
 A custom check decides one thing: whether the values it is given satisfy its rule. It cannot change a value, show or hide anything, or change what the issue body contains.
 
@@ -32,8 +32,9 @@ export default function (value, values) {
 ```
 
 - The default export MUST be a function, and the function MUST be synchronous: it returns its result, not a promise.
-- The module MUST NOT import anything: no `import` declaration and no `import()` expression, of a relative path, a package, a built-in module, or a URL. Everything the check needs is in the file.
+- The module MUST NOT import anything: no `import` declaration and no `import()` expression, of a relative path, a package, a built-in module, or a URL. Everything the check needs is in the file. Loading refuses an `import` declaration ([What the linter reports](#what-the-linter-reports)); an `import()` in the function is not refused, like any other request the function could make ([What the format does not guarantee](#what-the-format-does-not-guarantee)).
 - The module's top-level code MUST only define the check: it MUST NOT read or change anything outside the module, and the function MUST NOT keep state between calls.
+- The function MUST NOT throw for any argument of the types below. In the issue check the arguments come from an issue that anyone may write, so a check that throws for some value lets any author of such an issue make the result `could-not-run`.
 - The file MUST be plain JavaScript that both a browser and Node.js run as it is: no TypeScript, no JSX, no syntax that needs a build step.
 
 `.mjs` makes Node.js read the file as a module whatever the nearest `package.json` says; a `.js` file is read as CommonJS under `"type": "commonjs"`, and its `export` is a syntax error (decision 30).
@@ -63,7 +64,7 @@ A field MAY have more than one `check` validator, and they MAY name the same che
 The function is called with two arguments:
 
 - `value`: the value of the field the validator is on.
-- `values`: an object with one member for the field the validator is on and one for each name in `fields`, and no other member.
+- `values`: an object without a prototype (as `Object.create(null)` makes), with one member for the field the validator is on and one for each name in `fields`, and no other member. Every one of these members is present. Methods such as `values.hasOwnProperty` do not exist on it; `Object.hasOwn(values, name)` works.
 
 Each value is the one the data block's `fields` member would hold for it ([SPEC 6.3](../SPEC.md#63-issue-body-format)):
 
@@ -75,7 +76,13 @@ Each value is the one the data block's `fields` member would hold for it ([SPEC 
 | Any, when the value is empty | `null` |
 | Any, when the field is not an included field under the current values: hidden, or on a hidden page | `null` |
 
-So a check sees normalized values in the form site too, while the requester types: its result for the same values is the same while typing, on completion, and in the issue check. A check cannot tell an empty value from a field that is not included.
+So a check sees normalized values in the form site too, while the requester types: its result for the same values is the same while typing, on completion, and in the issue check. This differs from the field's `regex` and `expression` validators, which see the value as typed until completion ([decision 27](decisions.md#27-on-completion-the-form-site-evaluates-rules-on-the-normalized-text-values)); while the requester types white space at either end, a `regex` validator and a `check` validator on the same field can disagree, and on completion they agree. A check cannot tell an empty value from a field that is not included.
+
+In the issue check, the values come from the issue, so they can be what the form site never produces. Each is converted from the value the form library holds for the field after the given values are assigned (as for the field's other rules, [issue-check-rules.md](issue-check-rules.md)):
+
+- A value that breaks `value-type` is not given to the library, so the check receives `null` for it.
+- A `text` or `comment` value that breaks `not-normalized` is received normalized.
+- A `checkbox` array is received with the elements that are choices of the field, in the order of the choice list, each once. An element that is not a choice (`not-a-choice`) is left out, and a repeated one (`repeated-choice`) appears once; those rules report them.
 
 `values` and every array in it are frozen; the check MUST NOT try to change them.
 
@@ -91,8 +98,8 @@ The issue check reports it as a violation with the field's name, the rule `check
 {"type":"violation","field":"networkRange","rule":"check","check":"network-range"}
 ```
 
-- A field and a check name are reported at most once, however many of the field's validators name that check and fail.
-- In the order of rules of [issue-check-rules.md](issue-check-rules.md), `check` comes after `expression`; two `check` violations of one field come in the order of its validators.
+- A field and a check name are reported at most once, however many of the field's validators name that check and fail. This is an exception to "a field and a rule are reported at most once" ([issue-check-rules.md](issue-check-rules.md#violations)): a field with two different failing checks has two `check` violations.
+- In the order of rules of [issue-check-rules.md](issue-check-rules.md), `check` comes after `expression`; two `check` violations of one field come in the order of the first validator that names each check.
 - The issue check does not print `text`. A reader that needs the message reads it from the form definition.
 
 ## Loading and running
@@ -117,9 +124,10 @@ Like the field's other validators, it does not run while the field is hidden or 
 
 ### Running in the issue check
 
-- **Loading.** The issue check imports every custom check from the `checks` directory of the working tree, by its file URL, before it evaluates anything. It refuses any import from a custom check module: such a check is a load failure. It needs no network access and no browser.
+- **Loading.** The issue check imports every custom check from the `checks` directory of the working tree, by its file URL, before it evaluates anything. It refuses every import that a custom check module performs while it loads, which includes every `import` declaration: such a check is a load failure. It needs no network access and no browser.
 - **Running.** It evaluates the given values with the form library, as for every other rule ([form-definition.md](form-definition.md#validators-regex-and-expression)); a `check` validator runs in the same evaluation, with the values defined above. The issue check's draft mode and its check of an issue body run checks alike.
 - **Load failure.** A check that cannot be loaded, or whose default export is not a function, makes the result `could-not-run` ([issue-check.md](issue-check.md)). The linter reports it first, so the issue check, which refuses definitions with a lint error, does not reach it.
+- **Work left behind.** A promise that a check creates, such as an `import()` in the function, can be rejected after the check has returned. The issue check MUST wait for such work to settle before it prints its result, and MUST make the result `could-not-run` if a rejection is not handled, so that the printed result and the exit status always agree. Without this, Node.js ends the process with exit status 1 after the result is printed (observed with the prototype: `pass` printed, exit status 1).
 
 ### When a check does not return a boolean
 
@@ -138,21 +146,21 @@ The linter loads every custom check, in Node.js, the way the issue check does; l
 - A `check` validator without `check` or `text`, a `check` that is not a check name, and a `check` that names no file in the `checks` directory.
 - A `fields` that is not a sequence of strings, names a name that is not a field of the form, names the field the validator is on, or names a field twice.
 - A file in the `checks` directory whose name is not a check name followed by `.mjs`.
-- A custom check that cannot be loaded: a syntax error, an error thrown by its top-level code, or any import, including an import of a URL, which a browser would load.
+- A custom check that cannot be loaded: a syntax error, an error thrown by its top-level code, or an import performed while it loads, which includes every `import` declaration and an import of a URL, which a browser would load.
 - A custom check whose default export is not a function.
 
 The linter SHOULD report a custom check that no form uses.
 
-The linter does not call the function, so it reports nothing about what the function returns, or whether it is deterministic.
+The linter does not call the function, so it reports nothing about what the function returns, whether it is deterministic, or whether it uses `import()` when called.
 
 ## What the format does not guarantee
 
 - **A custom check is repository code that runs with the requester's page.** In the form site it runs in the requester's browser, in the page of the form, with the same access as the form site's own code: it can read and change the page and send requests. The format does not isolate it. Reviewing a change to a custom check is the repository's responsibility, as for any code it publishes.
-- **It also runs in the issue check's process**, with whatever that process can reach: the working tree, the environment, and the network if the machine has it. In the issue check workflow it runs with the workflow's permissions.
+- **It also runs in Node.js wherever definitions are linted**: in the issue check's process, in the linter, and in the site generator, which lints the definitions it reads. Loading runs the module's top-level code there, and the issue check also calls the function. It runs with whatever that process can reach: the working tree, the environment, and the network if the machine has it. In a workflow it runs with that job's permissions, including the job that runs the site generator for a deploy. Linting definitions from an untrusted source, such as a pull request from a fork, runs that source's code.
 - **It is public.** It is served by the form site; unless the form site is published privately, every custom check that a form uses MUST be treated as public ([SPEC 8](../SPEC.md#8-trust-and-visibility)).
-- **Determinism is a rule for authors.** The function MUST return the same result for the same arguments, in every browser and in Node.js: it MUST NOT read the clock (`Date`), random numbers (`Math.random`, `crypto`), the network, storage, the page, or anything else outside its arguments, and MUST NOT depend on the time zone or the default locale (`toLocaleString`, `Intl` without an explicit locale, `localeCompare` without one). The only part of this that anything enforces is the absence of imports: the issue check and the linter refuse a check that imports. A check that reads the clock or a global loads and runs, and can give the form site and the issue check different results.
+- **Determinism is a rule for authors.** The function MUST return the same result for the same arguments, in every browser and in Node.js: it MUST NOT read the clock (`Date`), random numbers (`Math.random`, `crypto`), the network, storage, the page, or anything else outside its arguments, and MUST NOT depend on the time zone or the default locale (`toLocaleString`, `Intl` without an explicit locale, `localeCompare` without one). The only part of this that anything enforces is the absence of imports performed while a check loads, including every `import` declaration: the issue check and the linter refuse such a check. A check that reads the clock or a global, calls `fetch`, or uses `import()` in the function loads and runs, and can give the form site and the issue check different results; in the form site, such an `import()` or `fetch` can request any URL.
 - **The values in the issue check are untrusted.** In the issue check, `value` and `values` come from an issue that anyone may have written ([SPEC 8](../SPEC.md#8-trust-and-visibility)). They are strings, arrays of strings, and `null`, and nothing else. A check MUST treat them as data: it MUST NOT evaluate them (`eval`, `Function`, a regular expression built from a value). A regular expression whose matching time grows steeply with the input lets an issue body hold the issue check until whatever runs it stops it; a `regex` validator of a form definition has the same exposure.
-- **A check does not run on what it is not given.** It sees the field it is on and the fields in `fields`. The linter checks that `fields` names fields of the form; it cannot see which names the function reads. A check that reads a member of `values` that `fields` does not name reads `undefined`.
+- **`fields` limits the arguments, not the code.** `values` holds only the field the validator is on and the fields in `fields`; a member of `values` that `fields` does not name reads `undefined`. The linter checks that `fields` names fields of the form; it cannot see which names the function reads, and in the form site the function can still read the page.
 
 ## Example
 
@@ -163,7 +171,8 @@ A rule that the supported expressions cannot express: a network range is a priva
 ```js
 // The network range is a private IPv4 CIDR block (10.0.0.0/8, 172.16.0.0/12,
 // 192.168.0.0/16) with no bit set after the prefix, and a prefix from /16 to
-// /28; production needs /22 or larger. An empty value passes: whether one is
+// /28; production needs /22 or larger. Each octet is read as a decimal number,
+// leading zeros included (010 is 10). An empty value passes: whether one is
 // needed is the field's isRequired.
 export default function networkRange(value, values) {
   if (value === null) return true;
@@ -187,9 +196,25 @@ export default function networkRange(value, values) {
 }
 ```
 
-The field in a form definition whose `defaultLocale` is `en` and that has a `dropdown` named `stage` with the choice `production`:
+The fields in a form definition whose `defaultLocale` is `en`:
 
 ```yaml
+- type: dropdown
+  name: stage
+  title:
+    default: Stage
+    ja: ステージ
+  isRequired: true
+  choices:
+    - value: staging
+      text:
+        default: Staging
+        ja: ステージング
+    - value: production
+      text:
+        default: Production
+        ja: 本番
+
 - type: text
   name: networkRange
   title:

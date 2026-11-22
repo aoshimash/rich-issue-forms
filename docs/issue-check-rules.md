@@ -42,4 +42,4 @@ The rules from `not-a-choice` to `exclusive-choice`, `line-break`, and `value-ty
 ## Not covered by this list
 
 - **Reference data.** A field with `referenceData` takes its choices from the reference data file ([reference-data.md](reference-data.md)); the choice rules above apply to them once the issue check loads reference data.
-- **Custom checks.** A failing custom check is the rule `check`, after `expression` in the order above, with the check's name ([custom-checks.md](custom-checks.md#violations-and-messages)); it is added to the table when custom checks are implemented.
+- **Custom checks.** A failing custom check is the rule `check`, after `expression` in the order above, with the check's name ([custom-checks.md](custom-checks.md#violations-and-messages)). It is reported once per field and check name, not once per field and rule, so one field can have several `check` violations. It is added to the table when custom checks are implemented.
