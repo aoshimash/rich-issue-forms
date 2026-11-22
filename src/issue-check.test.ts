@@ -500,7 +500,7 @@ describe("the command", () => {
       form: "new-environment",
       findings: [],
     });
-    expect(run.summary).toEqual(["pass (form new-environment)"]);
+    expect(run.summary).toEqual(['pass (form "new-environment")']);
   });
 
   it("reads the body from standard input without a file or with -", () => {

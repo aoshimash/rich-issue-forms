@@ -112,7 +112,7 @@ Examples:
 With `--job-summary <file>`, the command appends a Markdown document to `<file>`, in addition to the JSON object and the summary, for a GitHub Actions job summary (`$GITHUB_STEP_SUMMARY`). It states the result and the form, and for a `fail` lists each finding in a table with its members; for `could-not-run` it gives the message and the lint errors. It is for a reader, and its wording may change. If the file cannot be written, the result is `could-not-run`.
 
 - Every string that can come from the issue body, such as a form ID or a field name, is written as JSON, and every character of it other than an ASCII letter, a digit, or a space is written as a numeric character reference (`&#60;` for `<`). It therefore renders as the text itself and cannot add Markdown or HTML structure to the document. Text that GitHub links automatically, such as `@name`, may still appear as a link.
-- At most 1,000 findings are listed, followed by the number of the others. A body has at most 65,536 characters, so the document stays below the job summary limit of 1 MiB per step.
+- At most 1,000 findings are listed, followed by the number of the others. GitHub refuses a body longer than 65,536 characters, and each character of it becomes at most 10 bytes, so the document stays below the job summary limit of 1 MiB per step.
 
 ### Findings
 
@@ -168,14 +168,14 @@ An identifier, of a result, a finding type, a reason, or a rule, MUST NOT change
   | `could-not-run` | 2 | Fails |
   | `unidentified-form` | 3 | Succeeds. The job summary says that the issue was not checked and is not a pass |
 
-  A run that succeeds is therefore not a pass. Automation that needs the result reads the job summary or runs the command itself, not the run's conclusion.
+  A run that succeeds is therefore not a pass. Automation that needs the result reads the JSON object in the run's log or runs the command itself, not the run's conclusion or the job summary.
 - **It only reports.** It has the `contents: read` permission and no other, uses no secret, and does not comment on, label, close, or change the issue.
 
 **What the issue author controls.** The body, the title, and every other string of the issue. The workflow never puts one of them into a script through an expression or onto a command line:
 
 - The body is read from the event payload file (`$GITHUB_EVENT_PATH`) by a script that writes it, unchanged, to a file, which the command reads. The title is not read.
 - The only expression in the workflow is the issue number, in the run's name.
-- While the command runs, the workflow stops the processing of workflow commands (`::stop-commands::` with a random token), so no line it prints, on standard output or standard error, can be taken as a workflow command. The command also prints each name as a JSON string, so a line break in a name never starts a new line.
+- While the command runs, the workflow stops the processing of workflow commands (`::stop-commands::` with a random token), so no line it prints, on standard output or standard error, can be taken as a workflow command. The command also prints every string from the body, including the form ID, as a JSON string, so a line break in it never starts a new line.
 - The job summary escapes every issue-controlled string, as above.
 
 The issue author cannot change which commit the run checks out, what it executes, its permissions, or the definitions it checks against.

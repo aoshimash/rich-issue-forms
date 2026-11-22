@@ -92308,7 +92308,7 @@ function parseValues(text) {
 	return value;
 }
 function describe(output) {
-	const form = output.form === null ? "" : ` (form ${output.form})`;
+	const form = output.form === null ? "" : ` (form ${JSON.stringify(output.form)})`;
 	if (output.result === "unidentified-form") return [`unidentified-form: ${output.reason}${form}`];
 	return [`${output.result}${form}`, ...output.findings.map((finding) => `  ${describeFinding(finding)}`)];
 }

@@ -9,9 +9,9 @@ export type SummaryInput =
   | CheckResult
   | { result: "could-not-run"; message: string };
 
-// At most this many findings are listed; the rest are counted. A body has at
-// most 65,536 characters, so the listed findings stay well below the job
-// summary's limit of 1 MiB per step.
+// At most this many findings are listed; the rest are counted. GitHub refuses
+// a body longer than 65,536 characters, and each character becomes at most 10
+// bytes, so the summary stays below the job summary's limit of 1 MiB per step.
 export const MAX_LISTED_FINDINGS = 1000;
 
 // Letters, digits, and spaces stand for themselves; every other character is

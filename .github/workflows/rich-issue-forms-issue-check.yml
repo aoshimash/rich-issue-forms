@@ -41,9 +41,9 @@ jobs:
             writeFileSync(process.argv[1], event.issue.body ?? "");
           ' "$RUNNER_TEMP/issue-body.md"
       # Exit statuses: 0 pass, 1 fail, 2 could not run, 3 unidentified form.
-      # A fail and could not run fail the run; an unidentified form, which is
-      # every issue not created through a form, does not. The job summary
-      # shows the result in every case.
+      # A fail and could not run fail the run; an unidentified form, which
+      # every issue without a data block is, does not. The job summary shows
+      # the result in every case.
       - name: Check the issue
         run: |
           token="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(16).toString("hex"))')"

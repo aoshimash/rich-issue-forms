@@ -211,7 +211,10 @@ function parseValues(text: string): Record<string, unknown> {
 }
 
 function describe(output: CheckResult | DraftResult): string[] {
-  const form = output.form === null ? "" : ` (form ${output.form})`;
+  // The form ID comes from the body, so it is printed as JSON: one line, and
+  // never the start of a workflow command.
+  const form =
+    output.form === null ? "" : ` (form ${JSON.stringify(output.form)})`;
   if (output.result === "unidentified-form") {
     return [`unidentified-form: ${output.reason}${form}`];
   }

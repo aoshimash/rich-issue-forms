@@ -83,6 +83,22 @@ describe("formatJobSummary", () => {
     expect(summary).toContain("5 more finding(s) are not listed here");
   });
 
+  it("stays below 1 MiB for the longest body GitHub accepts, every character escaped to the most bytes", () => {
+    // 65,536 characters of U+10FFFF, each written as `&#1114111;`, spread
+    // over more findings than are listed.
+    const name = String.fromCodePoint(0x10ffff).repeat(64);
+    const findings = Array.from(
+      { length: 65536 / 64 },
+      (): Finding => ({
+        type: "violation",
+        field: name,
+        rule: "unknown-field",
+      }),
+    );
+    const summary = formatJobSummary({ result: "fail", form: "x", findings });
+    expect(Buffer.byteLength(summary)).toBeLessThan(1024 * 1024);
+  });
+
   it("says that an unidentified form is not a pass", () => {
     expect(
       formatJobSummary({

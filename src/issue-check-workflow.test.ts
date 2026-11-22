@@ -5,6 +5,7 @@
 // committed check-issue.js, which CI compares with a build of the source.
 import { spawnSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdtempSync,
   readFileSync,
@@ -102,11 +103,11 @@ describe("the workflow's scripts", () => {
   });
 
   // Runs every `run:` step in order, as the runner does with its default
-  // shell for ubuntu-latest (`bash -e {0}`), in the repository root, with the
-  // issue body in the event payload file. Returns the last step's exit status,
-  // its output with standard error merged as the runner logs it, and the job
-  // summary.
-  function runSteps(body: string | null) {
+  // shell for ubuntu-latest (`bash -e {0}`), in `cwd` (the repository root by
+  // default), with the issue body in the event payload file. Returns the last
+  // step's exit status, its output with standard error merged as the runner
+  // logs it, and the job summary.
+  function runSteps(body: string | null, cwd = root) {
     const event = join(work, "event.json");
     writeFileSync(event, JSON.stringify({ action: "opened", issue: { body } }));
     const summary = join(work, "summary.md");
@@ -117,7 +118,7 @@ describe("the workflow's scripts", () => {
       const script = join(work, `step-${index}.sh`);
       writeFileSync(script, step.run);
       const run = spawnSync("bash", ["-e", script], {
-        cwd: root,
+        cwd,
         encoding: "utf8",
         env: {
           PATH: process.env.PATH,
@@ -170,6 +171,29 @@ describe("the workflow's scripts", () => {
     expect(run.summary).toContain(
       "| violation | field &#34;project&#34;, rule &#34;regex&#34; |",
     );
+  });
+
+  it("fails the run with status 2 when the definitions do not lint clean", () => {
+    // A checkout whose vendored files are this repository's and whose form
+    // definition uses an unsupported field type.
+    const checkout = join(work, "checkout");
+    cpSync(join(root, "rich-issue-forms"), join(checkout, "rich-issue-forms"), {
+      recursive: true,
+    });
+    cpSync(
+      join(root, ".github/rich-issue-forms"),
+      join(checkout, ".github/rich-issue-forms"),
+      { recursive: true },
+    );
+    const form = join(checkout, "rich-issue-forms/forms/new-environment.yaml");
+    writeFileSync(
+      form,
+      readFileSync(form, "utf8").replace("type: text", "type: rating"),
+    );
+    const run = runSteps(fixture("every-field-filled"), checkout);
+    expect(run.status).toBe(2);
+    expect(stoppedLines(run.output)[0]).toMatch(/^\{"result":"could-not-run"/);
+    expect(run.summary).toContain("**Could not run.**");
   });
 
   it.each([
@@ -255,7 +279,10 @@ describe("the workflow's scripts", () => {
       "<summary>Form data</summary>",
       "",
       "```json",
-      JSON.stringify({ form: "<script>alert(1)</script>", fields: {} }),
+      JSON.stringify({
+        form: "<script>alert(1)</script>\n::warning::injected",
+        fields: {},
+      }),
       "```",
       "",
       "</details>",
@@ -263,8 +290,11 @@ describe("the workflow's scripts", () => {
     ].join("\n");
     const run = runSteps(body);
     expect(run.status).toBe(0);
+    for (const line of stoppedLines(run.output)) {
+      expect(line.trimStart().startsWith("::")).toBe(false);
+    }
     expect(run.summary).toContain(
-      "Form: &#34;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;&#34;.",
+      "Form: &#34;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;&#92;n&#58;&#58;warning&#58;&#58;injected&#34;.",
     );
   });
 });
