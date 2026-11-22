@@ -1,23 +1,13 @@
-import {
-  cpSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { FormDefinition } from "./form";
+import { formatFinding, lintDefinitions } from "./lint";
 import { type LocalizableString, localesOf, localize } from "./locale";
 import type { NavigationData, PageData } from "./page-data";
 import {
   DefinitionError,
-  IDENTIFIER,
-  isLocaleCode,
   type NavigationPage,
   placePages,
-  readSiteDefinition,
 } from "./site-definition";
-import { parseYaml } from "./yaml";
 
 // Where the form site's own files go. No URL path segment derived from an
 // identifier starts with `_`, so this cannot collide with a page.
@@ -32,36 +22,6 @@ export interface GenerateOptions {
   outDir: string;
   // The built form site runtime: the script and the styles.
   runtimeDir: string;
-}
-
-function readForms(formsDir: string): Map<string, FormDefinition> {
-  const forms = new Map<string, FormDefinition>();
-  const files = readdirSync(formsDir)
-    .filter((name) => name.endsWith(".yaml"))
-    .sort();
-  for (const file of files) {
-    const value = parseYaml(readFileSync(join(formsDir, file), "utf8"));
-    if (typeof value !== "object" || value === null || Array.isArray(value)) {
-      throw new DefinitionError(`${file}: expected a mapping`);
-    }
-    const definition = value as Record<string, unknown>;
-    const { formId, defaultLocale } = definition;
-    if (typeof formId !== "string" || !IDENTIFIER.test(formId)) {
-      throw new DefinitionError(
-        `${file}: formId must be lowercase letters and digits in groups joined by single hyphens`,
-      );
-    }
-    if (!isLocaleCode(defaultLocale)) {
-      throw new DefinitionError(`${file}: defaultLocale must be a locale code`);
-    }
-    if (forms.has(formId)) {
-      throw new DefinitionError(
-        `${file}: formId "${formId}" is already declared`,
-      );
-    }
-    forms.set(formId, { ...definition, formId, defaultLocale });
-  }
-  return forms;
 }
 
 function escapeHtml(text: string): string {
@@ -126,10 +86,13 @@ export function generateSite({
   outDir,
   runtimeDir,
 }: GenerateOptions): void {
-  const site = readSiteDefinition(
-    parseYaml(readFileSync(join(inputDir, "site.yaml"), "utf8")),
-  );
-  const forms = readForms(join(inputDir, "forms"));
+  // The definitions are checked by the linter, the one implementation of
+  // their rules. Any error stops generation; warnings do not.
+  const { findings, site, forms } = lintDefinitions(inputDir);
+  const errors = findings.filter((finding) => finding.severity === "error");
+  if (errors.length > 0 || site === undefined) {
+    throw new DefinitionError(errors.map(formatFinding).join("\n"));
+  }
 
   // Every page is built before anything is written, so a definition error
   // leaves no partial site behind.
@@ -158,9 +121,8 @@ export function generateSite({
         } else if (choice.form !== undefined && forms.has(choice.form)) {
           href = `${root}forms/${choice.form}/`;
         } else {
-          throw new DefinitionError(
-            `site definition: choice targets form "${choice.form}", which no form definition declares`,
-          );
+          // The linter reports a choice whose form does not exist.
+          throw new Error(`unreachable: choice targets "${choice.form}"`);
         }
         return { label: choice.label, description: choice.description, href };
       }),

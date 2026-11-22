@@ -51,7 +51,9 @@ A YAML parser may read some unquoted values that match the pattern as booleans o
 Every `title`, `description`, and `label` is a localizable string, written the way the form library writes one:
 
 - **A plain string.** The text in the `defaultLocale` locale, with no translations.
-- **A mapping from locale code to text.** The key `default` holds the text in the `defaultLocale` locale and MUST be present. Every other key is a locale code, and its value is the translation for that locale. This document does not restrict locale codes further. A translation MAY be omitted for any string.
+- **A mapping from locale code to text.** The key `default` holds the text in the `defaultLocale` locale and MUST be present. Every other key is a locale code, and its value is the translation for that locale. A translation MAY be omitted for any string.
+
+A locale code, as a key here and as the value of `defaultLocale`, MUST be a well-formed BCP 47 language tag: one that ECMAScript's `Intl.getCanonicalLocales` accepts, such as `en`, `ja`, or `pt-BR`. `en_US` is not one.
 
 When a string has no translation for the display locale, the form site shows the text for the locale's base language if one is present (`pt` for `pt-BR`), and otherwise the `default` text.
 
@@ -85,7 +87,8 @@ A linter can check the following from the site definition and the set of form ID
 - An identifier or form ID that does not match the pattern, or is not a string.
 - Two children of the same page with the same identifier, or a child of the top page with the identifier `forms`.
 - A localizable string written as a mapping without the `default` key.
-- A missing required key, or a key not listed in this document. Keys of a localizable-string mapping other than `default` are locale codes and are not reported.
+- A `defaultLocale`, or a key of a localizable-string mapping other than `default`, that is not a well-formed locale code.
+- A missing required key, or a key not listed in this document. Keys of a localizable-string mapping other than `default` are locale codes and are checked as such instead.
 
 A target that is a navigation page always exists, because it is written inline.
 

@@ -58,7 +58,7 @@ The root of a form definition is the form library's survey object with these pro
 | Property | Required | Value |
 | --- | --- | --- |
 | `formId` | Yes | The form ID ([decision 20](decisions.md#20-a-form-definition-declares-its-form-id-and-default-locale-as-two-added-survey-properties)) |
-| `defaultLocale` | Yes | The locale of every `default` text in the file ([decision 20](decisions.md#20-a-form-definition-declares-its-form-id-and-default-locale-as-two-added-survey-properties)) |
+| `defaultLocale` | Yes | A locale code, written as in the site definition ([Translations](site-definition.md#translations)). The locale of every `default` text in the file ([decision 20](decisions.md#20-a-form-definition-declares-its-form-id-and-default-locale-as-two-added-survey-properties)) |
 | `title` | When the form emits an issue form ([SPEC 6.5](../SPEC.md#65-issue-template-output)) | [Localizable string](#localizable-strings). The form's title |
 | `description` | When the form emits an issue form | [Localizable string](#localizable-strings). Shown under the title |
 | `issueTitle` | Yes | The [issue title](#issue-title) ([decision 25](decisions.md#25-a-form-definition-declares-the-issue-title-and-fixed-values-as-two-added-survey-properties)) |
@@ -126,7 +126,7 @@ A page has these properties:
 
 | Property | Required | Value |
 | --- | --- | --- |
-| `name` | Yes | Unique among the form's pages |
+| `name` | Yes | A non-empty string, unique among the form's pages |
 | `title` | No | [Localizable string](#localizable-strings) |
 | `visibleIf` | No | A condition ([Expressions](#expressions)). See [`visibleIf`](#visibleif-on-a-field-or-a-page) |
 | `elements` | Yes | A non-empty sequence of fields |
@@ -143,7 +143,7 @@ Every field has these properties, plus those of its type:
 | Property | Required | Value |
 | --- | --- | --- |
 | `type` | Yes | `text`, `comment`, `dropdown`, or `checkbox` |
-| `name` | Yes | The field's name, unique within the form. It is the field's key in the data block ([SPEC 6.3](../SPEC.md#63-issue-body-format)) and how expressions refer to it (`{name}`) |
+| `name` | Yes | A non-empty string: the field's name, unique within the form. It is the field's key in the data block ([SPEC 6.3](../SPEC.md#63-issue-body-format)) and how expressions refer to it (`{name}`) |
 | `title` | Yes | [Localizable string](#localizable-strings). The field's label |
 
 and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf`, `enableIf`, and `defaultValueExpression`, described under [Features](#features).
@@ -237,7 +237,7 @@ A choice `value` MUST be a string (YAML reads an unquoted `1` or `true` as anoth
 
 ### `isRequired` and `requiredIf`
 
-`isRequired: true` makes the field required. `requiredIf` is a condition under which it is required.
+`isRequired: true` makes the field required. `requiredIf` is a condition under which it is required. `isRequired` MUST be `true` or `false`.
 
 - **SPEC 6.1:** client-side validation; conditional requiredness (`requiredIf`).
 - **Issue body:** nothing of its own.
@@ -306,7 +306,7 @@ A condition under which the choice can be selected; otherwise it is shown disabl
 
 ### Choice `isExclusive`
 
-On a choice of a `checkbox`: selecting it clears every other choice, and selecting another choice clears it.
+On a choice of a `checkbox`: selecting it clears every other choice, and selecting another choice clears it. `isExclusive` MUST be `true` or `false`.
 
 - **SPEC 6.1:** mutually exclusive choices within a multi-select field.
 - **Issue body:** nothing of its own.
@@ -325,6 +325,10 @@ Every `title`, `description`, choice `text`, and validator `text` is a localizab
 ### Expressions
 
 Conditions (`visibleIf`, `enableIf`, `requiredIf`, `choicesVisibleIf`, the `expression` validator) and `defaultValueExpression` are written in the form library's expression language: field references (`{name}`, and `{item}` in `choicesVisibleIf`), attributes of reference data rows (`{$item.<attribute>}`, only in the `choicesVisibleIf` of a field with `referenceData`, [reference-data.md](reference-data.md#dependent-choices)), literals, and its comparison, logical, arithmetic, and string operators. The only function supported is `iif`.
+
+- Every condition and expression MUST be a string. YAML reads an unquoted `false` or `true` as a boolean, so quote it (`enableIf: "false"`).
+- A field reference `{name}` MUST be the `name` of a field of the form, written exactly as declared, case included. The form library itself resolves a reference regardless of case (observed with `survey-core` 3.2.7: `{Project}` reads the field `project`); a reference that differs from the `name` only in case is still not supported.
+- Other names in braces, such as the library's own variables or paths into a value (`{name.length}`), are not field references and are not supported.
 
 The issue check evaluates them with the form library on the given values, so they mean the same in the form site and in the issue check.
 

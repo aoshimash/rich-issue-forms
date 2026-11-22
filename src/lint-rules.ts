@@ -1,0 +1,92 @@
+// The linter's finding identifiers and their severity. docs/lint-rules.md lists
+// each with the rule of the format references it reports; an identifier, once
+// published, keeps its meaning.
+//
+// A rule that a format reference states with MUST is an error; one stated with
+// SHOULD is a warning.
+export const rules = {
+  // Any file
+  "yaml-syntax": "error",
+  "invalid-type": "error",
+  "missing-key": "error",
+  "empty-sequence": "error",
+  "localizable-missing-default": "error",
+  "invalid-locale": "error",
+  "invalid-identifier": "error",
+
+  // Site definition
+  "missing-site-definition": "error",
+  "unknown-key": "error",
+  "top-page-id": "error",
+  "choice-target": "error",
+  "duplicate-page-id": "error",
+  "reserved-page-id": "error",
+  "missing-form": "error",
+  "untargeted-form": "warning",
+
+  // Form definitions
+  "duplicate-form-id": "error",
+  "unsupported-property": "error",
+  "unsupported-field-type": "error",
+  "unsupported-validator-type": "error",
+  "unsupported-function": "error",
+  "expression-syntax": "error",
+  "unknown-reference": "error",
+  "misplaced-item-reference": "error",
+  "invalid-regex": "error",
+  "duplicate-page-name": "error",
+  "duplicate-field-name": "error",
+  "duplicate-field-label": "error",
+  "choices-or-reference-data": "error",
+  "reference-data-not-implemented": "error",
+  "duplicate-choice-value": "error",
+  "duplicate-choice-label": "error",
+  "choice-label-separator": "error",
+  "choice-label-none": "error",
+  "duplicate-fixed-value": "error",
+  "issue-title-line-break": "error",
+  "issue-title-brace": "error",
+  "issue-title-reference": "error",
+  "issue-title-empty": "error",
+  "issue-title-unbounded": "warning",
+} as const;
+
+export type RuleId = keyof typeof rules;
+export type Severity = (typeof rules)[RuleId];
+
+// A segment of the path to a value within a document: a mapping key or a
+// sequence index.
+export type Path = (string | number)[];
+
+// A finding within one document, before it is placed in its file. `on: "key"`
+// points at the mapping key at the end of `path` rather than at its value.
+export interface Issue {
+  rule: RuleId;
+  path: Path;
+  message: string;
+  on?: "key";
+}
+
+export function formatPath(path: Path): string {
+  let text = "";
+  for (const segment of path) {
+    if (typeof segment === "number") text += `[${segment}]`;
+    else {
+      // A null key is read as "", which would otherwise vanish.
+      const key = segment === "" ? '""' : segment;
+      text += text === "" ? key : `.${key}`;
+    }
+  }
+  return text === "" ? "(root)" : text;
+}
+
+// Collects issues for one document.
+export class Reporter {
+  readonly issues: Issue[] = [];
+
+  report(rule: RuleId, path: Path, message: string, on?: "key"): void {
+    this.issues.push(
+      on === undefined ? { rule, path, message } : { rule, path, message, on },
+    );
+  }
+}

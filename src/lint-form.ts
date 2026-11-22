@@ -1,0 +1,705 @@
+// The checks of one form definition (docs/form-definition.md). The checks
+// across form definitions and against the site definition are in lint.ts.
+import {
+  ConditionsParser,
+  FunctionOperand,
+  type Operand,
+  Serializer,
+  Variable,
+} from "survey-core";
+import { type Path, Reporter } from "./lint-rules";
+import {
+  checkIdentifier,
+  checkLocale,
+  checkLocalizable,
+  defaultText,
+  describe,
+  expectKey,
+  expectRecord,
+  expectSequence,
+  expectString,
+  has,
+  isRecord,
+  type UnknownRecord,
+} from "./lint-values";
+
+const FIELD_PROPERTIES = [
+  "type",
+  "name",
+  "title",
+  "description",
+  "isRequired",
+  "requiredIf",
+  "validators",
+  "visibleIf",
+  "enableIf",
+  "defaultValueExpression",
+] as const;
+const CHOICE_FIELD_PROPERTIES = [
+  ...FIELD_PROPERTIES,
+  "choices",
+  "referenceData",
+  "choicesVisibleIf",
+] as const;
+
+// The properties docs/form-definition.md lists, at each place, keyed by the
+// form library's class for that place. `fixedValue` is not a library class.
+// src/lint.test.ts checks every name against the library's registry.
+export const SUPPORTED_PROPERTIES = {
+  survey: [
+    "formId",
+    "defaultLocale",
+    "title",
+    "description",
+    "issueTitle",
+    "fixedValues",
+    "pages",
+  ],
+  page: ["name", "title", "visibleIf", "elements"],
+  text: FIELD_PROPERTIES,
+  comment: FIELD_PROPERTIES,
+  dropdown: CHOICE_FIELD_PROPERTIES,
+  checkbox: CHOICE_FIELD_PROPERTIES,
+  choiceitem: ["value", "text", "visibleIf", "enableIf"],
+  checkboxitem: ["value", "text", "visibleIf", "enableIf", "isExclusive"],
+  regexvalidator: ["type", "text", "regex"],
+  expressionvalidator: ["type", "text", "expression"],
+  fixedValue: ["name", "value"],
+} as const satisfies Record<string, readonly string[]>;
+
+type Place = keyof typeof SUPPORTED_PROPERTIES;
+
+const FIELD_TYPES = ["text", "comment", "dropdown", "checkbox"] as const;
+type FieldType = (typeof FIELD_TYPES)[number];
+
+const VALIDATOR_CLASSES = {
+  regex: "regexvalidator",
+  expression: "expressionvalidator",
+} as const;
+
+const FUNCTIONS = ["iif"];
+
+function checkProperties(
+  value: UnknownRecord,
+  place: Place,
+  path: Path,
+  reporter: Reporter,
+): void {
+  const allowed: readonly string[] = SUPPORTED_PROPERTIES[place];
+  for (const key of Object.keys(value)) {
+    if (allowed.includes(key)) continue;
+    let message: string;
+    if (place === "fixedValue") {
+      message = `"${key}" is not a property of a fixed value; allowed: name, value`;
+    } else if (Serializer.findProperty(place, key)) {
+      message = `"${key}" is a form library property that form definitions do not support here`;
+    } else {
+      message = `"${key}" is not a property of the form library's ${place}`;
+    }
+    reporter.report("unsupported-property", [...path, key], message, "key");
+  }
+}
+
+// A field, as far as other parts of the form refer to it.
+interface FieldInfo {
+  name: string;
+  type: string | undefined;
+  hasRegexValidator: boolean;
+}
+
+// What an expression may refer to besides fields.
+interface ExpressionScope {
+  // `{item}`: in `choicesVisibleIf`.
+  item: boolean;
+  // `{$item.<attribute>}`: in the `choicesVisibleIf` of a field with
+  // `referenceData` (docs/reference-data.md, Dependent choices).
+  itemAttributes: boolean;
+}
+
+interface PendingExpression {
+  text: string;
+  path: Path;
+  scope: ExpressionScope;
+}
+
+// The result of checking one form definition.
+export interface FormCheck {
+  reporter: Reporter;
+  // Set when the definition declares a valid form ID.
+  formId?: string;
+}
+
+class FormChecker {
+  readonly reporter = new Reporter();
+  private readonly fields = new Map<string, FieldInfo>();
+  private readonly expressions: PendingExpression[] = [];
+  private readonly fieldLabels = new Map<string, Path>();
+  private readonly pageNames = new Set<string>();
+
+  check(value: unknown): FormCheck {
+    const result: FormCheck = { reporter: this.reporter };
+    const reporter = this.reporter;
+    if (!expectRecord(value, [], reporter)) return result;
+    checkProperties(value, "survey", [], reporter);
+    if (
+      expectKey(value, "formId", [], reporter) &&
+      checkIdentifier(value.formId, ["formId"], "a form ID", reporter)
+    ) {
+      result.formId = value.formId;
+    }
+    if (expectKey(value, "defaultLocale", [], reporter))
+      checkLocale(value.defaultLocale, ["defaultLocale"], reporter);
+    for (const key of ["title", "description"]) {
+      if (has(value, key)) checkLocalizable(value[key], [key], reporter);
+    }
+    if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
+    if (expectKey(value, "pages", [], reporter)) {
+      const pages = expectSequence(value.pages, ["pages"], reporter);
+      pages?.forEach((page, index) => {
+        this.checkPage(page, ["pages", index]);
+      });
+    }
+    // Expressions and the issue title refer to fields anywhere in the form, so
+    // they are checked once every field is known.
+    for (const expression of this.expressions) this.checkExpression(expression);
+    if (
+      expectKey(value, "issueTitle", [], reporter) &&
+      expectString(value.issueTitle, ["issueTitle"], reporter)
+    ) {
+      this.checkIssueTitle(value.issueTitle);
+    }
+    return result;
+  }
+
+  private checkFixedValues(value: unknown): void {
+    const reporter = this.reporter;
+    const items = expectSequence(value, ["fixedValues"], reporter);
+    if (items === undefined) return;
+    const names = new Set<string>();
+    items.forEach((item, index) => {
+      const path = ["fixedValues", index];
+      if (!expectRecord(item, path, reporter)) return;
+      checkProperties(item, "fixedValue", path, reporter);
+      if (expectKey(item, "name", path, reporter)) {
+        const name = item.name;
+        if (typeof name !== "string" || name === "") {
+          reporter.report(
+            "invalid-type",
+            [...path, "name"],
+            `expected a non-empty string, found ${typeof name === "string" ? "an empty string" : describe(name)}`,
+          );
+        } else {
+          if (names.has(name)) {
+            reporter.report(
+              "duplicate-fixed-value",
+              [...path, "name"],
+              `another fixed value is named "${name}"`,
+            );
+          }
+          names.add(name);
+        }
+      }
+      if (expectKey(item, "value", path, reporter))
+        expectString(item.value, [...path, "value"], reporter);
+    });
+  }
+
+  private checkPage(value: unknown, path: Path): void {
+    const reporter = this.reporter;
+    if (!expectRecord(value, path, reporter)) return;
+    checkProperties(value, "page", path, reporter);
+    if (
+      expectKey(value, "name", path, reporter) &&
+      this.checkName(value.name, [...path, "name"])
+    ) {
+      if (this.pageNames.has(value.name)) {
+        reporter.report(
+          "duplicate-page-name",
+          [...path, "name"],
+          `another page is named "${value.name}"`,
+        );
+      }
+      this.pageNames.add(value.name);
+    }
+    if (has(value, "title"))
+      checkLocalizable(value.title, [...path, "title"], reporter);
+    if (has(value, "visibleIf"))
+      this.queueExpression(value.visibleIf, [...path, "visibleIf"]);
+    if (expectKey(value, "elements", path, reporter)) {
+      const elements = expectSequence(
+        value.elements,
+        [...path, "elements"],
+        reporter,
+      );
+      elements?.forEach((element, index) => {
+        this.checkField(element, [...path, "elements", index]);
+      });
+    }
+  }
+
+  private checkName(value: unknown, path: Path): value is string {
+    if (typeof value === "string" && value !== "") return true;
+    this.reporter.report(
+      "invalid-type",
+      path,
+      `expected a non-empty string, found ${typeof value === "string" ? "an empty string" : describe(value)}`,
+    );
+    return false;
+  }
+
+  private checkField(value: unknown, path: Path): void {
+    const reporter = this.reporter;
+    if (!expectRecord(value, path, reporter)) return;
+
+    let type: FieldType | undefined;
+    if (expectKey(value, "type", path, reporter)) {
+      if (FIELD_TYPES.includes(value.type as FieldType)) {
+        type = value.type as FieldType;
+      } else {
+        reporter.report(
+          "unsupported-field-type",
+          [...path, "type"],
+          typeof value.type === "string"
+            ? `field type "${value.type}" is not supported; supported: ${FIELD_TYPES.join(", ")}`
+            : `expected a field type, found ${describe(value.type)}`,
+        );
+      }
+    }
+
+    const info: FieldInfo = {
+      name: "",
+      type: typeof value.type === "string" ? value.type : undefined,
+      hasRegexValidator: false,
+    };
+    if (
+      expectKey(value, "name", path, reporter) &&
+      this.checkName(value.name, [...path, "name"])
+    ) {
+      info.name = value.name;
+      if (this.fields.has(value.name)) {
+        reporter.report(
+          "duplicate-field-name",
+          [...path, "name"],
+          `another field is named "${value.name}"`,
+        );
+      } else {
+        this.fields.set(value.name, info);
+      }
+    }
+    // The properties of an unsupported type are not known; its name is
+    // still collected so that references to it are not reported as well.
+    if (type === undefined) return;
+
+    checkProperties(value, type, path, reporter);
+    if (expectKey(value, "title", path, reporter)) {
+      checkLocalizable(value.title, [...path, "title"], reporter);
+      const label = defaultText(value.title);
+      if (label !== undefined) {
+        const other = this.fieldLabels.get(label);
+        if (other !== undefined) {
+          reporter.report(
+            "duplicate-field-label",
+            [...path, "title"],
+            `another field has the label "${label}" in the default locale`,
+          );
+        } else {
+          this.fieldLabels.set(label, path);
+        }
+      }
+    }
+    if (has(value, "description"))
+      checkLocalizable(value.description, [...path, "description"], reporter);
+    if (has(value, "isRequired") && typeof value.isRequired !== "boolean") {
+      reporter.report(
+        "invalid-type",
+        [...path, "isRequired"],
+        `expected true or false, found ${describe(value.isRequired)}`,
+      );
+    }
+    for (const key of [
+      "requiredIf",
+      "visibleIf",
+      "enableIf",
+      "defaultValueExpression",
+    ]) {
+      if (has(value, key)) this.queueExpression(value[key], [...path, key]);
+    }
+    if (has(value, "validators"))
+      info.hasRegexValidator = this.checkValidators(value.validators, [
+        ...path,
+        "validators",
+      ]);
+    if (type === "dropdown" || type === "checkbox")
+      this.checkChoiceField(value, type, path);
+  }
+
+  // Returns whether the field has a `regex` validator.
+  private checkValidators(value: unknown, path: Path): boolean {
+    const reporter = this.reporter;
+    if (!Array.isArray(value)) {
+      reporter.report(
+        "invalid-type",
+        path,
+        `expected a sequence, found ${describe(value)}`,
+      );
+      return false;
+    }
+    let hasRegex = false;
+    value.forEach((validator, index) => {
+      const itemPath = [...path, index];
+      if (!expectRecord(validator, itemPath, reporter)) return;
+      if (!expectKey(validator, "type", itemPath, reporter)) return;
+      const type = validator.type;
+      if (type !== "regex" && type !== "expression") {
+        reporter.report(
+          "unsupported-validator-type",
+          [...itemPath, "type"],
+          typeof type === "string"
+            ? `validator type "${type}" is not supported; supported: regex, expression`
+            : `expected a validator type, found ${describe(type)}`,
+        );
+        return;
+      }
+      checkProperties(validator, VALIDATOR_CLASSES[type], itemPath, reporter);
+      if (has(validator, "text"))
+        checkLocalizable(validator.text, [...itemPath, "text"], reporter);
+      if (type === "regex") {
+        hasRegex = true;
+        if (
+          expectKey(validator, "regex", itemPath, reporter) &&
+          expectString(validator.regex, [...itemPath, "regex"], reporter)
+        ) {
+          // Compiled as the library compiles it, without flags.
+          try {
+            new RegExp(validator.regex, "");
+          } catch (error) {
+            reporter.report(
+              "invalid-regex",
+              [...itemPath, "regex"],
+              `not a valid regular expression: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        }
+      } else if (expectKey(validator, "expression", itemPath, reporter)) {
+        this.queueExpression(validator.expression, [...itemPath, "expression"]);
+      }
+    });
+    return hasRegex;
+  }
+
+  private checkChoiceField(
+    value: UnknownRecord,
+    type: "dropdown" | "checkbox",
+    path: Path,
+  ): void {
+    const reporter = this.reporter;
+    const hasChoices = has(value, "choices");
+    const hasReferenceData = has(value, "referenceData");
+    if (hasChoices === hasReferenceData) {
+      reporter.report(
+        "choices-or-reference-data",
+        path,
+        `a ${type} must have exactly one of "choices" and "referenceData", found ${hasChoices ? "both" : "neither"}`,
+      );
+    }
+    if (hasReferenceData)
+      checkReferenceData([...path, "referenceData"], reporter);
+    if (has(value, "choicesVisibleIf")) {
+      this.queueExpression(
+        value.choicesVisibleIf,
+        [...path, "choicesVisibleIf"],
+        { item: true, itemAttributes: hasReferenceData },
+      );
+    }
+    if (hasChoices)
+      this.checkChoices(value.choices, type, [...path, "choices"]);
+  }
+
+  private checkChoices(
+    value: unknown,
+    type: "dropdown" | "checkbox",
+    path: Path,
+  ): void {
+    const reporter = this.reporter;
+    const choices = expectSequence(value, path, reporter);
+    if (choices === undefined) return;
+    const values = new Set<string>();
+    const labels = new Set<string>();
+    choices.forEach((choice, index) => {
+      const itemPath = [...path, index];
+      let choiceValue: string | undefined;
+      let label: string | undefined;
+      let labelPath: Path = itemPath;
+      if (typeof choice === "string") {
+        choiceValue = choice;
+        label = choice;
+      } else if (isRecord(choice)) {
+        checkProperties(
+          choice,
+          type === "checkbox" ? "checkboxitem" : "choiceitem",
+          itemPath,
+          reporter,
+        );
+        if (
+          expectKey(choice, "value", itemPath, reporter) &&
+          expectString(choice.value, [...itemPath, "value"], reporter)
+        ) {
+          choiceValue = choice.value;
+        }
+        if (has(choice, "text")) {
+          checkLocalizable(choice.text, [...itemPath, "text"], reporter);
+          label = defaultText(choice.text);
+          labelPath = [...itemPath, "text"];
+        } else {
+          label = choiceValue;
+        }
+        for (const key of ["visibleIf", "enableIf"]) {
+          if (has(choice, key))
+            this.queueExpression(choice[key], [...itemPath, key]);
+        }
+        if (
+          type === "checkbox" &&
+          has(choice, "isExclusive") &&
+          typeof choice.isExclusive !== "boolean"
+        ) {
+          reporter.report(
+            "invalid-type",
+            [...itemPath, "isExclusive"],
+            `expected true or false, found ${describe(choice.isExclusive)}`,
+          );
+        }
+      } else {
+        reporter.report(
+          "invalid-type",
+          itemPath,
+          `expected a string or a mapping, found ${describe(choice)}; quote a value such as 1 or true`,
+        );
+        return;
+      }
+      if (choiceValue !== undefined) {
+        if (values.has(choiceValue)) {
+          reporter.report(
+            "duplicate-choice-value",
+            typeof choice === "string" ? itemPath : [...itemPath, "value"],
+            `another choice of this field has the value "${choiceValue}"`,
+          );
+        }
+        values.add(choiceValue);
+      }
+      if (label !== undefined)
+        checkChoiceLabel(label, labelPath, labels, reporter);
+    });
+  }
+
+  private queueExpression(
+    value: unknown,
+    path: Path,
+    scope: ExpressionScope = { item: false, itemAttributes: false },
+  ): void {
+    if (expectString(value, path, this.reporter))
+      this.expressions.push({ text: value, path, scope });
+  }
+
+  // Parses the expression with the library's parser and checks what it
+  // calls and refers to. Nothing is evaluated.
+  private checkExpression({ text, path, scope }: PendingExpression): void {
+    const reporter = this.reporter;
+    const parser = new ConditionsParser();
+    const ast = parser.parseExpression(text);
+    if (!ast) {
+      const at = parser.error?.at;
+      reporter.report(
+        "expression-syntax",
+        path,
+        `the expression cannot be parsed${at === undefined ? "" : ` (at character ${at + 1})`}: ${text}`,
+      );
+      return;
+    }
+    const operands: Operand[] = [];
+    ast.addOperandsToList(operands);
+    for (const operand of operands) {
+      if (operand instanceof FunctionOperand) {
+        if (!FUNCTIONS.includes(operand.functionName)) {
+          reporter.report(
+            "unsupported-function",
+            path,
+            `function "${operand.functionName}" is not supported; the only supported function is iif`,
+          );
+        }
+      } else if (operand instanceof Variable) {
+        this.checkReference(operand.variable, path, scope);
+      }
+    }
+  }
+
+  private checkReference(
+    name: string,
+    path: Path,
+    scope: ExpressionScope,
+  ): void {
+    const reporter = this.reporter;
+    if (name === "item") {
+      if (!scope.item) {
+        reporter.report(
+          "misplaced-item-reference",
+          path,
+          "{item} may be used only in choicesVisibleIf",
+        );
+      }
+      return;
+    }
+    if (name.startsWith("$item.")) {
+      // Whether the attribute exists is checked with reference data.
+      if (!scope.itemAttributes) {
+        reporter.report(
+          "misplaced-item-reference",
+          path,
+          `{${name}} may be used only in the choicesVisibleIf of a field with referenceData`,
+        );
+      }
+      return;
+    }
+    if (!this.fields.has(name)) {
+      reporter.report(
+        "unknown-reference",
+        path,
+        `{${name}} does not refer to a field of this form`,
+      );
+    }
+  }
+
+  private checkIssueTitle(title: string): void {
+    const reporter = this.reporter;
+    const path = ["issueTitle"];
+    if (/[\r\n]/.test(title)) {
+      reporter.report(
+        "issue-title-line-break",
+        path,
+        "the issue title must not contain a line break",
+      );
+    }
+    let outside = "";
+    let index = 0;
+    while (index < title.length) {
+      const open = title.indexOf("{", index);
+      const close = title.indexOf("}", index);
+      if (close !== -1 && (open === -1 || close < open)) {
+        reporter.report(
+          "issue-title-brace",
+          path,
+          `"}" at character ${close + 1} does not end a reference; braces cannot be written as text`,
+        );
+        outside += title.slice(index, close);
+        index = close + 1;
+        continue;
+      }
+      if (open === -1) {
+        outside += title.slice(index);
+        break;
+      }
+      outside += title.slice(index, open);
+      if (close === -1) {
+        reporter.report(
+          "issue-title-brace",
+          path,
+          `"{" at character ${open + 1} starts a reference that has no "}"`,
+        );
+        break;
+      }
+      const name = title.slice(open + 1, close);
+      if (name.includes("{")) {
+        reporter.report(
+          "issue-title-brace",
+          path,
+          `"{" in the reference "{${name}}"; braces cannot be written as text`,
+        );
+      } else {
+        this.checkTitleReference(name);
+      }
+      index = close + 1;
+    }
+    if (outside.trim() === "") {
+      reporter.report(
+        "issue-title-empty",
+        path,
+        "the issue title must contain text outside its references, so that it is never empty",
+      );
+    }
+  }
+
+  private checkTitleReference(name: string): void {
+    const reporter = this.reporter;
+    const path = ["issueTitle"];
+    const field = this.fields.get(name);
+    if (field === undefined) {
+      reporter.report(
+        "issue-title-reference",
+        path,
+        `{${name}} does not refer to a field of this form`,
+      );
+      return;
+    }
+    if (field.type === "comment") {
+      reporter.report(
+        "issue-title-reference",
+        path,
+        `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, and checkbox fields`,
+      );
+      return;
+    }
+    if (field.type === "text" && !field.hasRegexValidator) {
+      reporter.report(
+        "issue-title-unbounded",
+        path,
+        `{${name}} refers to a text field without a regex validator; one should bound the length of its value`,
+      );
+    }
+  }
+}
+
+function checkChoiceLabel(
+  label: string,
+  path: Path,
+  labels: Set<string>,
+  reporter: Reporter,
+): void {
+  if (labels.has(label)) {
+    reporter.report(
+      "duplicate-choice-label",
+      path,
+      `another choice of this field has the label "${label}" in the default locale`,
+    );
+  }
+  labels.add(label);
+  if (label.includes(", ")) {
+    reporter.report(
+      "choice-label-separator",
+      path,
+      `the label "${label}" contains ", ", which separates the labels of a multiple choice`,
+    );
+  }
+  if (label === "None") {
+    reporter.report(
+      "choice-label-none",
+      path,
+      'a choice label must not be "None", which is how an empty single choice is written',
+    );
+  }
+}
+
+// Reference data (docs/reference-data.md) is not implemented yet. Until it
+// is, `referenceData` is reported here and nowhere else; implementing it
+// replaces this function with the checks of that document.
+function checkReferenceData(path: Path, reporter: Reporter): void {
+  reporter.report(
+    "reference-data-not-implemented",
+    path,
+    "referenceData is not implemented yet; use choices",
+    "key",
+  );
+}
+
+// Checks one parsed form definition.
+export function checkFormDefinition(value: unknown): FormCheck {
+  return new FormChecker().check(value);
+}
