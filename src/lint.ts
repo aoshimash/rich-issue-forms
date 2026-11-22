@@ -321,9 +321,12 @@ export function lintDefinitions(inputDir: string): LintResult {
       });
     }
   }
+  // A form definition that is not valid YAML, or that has an error, may refer
+  // to a file from a part that was not checked.
+  const formsChecked =
+    !unreadableForm && formSources.every((source) => !source.hasErrors);
   for (const [name, { source }] of data.files) {
-    // A form that is not valid YAML may refer to the file.
-    if (!unreadableForm && !referenced.has(name)) {
+    if (formsChecked && !referenced.has(name)) {
       source.addIssue({
         rule: "unreferenced-reference-data",
         path: [],

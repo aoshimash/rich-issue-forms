@@ -1491,6 +1491,14 @@ describe("reference data", () => {
     expect(lint(definitions).map((f) => f.rule)).toEqual(["yaml-syntax"]);
   });
 
+  it("does not report a reference data file as unreferenced while a form has an error", () => {
+    const definitions = valid();
+    field(definitions, 4).type = "dropdwn";
+    expect(lint(definitions).map((f) => f.rule)).toEqual([
+      "unsupported-field-type",
+    ]);
+  });
+
   it("does not check attribute references against a file with a syntax error", () => {
     const definitions = valid();
     definitions.text["data/zones.yaml"] = "choices: [\n";

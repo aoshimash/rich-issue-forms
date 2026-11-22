@@ -97,7 +97,7 @@ The findings above that also apply to a reference data file say so. These apply 
 | --- | --- | --- | --- |
 | `invalid-attribute-name` | error | An attribute name that does not match `^[a-z][A-Za-z0-9]*$`, or that is a property or member of the form library's choice object (`checkboxitem`, the choice class with the most of them), checked against the library itself. Reported once per name and file, at its first row | [Row](reference-data.md#row), Attributes |
 | `inconsistent-attributes` | error | A row whose attribute names differ from those of the first row of the file that is a mapping. The message names the attributes it lacks and has | [Row](reference-data.md#row), Attributes |
-| `unreferenced-reference-data` | warning | A reference data file that no form definition refers to. Not reported while a form definition is not valid YAML | [Consistency checks](reference-data.md#consistency-checks) |
+| `unreferenced-reference-data` | warning | A reference data file that no form definition refers to. Not reported while a form definition has an error, since the field that refers to the file may not have been checked | [Consistency checks](reference-data.md#consistency-checks) |
 
 ## Not checked
 
