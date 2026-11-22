@@ -648,7 +648,7 @@ function readSection(field: Field, text: string): Section {
     };
   }
   // The empty line after the heading and the one before the next section.
-  const rendered = text.replace(/^\n+|\n+$/g, "");
+  const rendered = withoutLineBreaksAtEnds(text);
   const empty = field.type === "dropdown" ? NONE : NO_RESPONSE;
   if (rendered === empty) return { name, text, value: null };
   const labels = field.type === "dropdown" ? [rendered] : rendered.split(", ");
@@ -671,4 +671,14 @@ function readSection(field: Field, text: string): Section {
       .map((item) => item.value)
       .filter((value) => chosen.includes(value)),
   };
+}
+
+// Removes LF at either end. A loop rather than a regular expression such as
+// `/\n+$/`, which takes quadratic time on a long run of LF in untrusted input.
+function withoutLineBreaksAtEnds(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === "\n") start++;
+  while (end > start && text[end - 1] === "\n") end--;
+  return text.slice(start, end);
 }

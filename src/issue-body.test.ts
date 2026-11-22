@@ -580,6 +580,12 @@ describe("parity with the captured issue form bodies", () => {
     ]);
   });
 
+  it("reads a long run of line breaks in linear time", () => {
+    const started = performance.now();
+    readSections(mirror, `### Dropdown\n${"\n".repeat(60_000)}x`);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it("leaves out a field without a section", () => {
     const { sections, values } = readSections(mirror, "### Textarea\n\nOnly");
     expect(sections).toEqual([
