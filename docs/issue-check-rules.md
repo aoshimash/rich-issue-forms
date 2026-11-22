@@ -1,0 +1,43 @@
+# Issue check: rule identifiers
+
+The rules a violation reported by the issue check ([SPEC 6.4](../SPEC.md#64-issue-check)) can name, and what each one means. Readers: issue consumers that read the issue check's output, and whoever implements or changes the issue check. The constraints themselves are defined in [docs/form-definition.md](form-definition.md); this document names them.
+
+The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described in RFC 2119. Terms are used as defined in [SPEC section 4](../SPEC.md#4-terminology).
+
+## Violations
+
+A violation is a field name and a rule identifier. A set of field values passes when it has no violation.
+
+- The field name is the `name` of a field of the form definition, or, for `unknown-field`, the name as given.
+- A field and a rule are reported at most once, however many values or validators break the rule.
+- Violations are listed in the order in which the form definition declares the fields, across all pages, then unknown field names in the order in which they were given. The rules of one field are listed in the order of the table below.
+- An identifier MUST NOT change meaning. A rule added later gets a new identifier.
+
+Fields are evaluated in the state the given values produce: visibility, read-only state, and the visibility and enablement of choices are those that the form's conditions yield on the given values. A field with no value, or with `null`, has an empty value.
+
+## Rules
+
+| Identifier | The field … | Defined in |
+| --- | --- | --- |
+| `unknown-field` | is not declared by the form definition | [SPEC 6.3](../SPEC.md#63-issue-body-format), "Reading a body" |
+| `not-included` | has a value, or a `null` member, but is not an included field under the given values: it is hidden, or on a hidden page. No other rule of the field is evaluated | [`visibleIf`](form-definition.md#visibleif-on-a-field-or-a-page) |
+| `value-type` | has a value that is not a JSON string (`text`, `comment`, `dropdown`) or not a JSON array of strings (`checkbox`). The value takes no part in evaluating the form's conditions, and the field's `required`, `regex`, and `expression` rules are not evaluated | [Field types](form-definition.md#field-types) |
+| `line-break` | is a `text` field whose value contains LF or CR | [`text`](form-definition.md#text) |
+| `not-a-choice` | is a `dropdown` or `checkbox` whose value, or an element of it, is not the `value` of one of the field's choices | [`dropdown`](form-definition.md#dropdown), [`checkbox`](form-definition.md#checkbox) |
+| `hidden-choice` | has as its value, or an element of it, a choice that is hidden under the given values | [Choice `visibleIf`, `choicesVisibleIf`](form-definition.md#choice-visibleif-and-choicesvisibleif) |
+| `disabled-choice` | has as its value, or an element of it, a choice that is disabled under the given values | [Choice `enableIf`](form-definition.md#choice-enableif) |
+| `repeated-choice` | is a `checkbox` whose value holds the same element more than once | [`checkbox`](form-definition.md#checkbox) |
+| `exclusive-choice` | is a `checkbox` whose value holds a choice with `isExclusive` and another choice | [Choice `isExclusive`](form-definition.md#choice-isexclusive) |
+| `value-not-held` | has a value that the form library did not keep as given when the values were assigned to it, or a value from the library where none was given. The choice and line-break rules are evaluated on the given value; `required`, `regex`, and `expression` on what the library holds | This document; see below |
+| `required` | is required (`isRequired`, or `requiredIf` true) and its value is empty: absent, `null`, text of only white space, or an empty array. The form library also reports it for a required `dropdown` or `checkbox` whose value has no element that is a choice it offers, so it can come with `not-a-choice` or `hidden-choice` | [`isRequired`, `requiredIf`](form-definition.md#isrequired-and-requiredif) |
+| `regex` | fails a `regex` validator | [`validators`](form-definition.md#validators-regex-and-expression) |
+| `expression` | fails an `expression` validator | [`validators`](form-definition.md#validators-regex-and-expression) |
+
+The rules from `not-a-choice` to `exclusive-choice`, `line-break`, and `value-type` are evaluated on a read-only field too. `required`, `regex`, and `expression` are not evaluated on a read-only field ([`enableIf`](form-definition.md#enableif-on-a-field)), and when a field fails `required`, its validators are not evaluated.
+
+`value-not-held` does not arise from a form definition that uses only the supported subset in the usual way. It is reported, instead of letting a value disappear, when the conditions of a definition never settle on the given values: for example, two fields each of whose choices is offered only while the other field is empty.
+
+## Not covered by this list
+
+- **Fixed values.** The check of a data block's `fixed` member ([fixed values](form-definition.md#fixed-values)) reports the fixed value's name and the rule "fixed value". Its identifier is assigned with its implementation.
+- **Reference data.** A field with `referenceData` takes its choices from the reference data file ([reference-data.md](reference-data.md)); the choice rules above apply to them once the issue check loads reference data.
