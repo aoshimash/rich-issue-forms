@@ -38,3 +38,7 @@ Fields are evaluated in the state the given values produce: visibility, read-onl
 The rules from `not-a-choice` to `exclusive-choice`, `line-break`, and `value-type` are evaluated on a read-only field too. `required`, `regex`, and `expression` are not evaluated on a read-only field ([`enableIf`](form-definition.md#enableif-on-a-field)), and when a field fails `required`, its validators are not evaluated.
 
 `value-not-held` does not arise from a form definition that uses only the supported subset in the usual way. It is reported, instead of letting a value disappear, when the conditions of a definition never settle on the given values: for example, two fields each of whose choices is offered only while the other field is empty.
+
+## Not covered by this list
+
+- **Custom checks.** A failing custom check is the rule `check`, after `expression` in the order above, with the check's name ([custom-checks.md](custom-checks.md#violations-and-messages)). It is reported once per field and check name, not once per field and rule, so one field can have several `check` violations. It is added to the table when custom checks are implemented.

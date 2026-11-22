@@ -142,5 +142,5 @@ An identifier, of a result, a finding type, a reason, or a rule, MUST NOT change
 
 ## Not covered
 
-- **Custom checks** are not implemented.
+- **Custom checks** ([custom-checks.md](custom-checks.md)) are not implemented. A form definition that uses one does not lint clean, so the command does not run on it. Once custom checks are implemented, a violation of one has the rule `check` and a `check` member naming it, and a check that throws, does not return a boolean, or leaves an unhandled rejection or exception makes the result `could-not-run` ([custom-checks.md](custom-checks.md#running-in-the-issue-check)).
 - **The GitHub Actions workflow** that runs the issue check when an issue is opened or edited is not part of the command.
