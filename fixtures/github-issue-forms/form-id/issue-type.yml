@@ -1,0 +1,10 @@
+name: Issue type candidate
+description: Tries the top-level type key in a repository owned by a personal account.
+title: "[sample-form] "
+type: Bug
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      description: An ordinary field for the requester's input.
