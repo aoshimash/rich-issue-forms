@@ -70,7 +70,7 @@ The root of a form definition is the form library's survey object with these pro
 
 `issueTitle` is a string from which the form site produces the title of the issue on completion. It is written in the form's default locale and is not a [localizable string](#localizable-strings): the issue title, like the human-readable part, is the same whatever the display locale.
 
-It MAY contain *references*. A reference is `{`, the `name` of a field of the form, and `}`, and stands for that field's value.
+It MAY contain *references*. A reference is `{`, the `name` of a field of the form, and `}`, and stands for that field's value. A reference ends at the first `}` after its `{`, so a field whose `name` contains `{` or `}` cannot be referenced.
 
 ```yaml
 issueTitle: "New environment: {environmentName}"
@@ -116,7 +116,7 @@ A fixed value's `value` MUST be a string (YAML reads an unquoted `1`, `true`, or
 
 - **SPEC:** 6.2 (a form definition declares fixed values); 6.3 (the `fixed` member).
 - **Issue body:** the data block's `fixed` member: one member per fixed value, in the order of `fixedValues`, with the fixed value's `name` and its `value` as a JSON string, as in `"fixed":{"queue":"infrastructure"}`. Without `fixedValues` there is no `fixed` member. Fixed values do not appear in the human-readable part.
-- **Issue check:** **applied only in the UI:** the requester cannot change a fixed value in the form site, but can edit the issue body. In a body with a data block, the issue check MUST reject a `fixed` member that does not consist of exactly the declared names with the declared values: a missing or extra member, a different value (including one that is not a string), a `fixed` member when the form declares no fixed value, and no `fixed` member when it declares one. The order of the members is not compared. A body without a data block has no fixed values and nothing to check.
+- **Issue check:** **applied only in the UI:** the requester cannot change a fixed value in the form site, but can edit the issue body. In a body with a data block, the issue check MUST reject a `fixed` member that does not consist of exactly the declared names with the declared values: a missing or extra member, a different value (including one that is not a string), a `fixed` member when the form declares no fixed value, and no `fixed` member when it declares one. The order of the members is not compared. Each such violation identifies the fixed value's `name` (for an extra member, the member's name) in place of a field name, and the rule as "fixed value". A body without a data block has no fixed values and nothing to check.
 - **Issue template output:** dropped; an issue created from an emitted issue form has no data block. SPEC 6.5 does not list fixed values among the dropped features; the skill's notice of the loss MUST include them.
 
 ## Pages
