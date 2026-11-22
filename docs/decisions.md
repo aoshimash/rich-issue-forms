@@ -20,7 +20,7 @@ Same structure as the library's JSON definition, written as YAML.
 
 **Why.** Comments, and readable multi-line and multi-language text.
 
-**Verified.** With the parser and settings of decision 17, `yes` and `no` are read as strings. The method and the test that keeps it so are recorded there.
+**Verified.** With the parser and settings of decision 18, `yes` and `no` are read as strings. The method and the test that keeps it so are recorded there.
 
 ## 3. One file per form; not layered on an Issue Template
 
@@ -84,7 +84,7 @@ The site definition nests each navigation page inside the choice that leads to i
 
 **Revisit if** navigation pages need to be reachable from more than one parent, or a form definition's way of declaring its default locale and translations turns out to differ from the form library's localizable strings.
 
-## 13. Vendored files are prebuilt; deploying the form site runs one of them with Node.js
+## 14. Vendored files are prebuilt; deploying the form site runs one of them with Node.js
 
 The vendored files are:
 
@@ -94,15 +94,15 @@ The vendored files are:
 - the workflows that deploy the form site and, if the maintainer chooses it, run the issue check;
 - the record of the version they came from.
 
-A repository's deploy workflow checks out the repository, sets up the Node.js version of decision 14, runs the site generator, and publishes its output with GitHub Pages. It installs nothing from a package registry, and the repository has no package manifest or lockfile for rich-issue-forms.
+A repository's deploy workflow checks out the repository, sets up the Node.js version of decision 15, runs the site generator, and publishes its output with GitHub Pages. It installs nothing from a package registry, and the repository has no package manifest or lockfile for rich-issue-forms.
 
-**Why.** SPEC 6.6 requires no runtime dependency and unchanged copies. Installing packages per repository would give each repository its own lockfile to maintain, and could resolve to different versions in different repositories. A generation step at deploy time is needed because every navigation page and form needs a file at its own path (decision 18), and because definitions that fail to parse then fail the deploy instead of reaching a requester.
+**Why.** SPEC 6.6 requires no runtime dependency and unchanged copies. Installing packages per repository would give each repository its own lockfile to maintain, and could resolve to different versions in different repositories. A generation step at deploy time is needed because every navigation page and form needs a file at its own path (decision 19), and because definitions that fail to parse then fail the deploy instead of reaching a requester.
 
 **Unverified.** The deploy workflow does not exist yet. That it runs with nothing installed from a registry is verified when it is built.
 
 **Revisit if** a repository has to publish the form site without GitHub Actions; the generated site would then have to be committed.
 
-## 14. TypeScript on Node.js 26
+## 15. TypeScript on Node.js 26
 
 The code is written in TypeScript and run on Node.js 26. This repository's development and CI, and the vendored workflows, use the same Node.js major version.
 
@@ -110,7 +110,7 @@ The code is written in TypeScript and run on Node.js 26. This repository's devel
 
 **Revisit** when Node.js 26 enters maintenance (2027-10-20): move to the next LTS line.
 
-## 15. Vite builds, Vitest tests, Biome lints; npm manages packages
+## 16. Vite builds, Vitest tests, Biome lints; npm manages packages
 
 - Bundler: Vite. It builds the browser bundle and the Node.js scripts.
 - Test runner: Vitest. It reads the same configuration as Vite.
@@ -123,7 +123,7 @@ Versions and licenses at the time of the decision (npm registry metadata, read 2
 
 **Revisit if** Vite cannot produce a self-contained Node.js script for the site generator or the issue check.
 
-## 16. Forms are rendered with `survey-js-ui`
+## 17. Forms are rendered with `survey-js-ui`
 
 The form site uses `survey-js-ui`, the plain JavaScript renderer of the form library, together with `survey-core`. No UI framework is used.
 
@@ -131,7 +131,7 @@ The form site uses `survey-js-ui`, the plain JavaScript renderer of the form lib
 
 **Revisit if** the navigation pages need enough interface of their own to justify a framework that has its own renderer (React, Angular, or Vue 3), or if `survey-js-ui` lags behind those renderers in features the SPEC requires.
 
-## 17. YAML is parsed with `yaml`, YAML 1.2 core schema set explicitly
+## 18. YAML is parsed with `yaml`, YAML 1.2 core schema set explicitly
 
 **Why.** The `yaml` package has no dependencies (ISC license, version 2.9.1, npm registry metadata, read 2026-11-22). The schema can be fixed for every parse, which keeps `yes` and `no` as strings whatever the file declares (below). Parsed documents carry source positions, which the linter needs to point at the offending line.
 
@@ -145,9 +145,9 @@ The form site uses `survey-js-ui`, the plain JavaScript renderer of the form lib
 
 **Revisit if** the parser's handling of these values changes, or a definition feature needs a YAML 1.1 type.
 
-## 18. Every navigation page and form is a generated file at its own path
+## 19. Every navigation page and form is a generated file at its own path
 
-The site generator writes one HTML file for each navigation page and each form, as the directory index of that page's URL path, so the URL ends with `/`. Every link and asset reference in the form site is relative. The site has no base path setting. How identifiers form the path is part of the site definition format.
+The site generator writes one HTML file for each navigation page and each form, as the directory index of that page's URL path, so the URL ends with `/`. Every link and asset reference in the form site is relative. The site has no base path setting. The URL paths are those of the site definition format ([site-definition.md](site-definition.md), decision 13): the top page at the base, a navigation page at the chain of identifiers from the top page, a form at `forms/<form-id>/`. Every one of them ends with `/`, and none contains `.` or starts with `_`, so the form site's own files cannot collide with a page.
 
 **Why.** SPEC 6.1 requires that opening a navigation page's URL shows that page directly, at the root of a Pages site and under any sub-path, with no server-side component. A static host can only answer such a request with a file at that path. Relative references make the same output work at any base path, so the maintainer configures nothing.
 
