@@ -357,7 +357,7 @@ On completion, before the validation that gates completion (decision 21), the fo
 
 ## 28. The issue check is one command with a JSON result, distinct exit statuses, and lint-clean definitions
 
-Proposed on 2026-11-22 with the pull request for issue #28; awaiting the maintainer's agreement.
+Agreed by the maintainer on 2026-11-22.
 
 The issue check is a prebuilt script (decision 14), `check-issue.js`, built like the site generator and the linter. It takes the definitions directory and an issue body, or, with `--draft <form-id>`, field values. It prints one JSON object on standard output and a summary on standard error, and exits 0 for a pass, 1 for a fail, 2 when it could not run, and 3 for an unidentified form. It refuses to check against definitions that the linter reports an error for. [issue-check.md](issue-check.md) states the command and the output.
 
