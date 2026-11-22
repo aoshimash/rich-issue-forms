@@ -128,7 +128,15 @@ A repository's deploy workflow checks out the repository, sets up the Node.js ve
 - The deploying job needs only the `pages: write` and `id-token: write` permissions; the other jobs need only `contents: read`.
 - Unauthenticated requests under the repository's sub-path return HTTP 200 for the top page, each navigation page, the sample form, and the form site's files under `_assets/`, which are served although the directory name starts with `_`. A path without the trailing `/` returns HTTP 301 to the path with `/`; a path with no file returns HTTP 404. The deployed runtime bundle is byte-identical to a local build of the same commit, and the sample form renders in a browser.
 
-**Unverified:** the workflow in a repository that has committed the vendored files rather than building them, and a manual run (`workflow_dispatch`).
+**Verified** on 2026-11-22 with the vendored deploy workflow (`.github/workflows/rich-issue-forms-deploy.yml`, decision 31) in a private test repository owned by a personal account, whose default branch is `main` and that holds only the vendored files of version `0.1.0-dev` (`.github/rich-issue-forms/`, the deploy workflow) and the sample definitions (`rich-issue-forms/`): no package manifest, no lockfile, no source. Each vendored file had the SHA-256 that `version.json` records.
+
+- On a push to `main`, before Pages was enabled, the generating job checked out the repository, set up Node.js 26, ran the committed site generator, and uploaded the site; the deploying job failed with HTTP 404 ("Ensure GitHub Pages has been enabled"). After Pages was enabled through the REST API with GitHub Actions as the source (`build_type: workflow`, `"public": true`), re-running the failed job deployed the site.
+- A manual run (`workflow_dispatch`) on `main` then ran and deployed the same commit.
+- Unauthenticated requests under the repository's sub-path returned HTTP 200 for the top page, both navigation pages, the sample form, and both files under `_assets/`; HTTP 301 for the form's path without the trailing `/`; HTTP 404 for a path with no file. The deployed runtime bundle was byte-identical to the committed one, the form page named the test repository as the one whose new-issue page it opens (decision 29), and the sample form rendered in a browser.
+
+The site of that test repository stays published and is public.
+
+**Unverified:** a repository whose default branch is not `main`; the gating of the jobs on the default branch is verified with one whose default branch is `main` (decision 31).
 
 **Revisit if** a repository has to publish the form site without GitHub Actions; the generated site would then have to be committed.
 
