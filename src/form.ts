@@ -5,9 +5,9 @@ import {
   surveyLocalization,
 } from "survey-core";
 
-// A form definition is the form library's survey JSON with four properties
-// added: `formId`, `defaultLocale`, `issueTitle`, and `fixedValues`
-// (decisions 20 and 25). They are registered with the library so that it reads
+// A form definition is the form library's survey JSON with five properties
+// added: `formId`, `defaultLocale`, `issueTitle`, `fixedValues`, and
+// `emitIssueForm` (decisions 20, 25, and 35). They are registered with the library so that it reads
 // them as known survey properties instead of reporting them. The library keeps
 // their values as written; it does not interpret them.
 export interface FormDefinition {
@@ -17,6 +17,8 @@ export interface FormDefinition {
   // nothing checks it on load yet.
   issueTitle?: string;
   fixedValues?: FixedValue[];
+  // Whether the form emits a GitHub issue form (SPEC 6.5). Absent is false.
+  emitIssueForm?: boolean;
   [property: string]: unknown;
 }
 
@@ -28,7 +30,13 @@ export interface FixedValue {
   value: string;
 }
 
-for (const name of ["formId", "defaultLocale", "issueTitle", "fixedValues"]) {
+for (const name of [
+  "formId",
+  "defaultLocale",
+  "issueTitle",
+  "fixedValues",
+  "emitIssueForm",
+]) {
   if (!Serializer.findProperty("survey", name)) {
     Serializer.addProperty("survey", { name, visible: false });
   }

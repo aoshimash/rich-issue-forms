@@ -98,3 +98,17 @@ Checked on 2026-11-22 in the same repository, in Chrome, by opening each URL bel
 | `?body=Body+from+query` | The blank issue form ("Blank issue"), with `Body from query` in the description |
 
 A Markdown issue template (not an issue form) was not tried.
+
+## Issue template output
+
+Captured on 2026-11-22 in the same private test repository (owned by a personal account), to check that the sample form's emitted issue form (decision 35) is offered and produces the form ID section.
+
+Method: [issue-template-output/sample-issue-form.yml](issue-template-output/sample-issue-form.yml), the output of `npm run issue-forms-sample` at the commit that added it, was committed unchanged to `.github/ISSUE_TEMPLATE/rich-issue-forms-new-environment.yml` with `PUT /repos/{owner}/{repo}/contents/{path}`. The template chooser (`/issues/new/choose`) listed it as "Request a new environment". The issue was created in Chrome through GitHub's web UI (`/issues/new?template=rich-issue-forms-new-environment.yml`) and submitted with the Create button, by the repository owner. It was read with `GET /repos/{owner}/{repo}/issues/{number}` and the `body` string was written to the file unchanged.
+
+| File | What the requester did |
+| --- | --- |
+| [issue-template-output/sample-web-ui.md](issue-template-output/sample-web-ui.md) | Typed ` web-staging` after the pre-filled title `New environment:`. Project name: `web`. Stage: `Staging` (shown with `Development` selected). Environment name: `web-staging`. Region: left at `North` (shown selected). Zone: `Zone 1`. Services: `Database`, then `Cache`. Database size: `Small`. Number of instances: `2`. Approver and the `textarea` left empty. Form ID: left at `new-environment` (shown selected) |
+
+Observed: the body ends with `### Form ID`, an empty line, and `new-environment`, with no trailing line break and no data block. The two required single-selection `dropdown` elements were shown with their first option selected; the required multiple-selection `dropdown` (Services) and the optional ones were shown with `None`. The created issue has no labels.
+
+With the same method, two issue forms were committed beside it to check GitHub's reserved option: [issue-template-output/probe-none-lowercase.yml](issue-template-output/probe-none-lowercase.yml), a `dropdown` with the options `none` and `x`, and [issue-template-output/probe-none-default.yml](issue-template-output/probe-none-default.yml), a `dropdown` with the single option `none` and `default: 0`. Neither was listed in the template chooser; the file view of each in the web UI showed "There is a problem with this template" and "options must not include the reserved word, 'None'".

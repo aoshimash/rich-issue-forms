@@ -7,6 +7,7 @@ import {
   Serializer,
   Variable,
 } from "survey-core";
+import { ELEMENT_ID, FORM_ID_ELEMENT_ID, FORM_ID_LABEL } from "./issue-form";
 import type { ReferenceDataInfo } from "./lint-reference-data";
 import { type Path, Reporter } from "./lint-rules";
 import {
@@ -54,6 +55,7 @@ export const SUPPORTED_PROPERTIES = {
     "description",
     "issueTitle",
     "fixedValues",
+    "emitIssueForm",
     "pages",
   ],
   page: ["name", "title", "visibleIf", "elements"],
@@ -148,6 +150,8 @@ class FormChecker {
   private readonly expressions: PendingExpression[] = [];
   private readonly fieldLabels = new Map<string, Path>();
   private readonly pageNames = new Set<string>();
+  // Whether the form emits an issue form (decision 35).
+  private emitsIssueForm = false;
 
   check(value: unknown): FormCheck {
     const result: FormCheck = {
@@ -169,8 +173,27 @@ class FormChecker {
     ) {
       this.defaultLocale = value.defaultLocale;
     }
+    if (has(value, "emitIssueForm")) {
+      if (typeof value.emitIssueForm === "boolean") {
+        this.emitsIssueForm = value.emitIssueForm;
+      } else {
+        reporter.report(
+          "invalid-type",
+          ["emitIssueForm"],
+          `expected true or false, found ${describe(value.emitIssueForm)}`,
+        );
+      }
+    }
     for (const key of ["title", "description"]) {
-      if (has(value, key)) checkLocalizable(value[key], [key], reporter);
+      // The issue form's `name` and `description`, which GitHub requires.
+      if (this.emitsIssueForm && !expectKey(value, key, [], reporter)) continue;
+      if (!has(value, key)) continue;
+      checkLocalizable(value[key], [key], reporter);
+      this.checkIssueFormText(
+        defaultText(value[key]),
+        [key],
+        `the form's ${key}`,
+      );
     }
     if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
     if (expectKey(value, "pages", [], reporter)) {
@@ -296,6 +319,18 @@ class FormChecker {
       this.checkName(value.name, [...path, "name"])
     ) {
       info.name = value.name;
+      if (
+        this.emitsIssueForm &&
+        (!ELEMENT_ID.test(value.name) || value.name === FORM_ID_ELEMENT_ID)
+      ) {
+        reporter.report(
+          "issue-form-field-id",
+          [...path, "name"],
+          value.name === FORM_ID_ELEMENT_ID
+            ? `the name "${FORM_ID_ELEMENT_ID}" is the id of the issue form's Form ID element`
+            : `the name "${value.name}" is the field's id in the emitted issue form, which may contain only ASCII letters, digits, "-", and "_"`,
+        );
+      }
       if (this.fields.has(value.name)) {
         reporter.report(
           "duplicate-field-name",
@@ -316,6 +351,14 @@ class FormChecker {
       const label = defaultText(value.title);
       if (label !== undefined) {
         checkLabelLineBreak(label, [...path, "title"], "field", reporter);
+        if (label === FORM_ID_LABEL) {
+          reporter.report(
+            "reserved-field-label",
+            [...path, "title"],
+            `"${FORM_ID_LABEL}" is the heading of the form ID section of an issue created from an emitted issue form`,
+          );
+        }
+        this.checkIssueFormText(label, [...path, "title"], "the field label");
         const other = this.fieldLabels.get(label);
         if (other !== undefined) {
           reporter.report(
@@ -508,9 +551,27 @@ class FormChecker {
         }
         values.add(choiceValue);
       }
-      if (label !== undefined)
+      if (label !== undefined) {
         checkChoiceLabel(label, labelPath, labels, "field", reporter);
+        this.checkIssueFormText(label, labelPath, "the choice label");
+      }
     });
+  }
+
+  // GitHub rejects an empty or white-space-only string where an issue form
+  // expects a string ("Common validation errors when creating issue forms").
+  private checkIssueFormText(
+    text: string | undefined,
+    path: Path,
+    what: string,
+  ): void {
+    if (!this.emitsIssueForm || text === undefined || text.trim() !== "")
+      return;
+    this.reporter.report(
+      "issue-form-blank-text",
+      path,
+      `${what} in the default locale is empty or only white space, which an issue form does not accept`,
+    );
   }
 
   private queueExpression(

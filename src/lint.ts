@@ -5,6 +5,12 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isMap, isScalar, isSeq, LineCounter, type Node } from "yaml";
 import type { FormDefinition } from "./form";
+import {
+  compareIssueForms,
+  EMIT_COMMAND,
+  emittedIssueForms,
+  type IssueFormDifference,
+} from "./issue-form";
 import { checkFormDefinition } from "./lint-form";
 import {
   checkReferenceDataFile,
@@ -19,6 +25,7 @@ import {
   type Severity,
 } from "./lint-rules";
 import { checkSiteDefinition } from "./lint-site";
+import { defaultText } from "./lint-values";
 import {
   DATA_DIR,
   type ReferenceData,
@@ -111,18 +118,23 @@ class SourceFile {
     for (const issue of issues) this.addIssue(issue);
   }
 
-  addIssue({ rule, path, message, on }: Issue): void {
+  addIssue(issue: Issue): void {
+    this.findings.push(this.place(issue));
+  }
+
+  // The finding for an issue in this file, placed at its source position.
+  place({ rule, path, message, on }: Issue): Finding {
     const offset = this.offsetOf(path, on === "key");
     const position =
       offset === undefined ? undefined : this.lineCounter.linePos(offset);
-    this.findings.push({
+    return {
       file: this.file,
       ...(position && { line: position.line, column: position.col }),
       path: formatPath(path),
       rule,
       severity: rules[rule],
       message,
-    });
+    };
   }
 
   // The source offset of the node at `path`, or of the nearest ancestor that
@@ -223,10 +235,21 @@ function lintReferenceData(inputDir: string): {
   return { files, sources };
 }
 
+export interface LintOptions {
+  // Also compare the emitted issue forms in the repository's
+  // `.github/ISSUE_TEMPLATE/` with the forms that opt in (decision 35). The
+  // linter's command does; the site generator does not, so that an outdated
+  // issue form does not hold back the form site.
+  issueForms?: boolean;
+}
+
 // Lints the definitions in `inputDir`: `site.yaml`, `forms/*.yaml`, and
 // `data/*.yaml`, the layout the site generator reads. Throws only when a file
 // cannot be read.
-export function lintDefinitions(inputDir: string): LintResult {
+export function lintDefinitions(
+  inputDir: string,
+  options: LintOptions = {},
+): LintResult {
   const findings: Finding[] = [];
   const result: LintResult = { findings, forms: new Map() };
 
@@ -274,6 +297,26 @@ export function lintDefinitions(inputDir: string): LintResult {
       });
     } else {
       declared.set(check.formId, { source, formId: check.formId });
+    }
+  }
+
+  // GitHub requires each issue form's `name` to be unique among the
+  // repository's templates ("Syntax for issue forms").
+  const issueFormNames = new Map<string, SourceFile>();
+  for (const { source } of declared.values()) {
+    const definition = source.value as Record<string, unknown>;
+    if (definition.emitIssueForm !== true) continue;
+    const name = defaultText(definition.title);
+    if (name === undefined) continue;
+    const first = issueFormNames.get(name);
+    if (first !== undefined) {
+      source.addIssue({
+        rule: "duplicate-issue-form-name",
+        path: ["title"],
+        message: `${first.file} also emits an issue form named "${name}"; GitHub requires distinct names`,
+      });
+    } else {
+      issueFormNames.set(name, source);
     }
   }
 
@@ -341,19 +384,128 @@ export function lintDefinitions(inputDir: string): LintResult {
     if (!source.hasErrors) usable.set(name, source.value as ReferenceData);
   }
   for (const source of formSources) {
+    const usableForm =
+      !source.hasErrors &&
+      declared.get((source.value as FormDefinition).formId)?.source ===
+        source &&
+      [...referencesOf(source.value as FormDefinition)].every((name) =>
+        usable.has(name),
+      );
+    if (usableForm) {
+      const definition = source.value as FormDefinition;
+      const resolved = resolveReferenceData(definition, usable);
+      if (definition.emitIssueForm === true)
+        checkIssueFormOptions(definition, resolved, source);
+      if (!source.hasErrors) result.forms.set(definition.formId, resolved);
+    }
     findings.push(...source.findings);
-    if (source.hasErrors) continue;
-    const definition = source.value as FormDefinition;
-    if (declared.get(definition.formId)?.source !== source) continue;
-    if (![...referencesOf(definition)].every((name) => usable.has(name)))
-      continue;
-    result.forms.set(
-      definition.formId,
-      resolveReferenceData(definition, usable),
-    );
   }
   for (const source of data.sources) findings.push(...source.findings);
+  if (options.issueForms) {
+    const allRead = formsChecked && result.forms.size === declared.size;
+    const differences = compareIssueForms(
+      inputDir,
+      emittedIssueForms(result.forms),
+      allRead,
+    );
+    for (const difference of differences) {
+      findings.push(issueFormFinding(difference, declared));
+    }
+  }
   return result;
+}
+
+const DIFFERENCE_RULES = {
+  missing: "issue-form-missing",
+  outdated: "issue-form-outdated",
+  "not-emitted": "issue-form-not-emitted",
+  orphaned: "issue-form-orphaned",
+} as const satisfies Record<IssueFormDifference["kind"], RuleId>;
+
+// A difference in the emitted issue forms, reported in the form definition at
+// `emitIssueForm`, or in the file itself when no form emits it.
+function issueFormFinding(
+  { kind, file, formId }: IssueFormDifference,
+  declared: ReadonlyMap<string, { source: SourceFile }>,
+): Finding {
+  const rule = DIFFERENCE_RULES[kind];
+  const command = `run: ${EMIT_COMMAND}`;
+  const messages = {
+    missing: `the form emits an issue form, and ${file} does not exist; ${command}`,
+    outdated: `${file} is not the issue form this definition emits; ${command}`,
+    "not-emitted": `${file} was not written by rich-issue-forms, so the issue form cannot be emitted there; rename or remove it`,
+    orphaned: `no form emits this issue form; ${command} to remove it`,
+  };
+  const declaration = formId === undefined ? undefined : declared.get(formId);
+  if (declaration === undefined) return finding(file, rule, messages[kind]);
+  return declaration.source.place({
+    rule,
+    path: ["emitIssueForm"],
+    message: messages[kind],
+  });
+}
+
+// GitHub rejects an issue form with a `dropdown` option that is empty, only
+// white space, or "None" in any case (observed on 2026-11-22: "none" was refused, with and without
+// `default`), so a choice label or a form ID that is one cannot be emitted.
+// Checked on the resolved definition, so that the rows of reference data are
+// checked too; a row is reported at the field's `referenceData`.
+function checkIssueFormOptions(
+  definition: FormDefinition,
+  resolved: FormDefinition,
+  source: SourceFile,
+): void {
+  const reserved = (text: unknown) =>
+    typeof text === "string" && text.toLowerCase() === "none";
+  if (reserved(definition.formId)) {
+    source.addIssue({
+      rule: "issue-form-reserved-option",
+      path: ["formId"],
+      message: `the form ID "${definition.formId}" is the only option of the issue form's Form ID element, and GitHub does not accept "None" in any case as an option`,
+    });
+  }
+  const pages = definition.pages as { elements: Record<string, unknown>[] }[];
+  const resolvedPages = resolved.pages as {
+    elements: Record<string, unknown>[];
+  }[];
+  pages.forEach((page, p) => {
+    page.elements.forEach((field, f) => {
+      const path = ["pages", p, "elements", f];
+      const choices = resolvedPages[p]?.elements[f]?.choices;
+      if (!Array.isArray(choices)) return;
+      choices.forEach((choice: unknown, c: number) => {
+        const label =
+          typeof choice === "string"
+            ? choice
+            : (defaultText((choice as { text?: unknown }).text) ??
+              (choice as { value?: unknown }).value);
+        const blank = typeof label === "string" && label.trim() === "";
+        // A choice of the form definition is checked by lint-form.ts.
+        if (blank && typeof field.referenceData !== "string") return;
+        if (!blank && !reserved(label)) return;
+        const at =
+          typeof field.referenceData === "string"
+            ? [...path, "referenceData"]
+            : typeof choice === "string" ||
+                (choice as { text?: unknown }).text === undefined
+              ? [...path, "choices", c]
+              : [...path, "choices", c, "text"];
+        source.addIssue(
+          blank
+            ? {
+                rule: "issue-form-blank-text",
+                path: at,
+                message: `a row of the reference data has a label that is empty or only white space in the default locale, which an issue form does not accept as an option`,
+              }
+            : {
+                rule: "issue-form-reserved-option",
+                path: at,
+                message: `the choice label "${String(label)}" becomes an option of the issue form, and GitHub does not accept "None" in any case as an option`,
+              },
+        );
+      });
+    });
+  });
 }
 
 // The reference data names the fields of a form definition without errors

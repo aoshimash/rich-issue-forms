@@ -2,36 +2,13 @@ import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
+import { basename, extname, join, resolve, sep } from "node:path";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { basename, extname, join, resolve, sep } from "node:path";
 // \0rolldown/runtime.js
 var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
 var __require = /* #__PURE__ */ (() => createRequire(import.meta.url))();
-// src/new-issue.ts
-var OWNER = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
-var NAME = /^[A-Za-z0-9._-]{1,100}$/;
-var RepositoryError = class extends Error {
-	constructor(message) {
-		super(message);
-		this.name = "RepositoryError";
-	}
-};
-function parseRepository(text) {
-	const parts = text.split("/");
-	const [owner, name] = parts;
-	if (parts.length !== 2 || owner === void 0 || name === void 0 || !OWNER.test(owner) || !NAME.test(name) || name === "." || name === "..") throw new RepositoryError(`"${text}" is not a repository in the form <owner>/<name>`);
-	return {
-		owner,
-		name
-	};
-}
-function repositoryFromRemote(url) {
-	const match = /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(url.trim());
-	if (match?.[1] === void 0) throw new RepositoryError("the remote is not a github.com repository");
-	return parseRepository(match[1]);
-}
 // node_modules/yaml/dist/nodes/identity.js
 var require_identity = /* @__PURE__ */ __commonJSMin(((exports) => {
 	var ALIAS = Symbol.for("yaml.alias");
@@ -90201,6 +90178,106 @@ function addIconsToThemeSet(name, iconsData) {
 	const set = SvgThemeSets[name];
 	for (const iconId in iconsData) set[iconId] = iconsData[iconId];
 }
+// src/form.ts
+for (const name of [
+	"formId",
+	"defaultLocale",
+	"issueTitle",
+	"fixedValues",
+	"emitIssueForm"
+]) if (!Serializer.findProperty("survey", name)) Serializer.addProperty("survey", {
+	name,
+	visible: false
+});
+var registeredAttributes = /* @__PURE__ */ new Set();
+// src/issue-body.ts
+function fieldsOf(definition) {
+	const pages = definition.pages;
+	if (!Array.isArray(pages)) throw new Error("the definition has no pages");
+	const fields = [];
+	for (const page of pages) for (const element of page.elements ?? []) {
+		const type = element.type;
+		const name = element.name;
+		if (type !== "text" && type !== "comment" && type !== "dropdown" && type !== "checkbox") throw new Error(`field "${String(name)}": unsupported type`);
+		if (typeof name !== "string") throw new Error("a field has no name");
+		const choices = [];
+		if (type === "dropdown" || type === "checkbox") {
+			if (!Array.isArray(element.choices)) throw new Error(`field "${name}": no choices`);
+			for (const choice of element.choices) {
+				if (typeof choice === "string") {
+					choices.push({
+						value: choice,
+						label: choice
+					});
+					continue;
+				}
+				const { value, text } = choice;
+				if (typeof value !== "string") throw new Error(`field "${name}": a choice value is not a string`);
+				choices.push({
+					value,
+					label: text === void 0 ? value : defaultText$2(text, name)
+				});
+			}
+		}
+		if (fields.some((field) => field.name === name)) throw new Error(`field "${name}": declared twice`);
+		const label = defaultText$2(element.title, name);
+		for (const text of [label, ...choices.map((choice) => choice.label)]) if (/[\n\r]/.test(text)) throw new Error(`field "${name}": a line break in a label`);
+		fields.push({
+			name,
+			type,
+			label,
+			choices
+		});
+	}
+	return fields;
+}
+function defaultText$2(text, field) {
+	if (typeof text === "string") return text;
+	const value = text?.default;
+	if (typeof value === "string") return value;
+	throw new Error(`field "${field}": no text in the default locale`);
+}
+function labelOf(field, value) {
+	const choice = field.choices.find((item) => item.value === value);
+	if (choice === void 0) throw new Error(`no choice "${value}"`);
+	return choice.label;
+}
+function renderedValue(field, value) {
+	switch (field.type) {
+		case "text":
+		case "comment": return value ?? NO_RESPONSE;
+		case "dropdown": return value === null ? NONE : labelOf(field, value);
+		case "checkbox": return value === null ? NO_RESPONSE : value.map((item) => labelOf(field, item)).join(", ");
+	}
+}
+var NO_RESPONSE = "_No response_";
+var NONE = "None";
+function issueTitleWithoutValues(definition) {
+	return issueTitle(definition, fieldsOf(definition), /* @__PURE__ */ new Map());
+}
+function issueTitle(definition, fields, written) {
+	const template = definition.issueTitle;
+	if (typeof template !== "string") throw new Error("the definition has no issueTitle");
+	let title = "";
+	let index = 0;
+	while (index < template.length) {
+		const open = template.indexOf("{", index);
+		const close = template.indexOf("}", index);
+		if (open === -1 && close === -1) {
+			title += template.slice(index);
+			break;
+		}
+		if (open === -1 || close !== -1 && close < open || close === -1) throw new Error("issueTitle: a brace outside a reference");
+		title += template.slice(index, open);
+		const name = template.slice(open + 1, close);
+		const field = fields.find((item) => item.name === name);
+		if (field === void 0 || field.type === "comment") throw new Error(`issueTitle: "{${name}}" does not refer to a text, dropdown, or checkbox field`);
+		const value = written.get(name);
+		if (value !== void 0 && value !== null) title += renderedValue(field, value);
+		index = close + 1;
+	}
+	return title.trim();
+}
 // src/lint-rules.ts
 var rules = {
 	"yaml-syntax": "error",
@@ -90245,6 +90322,15 @@ var rules = {
 	"issue-title-reference": "error",
 	"issue-title-empty": "error",
 	"issue-title-unbounded": "warning",
+	"reserved-field-label": "error",
+	"issue-form-field-id": "error",
+	"issue-form-blank-text": "error",
+	"duplicate-issue-form-name": "error",
+	"issue-form-reserved-option": "error",
+	"issue-form-missing": "error",
+	"issue-form-outdated": "error",
+	"issue-form-not-emitted": "error",
+	"issue-form-orphaned": "error",
 	"invalid-attribute-name": "error",
 	"inconsistent-attributes": "error",
 	"unreferenced-reference-data": "warning"
@@ -90389,6 +90475,7 @@ var SUPPORTED_PROPERTIES = {
 		"description",
 		"issueTitle",
 		"fixedValues",
+		"emitIssueForm",
 		"pages"
 	],
 	page: [
@@ -90460,6 +90547,7 @@ var FormChecker = class {
 	expressions = [];
 	fieldLabels = /* @__PURE__ */ new Map();
 	pageNames = /* @__PURE__ */ new Set();
+	emitsIssueForm = false;
 	check(value) {
 		const result = {
 			reporter: this.reporter,
@@ -90470,7 +90558,16 @@ var FormChecker = class {
 		checkProperties(value, "survey", [], reporter);
 		if (expectKey(value, "formId", [], reporter) && checkIdentifier(value.formId, ["formId"], "a form ID", reporter)) result.formId = value.formId;
 		if (expectKey(value, "defaultLocale", [], reporter) && checkLocale(value.defaultLocale, ["defaultLocale"], reporter)) this.defaultLocale = value.defaultLocale;
-		for (const key of ["title", "description"]) if (has(value, key)) checkLocalizable(value[key], [key], reporter);
+		if (has(value, "emitIssueForm")) {
+			if (typeof value.emitIssueForm === "boolean") this.emitsIssueForm = value.emitIssueForm;
+			else reporter.report("invalid-type", ["emitIssueForm"], `expected true or false, found ${describe(value.emitIssueForm)}`);
+		}
+		for (const key of ["title", "description"]) {
+			if (this.emitsIssueForm && !expectKey(value, key, [], reporter)) continue;
+			if (!has(value, key)) continue;
+			checkLocalizable(value[key], [key], reporter);
+			this.checkIssueFormText(defaultText$1(value[key]), [key], `the form's ${key}`);
+		}
 		if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
 		if (expectKey(value, "pages", [], reporter)) expectSequence(value.pages, ["pages"], reporter)?.forEach((page, index) => {
 			this.checkPage(page, ["pages", index]);
@@ -90537,6 +90634,7 @@ var FormChecker = class {
 		};
 		if (expectKey(value, "name", path, reporter) && this.checkName(value.name, [...path, "name"])) {
 			info.name = value.name;
+			if (this.emitsIssueForm && (!ELEMENT_ID.test(value.name) || value.name === "form-id")) reporter.report("issue-form-field-id", [...path, "name"], value.name === "form-id" ? `the name "${FORM_ID_ELEMENT_ID}" is the id of the issue form's Form ID element` : `the name "${value.name}" is the field's id in the emitted issue form, which may contain only ASCII letters, digits, "-", and "_"`);
 			if (this.fields.has(value.name)) reporter.report("duplicate-field-name", [...path, "name"], `another field is named "${value.name}"`);
 			else this.fields.set(value.name, info);
 		}
@@ -90547,6 +90645,8 @@ var FormChecker = class {
 			const label = defaultText$1(value.title);
 			if (label !== void 0) {
 				checkLabelLineBreak(label, [...path, "title"], "field", reporter);
+				if (label === "Form ID") reporter.report("reserved-field-label", [...path, "title"], `"${FORM_ID_LABEL}" is the heading of the form ID section of an issue created from an emitted issue form`);
+				this.checkIssueFormText(label, [...path, "title"], "the field label");
 				if (this.fieldLabels.get(label) !== void 0) reporter.report("duplicate-field-label", [...path, "title"], `another field has the label "${label}" in the default locale`);
 				else this.fieldLabels.set(label, path);
 			}
@@ -90635,8 +90735,15 @@ var FormChecker = class {
 				if (values.has(choiceValue)) reporter.report("duplicate-choice-value", typeof choice === "string" ? itemPath : [...itemPath, "value"], `another choice of this field has the value "${choiceValue}"`);
 				values.add(choiceValue);
 			}
-			if (label !== void 0) checkChoiceLabel(label, labelPath, labels, "field", reporter);
+			if (label !== void 0) {
+				checkChoiceLabel(label, labelPath, labels, "field", reporter);
+				this.checkIssueFormText(label, labelPath, "the choice label");
+			}
 		});
+	}
+	checkIssueFormText(text, path, what) {
+		if (!this.emitsIssueForm || text === void 0 || text.trim() !== "") return;
+		this.reporter.report("issue-form-blank-text", path, `${what} in the default locale is empty or only white space, which an issue form does not accept`);
 	}
 	queueExpression(value, path, scope = { item: false }) {
 		if (expectString(value, path, this.reporter)) this.expressions.push({
@@ -90745,17 +90852,6 @@ function checkChoiceLabel(label, path, labels, among, reporter) {
 function checkFormDefinition(value, referenceData) {
 	return new FormChecker(referenceData).check(value);
 }
-// src/form.ts
-for (const name of [
-	"formId",
-	"defaultLocale",
-	"issueTitle",
-	"fixedValues"
-]) if (!Serializer.findProperty("survey", name)) Serializer.addProperty("survey", {
-	name,
-	visible: false
-});
-var registeredAttributes = /* @__PURE__ */ new Set();
 // src/lint-reference-data.ts
 var ROOT_KEYS = ["defaultLocale", "choices"];
 var CONDITIONS = [
@@ -91000,10 +91096,13 @@ var SourceFile = class {
 	add(issues) {
 		for (const issue of issues) this.addIssue(issue);
 	}
-	addIssue({ rule, path, message, on }) {
+	addIssue(issue) {
+		this.findings.push(this.place(issue));
+	}
+	place({ rule, path, message, on }) {
 		const offset = this.offsetOf(path, on === "key");
 		const position = offset === void 0 ? void 0 : this.lineCounter.linePos(offset);
-		this.findings.push({
+		return {
 			file: this.file,
 			...position && {
 				line: position.line,
@@ -91013,7 +91112,7 @@ var SourceFile = class {
 			rule,
 			severity: rules[rule],
 			message
-		});
+		};
 	}
 	offsetOf(path, onKey) {
 		let node = this.contents;
@@ -91084,7 +91183,7 @@ function lintReferenceData(inputDir) {
 		sources
 	};
 }
-function lintDefinitions(inputDir) {
+function lintDefinitions(inputDir, options = {}) {
 	const findings = [];
 	const result = {
 		findings,
@@ -91125,6 +91224,20 @@ function lintDefinitions(inputDir) {
 			formId: check.formId
 		});
 	}
+	const issueFormNames = /* @__PURE__ */ new Map();
+	for (const { source } of declared.values()) {
+		const definition = source.value;
+		if (definition.emitIssueForm !== true) continue;
+		const name = defaultText$1(definition.title);
+		if (name === void 0) continue;
+		const first = issueFormNames.get(name);
+		if (first !== void 0) source.addIssue({
+			rule: "duplicate-issue-form-name",
+			path: ["title"],
+			message: `${first.file} also emits an issue form named "${name}"; GitHub requires distinct names`
+		});
+		else issueFormNames.set(name, source);
+	}
 	const sitePath = join(inputDir, SITE_FILE);
 	const targeted = /* @__PURE__ */ new Set();
 	let siteChecked = false;
@@ -91161,15 +91274,91 @@ function lintDefinitions(inputDir) {
 	const usable = /* @__PURE__ */ new Map();
 	for (const [name, { source }] of data.files) if (!source.hasErrors) usable.set(name, source.value);
 	for (const source of formSources) {
+		if (!source.hasErrors && declared.get(source.value.formId)?.source === source && [...referencesOf(source.value)].every((name) => usable.has(name))) {
+			const definition = source.value;
+			const resolved = resolveReferenceData(definition, usable);
+			if (definition.emitIssueForm === true) checkIssueFormOptions(definition, resolved, source);
+			if (!source.hasErrors) result.forms.set(definition.formId, resolved);
+		}
 		findings.push(...source.findings);
-		if (source.hasErrors) continue;
-		const definition = source.value;
-		if (declared.get(definition.formId)?.source !== source) continue;
-		if (![...referencesOf(definition)].every((name) => usable.has(name))) continue;
-		result.forms.set(definition.formId, resolveReferenceData(definition, usable));
 	}
 	for (const source of data.sources) findings.push(...source.findings);
+	if (options.issueForms) {
+		const allRead = formsChecked && result.forms.size === declared.size;
+		const differences = compareIssueForms(inputDir, emittedIssueForms(result.forms), allRead);
+		for (const difference of differences) findings.push(issueFormFinding(difference, declared));
+	}
 	return result;
+}
+var DIFFERENCE_RULES = {
+	missing: "issue-form-missing",
+	outdated: "issue-form-outdated",
+	"not-emitted": "issue-form-not-emitted",
+	orphaned: "issue-form-orphaned"
+};
+function issueFormFinding({ kind, file, formId }, declared) {
+	const rule = DIFFERENCE_RULES[kind];
+	const command = `run: ${EMIT_COMMAND}`;
+	const messages = {
+		missing: `the form emits an issue form, and ${file} does not exist; ${command}`,
+		outdated: `${file} is not the issue form this definition emits; ${command}`,
+		"not-emitted": `${file} was not written by rich-issue-forms, so the issue form cannot be emitted there; rename or remove it`,
+		orphaned: `no form emits this issue form; ${command} to remove it`
+	};
+	const declaration = formId === void 0 ? void 0 : declared.get(formId);
+	if (declaration === void 0) return finding(file, rule, messages[kind]);
+	return declaration.source.place({
+		rule,
+		path: ["emitIssueForm"],
+		message: messages[kind]
+	});
+}
+function checkIssueFormOptions(definition, resolved, source) {
+	const reserved = (text) => typeof text === "string" && text.toLowerCase() === "none";
+	if (reserved(definition.formId)) source.addIssue({
+		rule: "issue-form-reserved-option",
+		path: ["formId"],
+		message: `the form ID "${definition.formId}" is the only option of the issue form's Form ID element, and GitHub does not accept "None" in any case as an option`
+	});
+	const pages = definition.pages;
+	const resolvedPages = resolved.pages;
+	pages.forEach((page, p) => {
+		page.elements.forEach((field, f) => {
+			const path = [
+				"pages",
+				p,
+				"elements",
+				f
+			];
+			const choices = resolvedPages[p]?.elements[f]?.choices;
+			if (!Array.isArray(choices)) return;
+			choices.forEach((choice, c) => {
+				const label = typeof choice === "string" ? choice : defaultText$1(choice.text) ?? choice.value;
+				const blank = typeof label === "string" && label.trim() === "";
+				if (blank && typeof field.referenceData !== "string") return;
+				if (!blank && !reserved(label)) return;
+				const at = typeof field.referenceData === "string" ? [...path, "referenceData"] : typeof choice === "string" || choice.text === void 0 ? [
+					...path,
+					"choices",
+					c
+				] : [
+					...path,
+					"choices",
+					c,
+					"text"
+				];
+				source.addIssue(blank ? {
+					rule: "issue-form-blank-text",
+					path: at,
+					message: `a row of the reference data has a label that is empty or only white space in the default locale, which an issue form does not accept as an option`
+				} : {
+					rule: "issue-form-reserved-option",
+					path: at,
+					message: `the choice label "${String(label)}" becomes an option of the issue form, and GitHub does not accept "None" in any case as an option`
+				});
+			});
+		});
+	});
 }
 function referencesOf(definition) {
 	const names = /* @__PURE__ */ new Set();
@@ -91179,6 +91368,175 @@ function referencesOf(definition) {
 function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;
 	return `${finding.file}${position}: ${finding.severity} ${finding.rule}: ${finding.message} (at ${finding.path})`;
+}
+// src/issue-form.ts
+var ISSUE_FORM_DIR = join(".github", "ISSUE_TEMPLATE");
+var ISSUE_FORM_PREFIX = "rich-issue-forms-";
+var MARKER = "# Emitted by rich-issue-forms from a form definition. Do not edit this file.";
+var FORM_ID_LABEL = "Form ID";
+var FORM_ID_ELEMENT_ID = "form-id";
+var ELEMENT_ID = /^[A-Za-z0-9_-]+$/;
+var EMIT_COMMAND = "node .github/rich-issue-forms/generate-site.js --issue-forms rich-issue-forms";
+function issueFormFileName(formId) {
+	return `${ISSUE_FORM_PREFIX}${formId}.yml`;
+}
+function issueFormDir(inputDir) {
+	return join(inputDir, "..", ISSUE_FORM_DIR);
+}
+function isEmittedFile(content) {
+	return content.startsWith(`${MARKER}\n`);
+}
+function nonBlank(text) {
+	return text !== void 0 && text.trim() !== "";
+}
+function writeIssueForm(definition) {
+	const name = defaultText$1(definition.title);
+	const description = defaultText$1(definition.description);
+	if (!nonBlank(name) || !nonBlank(description)) throw new Error("a form that emits an issue form needs a title and a description");
+	const required = /* @__PURE__ */ new Map();
+	for (const page of definition.pages) for (const element of page.elements ?? []) required.set(String(element.name), element.isRequired === true && page.visibleIf === void 0 && element.visibleIf === void 0);
+	const elements = new Map(definition.pages.flatMap((page) => page.elements ?? []).map((element) => [String(element.name), element]));
+	const body = fieldsOf(definition).map((field) => {
+		const element = elements.get(field.name) ?? {};
+		if (!ELEMENT_ID.test(field.name) || field.name === "form-id") throw new Error(`field "${field.name}": not usable as an element id`);
+		const attributes = { label: field.label };
+		const help = defaultText$1(element.description);
+		if (nonBlank(help)) attributes.description = help;
+		if (field.type === "checkbox") attributes.multiple = true;
+		if (field.type === "dropdown" || field.type === "checkbox") attributes.options = field.choices.map((choice) => choice.label);
+		return {
+			type: TYPES[field.type],
+			id: field.name,
+			attributes,
+			...required.get(field.name) && { validations: { required: true } }
+		};
+	});
+	body.push({
+		type: "dropdown",
+		id: FORM_ID_ELEMENT_ID,
+		attributes: {
+			label: FORM_ID_LABEL,
+			options: [definition.formId],
+			default: 0
+		}
+	});
+	const form = {
+		name,
+		description,
+		title: issueTitleWithoutValues(definition),
+		body
+	};
+	const yaml = (0, import_dist.stringify)(form, {
+		defaultStringType: "QUOTE_DOUBLE",
+		defaultKeyType: "PLAIN",
+		lineWidth: 0
+	});
+	return `${MARKER}\n# Form ID: ${definition.formId}. Written by: ${EMIT_COMMAND}\n${yaml}`;
+}
+var TYPES = {
+	text: "input",
+	comment: "textarea",
+	dropdown: "dropdown",
+	checkbox: "dropdown"
+};
+function emittedIssueForms(forms) {
+	const emitted = /* @__PURE__ */ new Map();
+	for (const [formId, definition] of forms) if (definition.emitIssueForm === true) emitted.set(formId, writeIssueForm(definition));
+	return emitted;
+}
+function compareIssueForms(inputDir, emitted, orphans) {
+	const dir = issueFormDir(inputDir);
+	const differences = [];
+	for (const [formId, text] of emitted) {
+		const file = join(dir, issueFormFileName(formId));
+		if (!existsSync(file)) {
+			differences.push({
+				kind: "missing",
+				file,
+				formId
+			});
+			continue;
+		}
+		const content = statSync(file).isFile() ? readFileSync(file, "utf8") : "";
+		if (!isEmittedFile(content)) differences.push({
+			kind: "not-emitted",
+			file,
+			formId
+		});
+		else if (content !== text) differences.push({
+			kind: "outdated",
+			file,
+			formId
+		});
+	}
+	if (orphans) {
+		const expected = new Set([...emitted.keys()].map((formId) => issueFormFileName(formId)));
+		for (const name of ownedFileNames(dir)) if (!expected.has(name)) differences.push({
+			kind: "orphaned",
+			file: join(dir, name)
+		});
+	}
+	return differences;
+}
+function ownedFileNames(dir) {
+	if (!existsSync(dir)) return [];
+	return readdirSync(dir).filter((name) => {
+		if (!name.startsWith("rich-issue-forms-") || !name.endsWith(".yml")) return false;
+		const file = join(dir, name);
+		return statSync(file).isFile() && isEmittedFile(readFileSync(file, "utf8"));
+	}).sort();
+}
+function emitIssueForms(inputDir) {
+	const { findings, forms } = lintDefinitions(inputDir);
+	const errors = findings.filter((finding) => finding.severity === "error");
+	if (errors.length > 0) throw new DefinitionError(errors.map(formatFinding).join("\n"));
+	const emitted = emittedIssueForms(forms);
+	const differences = compareIssueForms(inputDir, emitted, true);
+	const blocked = differences.filter((d) => d.kind === "not-emitted");
+	if (blocked.length > 0) throw new DefinitionError(blocked.map((d) => `${d.file}: not written by rich-issue-forms; rename or remove it to emit the issue form of "${d.formId}"`).join("\n"));
+	const result = {
+		written: [],
+		removed: [],
+		unchanged: []
+	};
+	const dir = issueFormDir(inputDir);
+	for (const [formId, text] of emitted) {
+		const file = join(dir, issueFormFileName(formId));
+		if (differences.some((d) => d.file === file)) {
+			mkdirSync(dir, { recursive: true });
+			writeFileSync(file, text);
+			result.written.push(file);
+		} else result.unchanged.push(file);
+	}
+	for (const { kind, file } of differences) {
+		if (kind !== "orphaned") continue;
+		unlinkSync(file);
+		result.removed.push(file);
+	}
+	return result;
+}
+// src/new-issue.ts
+var OWNER = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
+var NAME = /^[A-Za-z0-9._-]{1,100}$/;
+var RepositoryError = class extends Error {
+	constructor(message) {
+		super(message);
+		this.name = "RepositoryError";
+	}
+};
+function parseRepository(text) {
+	const parts = text.split("/");
+	const [owner, name] = parts;
+	if (parts.length !== 2 || owner === void 0 || name === void 0 || !OWNER.test(owner) || !NAME.test(name) || name === "." || name === "..") throw new RepositoryError(`"${text}" is not a repository in the form <owner>/<name>`);
+	return {
+		owner,
+		name
+	};
+}
+function repositoryFromRemote(url) {
+	const match = /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(url.trim());
+	if (match?.[1] === void 0) throw new RepositoryError("the remote is not a github.com repository");
+	return parseRepository(match[1]);
 }
 // src/locale.ts
 function baseLanguage(locale) {
@@ -91510,7 +91868,8 @@ async function startPreview(options) {
 }
 // src/generate-site.ts
 var USAGE = `usage: generate-site <input-dir> <output-dir> [<owner>/<name>]
-       generate-site --preview [--port <port>] <input-dir> [<owner>/<name>]`;
+       generate-site --preview [--port <port>] <input-dir> [<owner>/<name>]
+       generate-site --issue-forms <input-dir>`;
 function usage() {
 	console.error(USAGE);
 	process.exit(2);
@@ -91520,6 +91879,10 @@ function parse() {
 	return parseArgs({
 		options: {
 			preview: {
+				type: "boolean",
+				default: false
+			},
+			"issue-forms": {
 				type: "boolean",
 				default: false
 			},
@@ -91562,7 +91925,19 @@ function fail(error) {
 	console.error(error instanceof Error ? error.message : error);
 	process.exit(1);
 }
-if (!values.preview) {
+if (values["issue-forms"]) {
+	const [inputDir] = positionals;
+	if (inputDir === void 0 || positionals.length !== 1 || values.preview || values.port !== void 0) usage();
+	try {
+		const { written, removed, unchanged } = emitIssueForms(inputDir);
+		for (const file of written) console.log(`wrote ${file}`);
+		for (const file of removed) console.log(`removed ${file}`);
+		for (const file of unchanged) console.log(`unchanged ${file}`);
+		if (written.length + removed.length + unchanged.length === 0) console.log("no form emits an issue form");
+	} catch (error) {
+		fail(error);
+	}
+} else if (!values.preview) {
 	const [inputDir, outDir, repositoryArg] = positionals;
 	if (inputDir === void 0 || outDir === void 0 || positionals.length > 3 || values.port !== void 0) usage();
 	try {
