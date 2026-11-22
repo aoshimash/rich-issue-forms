@@ -223,7 +223,9 @@ The skill SHOULD work with more than one agent product. Product-specific capabil
 - A new-issue URL that exceeds GitHub's server limit returns HTTP 414. GitHub documents no numeric limit (**Verified**).
 - The issue body carries every value twice (6.3), which increases the length of the prefilled URL.
 - `markdown` elements in a GitHub issue form are rendered but not submitted (**Verified**), so an emitted issue form cannot add a data block to the body.
-- GitHub does not document the Markdown layout that issue forms produce (heading level, placeholder for an empty value, checkbox layout) (**Verified** that it is undocumented). The layout has to be captured from real issues and pinned by test fixtures.
+- GitHub does not document the Markdown layout that issue forms produce (heading level, placeholder for an empty value, checkbox layout) (**Verified** that it is undocumented). The layout is captured from real issues and pinned by test fixtures.
+- The layout that GitHub issue forms produce for every element type in GitHub's form schema (`markdown`, `textarea`, `input`, `dropdown`, `checkboxes`, `upload`), with and without a value, was captured on 2026-11-22 (**Verified**: issues created from an issue form through GitHub's web UI in a test repository, bodies read through the REST API). The issue form, the raw bodies, and the method are kept as test fixtures. GitHub may change the layout while issue forms are in public preview.
+- GitHub renders a `<details>` element containing a JSON object collapsed by default, and saving an edit to another part of the body in the web editor leaves the element byte-for-byte unchanged (**Verified** on 2026-11-22: test issue created through the REST API, rendered HTML read through the REST API and viewed in the web UI, body edited in the web editor and read back). A JSON object written inside `<details>` as a Markdown paragraph is rendered with backslash escapes consumed, so the displayed text differs from the JSON; in a fenced code block, or with no blank line between `<summary>` and the JSON, it is displayed as written. The captured bodies and rendered HTML are kept as test fixtures.
 - GitHub issue forms are in public preview and may change (**Verified**).
 - Reference data is as current as the last commit that changed it.
 
@@ -249,11 +251,9 @@ v1 is complete when a sample form in this repository passes through every flow i
 | --- | --- |
 | Maximum usable length of a prefilled new-issue URL, and the fallback beyond it | Open URLs of increasing length against a test repository in the major browsers; record where HTTP 414 appears; then choose the fallback |
 | How much the data block adds to the URL length | Measure with a sample form |
-| Exact Markdown layout that GitHub issue forms produce for each element type | Create issues from an issue form covering every element type and empty values; keep the bodies as test fixtures |
-| Representation, in both body parts, of a field whose visibility condition is false | Decide once the layout above is captured |
+| Representation, in both body parts, of a field whose visibility condition is false | Decide using the captured layout (section 10) |
 | How an issue created from an emitted issue form carries the form ID | Try the available element types in a test issue form; if none fits, decide how the issue check determines the form |
 | Whether the `template` and `body` query parameters can be combined | Try it against a test repository |
-| How GitHub renders a `<details>` element containing JSON, and whether it survives editing in the web editor | Create and edit a test issue containing one |
 | Display locale selection from the browser's preferred languages in real browsers | Open a form with different browser language settings |
 | Repeating groups: rules across rows, and a body layout with no GitHub issue form equivalent | Prototype one repeating group with a cross-row rule |
 | Local preview with reload, without product-specific agent capabilities | Prototype it and use it from two different agent products |
@@ -275,3 +275,5 @@ GitHub documentation, read on 2026-11-22:
 Tests performed on 2026-11-22:
 
 - Pages test: in a private test repository owned by a personal account whose plan allows Pages for private repositories, enabling Pages through the REST API succeeded (HTTP 201, `"public": true`). A placeholder page published from it returned HTTP 200 with its content to a request without credentials. Setting the site's visibility to private through the REST API returned HTTP 422, "Current plan does not support private GitHub Pages".
+- Issue form capture: in a private test repository, issues were created through GitHub's web UI from an issue form with one element of every type in GitHub's form schema, each element once with a value and once empty; the bodies were read through the REST API. The issue form, the bodies, and the method are kept as test fixtures.
+- `<details>` test: in the same repository, an issue containing `<details>` elements with a JSON object was created through the REST API, its rendered HTML read through the REST API and viewed in the web UI, and its body edited in the web editor and read back. The bodies and rendered HTML before and after the edit are kept as test fixtures.
