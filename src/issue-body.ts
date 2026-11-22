@@ -19,12 +19,12 @@ import {
 
 type FieldType = "text" | "comment" | "dropdown" | "checkbox";
 
-interface Choice {
+export interface Choice {
   value: string;
   label: string;
 }
 
-interface Field {
+export interface Field {
   name: string;
   type: FieldType;
   // In the form's default locale.
@@ -34,8 +34,10 @@ interface Field {
 
 // The fields in the order in which the definition declares them, across all
 // pages. Labels are read from the definition, not from the library, because
-// the library replaces `{name}` in its text properties with values.
-function fieldsOf(definition: FormDefinition): Field[] {
+// the library replaces `{name}` in its text properties with values. The issue
+// template output uses the same labels, so that both paths write the same
+// headings (SPEC 6.5).
+export function fieldsOf(definition: FormDefinition): Field[] {
   const pages = definition.pages;
   if (!Array.isArray(pages)) throw new Error("the definition has no pages");
   const fields: Field[] = [];
@@ -357,6 +359,12 @@ function dataBlock(
 // would put integer-like names first.
 function jsonObject(members: [string, string][]): string {
   return `{${members.map(([name, value]) => `${JSON.stringify(name)}:${value}`).join(",")}}`;
+}
+
+// The issue title with every referenced field empty: the issue template
+// output's `title` (docs/form-definition.md, "Issue title").
+export function issueTitleWithoutValues(definition: FormDefinition): string {
+  return issueTitle(definition, fieldsOf(definition), new Map());
 }
 
 // docs/form-definition.md, "Issue title".

@@ -2,6 +2,7 @@
 //
 //   generate-site <input-dir> <output-dir> [<owner>/<name>]
 //   generate-site --preview [--port <port>] <input-dir> [<owner>/<name>]
+//   generate-site --issue-forms <input-dir>
 //
 // The repository whose new-issue page the forms open is the last argument.
 // Without it, it is read from the `origin` remote of the git repository that
@@ -11,16 +12,23 @@
 // With `--preview`, it writes nothing into the repository: it serves the form
 // site on 127.0.0.1 and regenerates it when a definition changes, until it is
 // stopped (SPEC 6.6). Without `--port`, the operating system picks the port.
+//
+// With `--issue-forms`, it writes the issue form of every form that opts in
+// into the repository's `.github/ISSUE_TEMPLATE/`, and removes the ones it
+// wrote for forms that no longer do (decision 35). The form author commits
+// the result.
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { emitIssueForms } from "./issue-form";
 import { installGuard, untilIdle } from "./load-checks";
 import { repositoryFromRemote } from "./new-issue";
 import { startPreview } from "./preview";
 import { generateSite } from "./site-generator";
 
 const USAGE = `usage: generate-site <input-dir> <output-dir> [<owner>/<name>]
-       generate-site --preview [--port <port>] <input-dir> [<owner>/<name>]`;
+       generate-site --preview [--port <port>] <input-dir> [<owner>/<name>]
+       generate-site --issue-forms <input-dir>`;
 
 function usage(): never {
   console.error(USAGE);
@@ -32,6 +40,7 @@ function parse() {
   return parseArgs({
     options: {
       preview: { type: "boolean", default: false },
+      "issue-forms": { type: "boolean", default: false },
       port: { type: "string" },
     },
     allowPositionals: true,
@@ -67,7 +76,30 @@ function fail(error: unknown): never {
   process.exit(1);
 }
 
-if (!values.preview) {
+if (values["issue-forms"]) {
+  const [inputDir] = positionals;
+  if (
+    inputDir === undefined ||
+    positionals.length !== 1 ||
+    values.preview ||
+    values.port !== undefined
+  ) {
+    usage();
+  }
+  installGuard();
+  try {
+    const { written, removed, unchanged } = await emitIssueForms(inputDir, {
+      settle: untilIdle,
+    });
+    for (const file of written) console.log(`wrote ${file}`);
+    for (const file of removed) console.log(`removed ${file}`);
+    for (const file of unchanged) console.log(`unchanged ${file}`);
+    if (written.length + removed.length + unchanged.length === 0)
+      console.log("no form emits an issue form");
+  } catch (error) {
+    fail(error);
+  }
+} else if (!values.preview) {
   const [inputDir, outDir, repositoryArg] = positionals;
   if (
     inputDir === undefined ||

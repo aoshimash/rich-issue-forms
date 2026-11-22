@@ -90179,7 +90179,8 @@ for (const name of [
 	"formId",
 	"defaultLocale",
 	"issueTitle",
-	"fixedValues"
+	"fixedValues",
+	"emitIssueForm"
 ]) if (!Serializer.findProperty("survey", name)) Serializer.addProperty("survey", {
 	name,
 	visible: false
@@ -90299,85 +90300,94 @@ function checksOf(definition) {
 	}
 	return [...names];
 }
-// src/lint-rules.ts
-var rules = {
-	"yaml-syntax": "error",
-	"invalid-type": "error",
-	"missing-key": "error",
-	"empty-sequence": "error",
-	"localizable-missing-default": "error",
-	"invalid-locale": "error",
-	"invalid-identifier": "error",
-	"missing-site-definition": "error",
-	"unknown-key": "error",
-	"top-page-id": "error",
-	"choice-target": "error",
-	"duplicate-page-id": "error",
-	"reserved-page-id": "error",
-	"missing-form": "error",
-	"untargeted-form": "warning",
-	"duplicate-form-id": "error",
-	"unsupported-property": "error",
-	"unsupported-field-type": "error",
-	"unsupported-validator-type": "error",
-	"unsupported-function": "error",
-	"expression-syntax": "error",
-	"unknown-reference": "error",
-	"misplaced-item-reference": "error",
-	"invalid-regex": "error",
-	"duplicate-page-name": "error",
-	"duplicate-field-name": "error",
-	"duplicate-field-label": "error",
-	"label-line-break": "error",
-	"choices-or-reference-data": "error",
-	"missing-reference-data": "error",
-	"reference-data-locale": "error",
-	"unknown-attribute": "error",
-	"duplicate-choice-value": "error",
-	"duplicate-choice-label": "error",
-	"choice-label-separator": "error",
-	"choice-label-none": "error",
-	"duplicate-fixed-value": "error",
-	"issue-title-line-break": "error",
-	"issue-title-brace": "error",
-	"issue-title-reference": "error",
-	"issue-title-empty": "error",
-	"issue-title-unbounded": "warning",
-	"check-own-field": "error",
-	"duplicate-check-field": "error",
-	"missing-check": "error",
-	"invalid-check-file": "error",
-	"check-load-failure": "error",
-	"check-not-a-function": "error",
-	"unused-check": "warning",
-	"invalid-attribute-name": "error",
-	"inconsistent-attributes": "error",
-	"unreferenced-reference-data": "warning"
-};
-function formatPath(path) {
-	let text = "";
-	for (const segment of path) if (typeof segment === "number") text += `[${segment}]`;
-	else {
-		const key = segment === "" ? "\"\"" : segment;
-		text += text === "" ? key : `.${key}`;
-	}
-	return text === "" ? "(root)" : text;
-}
-var Reporter = class {
-	issues = [];
-	report(rule, path, message, on) {
-		this.issues.push(on === void 0 ? {
-			rule,
-			path,
-			message
-		} : {
-			rule,
-			path,
-			message,
-			on
+// src/issue-body.ts
+function fieldsOf(definition) {
+	const pages = definition.pages;
+	if (!Array.isArray(pages)) throw new Error("the definition has no pages");
+	const fields = [];
+	for (const page of pages) for (const element of page.elements ?? []) {
+		const type = element.type;
+		const name = element.name;
+		if (type !== "text" && type !== "comment" && type !== "dropdown" && type !== "checkbox") throw new Error(`field "${String(name)}": unsupported type`);
+		if (typeof name !== "string") throw new Error("a field has no name");
+		const choices = [];
+		if (type === "dropdown" || type === "checkbox") {
+			if (!Array.isArray(element.choices)) throw new Error(`field "${name}": no choices`);
+			for (const choice of element.choices) {
+				if (typeof choice === "string") {
+					choices.push({
+						value: choice,
+						label: choice
+					});
+					continue;
+				}
+				const { value, text } = choice;
+				if (typeof value !== "string") throw new Error(`field "${name}": a choice value is not a string`);
+				choices.push({
+					value,
+					label: text === void 0 ? value : defaultText$1(text, name)
+				});
+			}
+		}
+		if (fields.some((field) => field.name === name)) throw new Error(`field "${name}": declared twice`);
+		const label = defaultText$1(element.title, name);
+		for (const text of [label, ...choices.map((choice) => choice.label)]) if (/[\n\r]/.test(text)) throw new Error(`field "${name}": a line break in a label`);
+		fields.push({
+			name,
+			type,
+			label,
+			choices
 		});
 	}
-};
+	return fields;
+}
+function defaultText$1(text, field) {
+	if (typeof text === "string") return text;
+	const value = text?.default;
+	if (typeof value === "string") return value;
+	throw new Error(`field "${field}": no text in the default locale`);
+}
+function labelOf(field, value) {
+	const choice = field.choices.find((item) => item.value === value);
+	if (choice === void 0) throw new Error(`no choice "${value}"`);
+	return choice.label;
+}
+function renderedValue(field, value) {
+	switch (field.type) {
+		case "text":
+		case "comment": return value ?? NO_RESPONSE;
+		case "dropdown": return value === null ? NONE : labelOf(field, value);
+		case "checkbox": return value === null ? NO_RESPONSE : value.map((item) => labelOf(field, item)).join(", ");
+	}
+}
+var NO_RESPONSE = "_No response_";
+var NONE = "None";
+function issueTitleWithoutValues(definition) {
+	return issueTitle(definition, fieldsOf(definition), /* @__PURE__ */ new Map());
+}
+function issueTitle(definition, fields, written) {
+	const template = definition.issueTitle;
+	if (typeof template !== "string") throw new Error("the definition has no issueTitle");
+	let title = "";
+	let index = 0;
+	while (index < template.length) {
+		const open = template.indexOf("{", index);
+		const close = template.indexOf("}", index);
+		if (open === -1 && close === -1) {
+			title += template.slice(index);
+			break;
+		}
+		if (open === -1 || close !== -1 && close < open || close === -1) throw new Error("issueTitle: a brace outside a reference");
+		title += template.slice(index, open);
+		const name = template.slice(open + 1, close);
+		const field = fields.find((item) => item.name === name);
+		if (field === void 0 || field.type === "comment") throw new Error(`issueTitle: "{${name}}" does not refer to a text, dropdown, or checkbox field`);
+		const value = written.get(name);
+		if (value !== void 0 && value !== null) title += renderedValue(field, value);
+		index = close + 1;
+	}
+	return title.trim();
+}
 // src/site-definition.ts
 var IDENTIFIER = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 function isLocaleCode(value) {
@@ -90454,6 +90464,211 @@ function defaultText(value) {
 	if (typeof value === "string") return value;
 	if (isRecord(value) && typeof value.default === "string") return value.default;
 }
+// src/issue-form.ts
+var ISSUE_FORM_DIR = join(".github", "ISSUE_TEMPLATE");
+var ISSUE_FORM_PREFIX = "rich-issue-forms-";
+var MARKER = "# Emitted by rich-issue-forms from a form definition. Do not edit this file.";
+var FORM_ID_LABEL = "Form ID";
+var FORM_ID_ELEMENT_ID = "form-id";
+var ELEMENT_ID = /^[A-Za-z0-9_-]+$/;
+var EMIT_COMMAND = "node .github/rich-issue-forms/generate-site.js --issue-forms rich-issue-forms";
+function issueFormFileName(formId) {
+	return `${ISSUE_FORM_PREFIX}${formId}.yml`;
+}
+function issueFormDir(inputDir) {
+	return join(inputDir, "..", ISSUE_FORM_DIR);
+}
+function isEmittedFile(content) {
+	return content.startsWith(`${MARKER}\n`);
+}
+function nonBlank(text) {
+	return text !== void 0 && text.trim() !== "";
+}
+function writeIssueForm(definition) {
+	const name = defaultText(definition.title);
+	const description = defaultText(definition.description);
+	if (!nonBlank(name) || !nonBlank(description)) throw new Error("a form that emits an issue form needs a title and a description");
+	const required = /* @__PURE__ */ new Map();
+	for (const page of definition.pages) for (const element of page.elements ?? []) required.set(String(element.name), element.isRequired === true && page.visibleIf === void 0 && element.visibleIf === void 0);
+	const elements = new Map(definition.pages.flatMap((page) => page.elements ?? []).map((element) => [String(element.name), element]));
+	const body = fieldsOf(definition).map((field) => {
+		const element = elements.get(field.name) ?? {};
+		if (!ELEMENT_ID.test(field.name) || field.name === "form-id") throw new Error(`field "${field.name}": not usable as an element id`);
+		const attributes = { label: field.label };
+		const help = defaultText(element.description);
+		if (nonBlank(help)) attributes.description = help;
+		if (field.type === "checkbox") attributes.multiple = true;
+		if (field.type === "dropdown" || field.type === "checkbox") attributes.options = field.choices.map((choice) => choice.label);
+		return {
+			type: TYPES[field.type],
+			id: field.name,
+			attributes,
+			...required.get(field.name) && { validations: { required: true } }
+		};
+	});
+	body.push({
+		type: "dropdown",
+		id: FORM_ID_ELEMENT_ID,
+		attributes: {
+			label: FORM_ID_LABEL,
+			options: [definition.formId],
+			default: 0
+		}
+	});
+	const form = {
+		name,
+		description,
+		title: issueTitleWithoutValues(definition),
+		body
+	};
+	const yaml = (0, import_dist.stringify)(form, {
+		defaultStringType: "QUOTE_DOUBLE",
+		defaultKeyType: "PLAIN",
+		lineWidth: 0
+	});
+	return `${MARKER}\n# Form ID: ${definition.formId}. Written by: ${EMIT_COMMAND}\n${yaml}`;
+}
+var TYPES = {
+	text: "input",
+	comment: "textarea",
+	dropdown: "dropdown",
+	checkbox: "dropdown"
+};
+function emittedIssueForms(forms) {
+	const emitted = /* @__PURE__ */ new Map();
+	for (const [formId, definition] of forms) if (definition.emitIssueForm === true) emitted.set(formId, writeIssueForm(definition));
+	return emitted;
+}
+function compareIssueForms(inputDir, emitted, orphans) {
+	const dir = issueFormDir(inputDir);
+	const differences = [];
+	for (const [formId, text] of emitted) {
+		const file = join(dir, issueFormFileName(formId));
+		if (!existsSync(file)) {
+			differences.push({
+				kind: "missing",
+				file,
+				formId
+			});
+			continue;
+		}
+		const content = statSync(file).isFile() ? readFileSync(file, "utf8") : "";
+		if (!isEmittedFile(content)) differences.push({
+			kind: "not-emitted",
+			file,
+			formId
+		});
+		else if (content !== text) differences.push({
+			kind: "outdated",
+			file,
+			formId
+		});
+	}
+	if (orphans) {
+		const expected = new Set([...emitted.keys()].map((formId) => issueFormFileName(formId)));
+		for (const name of ownedFileNames(dir)) if (!expected.has(name)) differences.push({
+			kind: "orphaned",
+			file: join(dir, name)
+		});
+	}
+	return differences;
+}
+function ownedFileNames(dir) {
+	if (!existsSync(dir)) return [];
+	return readdirSync(dir).filter((name) => {
+		if (!name.startsWith("rich-issue-forms-") || !name.endsWith(".yml")) return false;
+		const file = join(dir, name);
+		return statSync(file).isFile() && isEmittedFile(readFileSync(file, "utf8"));
+	}).sort();
+}
+// src/lint-rules.ts
+var rules = {
+	"yaml-syntax": "error",
+	"invalid-type": "error",
+	"missing-key": "error",
+	"empty-sequence": "error",
+	"localizable-missing-default": "error",
+	"invalid-locale": "error",
+	"invalid-identifier": "error",
+	"missing-site-definition": "error",
+	"unknown-key": "error",
+	"top-page-id": "error",
+	"choice-target": "error",
+	"duplicate-page-id": "error",
+	"reserved-page-id": "error",
+	"missing-form": "error",
+	"untargeted-form": "warning",
+	"duplicate-form-id": "error",
+	"unsupported-property": "error",
+	"unsupported-field-type": "error",
+	"unsupported-validator-type": "error",
+	"unsupported-function": "error",
+	"expression-syntax": "error",
+	"unknown-reference": "error",
+	"misplaced-item-reference": "error",
+	"invalid-regex": "error",
+	"duplicate-page-name": "error",
+	"duplicate-field-name": "error",
+	"duplicate-field-label": "error",
+	"label-line-break": "error",
+	"choices-or-reference-data": "error",
+	"missing-reference-data": "error",
+	"reference-data-locale": "error",
+	"unknown-attribute": "error",
+	"duplicate-choice-value": "error",
+	"duplicate-choice-label": "error",
+	"choice-label-separator": "error",
+	"choice-label-none": "error",
+	"duplicate-fixed-value": "error",
+	"issue-title-line-break": "error",
+	"issue-title-brace": "error",
+	"issue-title-reference": "error",
+	"issue-title-empty": "error",
+	"issue-title-unbounded": "warning",
+	"reserved-field-label": "error",
+	"issue-form-field-id": "error",
+	"issue-form-blank-text": "error",
+	"duplicate-issue-form-name": "error",
+	"issue-form-reserved-option": "error",
+	"check-own-field": "error",
+	"duplicate-check-field": "error",
+	"missing-check": "error",
+	"invalid-check-file": "error",
+	"check-load-failure": "error",
+	"check-not-a-function": "error",
+	"unused-check": "warning",
+	"issue-form-missing": "error",
+	"issue-form-outdated": "error",
+	"issue-form-not-emitted": "error",
+	"issue-form-orphaned": "error",
+	"invalid-attribute-name": "error",
+	"inconsistent-attributes": "error",
+	"unreferenced-reference-data": "warning"
+};
+function formatPath(path) {
+	let text = "";
+	for (const segment of path) if (typeof segment === "number") text += `[${segment}]`;
+	else {
+		const key = segment === "" ? "\"\"" : segment;
+		text += text === "" ? key : `.${key}`;
+	}
+	return text === "" ? "(root)" : text;
+}
+var Reporter = class {
+	issues = [];
+	report(rule, path, message, on) {
+		this.issues.push(on === void 0 ? {
+			rule,
+			path,
+			message
+		} : {
+			rule,
+			path,
+			message,
+			on
+		});
+	}
+};
 // src/lint-form.ts
 var FIELD_PROPERTIES = [
 	"type",
@@ -90481,6 +90696,7 @@ var SUPPORTED_PROPERTIES = {
 		"description",
 		"issueTitle",
 		"fixedValues",
+		"emitIssueForm",
 		"pages"
 	],
 	page: [
@@ -90561,6 +90777,7 @@ var FormChecker = class {
 	expressions = [];
 	fieldLabels = /* @__PURE__ */ new Map();
 	pageNames = /* @__PURE__ */ new Set();
+	emitsIssueForm = false;
 	check(value) {
 		const result = {
 			reporter: this.reporter,
@@ -90572,7 +90789,16 @@ var FormChecker = class {
 		checkProperties(value, "survey", [], reporter);
 		if (expectKey(value, "formId", [], reporter) && checkIdentifier(value.formId, ["formId"], "a form ID", reporter)) result.formId = value.formId;
 		if (expectKey(value, "defaultLocale", [], reporter) && checkLocale(value.defaultLocale, ["defaultLocale"], reporter)) this.defaultLocale = value.defaultLocale;
-		for (const key of ["title", "description"]) if (has(value, key)) checkLocalizable(value[key], [key], reporter);
+		if (has(value, "emitIssueForm")) {
+			if (typeof value.emitIssueForm === "boolean") this.emitsIssueForm = value.emitIssueForm;
+			else reporter.report("invalid-type", ["emitIssueForm"], `expected true or false, found ${describe(value.emitIssueForm)}`);
+		}
+		for (const key of ["title", "description"]) {
+			if (this.emitsIssueForm && !expectKey(value, key, [], reporter)) continue;
+			if (!has(value, key)) continue;
+			checkLocalizable(value[key], [key], reporter);
+			this.checkIssueFormText(defaultText(value[key]), [key], `the form's ${key}`);
+		}
 		if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
 		if (expectKey(value, "pages", [], reporter)) expectSequence(value.pages, ["pages"], reporter)?.forEach((page, index) => {
 			this.checkPage(page, ["pages", index]);
@@ -90640,6 +90866,7 @@ var FormChecker = class {
 		};
 		if (expectKey(value, "name", path, reporter) && this.checkName(value.name, [...path, "name"])) {
 			info.name = value.name;
+			if (this.emitsIssueForm && (!ELEMENT_ID.test(value.name) || value.name === "form-id")) reporter.report("issue-form-field-id", [...path, "name"], value.name === "form-id" ? `the name "${FORM_ID_ELEMENT_ID}" is the id of the issue form's Form ID element` : `the name "${value.name}" is the field's id in the emitted issue form, which may contain only ASCII letters, digits, "-", and "_"`);
 			if (this.fields.has(value.name)) reporter.report("duplicate-field-name", [...path, "name"], `another field is named "${value.name}"`);
 			else this.fields.set(value.name, info);
 		}
@@ -90650,6 +90877,8 @@ var FormChecker = class {
 			const label = defaultText(value.title);
 			if (label !== void 0) {
 				checkLabelLineBreak(label, [...path, "title"], "field", reporter);
+				if (label === "Form ID") reporter.report("reserved-field-label", [...path, "title"], `"${FORM_ID_LABEL}" is the heading of the form ID section of an issue created from an emitted issue form`);
+				this.checkIssueFormText(label, [...path, "title"], "the field label");
 				if (this.fieldLabels.get(label) !== void 0) reporter.report("duplicate-field-label", [...path, "title"], `another field has the label "${label}" in the default locale`);
 				else this.fieldLabels.set(label, path);
 			}
@@ -90778,8 +91007,15 @@ var FormChecker = class {
 				if (values.has(choiceValue)) reporter.report("duplicate-choice-value", typeof choice === "string" ? itemPath : [...itemPath, "value"], `another choice of this field has the value "${choiceValue}"`);
 				values.add(choiceValue);
 			}
-			if (label !== void 0) checkChoiceLabel(label, labelPath, labels, "field", reporter);
+			if (label !== void 0) {
+				checkChoiceLabel(label, labelPath, labels, "field", reporter);
+				this.checkIssueFormText(label, labelPath, "the choice label");
+			}
 		});
+	}
+	checkIssueFormText(text, path, what) {
+		if (!this.emitsIssueForm || text === void 0 || text.trim() !== "") return;
+		this.reporter.report("issue-form-blank-text", path, `${what} in the default locale is empty or only white space, which an issue form does not accept`);
 	}
 	queueExpression(value, path, scope = { item: false }) {
 		if (expectString(value, path, this.reporter)) this.expressions.push({
@@ -91266,10 +91502,13 @@ var SourceFile = class {
 	add(issues) {
 		for (const issue of issues) this.addIssue(issue);
 	}
-	addIssue({ rule, path, message, on }) {
+	addIssue(issue) {
+		this.findings.push(this.place(issue));
+	}
+	place({ rule, path, message, on }) {
 		const offset = this.offsetOf(path, on === "key");
 		const position = offset === void 0 ? void 0 : this.lineCounter.linePos(offset);
-		this.findings.push({
+		return {
 			file: this.file,
 			...position && {
 				line: position.line,
@@ -91279,7 +91518,7 @@ var SourceFile = class {
 			rule,
 			severity: rules[rule],
 			message
-		});
+		};
 	}
 	offsetOf(path, onKey) {
 		let node = this.contents;
@@ -91353,9 +91592,9 @@ function lintReferenceData(inputDir) {
 async function lintDefinitions(inputDir, options = {}) {
 	const loaded = await loadChecks(inputDir);
 	await (options.settle ?? ticks)();
-	return lintLoaded(inputDir, loaded);
+	return lintLoaded(inputDir, loaded, options);
 }
-function lintLoaded(inputDir, loaded) {
+function lintLoaded(inputDir, loaded, options = {}) {
 	const findings = [];
 	const result = {
 		findings,
@@ -91406,6 +91645,20 @@ function lintLoaded(inputDir, loaded) {
 			formId: check.formId
 		});
 	}
+	const issueFormNames = /* @__PURE__ */ new Map();
+	for (const { source } of declared.values()) {
+		const definition = source.value;
+		if (definition.emitIssueForm !== true) continue;
+		const name = defaultText(definition.title);
+		if (name === void 0) continue;
+		const first = issueFormNames.get(name);
+		if (first !== void 0) source.addIssue({
+			rule: "duplicate-issue-form-name",
+			path: ["title"],
+			message: `${first.file} also emits an issue form named "${name}"; GitHub requires distinct names`
+		});
+		else issueFormNames.set(name, source);
+	}
 	const sitePath = join(inputDir, SITE_FILE);
 	const targeted = /* @__PURE__ */ new Set();
 	let siteChecked = false;
@@ -91454,17 +91707,92 @@ function lintLoaded(inputDir, loaded) {
 	const usable = /* @__PURE__ */ new Map();
 	for (const [name, { source }] of data.files) if (!source.hasErrors) usable.set(name, source.value);
 	for (const source of formSources) {
+		if (!source.hasErrors && declared.get(source.value.formId)?.source === source && [...referencesOf(source.value)].every((name) => usable.has(name)) && checksOf(source.value).every((name) => result.checks.has(name))) {
+			const definition = source.value;
+			const resolved = resolveReferenceData(definition, usable);
+			if (definition.emitIssueForm === true) checkIssueFormOptions(definition, resolved, source);
+			if (!source.hasErrors) result.forms.set(definition.formId, resolved);
+		}
 		findings.push(...source.findings);
-		if (source.hasErrors) continue;
-		const definition = source.value;
-		if (declared.get(definition.formId)?.source !== source) continue;
-		if (![...referencesOf(definition)].every((name) => usable.has(name))) continue;
-		if (!checksOf(definition).every((name) => result.checks.has(name))) continue;
-		result.forms.set(definition.formId, resolveReferenceData(definition, usable));
 	}
 	for (const source of data.sources) findings.push(...source.findings);
 	findings.push(...checkFindings);
+	if (options.issueForms) {
+		const allRead = formsChecked && result.forms.size === declared.size;
+		const differences = compareIssueForms(inputDir, emittedIssueForms(result.forms), allRead);
+		for (const difference of differences) findings.push(issueFormFinding(difference, declared));
+	}
 	return result;
+}
+var DIFFERENCE_RULES = {
+	missing: "issue-form-missing",
+	outdated: "issue-form-outdated",
+	"not-emitted": "issue-form-not-emitted",
+	orphaned: "issue-form-orphaned"
+};
+function issueFormFinding({ kind, file, formId }, declared) {
+	const rule = DIFFERENCE_RULES[kind];
+	const command = `run: ${EMIT_COMMAND}`;
+	const messages = {
+		missing: `the form emits an issue form, and ${file} does not exist; ${command}`,
+		outdated: `${file} is not the issue form this definition emits; ${command}`,
+		"not-emitted": `${file} was not written by rich-issue-forms, so the issue form cannot be emitted there; rename or remove it`,
+		orphaned: `no form emits this issue form; ${command} to remove it`
+	};
+	const declaration = formId === void 0 ? void 0 : declared.get(formId);
+	if (declaration === void 0) return finding(file, rule, messages[kind]);
+	return declaration.source.place({
+		rule,
+		path: ["emitIssueForm"],
+		message: messages[kind]
+	});
+}
+function checkIssueFormOptions(definition, resolved, source) {
+	const reserved = (text) => typeof text === "string" && text.toLowerCase() === "none";
+	if (reserved(definition.formId)) source.addIssue({
+		rule: "issue-form-reserved-option",
+		path: ["formId"],
+		message: `the form ID "${definition.formId}" is the only option of the issue form's Form ID element, and GitHub does not accept "None" in any case as an option`
+	});
+	const pages = definition.pages;
+	const resolvedPages = resolved.pages;
+	pages.forEach((page, p) => {
+		page.elements.forEach((field, f) => {
+			const path = [
+				"pages",
+				p,
+				"elements",
+				f
+			];
+			const choices = resolvedPages[p]?.elements[f]?.choices;
+			if (!Array.isArray(choices)) return;
+			choices.forEach((choice, c) => {
+				const label = typeof choice === "string" ? choice : defaultText(choice.text) ?? choice.value;
+				const blank = typeof label === "string" && label.trim() === "";
+				if (blank && typeof field.referenceData !== "string") return;
+				if (!blank && !reserved(label)) return;
+				const at = typeof field.referenceData === "string" ? [...path, "referenceData"] : typeof choice === "string" || choice.text === void 0 ? [
+					...path,
+					"choices",
+					c
+				] : [
+					...path,
+					"choices",
+					c,
+					"text"
+				];
+				source.addIssue(blank ? {
+					rule: "issue-form-blank-text",
+					path: at,
+					message: `a row of the reference data has a label that is empty or only white space in the default locale, which an issue form does not accept as an option`
+				} : {
+					rule: "issue-form-reserved-option",
+					path: at,
+					message: `the choice label "${String(label)}" becomes an option of the issue form, and GitHub does not accept "None" in any case as an option`
+				});
+			});
+		});
+	});
 }
 function referencesOf(definition) {
 	const names = /* @__PURE__ */ new Set();
@@ -91491,7 +91819,10 @@ try {
 		console.error(`the linter was ended with exit status ${code} before it reported its findings; a custom check may have called process.exit`);
 		process.exitCode = 2;
 	});
-	const { findings } = await lintDefinitions(inputDir, { settle: untilIdle });
+	const { findings } = await lintDefinitions(inputDir, {
+		settle: untilIdle,
+		issueForms: true
+	});
 	done = true;
 	for (const finding of findings) console.log(formatFinding(finding));
 	if (findings.length > 0) {

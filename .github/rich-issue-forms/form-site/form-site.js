@@ -80439,7 +80439,8 @@ for (let e of [
 	"formId",
 	"defaultLocale",
 	"issueTitle",
-	"fixedValues"
+	"fixedValues",
+	"emitIssueForm"
 ]) S.findProperty("survey", e) || S.addProperty("survey", {
 	name: e,
 	visible: !1

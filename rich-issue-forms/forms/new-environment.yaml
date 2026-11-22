@@ -1,7 +1,7 @@
 # Sample form definition. It has the form library's own structure (decision 1),
-# written in YAML (decision 2). `formId`, `defaultLocale`, `issueTitle`, and
-# `fixedValues` are the four properties the form site adds to the library's
-# survey object (decisions 20 and 25).
+# written in YAML (decision 2). `formId`, `defaultLocale`, `issueTitle`,
+# `fixedValues`, and `emitIssueForm` are the five properties the form site adds
+# to the library's survey object (decisions 20, 25, and 35).
 formId: new-environment
 defaultLocale: en
 
@@ -13,6 +13,11 @@ issueTitle: "New environment: {environmentName}"
 fixedValues:
   - name: queue
     value: infrastructure
+
+# Also offered as a GitHub issue form on the repository's new-issue page. The
+# issue form drops most of what this form does (docs/issue-template-output.md);
+# it is written by `npm run issue-forms-sample` and committed.
+emitIssueForm: true
 
 title:
   default: Request a new environment

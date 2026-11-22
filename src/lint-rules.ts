@@ -52,6 +52,11 @@ export const rules = {
   "issue-title-reference": "error",
   "issue-title-empty": "error",
   "issue-title-unbounded": "warning",
+  "reserved-field-label": "error",
+  "issue-form-field-id": "error",
+  "issue-form-blank-text": "error",
+  "duplicate-issue-form-name": "error",
+  "issue-form-reserved-option": "error",
   "check-own-field": "error",
   "duplicate-check-field": "error",
   "missing-check": "error",
@@ -61,6 +66,12 @@ export const rules = {
   "check-load-failure": "error",
   "check-not-a-function": "error",
   "unused-check": "warning",
+
+  // Emitted issue forms (the linter's command only)
+  "issue-form-missing": "error",
+  "issue-form-outdated": "error",
+  "issue-form-not-emitted": "error",
+  "issue-form-orphaned": "error",
 
   // Reference data files
   "invalid-attribute-name": "error",

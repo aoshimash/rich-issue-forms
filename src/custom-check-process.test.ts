@@ -28,6 +28,12 @@ beforeEach(() => {
   work = mkdtempSync(join(tmpdir(), "custom-check-process-"));
   definitions = join(work, "rich-issue-forms");
   cpSync(join(root, "rich-issue-forms"), definitions, { recursive: true });
+  // The linter's command compares the emitted issue forms (decision 35).
+  cpSync(
+    join(root, ".github/ISSUE_TEMPLATE"),
+    join(work, ".github/ISSUE_TEMPLATE"),
+    { recursive: true },
+  );
   return () => rmSync(work, { recursive: true, force: true });
 });
 

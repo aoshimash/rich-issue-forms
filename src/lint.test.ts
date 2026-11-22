@@ -6,12 +6,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Serializer } from "survey-core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import { createForm } from "./form";
+import { MARKER } from "./issue-form";
 import { type Finding, lintDefinitions, lintLoaded } from "./lint";
 import { SUPPORTED_PROPERTIES } from "./lint-form";
 import { type RuleId, rules } from "./lint-rules";
@@ -42,6 +43,8 @@ interface Definitions {
   data: Record<string, Definition>;
   // Files written as given, replacing the above.
   text: Record<string, string>;
+  // Files of the repository's .github/ISSUE_TEMPLATE/, by name (decision 35).
+  issueForms?: Record<string, string>;
 }
 
 // A small site and form without findings, which each case below breaks in
@@ -183,19 +186,25 @@ beforeEach(() => {
 
 function lint(definitions: Definitions): Finding[] {
   const inputDir = write(definitions);
-  return relative(inputDir, lintLoaded(inputDir, noChecks(inputDir)).findings);
+  return relativeTo(
+    inputDir,
+    lintLoaded(inputDir, noChecks(inputDir), { issueForms: true }).findings,
+  );
 }
 
-// Lints as the commands do, loading the custom checks in `checks/`.
+// Lints as the linter's command does, loading the custom checks in `checks/`.
 async function lintWithChecks(definitions: Definitions): Promise<Finding[]> {
   const inputDir = write(definitions);
-  return relative(inputDir, (await lintDefinitions(inputDir)).findings);
+  return relativeTo(
+    inputDir,
+    (await lintDefinitions(inputDir, { issueForms: true })).findings,
+  );
 }
 
-function relative(inputDir: string, findings: Finding[]): Finding[] {
+function relativeTo(inputDir: string, findings: Finding[]): Finding[] {
   return findings.map((finding) => ({
     ...finding,
-    file: finding.file.slice(inputDir.length + 1),
+    file: relative(inputDir, finding.file),
   }));
 }
 
@@ -215,6 +224,16 @@ function write(definitions: Definitions): string {
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(inputDir, name)), { recursive: true });
     writeFileSync(join(inputDir, name), content);
+  }
+  const issueFormDir = join(work, ".github", "ISSUE_TEMPLATE");
+  rmSync(issueFormDir, { recursive: true, force: true });
+  if (definitions.issueForms !== undefined) {
+    mkdirSync(issueFormDir, { recursive: true });
+    for (const [name, content] of Object.entries(definitions.issueForms)) {
+      // A name ending in "/" is a directory.
+      if (name.endsWith("/")) mkdirSync(join(issueFormDir, name));
+      else writeFileSync(join(issueFormDir, name), content);
+    }
   }
   return inputDir;
 }
@@ -396,6 +415,26 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
     "(root)",
     (d) => {
       delete form(d).issueTitle;
+    },
+  ],
+  [
+    "a form that emits an issue form without a title",
+    "missing-key",
+    FORM,
+    "(root)",
+    (d) => {
+      form(d).emitIssueForm = true;
+      delete form(d).title;
+    },
+  ],
+  [
+    "a form that emits an issue form without a description",
+    "missing-key",
+    FORM,
+    "(root)",
+    (d) => {
+      form(d).emitIssueForm = true;
+      delete form(d).description;
     },
   ],
   [
@@ -1290,6 +1329,164 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
     },
   ],
   [
+    "a field labeled Form ID",
+    "reserved-field-label",
+    FORM,
+    `${FIELD(0)}.title`,
+    (d) => {
+      field(d, 0).title = "Form ID";
+    },
+  ],
+  [
+    "emitIssueForm that is a string",
+    "invalid-type",
+    FORM,
+    "emitIssueForm",
+    (d) => {
+      form(d).emitIssueForm = "yes";
+    },
+  ],
+  [
+    "a field name that is not an issue form element id, in a form that emits one",
+    "issue-form-field-id",
+    FORM,
+    "pages[1].elements[0].name",
+    (d) => {
+      form(d).emitIssueForm = true;
+      field(d, 0, 1).name = "more notes";
+    },
+  ],
+  [
+    "a field named form-id, in a form that emits an issue form",
+    "issue-form-field-id",
+    FORM,
+    "pages[1].elements[0].name",
+    (d) => {
+      form(d).emitIssueForm = true;
+      field(d, 0, 1).name = "form-id";
+    },
+  ],
+  [
+    "a blank description, in a form that emits an issue form",
+    "issue-form-blank-text",
+    FORM,
+    "description",
+    (d) => {
+      form(d).emitIssueForm = true;
+      form(d).description = "  ";
+    },
+  ],
+  [
+    "a blank choice label, in a form that emits an issue form",
+    "issue-form-blank-text",
+    FORM,
+    `${FIELD(1)}.choices[1].text`,
+    (d) => {
+      form(d).emitIssueForm = true;
+      field(d, 1).choices[1].text.default = " ";
+    },
+  ],
+  [
+    "a choice labeled none, in a form that emits an issue form",
+    "issue-form-reserved-option",
+    FORM,
+    `${FIELD(1)}.choices[0]`,
+    (d) => {
+      form(d).emitIssueForm = true;
+      field(d, 1).choices[0] = "none";
+    },
+  ],
+  [
+    "a reference data row labeled none, in a form that emits an issue form",
+    "issue-form-reserved-option",
+    FORM,
+    `${FIELD(3)}.referenceData`,
+    (d) => {
+      form(d).emitIssueForm = true;
+      d.data["regions.yaml"].choices[1] = { value: "none" };
+    },
+  ],
+  [
+    "a blank reference data row label, in a form that emits an issue form",
+    "issue-form-blank-text",
+    FORM,
+    `${FIELD(3)}.referenceData`,
+    (d) => {
+      form(d).emitIssueForm = true;
+      d.data["regions.yaml"].choices[1] = { value: "south", text: "  " };
+    },
+  ],
+  [
+    "a directory at the emitted issue form's path",
+    "issue-form-not-emitted",
+    FORM,
+    "emitIssueForm",
+    (d) => {
+      form(d).emitIssueForm = true;
+      d.issueForms = { "rich-issue-forms-f.yml/": "" };
+    },
+  ],
+  [
+    "the form ID none, in a form that emits an issue form",
+    "issue-form-reserved-option",
+    FORM,
+    "formId",
+    (d) => {
+      form(d).emitIssueForm = true;
+      form(d).formId = "none";
+      top(d).choices[0].form = "none";
+      top(d).choices[1].page.choices[0].form = "none";
+    },
+  ],
+  [
+    "two forms that emit issue forms with the same name",
+    "duplicate-issue-form-name",
+    "forms/g.yaml",
+    "title",
+    (d) => {
+      form(d).emitIssueForm = true;
+      d.forms["g.yaml"] = { ...structuredClone(form(d)), formId: "g" };
+    },
+  ],
+  [
+    "a form that emits an issue form, without the emitted file",
+    "issue-form-missing",
+    FORM,
+    "emitIssueForm",
+    (d) => {
+      form(d).emitIssueForm = true;
+    },
+  ],
+  [
+    "an emitted issue form that differs from the definition",
+    "issue-form-outdated",
+    FORM,
+    "emitIssueForm",
+    (d) => {
+      form(d).emitIssueForm = true;
+      d.issueForms = { "rich-issue-forms-f.yml": `${MARKER}\nname: "Old"\n` };
+    },
+  ],
+  [
+    "a hand-written file at the emitted issue form's path",
+    "issue-form-not-emitted",
+    FORM,
+    "emitIssueForm",
+    (d) => {
+      form(d).emitIssueForm = true;
+      d.issueForms = { "rich-issue-forms-f.yml": 'name: "Mine"\n' };
+    },
+  ],
+  [
+    "an emitted issue form of a form that does not emit one",
+    "issue-form-orphaned",
+    "../.github/ISSUE_TEMPLATE/rich-issue-forms-f.yml",
+    "(root)",
+    (d) => {
+      d.issueForms = { "rich-issue-forms-f.yml": `${MARKER}\nname: "Old"\n` };
+    },
+  ],
+  [
     "a reference data file that no form refers to",
     "unreferenced-reference-data",
     "data/unused.yaml",
@@ -1370,7 +1567,9 @@ describe("lintDefinitions", () => {
   });
 
   it("reports nothing for the sample", async () => {
-    expect((await lintDefinitions(sampleDir)).findings).toEqual([]);
+    expect(
+      (await lintDefinitions(sampleDir, { issueForms: true })).findings,
+    ).toEqual([]);
   });
 
   it.each(cases)("reports %s", async (_name, rule, file, path, change) => {
