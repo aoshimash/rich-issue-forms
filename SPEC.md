@@ -139,7 +139,7 @@ Throughout this section, a line ends with LF (U+000A), the body contains no CR (
 | Multiple choice | Zero or more choices of a choice list |
 | Boolean set | For each option of a fixed list of options, checked or not checked |
 
-Before a text, multi-line text, or code value is written, every CR LF sequence and every remaining CR in it MUST be replaced by LF. Then, from a text or multi-line text value, the characters that ECMAScript's `String.prototype.trim` removes MUST be removed from its start and end; from a code value, those characters MUST be removed from its end, and every line at its start that consists only of those characters MUST be removed.
+Before a text, multi-line text, or code value is written, every CR LF sequence and every remaining CR in it MUST be replaced by LF. Then, from a text or multi-line text value, the characters that ECMAScript's `String.prototype.trim` removes MUST be removed from its start and end. From a code value, every occurrence of ` ``` ` (three consecutive U+0060) MUST first be removed, as ECMAScript's `String.prototype.replaceAll` removes it when called with ` ``` ` and the empty string; then the characters that `String.prototype.trim` removes MUST be removed from its start and end.
 
 A value is *empty* if it is a text, multi-line text, or code value that is the empty string after this normalization, a single choice or multiple choice with no choice, or a boolean set with no option checked.
 
@@ -161,15 +161,15 @@ A value is *empty* if it is a text, multi-line text, or code value that is the e
 | Multiple choice | The labels of the chosen choices, in the order of the choice list, joined by `, ` (comma, space) | `_No response_` | `dropdown` with `multiple` |
 | Boolean set | One line per option, in the order of the options: `- [x] ` followed by the option's label if checked, `- [ ] ` followed by the option's label if not | The same, every line beginning `- [ ] ` | `checkboxes` |
 
-Choice labels and option labels are in the form's default locale. Labels and values are written as they are, without escaping.
+Choice labels and option labels are in the form's default locale. Labels and values are written as they are after this normalization, without escaping.
 
 This layout is the one GitHub issue forms produce for the captured element in the last column, with and without a value, and with none, some, and every choice of a multiple-selection `dropdown` and of `checkboxes` (**Verified**, issue form capture in [section 13](#13-references)). GitHub writes a value of an `input` or `textarea` containing Markdown or HTML syntax (a heading, a list item, emphasis, a fenced code block, a line `### <label>`, a tag, an entity, a `<details>` element) as it is, without escaping it (**Verified**, value capture in [section 13](#13-references)).
 
-The value capture also found three points where GitHub's output differs from the layout and normalization above (**Verified**, value capture in [section 13](#13-references)). Whether this format follows GitHub on these points is undecided ([section 12](#12-open-questions)):
+The value capture also found the following about GitHub's output (**Verified**, value capture in [section 13](#13-references)):
 
-- A multiple-selection `dropdown` writes the chosen choices in the order in which the requester selected them, not in the order of the choice list. The layout above is GitHub's output when the choices are selected in the order of the choice list.
-- An `input` or `textarea` value is written as entered: leading and trailing spaces and empty lines are kept, and a value of white space only is written as it is, not as `_No response_`. For a value without leading or trailing white space, GitHub's output and the layout above are identical.
-- In the value of a `textarea` with `render`, leading and trailing spaces and line breaks are removed, including the indentation of its first line, and every occurrence of three consecutive backticks is removed, wherever it is in a line (four backticks become one).
+- A multiple-selection `dropdown` writes the chosen choices in the order in which the requester selected them. This format writes them in the order of the choice list, which is GitHub's output when the choices are selected in that order.
+- An `input` or `textarea` value is written as entered: leading and trailing spaces and empty lines are kept, and a value of white space only is written as it is, not as `_No response_`. This format writes the normalized value; for a value without leading or trailing white space, GitHub's output and the layout above are identical.
+- In the value of a `textarea` with `render`, every occurrence of ` ``` ` is removed, wherever it is in a line (four backticks become one), and leading and trailing spaces and line breaks are removed, including the indentation of its first line. The normalization of a code value above does the same. Whether GitHub removes the backticks before or after the white space, and whether it removes white space other than spaces and LF as `String.prototype.trim` does, are **Unverified**.
 
 **Data block.** The following lines, where `<json>` is the JSON text defined below on a single line:
 
@@ -213,6 +213,7 @@ The JSON text therefore contains no white space outside strings, escapes only `"
 - A reader MUST parse the JSON text as JSON (RFC 8259) and MUST NOT evaluate it. The JSON text need not be byte-equal to what a writer produces. It is malformed if it is not valid JSON, contains a duplicate member name in any object, is not an object whose members are `form` (a string), `fields` (an object), and optionally `fixed` (an object) and no others, or has a member of `fields` whose value is not `null`, a string, a number, or an array of strings and numbers. The issue check MUST NOT report a pass for a malformed data block. A missing, extra, or unknown member of `fields` is not malformed; it is evaluated against the form's rules.
 - Because the human-readable part is determined by the data block and the form definition, a reader detects disagreement between the two parts (6.4) by writing the human-readable part from the data block and comparing it with the one in the body.
 - In a body without a data block, a reader finds the sections by searching, for each field in the order in which the form definition declares the fields, for its heading line `### <label>` after the previous section's heading.
+- In a body without a data block, a reader MUST read the rendered value of a multiple choice as the labels of the chosen choices in any order, and MUST read the rendered value of a text or multi-line text after removing from its start and end the characters that `String.prototype.trim` removes; a value that is then the empty string MUST be read as empty. An issue created from an emitted issue form writes chosen choices in the order of selection and does not remove white space (see above).
 - In a body without a data block, a section for a field that is not an included field, with the empty rendered value, is read as if it were absent. An issue created from an emitted issue form has such sections, because the emitted form has no conditional visibility. With a value that is not empty, such a section is a violation.
 
 ### 6.4 Issue check
@@ -337,7 +338,7 @@ v1 is complete when a sample form in this repository passes through every flow i
 
 | Question | How to answer it |
 | --- | --- |
-| Whether the issue body format follows GitHub issue forms on the three points where they differ (6.3): order of the chosen choices of a multiple choice, white space around a text or multi-line text value, and white space and three consecutive backticks in a code value | Decision by the maintainer, with the captured bodies as evidence |
+| Whether GitHub removes ` ``` ` from a code value before or after removing white space, and whether it removes white space other than spaces and LF (6.3). Either can change the bytes a writer must produce for a code value that starts or ends with ` ``` ` or with such white space | Capture issues from the test issue form with such code values |
 | How an issue created from an emitted issue form carries the form ID | Try the available element types in a test issue form; if none fits, decide how the issue check determines the form |
 | Whether the `template` and `body` query parameters can be combined | Try it against a test repository |
 | Display locale selection from the browser's preferred languages in real browsers | Open a form with different browser language settings |
