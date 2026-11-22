@@ -91012,8 +91012,8 @@ function checkSections(forms, humanReadablePart) {
 		type: "violation",
 		...violation
 	}))];
-	const order = fieldsOf(definition).map((field) => field.name);
-	const position = (finding) => "field" in finding ? order.indexOf(finding.field) : -1;
+	const order = new Map(fieldsOf(definition).map((field, index) => [field.name, index]));
+	const position = (finding) => "field" in finding ? order.get(finding.field) ?? -1 : -1;
 	violations.sort((a, b) => position(a) - position(b));
 	return outcome(form, [...read.leadingText === null ? [] : [{ type: "unread-text" }], ...violations]);
 }
@@ -91437,6 +91437,7 @@ function quoted(value) {
 	return escapeText(JSON.stringify(value) ?? "null");
 }
 function describeFinding$1(finding) {
+	if (finding.type === "unread-text") return "Text before the first section, which belongs to no field";
 	const { type: _, ...rest } = finding;
 	return Object.entries(rest).map(([key, value]) => `${escapeText(key)} ${quoted(value)}`).join(", ");
 }
@@ -92685,6 +92686,7 @@ function describeFixtureFinding(finding) {
 }
 function describeFinding(finding) {
 	const { type, ...rest } = finding;
+	if (Object.keys(rest).length === 0) return type;
 	return `${type}: ${Object.entries(rest).map(([key, value]) => `${key} ${JSON.stringify(value)}`).join(", ")}`;
 }
 // src/check-issue.ts

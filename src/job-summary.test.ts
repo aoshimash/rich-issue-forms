@@ -99,6 +99,17 @@ describe("formatJobSummary", () => {
     expect(Buffer.byteLength(summary)).toBeLessThan(1024 * 1024);
   });
 
+  it("describes a finding without members", () => {
+    const summary = formatJobSummary({
+      result: "fail",
+      form: "x",
+      findings: [{ type: "unread-text" }],
+    });
+    expect(summary).toContain(
+      "| unread&#45;text | Text before the first section, which belongs to no field |",
+    );
+  });
+
   it("says that an unidentified form is not a pass", () => {
     expect(
       formatJobSummary({

@@ -33,6 +33,9 @@ function quoted(value: unknown): string {
 }
 
 function describeFinding(finding: Finding): string {
+  if (finding.type === "unread-text") {
+    return "Text before the first section, which belongs to no field";
+  }
   const { type: _, ...rest } = finding;
   return Object.entries(rest)
     .map(([key, value]) => `${escapeText(key)} ${quoted(value)}`)

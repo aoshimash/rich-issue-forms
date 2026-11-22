@@ -40,7 +40,7 @@ For a body with a data block and the form identified, the result lists, in this 
 Further, for a body without a data block:
 
 - **Fixed values are not checked.** Such a body cannot carry them; a consumer takes them from the form definition.
-- **The current form definition is used.** The body does not say which version of the form definition it was created from. After a label or a choice label is renamed, the old heading is not found, so its field is evaluated as empty and the heading is read as part of the section before it; an old choice label is `unknown-label`. A field added since is evaluated as empty. These are reported as violations like any other; nothing in the result says that the definition changed.
+- **The current form definition is used.** The body does not say which version of the form definition it was created from. After a label or a choice label is renamed, the old heading is not found, so its field is evaluated as empty and the heading is read as part of the section before it, or, for the first field, as text before the first section (`unread-text`); an old choice label is `unknown-label`. A field added since is evaluated as empty. These are reported as violations like any other; nothing in the result says that the definition changed.
 - **A line in a value is read as what it looks like.** A value containing the line `### <label>` of a later field, or `### Form ID`, makes that line a heading, if it is the one found first, or the last `### Form ID` line. GitHub writes such a value without escaping it ([SPEC 6.3](../SPEC.md#63-issue-body-format)). The form ID section of an issue created from an emitted issue form is always last, so a `### Form ID` line in a value does not change the form.
 
 ### Draft mode

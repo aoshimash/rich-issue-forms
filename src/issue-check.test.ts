@@ -624,6 +624,20 @@ describe("a body without a data block", () => {
       violation("stage", "required"),
     ]);
   });
+
+  it("reads the renamed label of the first field as text before the sections", () => {
+    const renamed = structuredClone(sample) as FormDefinition & {
+      pages: { elements: { name: string; title: unknown }[] }[];
+    };
+    const project = renamed.pages[0]?.elements[0];
+    if (project?.name !== "project") throw new Error("no project field");
+    project.title = { default: "Project" };
+    const result = checkBody(new Map([["new-environment", renamed]]), captured);
+    expect(result.findings).toEqual([
+      { type: "unread-text" },
+      violation("project", "required"),
+    ]);
+  });
 });
 
 describe("a body without a data block and no identifiable form", () => {
@@ -837,6 +851,14 @@ describe("the command", () => {
     expect(broken.summary).toEqual([
       'fail (form "new-environment")',
       '  violation: field "project", rule "regex"',
+    ]);
+    const unread = runIssueCheck([
+      sampleDir,
+      file("unread.md", `Please hurry.\n\n${captured}`),
+    ]);
+    expect(unread.summary).toEqual([
+      'fail (form "new-environment")',
+      "  unread-text",
     ]);
     const unidentified = runIssueCheck([
       sampleDir,

@@ -139,9 +139,11 @@ function checkSections(
   // In the order in which the definition declares the fields; for one field,
   // the label rule first (Array.prototype.sort is stable). Every value read
   // is a field's, so no violation names an unknown field.
-  const order = fieldsOf(definition).map((field) => field.name);
+  const order = new Map(
+    fieldsOf(definition).map((field, index) => [field.name, index]),
+  );
   const position = (finding: Finding) =>
-    "field" in finding ? order.indexOf(finding.field) : -1;
+    "field" in finding ? (order.get(finding.field) ?? -1) : -1;
   violations.sort((a, b) => position(a) - position(b));
   const findings: Finding[] = [
     ...(read.leadingText === null ? [] : [{ type: "unread-text" } as const]),
