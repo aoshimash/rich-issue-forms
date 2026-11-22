@@ -100,19 +100,18 @@ const cases: Case[] = [
     // Every included field empty: text, single choice, and multiple choice.
     // White space only is empty after normalization. The sample form has no
     // optional field, so this body fails `isRequired` in the issue check; the
-    // writer does not evaluate rules.
+    // writer does not evaluate rules. `environmentName` is hidden until the
+    // project and the stage are answered, so it is not an included field.
     name: "empty-values",
     definition: sample,
     values: {
       project: " \r\n ",
-      environmentName: "",
       services: [],
     },
     title: "New environment:",
     fields: {
       project: null,
       stage: null,
-      environmentName: null,
       region: null,
       services: null,
       instances: null,

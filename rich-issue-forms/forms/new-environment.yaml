@@ -68,7 +68,9 @@ pages:
               default: Production
               ja: 本番
 
-      # A value derived from other fields. The requester can overwrite it.
+      # A value derived from other fields. The requester can overwrite it. It
+      # is hidden until the fields it is derived from are answered, and filled
+      # in when it appears (docs/form-definition.md, Dependent fields).
       - type: text
         name: environmentName
         title:
@@ -78,6 +80,7 @@ pages:
           default: Filled in from the project and the stage. You can change it.
           ja: プロジェクト名とステージから自動で入力されます。変更できます。
         isRequired: true
+        visibleIf: "{project} notempty and {stage} notempty"
         defaultValueExpression: "iif({project} notempty and {stage} notempty, {project} + '-' + {stage}, '')"
         validators:
           - type: regex

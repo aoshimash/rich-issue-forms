@@ -61,7 +61,7 @@ const definition: FormDefinition = {
           choices: [
             "a",
             { value: "b", text: { default: "B", ja: "ビー" } },
-            { value: "c", text: "C", visibleIf: "{name} notempty" },
+            { value: "c", text: "C", visibleIf: "{notes} notempty" },
           ],
         },
         {
@@ -80,6 +80,9 @@ const definition: FormDefinition = {
           type: "dropdown",
           name: "region",
           title: "Region",
+          // Hidden until the field it depends on is answered
+          // (docs/form-definition.md, Dependent fields).
+          visibleIf: "{pick} notempty",
           requiredIf: "{pick} = 'b'",
           // As the linter hands it over: reference data resolved into choices.
           choices: [
@@ -302,7 +305,7 @@ describe("emitIssueForms", () => {
     name.validators.push({
       type: "check",
       check: "short",
-      fields: ["pick"],
+      fields: ["notes"],
       text: "Too long",
     });
     expect(writeIssueForm(withCheck)).toBe(writeIssueForm(definition));

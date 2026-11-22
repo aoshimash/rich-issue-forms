@@ -25,15 +25,16 @@ jobs:
         run: |
           git status --porcelain --untracked-files=all -- .github/rich-issue-forms
           test -z "$(git status --porcelain --untracked-files=all -- .github/rich-issue-forms)"
-      # A pull request that changes the skill's assets is a release: they must
-      # be a copy of the vendored files committed with them (decision 31).
+      # A pull request that changes the skill's assets or references is a
+      # release: they must be a copy of the vendored files and the format
+      # references committed with them (decisions 31 and 39).
       - name: Compare a release with the vendored files
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE"
-          if git diff --quiet "$BASE" HEAD -- skills/rich-issue-forms/assets; then
-            echo "The skill's assets are unchanged."
+          if git diff --quiet "$BASE" HEAD -- skills/rich-issue-forms/assets skills/rich-issue-forms/references; then
+            echo "The skill's assets and references are unchanged."
           else
             npm run check-release
           fi

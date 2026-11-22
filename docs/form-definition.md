@@ -273,6 +273,8 @@ A condition under which the field, or every field of the page, is shown.
 - **Issue check:** **applied only in the UI:** a hidden field takes no input, and on completion the library removes the value of every hidden field, but the library's validation accepts a value for a hidden field and does not validate it. The issue check MUST reject a value for a field that is hidden under the given values (a member in the data block, or a section with a value that is not empty), and MUST NOT apply a hidden field's other rules.
 - **Issue template output:** dropped; the field is always emitted, and not required ([SPEC 6.5](../SPEC.md#65-issue-template-output); [`isRequired`](#isrequired-and-requiredif)).
 
+A field that depends on another field of its page SHOULD have a `visibleIf` that hides it until that field is answered: see [Dependent fields](#dependent-fields).
+
 ### `enableIf` on a field
 
 A condition under which the field can be edited; otherwise it is read-only.
@@ -337,6 +339,58 @@ Conditions (`visibleIf`, `enableIf`, `requiredIf`, `choicesVisibleIf`, the `expr
 - Other names in braces, such as the library's own variables or paths into a value (`{name.length}`), are not field references and are not supported.
 
 The issue check evaluates them with the form library on the given values, so they mean the same in the form site and in the issue check.
+
+## Dependent fields
+
+A field whose choices, value, requiredness, or rules depend on another field SHOULD NOT be shown before that field is answered, so that the requester does not read or fill in something that is about to change. The linter reports a field that does not follow this rule as a warning ([lint-rules.md](lint-rules.md): `dependent-field-not-hidden`, `dependency-on-later-page`). The reasons are in [decision 41](decisions.md#41-a-field-is-hidden-until-the-fields-it-depends-on-are-answered-a-rule-for-form-authors-checked-by-a-lint-warning).
+
+**Depends on.** A field *depends on* another field of the form, its *dependency*, when one of these refers to that field, by `{name}` in an expression or by name in `fields`:
+
+| Property of the field | Counts | What changes with the dependency |
+| --- | --- | --- |
+| `choicesVisibleIf`, a choice's `visibleIf`, a choice's `enableIf` | Yes | The choices offered |
+| `defaultValueExpression` | Yes | The value |
+| `requiredIf` | Yes | Whether a value is required |
+| An `expression` validator's `expression` | Yes | Whether the value is accepted |
+| A `check` validator's `fields` | Yes | Whether the value is accepted |
+| `enableIf` | No | Whether the field can be edited. A read-only field takes no input, so there is nothing to fill in too early |
+| `visibleIf` | No | It is how the field waits for its dependencies |
+
+A reference to the field itself, `{item}`, and `{$item.<attribute>}` are not dependencies. Only a field with `isRequired: true` counts as a dependency: a field that is optional, or required only under `requiredIf`, may be left empty, and a field that waits for it would then never be shown.
+
+**Answered.** A field is *answered* when its value is not empty, as the form library's `notempty` decides it: a non-empty string, a chosen choice, or a non-empty array of choices.
+
+**Rule.**
+
+- A field that depends on a field on the **same page** SHOULD have a `visibleIf` that is false whenever that field is not answered.
+- A field SHOULD NOT depend on a field on a **later page**, which the requester answers after the field's own page. Hiding it does not help: it would appear on a page the requester has already left. Move the field to its dependency's page or a later one.
+- A dependency on an **earlier page** needs nothing: the requester answers it first.
+
+The rule is about direct dependencies. In a chain, where C depends on B and B depends on A, B waits for A and C waits for B.
+
+**Pattern.** Start the field's `visibleIf` with `{<dependency>} notempty` for each dependency on its page, joined by `and`, followed by any condition the field already had, in parentheses:
+
+```yaml
+- type: text
+  name: environmentName
+  isRequired: true
+  visibleIf: "{project} notempty and {stage} notempty"
+  defaultValueExpression: "iif({project} notempty and {stage} notempty, {project} + '-' + {stage}, '')"
+```
+
+`environmentName` appears once `project` and `stage` are answered, filled in from them.
+
+**What the linter accepts.** The linter decides from how the condition is written, without evaluating it. A `visibleIf` is accepted as waiting for a dependency `a` when it is one of these, or an `and` with one of these as an operand, or an `or` of which every operand is accepted:
+
+- `{a} notempty`
+- `{a} = x` or `x = {a}`, and `{a} contains x`, where `x` is a number or a quoted string other than `''`
+- `{a} anyof [...]` and `{a} allof [...]`, over one or more such literals
+
+Any other condition is reported, including one that happens to be false while `a` is empty, such as `{a} > 0`, `{a} != 'x'`, `!({a} empty)`, a comparison with another field, or `iif`. Prefix it with `{a} notempty and`.
+
+**When the field appears.** When the field becomes visible, its `defaultValueExpression` is applied, and recomputed while its dependencies change, until the requester edits the field. Hidden again, the field is not an included field; a value the requester entered is kept while the form is open and is removed on completion if the field is still hidden. (Verified with `survey-core` 3.2.7 without a browser and in a browser; pinned in [`src/supported-subset.test.ts`](../src/supported-subset.test.ts).)
+
+**Consequences.** A field that follows the rule has `visibleIf`, so everything stated for [`visibleIf`](#visibleif-on-a-field-or-a-page) applies: it is not an included field while hidden, its rules are not applied while hidden, the issue check rejects a value for it when the given values hide it, and in an emitted issue form it is not required ([issue-template-output.md](issue-template-output.md#what-an-emitted-issue-form-drops)).
 
 ## Set by the form site
 

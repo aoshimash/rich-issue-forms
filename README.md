@@ -17,7 +17,7 @@ Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue For
 rich-issue-forms is distributed as an Agent Skill: the directory [`skills/rich-issue-forms/`](skills/rich-issue-forms) of a release tag. Copy it, unchanged, to where your coding agent loads skills. For Claude Code, that is `~/.claude/skills/` for every project on your machine:
 
 ```sh
-git clone --depth 1 --branch v0.1.0 https://github.com/aoshimash/rich-issue-forms.git /tmp/rich-issue-forms
+git clone --depth 1 --branch v0.2.0 https://github.com/aoshimash/rich-issue-forms.git /tmp/rich-issue-forms
 mkdir -p ~/.claude/skills
 cp -R /tmp/rich-issue-forms/skills/rich-issue-forms ~/.claude/skills/
 ```
@@ -32,8 +32,11 @@ In your repository, ask the agent to set up rich-issue-forms (in Claude Code, `/
 
 - **Setup** copies the prebuilt files into `.github/rich-issue-forms/` and `.github/workflows/`, records their version in `.github/rich-issue-forms/version.json`, and creates `rich-issue-forms/site.yaml` with an example form. It warns you about what the Pages site makes public, asks whether to install the issue check workflow, and tells you what to change in **Settings → Pages**: it never changes repository settings, commits, or pushes on its own.
 - **Update**: ask the agent to update rich-issue-forms after installing a newer skill. It replaces the files under `.github/rich-issue-forms/` and the `rich-issue-forms-*` workflows, writes the emitted issue forms in `.github/ISSUE_TEMPLATE/` again, never changes anything under `rich-issue-forms/`, and asks before overwriting a vendored file that was changed in your repository.
+- **Add or change a form**: describe the form you need, in a paragraph, and ask the agent to add it (or describe the change to an existing one). The agent asks what your request leaves open in one round of questions, tells you what cannot be expressed and what to use instead, warns you before adding data or code that the Pages site publishes, and, before turning on the GitHub issue form, lists what that issue form drops. It starts a local preview and gives you its URL, writes the form definition, adds the form to the navigation, writes test cases for it, and runs the linter, the cases, and the parity test. Completing a form in the preview opens your repository's real new-issue page; nothing is created unless you submit it there. Commit and push to publish the form.
 
-Verified with Claude Code on macOS. Other agent products, other operating systems, and Claude Code's personal skills directory have not been tried ([decision 36](docs/decisions.md#36-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form)).
+The skill carries the format references of its release in `references/`, which the agent reads while writing definitions; they are the files in [docs/](docs) of the same tag.
+
+Verified with Claude Code on macOS. Other agent products, other operating systems, and Claude Code's personal skills directory have not been tried ([decision 36](docs/decisions.md#36-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form), [decision 39](docs/decisions.md#39-the-skill-carries-a-byte-identical-copy-of-the-format-references-and-authoring-runs-the-vendored-commands)).
 
 ## Before you adopt
 
@@ -77,7 +80,7 @@ This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints
 
 The files in `.github/rich-issue-forms/` are build output and are committed. After changing anything under `src/`, the build configuration, or a vendored workflow (`.github/workflows/rich-issue-forms-*.yml`), run `npm run build` and commit the result; CI fails a pull request whose committed files differ from a build of its source.
 
-A release is a pull request that sets `version` in `package.json`, runs `npm run build` and `npm run copy-release` (which copies the vendored files into `skills/rich-issue-forms/assets/`), and is tagged `v<version>` when merged. The skill directory, including its instructions and script, changes only in a release. CI fails a pull request that changes the skill's assets unless they are a copy of the vendored files committed with them.
+A release is a pull request that sets `version` in `package.json`, runs `npm run build` and `npm run copy-release` (which copies the vendored files into `skills/rich-issue-forms/assets/` and the format references in `docs/` into `skills/rich-issue-forms/references/`), and is tagged `v<version>` when merged. The skill directory, including its instructions and script, changes only in a release. CI fails a pull request that changes the skill's assets or references unless they are a copy of the vendored files and format references committed with them.
 
 ## Documents
 
