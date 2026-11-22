@@ -1,0 +1,26 @@
+# An example form definition, created by the rich-issue-forms skill at setup.
+# Replace it with your first form, or delete it together with the choice in
+# site.yaml that leads to it.
+formId: example
+defaultLocale: en
+
+issueTitle: "Example: {summary}"
+
+title: Example request
+description: An example form with one required field.
+
+pages:
+  - name: request
+    elements:
+      - type: text
+        name: summary
+        title: Summary
+        description: One line that describes the request.
+        isRequired: true
+        validators:
+          - type: regex
+            regex: "^.{1,80}$"
+            text: Use at most 80 characters.
+      - type: comment
+        name: details
+        title: Details

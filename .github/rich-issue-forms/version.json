@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0-dev",
+  "version": "0.1.0",
   "files": {
     ".github/rich-issue-forms/check-issue.js": "3f15027b22b6fcf6f1a69c5d44429c671d299d44532bec9ac00615940ffad268",
     ".github/rich-issue-forms/form-site/form-site.css": "7413f303b8e965da3b533b297b82ca9646b928fc30761f6d213fe1dddc890568",

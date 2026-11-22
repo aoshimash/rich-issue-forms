@@ -258,7 +258,7 @@ A form MAY opt in to emitting a GitHub issue form, so that the same request can 
 rich-issue-forms is distributed as an Agent Skill.
 
 - **Setup.** The skill copies the form site, the issue check, and the workflow that deploys the form site into the repository as vendored files, and records their version. After setup, the repository MUST have no runtime dependency on this project. The workflow that runs the issue check (6.4) is installed only if the maintainer chooses it.
-- **Update.** Re-running the skill replaces the vendored files. It MUST NOT modify the site definition, form definitions, custom checks, or reference data. Updating is optional.
+- **Update.** Re-running the skill replaces the vendored files, then writes the emitted issue forms (6.5) again with the replaced files. It MUST NOT modify the site definition, form definitions, custom checks, or reference data. Updating is optional.
 - **Authoring.** The skill elicits requirements, writes the form definition, adds the form to the site definition, runs the verification below, and confirms the behavior. During authoring, the form author MUST be able to view the form site in a local preview that reloads when the site definition or a form definition changes.
 - **Verification.** (a) Lint: the site definition is consistent (6.2), and each form definition uses only supported field types and features. (b) Fixture tests: given sample inputs, the rules produce the expected results. (c) Parity test: for a form that emits an issue form, both paths produce the same sections for the fields (6.5).
 - **Warnings.** At setup, and whenever reference data is added, the skill MUST warn that a publicly accessible Pages site exposes the site definition, form definitions, and reference data. At setup, if the repository already deploys a Pages site, the skill MUST warn that a repository has one Pages site and that the form site has to share it.
@@ -359,6 +359,7 @@ v1 is complete when a sample form in this repository passes through every flow i
 | Whether GitHub removes ` ``` ` from a code value before or after removing white space, and whether it removes white space other than spaces and LF (6.3). Either can change the bytes a writer must produce for a code value that starts or ends with ` ``` ` or with such white space | Capture issues from the test issue form with such code values |
 | Display locale selection from the browser's preferred languages in real browsers | Open a form with different browser language settings |
 | Local preview with reload from an agent product other than Claude Code. It is verified with Claude Code ([decision 11](docs/decisions.md#11-not-tied-to-one-agent-product)) | From a second agent product, start the preview, edit a form definition, and confirm that the open page reloads with the change |
+| Setup and update through the skill from an agent product other than Claude Code. They are verified with Claude Code ([decision 36](docs/decisions.md#36-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form)) | From a second agent product, run setup in an empty repository and update after a newer release, and confirm the warnings, the question about the issue check workflow, and the files written |
 
 ## 13. References
 

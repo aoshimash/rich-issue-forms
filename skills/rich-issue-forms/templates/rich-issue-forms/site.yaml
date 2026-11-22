@@ -1,0 +1,11 @@
+# The site definition: the navigation pages of the form site, starting at the
+# top page. Created by the rich-issue-forms skill at setup; edit it freely.
+defaultLocale: en
+
+top:
+  title: Requests
+  description: Choose what you need.
+  choices:
+    - label: Example request
+      description: An example form. Replace it with your first form.
+      form: example
