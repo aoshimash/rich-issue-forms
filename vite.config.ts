@@ -1,6 +1,8 @@
 import { defineConfig } from "vitest/config";
 
-// The Node.js programs, each built as one self-contained script into dist/.
+// The vendored files are built into this directory and committed
+// (decision 31). The Node.js programs are each one self-contained script.
+const VENDORED_DIR = ".github/rich-issue-forms";
 const NODE_PROGRAMS: Record<string, string> = {
   generator: "src/generate-site.ts",
   linter: "src/lint-definitions.ts",
@@ -8,15 +10,15 @@ const NODE_PROGRAMS: Record<string, string> = {
 };
 
 // `vite build` builds the form site runtime for the browser into
-// dist/form-site/. `vite build --mode generator` builds the site generator
-// into dist/, next to the runtime it copies; `--mode linter` the linter;
-// `--mode issue-check` the issue check.
+// .github/rich-issue-forms/form-site/. `vite build --mode generator` builds the
+// site generator into .github/rich-issue-forms/, next to the runtime it copies;
+// `--mode linter` the linter; `--mode issue-check` the issue check.
 export default defineConfig(({ mode }) =>
   NODE_PROGRAMS[mode] !== undefined
     ? {
         build: {
           ssr: NODE_PROGRAMS[mode],
-          outDir: "dist",
+          outDir: VENDORED_DIR,
           emptyOutDir: false,
           target: "node26",
         },
@@ -29,7 +31,7 @@ export default defineConfig(({ mode }) =>
         // Preview serves only files that exist, as a static host does.
         appType: "mpa",
         build: {
-          outDir: "dist/form-site",
+          outDir: `${VENDORED_DIR}/form-site`,
           lib: {
             entry: "src/form-site.ts",
             formats: ["es"],

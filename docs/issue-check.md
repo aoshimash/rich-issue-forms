@@ -69,7 +69,7 @@ In this mode the JSON object has these members in place of those of [Result](#re
 
 ```json
 {"result":"pass","cases":13,"findings":[]}
-{"result":"fail","cases":2,"findings":[{"type":"difference","file":"sample/cases/new-environment.yaml","case":"a public endpoint for development","expected":"pass","actual":[{"type":"violation","field":"services","rule":"disabled-choice"}]}]}
+{"result":"fail","cases":2,"findings":[{"type":"difference","file":"rich-issue-forms/cases/new-environment.yaml","case":"a public endpoint for development","expected":"pass","actual":[{"type":"violation","field":"services","rule":"disabled-choice"}]}]}
 {"result":"fail","cases":0,"findings":[{"type":"invalid-case-file","file":"cases/broken.yaml","path":"form","reason":"unknown-form","message":"no form definition declares new-envirnoment"}]}
 ```
 

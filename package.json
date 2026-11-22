@@ -1,5 +1,6 @@
 {
   "name": "rich-issue-forms",
+  "version": "0.1.0-dev",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,12 +9,14 @@
   "scripts": {
     "lint": "biome check && tsc --noEmit",
     "test": "vitest run",
-    "build": "vite build && vite build --mode generator && vite build --mode linter && vite build --mode issue-check",
-    "lint-sample": "node dist/lint-definitions.js sample",
-    "check-sample": "node dist/check-issue.js sample fixtures/sample-form-bodies/every-field-filled.md",
-    "test-sample-cases": "node dist/check-issue.js --cases sample sample/cases",
-    "sample": "rm -rf dist/sample-site && node dist/generate-site.js sample dist/sample-site",
-    "preview-sample": "node dist/generate-site.js --preview sample"
+    "build": "rm -rf .github/rich-issue-forms && vite build && vite build --mode generator && vite build --mode linter && vite build --mode issue-check && node scripts/vendored-files.ts write-record",
+    "lint-sample": "node .github/rich-issue-forms/lint-definitions.js rich-issue-forms",
+    "check-sample": "node .github/rich-issue-forms/check-issue.js rich-issue-forms fixtures/sample-form-bodies/every-field-filled.md",
+    "test-sample-cases": "node .github/rich-issue-forms/check-issue.js --cases rich-issue-forms rich-issue-forms/cases",
+    "sample": "rm -rf dist/sample-site && node .github/rich-issue-forms/generate-site.js rich-issue-forms dist/sample-site",
+    "preview-sample": "node .github/rich-issue-forms/generate-site.js --preview rich-issue-forms",
+    "check-release": "node scripts/vendored-files.ts check-release",
+    "copy-release": "node scripts/vendored-files.ts copy-release"
   },
   "dependencies": {
     "survey-core": "3.2.7",

@@ -21,7 +21,9 @@ import {
 } from "./preview";
 import { generateSite, RUNTIME_SCRIPT, RUNTIME_STYLES } from "./site-generator";
 
-const sampleDir = fileURLToPath(new URL("../sample", import.meta.url));
+const sampleDir = fileURLToPath(
+  new URL("../rich-issue-forms", import.meta.url),
+);
 const REPOSITORY = "octo-org/forms";
 const FORM = join("forms", "new-environment.yaml");
 const ZONES = join("data", "zones.yaml");

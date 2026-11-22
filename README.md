@@ -24,11 +24,11 @@ Form definitions and reference data are published with the Pages site. Unless yo
 
 The sample form site is deployed at <https://aoshimash.github.io/rich-issue-forms/>.
 
-The repository contains a sample site definition and form definition in [sample/](sample). To generate the site yourself, with Node.js 26:
+This repository is laid out as a repository that uses rich-issue-forms ([decision 31](docs/decisions.md#31-layout-of-a-repository-and-how-the-vendored-files-are-packaged-and-released)): the sample definitions are in [rich-issue-forms/](rich-issue-forms), and the prebuilt files that the skill copies into a repository are committed in [.github/rich-issue-forms/](.github/rich-issue-forms). To generate the site yourself, with Node.js 26:
 
 ```sh
 npm ci
-npm run build        # the form site runtime, the site generator, the linter, and the issue check, into dist/
+npm run build        # the form site runtime, the site generator, the linter, and the issue check, into .github/rich-issue-forms/
 npm run lint-sample  # lint the sample definitions (docs/lint-rules.md)
 npm run check-sample # check a sample issue body (docs/issue-check.md)
 npm run sample       # the sample form site, into dist/sample-site/
@@ -48,11 +48,17 @@ Serve `dist/sample-site/` with any static file server, at the root or under a su
 npm run preview-sample
 ```
 
-This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints. When the site definition, a form definition, or reference data under `sample/` changes, it regenerates the site and the open page reloads. A definition error is shown in the terminal and in the page until it is fixed. Press Ctrl+C to stop.
+This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints. When the site definition, a form definition, or reference data under `rich-issue-forms/` changes, it regenerates the site and the open page reloads. A definition error is shown in the terminal and in the page until it is fixed. Press Ctrl+C to stop.
 
 - Completing a form opens the real new-issue page of the repository the preview prints. Nothing is created unless you submit the issue there.
 - To choose the port: `npm run preview-sample -- --port 8000`. To choose the repository: `npm run preview-sample -- <owner>/<name>`.
-- For other definitions, run the site generator directly: `node dist/generate-site.js --preview <input-dir> [<owner>/<name>]`.
+- For other definitions, run the site generator directly: `node .github/rich-issue-forms/generate-site.js --preview <input-dir> [<owner>/<name>]`.
+
+## Changing the source
+
+The files in `.github/rich-issue-forms/` are build output and are committed. After changing anything under `src/`, the build configuration, or `.github/workflows/rich-issue-forms-deploy.yml`, run `npm run build` and commit the result; CI fails a pull request whose committed files differ from a build of its source.
+
+A release is a pull request that sets `version` in `package.json`, runs `npm run build` and `npm run copy-release` (which copies the vendored files into `skills/rich-issue-forms/assets/`), and is tagged `v<version>` when merged. CI fails a pull request that changes the skill's assets unless they are a copy of the vendored files committed with them.
 
 ## Documents
 

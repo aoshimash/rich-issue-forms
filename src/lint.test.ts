@@ -16,7 +16,9 @@ import { type Finding, lintDefinitions } from "./lint";
 import { SUPPORTED_PROPERTIES } from "./lint-form";
 import { type RuleId, rules } from "./lint-rules";
 
-const sampleDir = fileURLToPath(new URL("../sample", import.meta.url));
+const sampleDir = fileURLToPath(
+  new URL("../rich-issue-forms", import.meta.url),
+);
 
 // biome-ignore lint/suspicious/noExplicitAny: definitions under test are edited freely.
 type Definition = any;
