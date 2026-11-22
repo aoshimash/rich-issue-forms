@@ -6,16 +6,28 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Serializer } from "survey-core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import { createForm } from "./form";
 import { MARKER } from "./issue-form";
-import { type Finding, lintDefinitions } from "./lint";
+import { type Finding, lintDefinitions, lintLoaded } from "./lint";
 import { SUPPORTED_PROPERTIES } from "./lint-form";
 import { type RuleId, rules } from "./lint-rules";
+import type { LoadedChecks } from "./load-checks";
+
+// These definitions have no custom checks: they are linted without loading
+// any (src/custom-check-lint.test.ts covers the checks directory).
+function noChecks(inputDir: string): LoadedChecks {
+  return {
+    dir: join(inputDir, "checks"),
+    checks: new Map(),
+    invalidFiles: [],
+    unattributed: [],
+  };
+}
 
 const sampleDir = fileURLToPath(
   new URL("../rich-issue-forms", import.meta.url),
@@ -173,6 +185,30 @@ beforeEach(() => {
 });
 
 function lint(definitions: Definitions): Finding[] {
+  const inputDir = write(definitions);
+  return relativeTo(
+    inputDir,
+    lintLoaded(inputDir, noChecks(inputDir), { issueForms: true }).findings,
+  );
+}
+
+// Lints as the linter's command does, loading the custom checks in `checks/`.
+async function lintWithChecks(definitions: Definitions): Promise<Finding[]> {
+  const inputDir = write(definitions);
+  return relativeTo(
+    inputDir,
+    (await lintDefinitions(inputDir, { issueForms: true })).findings,
+  );
+}
+
+function relativeTo(inputDir: string, findings: Finding[]): Finding[] {
+  return findings.map((finding) => ({
+    ...finding,
+    file: relative(inputDir, finding.file),
+  }));
+}
+
+function write(definitions: Definitions): string {
   const inputDir = join(work, "input");
   rmSync(inputDir, { recursive: true, force: true });
   mkdirSync(join(inputDir, "forms"), { recursive: true });
@@ -185,8 +221,10 @@ function lint(definitions: Definitions): Finding[] {
   for (const [name, file] of Object.entries(definitions.data))
     files[`data/${name}`] = stringify(file);
   Object.assign(files, definitions.text);
-  for (const [name, content] of Object.entries(files))
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(inputDir, name)), { recursive: true });
     writeFileSync(join(inputDir, name), content);
+  }
   const issueFormDir = join(work, ".github", "ISSUE_TEMPLATE");
   rmSync(issueFormDir, { recursive: true, force: true });
   if (definitions.issueForms !== undefined) {
@@ -197,9 +235,24 @@ function lint(definitions: Definitions): Finding[] {
       else writeFileSync(join(issueFormDir, name), content);
     }
   }
-  return lintDefinitions(inputDir, { issueForms: true }).findings.map(
-    (finding) => ({ ...finding, file: relative(inputDir, finding.file) }),
-  );
+  return inputDir;
+}
+
+const PASSING_CHECK = "export default function (value) { return true; }\n";
+
+// Applies the custom check `name`, with the file `checks/<name>.mjs`, to the
+// first field of the valid form.
+function useCheck(
+  d: Definitions,
+  name = "ok",
+  // null: no file.
+  source: string | null = PASSING_CHECK,
+  validator: Record<string, unknown> = {},
+): Definition {
+  const added = { type: "check", check: name, text: "Wrong", ...validator };
+  d.forms["f.yaml"].pages[0].elements[0].validators.push(added);
+  if (source !== null) d.text[`checks/${name}.mjs`] = source;
+  return added;
 }
 
 const field = (d: Definitions, index: number, page = 0): Definition =>
@@ -1442,6 +1495,70 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
       d.data["unused.yaml"] = structuredClone(zones(d));
     },
   ],
+  // Custom checks
+  [
+    "a check's fields naming the field the validator is on",
+    "check-own-field",
+    FORM,
+    `${FIELD(0)}.validators[2].fields[0]`,
+    (d) => {
+      useCheck(d, "ok", PASSING_CHECK, { fields: ["name"] });
+    },
+  ],
+  [
+    "a check's fields naming a field twice",
+    "duplicate-check-field",
+    FORM,
+    `${FIELD(0)}.validators[2].fields[1]`,
+    (d) => {
+      useCheck(d, "ok", PASSING_CHECK, { fields: ["pick", "pick"] });
+    },
+  ],
+  [
+    "a check that names no file",
+    "missing-check",
+    FORM,
+    `${FIELD(0)}.validators[2].check`,
+    (d) => {
+      useCheck(d, "absent", null);
+    },
+  ],
+  [
+    "a file of the checks directory that is not a check",
+    "invalid-check-file",
+    "checks/notes.txt",
+    "(root)",
+    (d) => {
+      d.text["checks/notes.txt"] = "not a check";
+    },
+  ],
+  [
+    "a check with a syntax error",
+    "check-load-failure",
+    "checks/ok.mjs",
+    "(root)",
+    (d) => {
+      useCheck(d, "ok", "export default function (value) {\n");
+    },
+  ],
+  [
+    "a check whose default export is not a function",
+    "check-not-a-function",
+    "checks/ok.mjs",
+    "(root)",
+    (d) => {
+      useCheck(d, "ok", "export default true;\n");
+    },
+  ],
+  [
+    "a check that no form uses",
+    "unused-check",
+    "checks/spare.mjs",
+    "(root)",
+    (d) => {
+      d.text["checks/spare.mjs"] = PASSING_CHECK;
+    },
+  ],
 ];
 
 describe("lintDefinitions", () => {
@@ -1449,16 +1566,18 @@ describe("lintDefinitions", () => {
     expect(lint(valid())).toEqual([]);
   });
 
-  it("reports nothing for the sample", () => {
-    expect(lintDefinitions(sampleDir, { issueForms: true }).findings).toEqual(
-      [],
-    );
+  it("reports nothing for the sample", async () => {
+    expect(
+      (await lintDefinitions(sampleDir, { issueForms: true })).findings,
+    ).toEqual([]);
   });
 
-  it.each(cases)("reports %s", (_name, rule, file, path, change) => {
+  it.each(cases)("reports %s", async (_name, rule, file, path, change) => {
     const definitions = valid();
     change(definitions);
-    const findings = lint(definitions).filter((f) => f.rule === rule);
+    const findings = (await lintWithChecks(definitions)).filter(
+      (f) => f.rule === rule,
+    );
     // Exactly one finding of the rule, where the change was made.
     expect(findings).toEqual([
       expect.objectContaining({ file, path, severity: rules[rule] }),
@@ -1566,11 +1685,13 @@ describe("lintDefinitions", () => {
     expect(lint(definitions).map((f) => f.rule)).toEqual(["yaml-syntax"]);
   });
 
-  it("skips a directory whose name ends in .yaml", () => {
+  it("skips a directory whose name ends in .yaml", async () => {
     const definitions = valid();
     const findings = lint(definitions);
     mkdirSync(join(work, "input/forms/x.yaml"));
-    expect(lintDefinitions(join(work, "input")).findings).toEqual(findings);
+    expect((await lintDefinitions(join(work, "input"))).findings).toEqual(
+      findings,
+    );
   });
 
   it("places a finding at a key, for keys and null keys", () => {
@@ -1615,7 +1736,8 @@ describe("lintDefinitions", () => {
 describe("reference data", () => {
   const resolved = (definitions: Definitions) => {
     lint(definitions);
-    return lintDefinitions(join(work, "input"));
+    const inputDir = join(work, "input");
+    return lintLoaded(inputDir, noChecks(inputDir));
   };
   const elements = (definition: Definition) => definition.pages[0].elements;
 
@@ -1701,12 +1823,12 @@ describe("reference data", () => {
     ]);
   });
 
-  it("skips a directory whose name ends in .yaml, and files of other types", () => {
+  it("skips a directory whose name ends in .yaml, and files of other types", async () => {
     const definitions = valid();
     const findings = lint(definitions);
     mkdirSync(join(work, "input/data/x.yaml"));
     writeFileSync(join(work, "input/data/notes.txt"), "not data");
-    expect(lintDefinitions(join(work, "input")).findings).toEqual(
+    expect((await lintDefinitions(join(work, "input"))).findings).toEqual(
       findings.map((f) => ({ ...f, file: join(work, "input", f.file) })),
     );
   });
@@ -1802,5 +1924,141 @@ describe("docs/lint-rules.md", () => {
       ),
     );
     expect(listed).toEqual(rules);
+  });
+});
+
+// Every finding docs/custom-checks.md names under "What the linter reports".
+// Vitest imports modules through its own loader, so refusing imports from a
+// check, and errors left behind, are tested by running the built linter:
+// src/custom-check-process.test.ts.
+describe("custom checks", () => {
+  const rulesOf = async (definitions: Definitions) =>
+    (await lintWithChecks(definitions)).map(
+      (f) => `${f.file} ${f.path} ${f.rule}`,
+    );
+  const V = `${FIELD(0)}.validators[2]`;
+
+  it("accepts a check validator with an existing check, and no longer reports it as unsupported", async () => {
+    const d = valid();
+    useCheck(d, "ok", PASSING_CHECK, { fields: ["pick", "many"] });
+    expect(await lintWithChecks(d)).toEqual([]);
+  });
+
+  it("reports a check validator without check or text", async () => {
+    const d = valid();
+    const validator = useCheck(d);
+    delete validator.check;
+    delete validator.text;
+    // The form has an error, so the check it may use is not reported unused.
+    expect(await rulesOf(d)).toEqual([
+      `${FORM} ${V} missing-key`,
+      `${FORM} ${V} missing-key`,
+    ]);
+  });
+
+  it("reports a check that is not a check name, and one that names no file", async () => {
+    const d = valid();
+    useCheck(d, "Not_A_Name", null);
+    useCheck(d, "absent", null);
+    expect(await rulesOf(d)).toEqual([
+      `${FORM} ${V}.check invalid-identifier`,
+      `${FORM} ${FIELD(0)}.validators[3].check missing-check`,
+    ]);
+  });
+
+  it("reports fields that is not a sequence of strings", async () => {
+    const d = valid();
+    useCheck(d, "ok", PASSING_CHECK, { fields: "pick" });
+    useCheck(d, "ok", null, { fields: ["pick", 3] });
+    expect(await rulesOf(d)).toEqual([
+      `${FORM} ${V}.fields invalid-type`,
+      `${FORM} ${FIELD(0)}.validators[3].fields[1] invalid-type`,
+    ]);
+  });
+
+  it("reports fields naming no field, the field itself, or a field twice", async () => {
+    const d = valid();
+    useCheck(d, "ok", PASSING_CHECK, {
+      fields: ["pikc", "name", "pick", "pick"],
+    });
+    expect(await rulesOf(d)).toEqual([
+      `${FORM} ${V}.fields[0] unknown-reference`,
+      `${FORM} ${V}.fields[1] check-own-field`,
+      `${FORM} ${V}.fields[3] duplicate-check-field`,
+    ]);
+  });
+
+  it.each(["Bad.mjs", "bad_name.mjs", "check.js", "README.md"])(
+    "reports the file %s, whose name is not a check name followed by .mjs",
+    async (name) => {
+      const d = valid();
+      d.text[`checks/${name}`] = PASSING_CHECK;
+      expect(await rulesOf(d)).toEqual([
+        `checks/${name} (root) invalid-check-file`,
+      ]);
+    },
+  );
+
+  it("does not read a directory in the checks directory", async () => {
+    const d = valid();
+    d.text["checks/nested.mjs/inner.mjs"] = PASSING_CHECK;
+    expect(await rulesOf(d)).toEqual([]);
+  });
+
+  it.each([
+    ["a syntax error", "export default function (value) {\n"],
+    ["an error thrown at the top level", 'throw new Error("top");\n'],
+  ])("reports a check that cannot be loaded: %s", async (_name, source) => {
+    const d = valid();
+    useCheck(d, "ok", source);
+    const findings = (await lintWithChecks(d)).filter(
+      (f) => f.file === "checks/ok.mjs",
+    );
+    expect(findings).toEqual([
+      expect.objectContaining({ rule: "check-load-failure", path: "(root)" }),
+    ]);
+  });
+
+  it.each([
+    ["true", "export default true;\n"],
+    ["no default export", "export const check = () => true;\n"],
+  ])(
+    "reports a check whose default export is not a function: %s",
+    async (_name, source) => {
+      const d = valid();
+      useCheck(d, "ok", source);
+      expect(await rulesOf(d)).toEqual([
+        "checks/ok.mjs (root) check-not-a-function",
+      ]);
+    },
+  );
+
+  it("warns about a check no form uses, unless a form definition has an error", async () => {
+    const d = valid();
+    d.text["checks/spare.mjs"] = PASSING_CHECK;
+    expect(await rulesOf(d)).toEqual(["checks/spare.mjs (root) unused-check"]);
+    field(d, 0).placeholder = "x";
+    expect(await rulesOf(d)).toEqual([
+      `${FORM} ${FIELD(0)}.placeholder unsupported-property`,
+    ]);
+  });
+
+  it("leaves out a form that uses a check that cannot be used", async () => {
+    const d = valid();
+    useCheck(d, "ok", "export default 1;\n");
+    const inputDir = write(d);
+    const { forms, checks } = await lintDefinitions(inputDir);
+    expect(forms.size).toBe(0);
+    expect(checks.size).toBe(0);
+  });
+
+  it("reads a changed check again when linted again", async () => {
+    const d = valid();
+    useCheck(d, "ok", "export default 1;\n");
+    expect(await rulesOf(d)).toEqual([
+      "checks/ok.mjs (root) check-not-a-function",
+    ]);
+    d.text["checks/ok.mjs"] = PASSING_CHECK;
+    expect(await rulesOf(d)).toEqual([]);
   });
 });

@@ -21,6 +21,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { emitIssueForms } from "./issue-form";
+import { installGuard, untilIdle } from "./load-checks";
 import { repositoryFromRemote } from "./new-issue";
 import { startPreview } from "./preview";
 import { generateSite } from "./site-generator";
@@ -85,8 +86,11 @@ if (values["issue-forms"]) {
   ) {
     usage();
   }
+  installGuard();
   try {
-    const { written, removed, unchanged } = emitIssueForms(inputDir);
+    const { written, removed, unchanged } = await emitIssueForms(inputDir, {
+      settle: untilIdle,
+    });
     for (const file of written) console.log(`wrote ${file}`);
     for (const file of removed) console.log(`removed ${file}`);
     for (const file of unchanged) console.log(`unchanged ${file}`);
@@ -105,14 +109,31 @@ if (values["issue-forms"]) {
   ) {
     usage();
   }
+  // Custom checks run their top-level code when the definitions are linted;
+  // what they leave behind is waited for and reported before anything is
+  // written (docs/custom-checks.md).
+  installGuard();
+  // A custom check that calls process.exit while it is loaded must not end
+  // the generator with exit status 0, as if the site had been written.
+  let done = false;
+  process.on("exit", (code) => {
+    if (done) return;
+    console.error(
+      `the site generator was ended with exit status ${code} before it finished; a custom check may have called process.exit`,
+    );
+    process.exitCode = 1;
+  });
   try {
-    generateSite({
+    await generateSite({
       inputDir,
       outDir,
       runtimeDir,
       repository: repositoryArg ?? originRepository(inputDir),
+      settle: untilIdle,
     });
+    done = true;
   } catch (error) {
+    done = true;
     fail(error);
   }
 } else {

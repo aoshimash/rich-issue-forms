@@ -20,20 +20,20 @@ const passBody = readFileSync(
 );
 
 describe("escapeText", () => {
-  it("keeps letters, digits, and spaces, and writes everything else as references", () => {
+  it("keeps letters, digits, and spaces, and writes everything else as references", async () => {
     expect(escapeText("Zone 4")).toBe("Zone 4");
     expect(escapeText("<b>|`*_\n")).toBe(
       "&#60;b&#62;&#124;&#96;&#42;&#95;&#10;",
     );
   });
 
-  it("writes a character outside the BMP as one reference", () => {
+  it("writes a character outside the BMP as one reference", async () => {
     expect(escapeText("😀")).toBe("&#128512;");
   });
 });
 
 describe("formatJobSummary", () => {
-  it("states a pass with the form", () => {
+  it("states a pass with the form", async () => {
     expect(
       formatJobSummary({
         result: "pass",
@@ -45,7 +45,7 @@ describe("formatJobSummary", () => {
     );
   });
 
-  it("lists each finding of a fail in a table", () => {
+  it("lists each finding of a fail in a table", async () => {
     const summary = formatJobSummary({
       result: "fail",
       form: "new-environment",
@@ -67,7 +67,7 @@ describe("formatJobSummary", () => {
     ]);
   });
 
-  it(`lists at most ${MAX_LISTED_FINDINGS} findings and counts the rest`, () => {
+  it(`lists at most ${MAX_LISTED_FINDINGS} findings and counts the rest`, async () => {
     const findings = Array.from(
       { length: MAX_LISTED_FINDINGS + 5 },
       (_, index): Finding => ({
@@ -83,7 +83,7 @@ describe("formatJobSummary", () => {
     expect(summary).toContain("5 more finding(s) are not listed here");
   });
 
-  it("stays below 1 MiB for the longest body GitHub accepts, every character escaped to the most bytes", () => {
+  it("stays below 1 MiB for the longest body GitHub accepts, every character escaped to the most bytes", async () => {
     // 65,536 characters of U+10FFFF, each written as `&#1114111;`, spread
     // over more findings than are listed.
     const name = String.fromCodePoint(0x10ffff).repeat(64);
@@ -110,7 +110,7 @@ describe("formatJobSummary", () => {
     );
   });
 
-  it("says that an unidentified form is not a pass", () => {
+  it("says that an unidentified form is not a pass", async () => {
     expect(
       formatJobSummary({
         result: "unidentified-form",
@@ -137,7 +137,7 @@ describe("formatJobSummary", () => {
     ).toContain("**Unidentified form** (`invalid-form-id-section`)");
   });
 
-  it("states why the check could not run, with the lint errors", () => {
+  it("states why the check could not run, with the lint errors", async () => {
     expect(
       formatJobSummary({ result: "could-not-run", message: "bad <x>" }, [
         "forms/a.yaml: error",
@@ -149,9 +149,9 @@ describe("formatJobSummary", () => {
 });
 
 describe("the command's --job-summary option", () => {
-  function run(args: string[], body = passBody) {
+  async function run(args: string[], body = passBody) {
     const appended: [string, string][] = [];
-    const result = runIssueCheck(
+    const result = await runIssueCheck(
       args,
       () => body,
       (path, text) => {
@@ -161,8 +161,12 @@ describe("the command's --job-summary option", () => {
     return { result, appended };
   }
 
-  it("appends the summary to the file and prints the result as before", () => {
-    const { result, appended } = run(["--job-summary", "out.md", sampleDir]);
+  it("appends the summary to the file and prints the result as before", async () => {
+    const { result, appended } = await run([
+      "--job-summary",
+      "out.md",
+      sampleDir,
+    ]);
     expect(result.status).toBe(0);
     expect(result.output.result).toBe("pass");
     expect(appended).toEqual([
@@ -170,8 +174,8 @@ describe("the command's --job-summary option", () => {
     ]);
   });
 
-  it("appends the summary of could-not-run", () => {
-    const { result, appended } = run([
+  it("appends the summary of could-not-run", async () => {
+    const { result, appended } = await run([
       "--job-summary",
       "out.md",
       `${sampleDir}/missing`,
@@ -184,14 +188,14 @@ describe("the command's --job-summary option", () => {
     ["with --draft", ["--job-summary", "a", "--draft", "x", sampleDir]],
     ["with --cases", ["--job-summary", "a", "--cases", sampleDir, "cases"]],
     ["twice", ["--job-summary", "a", "--job-summary", "b", sampleDir]],
-  ])("is a usage error %s, and writes no summary", (_name, args) => {
-    const { result, appended } = run(args);
+  ])("is a usage error %s, and writes no summary", async (_name, args) => {
+    const { result, appended } = await run(args);
     expect(result.status).toBe(2);
     expect(appended).toEqual([]);
   });
 
-  it("ends as could-not-run when the summary cannot be written", () => {
-    const result = runIssueCheck(
+  it("ends as could-not-run when the summary cannot be written", async () => {
+    const result = await runIssueCheck(
       ["--job-summary", "out.md", sampleDir],
       () => passBody,
       () => {

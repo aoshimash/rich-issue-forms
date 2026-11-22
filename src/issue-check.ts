@@ -31,7 +31,8 @@ export type CheckRule =
   | "repeated-label";
 
 export type Finding =
-  | { type: "violation"; field: string; rule: CheckRule }
+  // `check` is the check name, for the rule `check` only.
+  | { type: "violation"; field: string; rule: CheckRule; check?: string }
   // `fixedValue` is null for a `fixed` member without members in the data
   // block of a form that declares no fixed value.
   | { type: "violation"; fixedValue: string | null; rule: "fixed-value" }

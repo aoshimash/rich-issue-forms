@@ -9,7 +9,7 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 A violation is a rule identifier and the field it concerns, or, for `fixed-value`, the fixed value (see the table). A set of field values passes when it has no violation.
 
 - The field name is the `name` of a field of the form definition, or, for `unknown-field`, the name as given.
-- A field and a rule are reported at most once, however many values or validators break the rule.
+- A field and a rule are reported at most once, however many values or validators break the rule. The exception is `check`: a field and a check name are reported at most once.
 - Violations are listed in the order in which the form definition declares the fields, across all pages, then unknown field names in the order in which they were given. The rules of one field are listed in the order of the table below. In a body without a data block, `unknown-label` and `repeated-label` come before the other rules of the field. Violations of `not-normalized` come after the other rules' violations, in the order in which the form definition declares the fields; violations of `fixed-value` come last, in the order of `fixedValues`, then extra members in the order of the data block.
 - An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 
@@ -32,15 +32,15 @@ Fields are evaluated in the state the given values produce: visibility, read-onl
 | `required` | is required (`isRequired`, or `requiredIf` true) and its value is empty: absent, `null`, text of only white space, or an empty array. The form library also reports it for a required `dropdown` or `checkbox` whose value has no element that is a choice it offers, so it can come with `not-a-choice` or `hidden-choice` | [`isRequired`, `requiredIf`](form-definition.md#isrequired-and-requiredif) |
 | `regex` | fails a `regex` validator | [`validators`](form-definition.md#validators-regex-and-expression) |
 | `expression` | fails an `expression` validator | [`validators`](form-definition.md#validators-regex-and-expression) |
+| `check` | fails a `check` validator: its custom check returned `false`. The violation also names the check (`check` in the [output](issue-check.md#findings)); it is reported once per field and check name, so one field can have several `check` violations, in the order of the first validator of the field that names each check. Not evaluated on a read-only field or when the field fails `required`; a field it names whose value breaks `value-type` is given to the check as `null` | [custom-checks.md](custom-checks.md#violations-and-messages) |
 | `not-normalized` | is a `text` or `comment` field whose string value in the data block is not its normalized value ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Kinds of value"): it has CR, or white space at either end. The other rules are evaluated on the normalized value | [SPEC 6.3](../SPEC.md#63-issue-body-format), "Reading a body" |
 | `unknown-label` | in a body without a data block, is a `dropdown` or `checkbox` whose section names a label that is not the label of one of the field's choices in the form's default locale, or is not exactly `None` (`dropdown`) or `_No response_` (`checkbox`) for an empty value. The field is then evaluated as having an empty value | [SPEC 6.3](../SPEC.md#63-issue-body-format), "Reading a body" |
 | `repeated-label` | in a body without a data block, is a `checkbox` whose section names the same label more than once. The field is then evaluated as having an empty value | [SPEC 6.3](../SPEC.md#63-issue-body-format), "Reading a body" |
 | `fixed-value` | is not a field: the violation names a fixed value in place of a field (`fixedValue` in the [output](issue-check.md#findings)). The data block's `fixed` member does not hold the declared value for it, or holds a member that the form does not declare | [Fixed values](form-definition.md#fixed-values) |
 
-The rules from `not-a-choice` to `exclusive-choice`, `line-break`, and `value-type` are evaluated on a read-only field too. `required`, `regex`, and `expression` are not evaluated on a read-only field ([`enableIf`](form-definition.md#enableif-on-a-field)), and when a field fails `required`, its validators are not evaluated.
+The rules from `not-a-choice` to `exclusive-choice`, `line-break`, and `value-type` are evaluated on a read-only field too. `required`, `regex`, `expression`, and `check` are not evaluated on a read-only field ([`enableIf`](form-definition.md#enableif-on-a-field)), and when a field fails `required`, its validators are not evaluated.
 
 `value-not-held` does not arise from a form definition that uses only the supported subset in the usual way. It is reported, instead of letting a value disappear, when the conditions of a definition never settle on the given values: for example, two fields each of whose choices is offered only while the other field is empty.
 
 ## Not covered by this list
 
-- **Custom checks.** A failing custom check is the rule `check`, after `expression` in the order above, with the check's name ([custom-checks.md](custom-checks.md#violations-and-messages)). It is reported once per field and check name, not once per field and rule, so one field can have several `check` violations. It is added to the table when custom checks are implemented.

@@ -117,7 +117,8 @@ describe("the workflow's scripts", () => {
       if (step.run === undefined) continue;
       const script = join(work, `step-${index}.sh`);
       writeFileSync(script, step.run);
-      const run = spawnSync("bash", ["-e", script], {
+      // Both streams into one, in the order written, as the runner logs them.
+      const run = spawnSync("bash", ["-c", 'exec bash -e "$0" 2>&1', script], {
         cwd,
         encoding: "utf8",
         env: {
@@ -151,7 +152,7 @@ describe("the workflow's scripts", () => {
   it("passes an issue written by the form site, and says so in the summary", () => {
     const run = runSteps(fixture("every-field-filled"));
     expect(run.status).toBe(0);
-    expect(stoppedLines(run.output)[0]).toBe(
+    expect(stoppedLines(run.output).at(-1)).toBe(
       '{"result":"pass","form":"new-environment","findings":[]}',
     );
     expect(run.summary).toContain("**Pass.**");
@@ -164,10 +165,14 @@ describe("the workflow's scripts", () => {
         "fixtures/github-issue-forms/issue-template-output/sample-web-ui.md",
       ),
       "utf8",
+      // Captured before the sample gained the required field `networkRange`.
+    ).replace(
+      "### Approver",
+      "### Network range\n\n10.20.0.0/22\n\n### Approver",
     );
     const run = runSteps(body);
     expect(run.status).toBe(0);
-    expect(stoppedLines(run.output)[0]).toBe(
+    expect(stoppedLines(run.output).at(-1)).toBe(
       '{"result":"pass","form":"new-environment","findings":[]}',
     );
     const broken = runSteps(
@@ -214,7 +219,33 @@ describe("the workflow's scripts", () => {
     );
     const run = runSteps(fixture("every-field-filled"), checkout);
     expect(run.status).toBe(2);
-    expect(stoppedLines(run.output)[0]).toMatch(/^\{"result":"could-not-run"/);
+    expect(stoppedLines(run.output).at(-1)).toMatch(
+      /^\{"result":"could-not-run"/,
+    );
+    expect(run.summary).toContain("**Could not run.**");
+  });
+
+  // A custom check runs in the command's process and can end it without a
+  // result: process.reallyExit skips the command's own exit handler.
+  it("fails the run as could not run for exit status 0 without a pass result", () => {
+    const checkout = join(work, "checkout");
+    cpSync(join(root, "rich-issue-forms"), join(checkout, "rich-issue-forms"), {
+      recursive: true,
+    });
+    cpSync(
+      join(root, ".github/rich-issue-forms"),
+      join(checkout, ".github/rich-issue-forms"),
+      { recursive: true },
+    );
+    writeFileSync(
+      join(checkout, "rich-issue-forms/checks/network-range.mjs"),
+      'export default function () { process.stdout.write("{\\"result\\":\\"fail\\"}\\n"); process.reallyExit(0); }\n',
+    );
+    const run = runSteps(fixture("every-field-filled"), checkout);
+    expect(run.status).toBe(2);
+    expect(run.output).toContain(
+      "The issue check ended with status 0 without the result it stands for",
+    );
     expect(run.summary).toContain("**Could not run.**");
   });
 
@@ -224,7 +255,7 @@ describe("the workflow's scripts", () => {
   ])("does not fail the run for %s, an unidentified form", (_name, body) => {
     const run = runSteps(body);
     expect(run.status).toBe(0);
-    expect(stoppedLines(run.output)[0]).toBe(
+    expect(stoppedLines(run.output).at(-1)).toBe(
       '{"result":"unidentified-form","form":null,"reason":"no-data-block","findings":[]}',
     );
     expect(run.summary).toContain("**Unidentified form**");

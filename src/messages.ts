@@ -58,6 +58,16 @@ const MESSAGES = {
       "The issue could not be written. This is a fault of the form site, not of your input. Please report it with the message below.",
     ja: "Issue を作成できませんでした。入力内容ではなくフォームサイトの不具合です。下のメッセージを添えて報告してください。",
   },
+  checkFault: {
+    default:
+      "This field could not be checked. This is a fault of the form, not of your input. Please report it to the form's maintainers.",
+    ja: "この項目を検証できませんでした。入力内容ではなくフォームの不具合です。フォームの管理者に報告してください。",
+  },
+  loadFailed: {
+    default:
+      "This form could not be loaded. This is a fault of the form site. Please report it with the message below.",
+    ja: "フォームを読み込めませんでした。フォームサイトの不具合です。下のメッセージを添えて報告してください。",
+  },
 } satisfies Record<string, LocalizableString>;
 
 export type MessageKey = keyof typeof MESSAGES;

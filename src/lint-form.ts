@@ -7,6 +7,8 @@ import {
   Serializer,
   Variable,
 } from "survey-core";
+// Registers the `check` validator class, whose properties are checked below.
+import "./custom-check";
 import { ELEMENT_ID, FORM_ID_ELEMENT_ID, FORM_ID_LABEL } from "./issue-form";
 import type { ReferenceDataInfo } from "./lint-reference-data";
 import { type Path, Reporter } from "./lint-rules";
@@ -67,6 +69,7 @@ export const SUPPORTED_PROPERTIES = {
   checkboxitem: ["value", "text", "visibleIf", "enableIf", "isExclusive"],
   regexvalidator: ["type", "text", "regex"],
   expressionvalidator: ["type", "text", "expression"],
+  checkvalidator: ["type", "text", "check", "fields"],
   fixedValue: ["name", "value"],
 } as const satisfies Record<string, readonly string[]>;
 
@@ -78,7 +81,10 @@ type FieldType = (typeof FIELD_TYPES)[number];
 const VALIDATOR_CLASSES = {
   regex: "regexvalidator",
   expression: "expressionvalidator",
+  check: "checkvalidator",
 } as const;
+
+type ValidatorType = keyof typeof VALIDATOR_CLASSES;
 
 const FUNCTIONS = ["iif"];
 
@@ -121,6 +127,19 @@ interface ExpressionScope {
   attributes?: ReadonlySet<string> | "unknown";
 }
 
+// A `check` validator's `fields`, checked once every field is known.
+interface PendingCheckFields {
+  names: { name: string; path: Path }[];
+  // The `name` of the field the validator is on, if it has a valid one.
+  owner: string | undefined;
+}
+
+// A `check` validator's valid check name, and where it is.
+export interface CheckUse {
+  name: string;
+  path: Path;
+}
+
 interface PendingExpression {
   text: string;
   path: Path;
@@ -134,6 +153,8 @@ export interface FormCheck {
   formId?: string;
   // The reference data names its fields refer to.
   references: Set<string>;
+  // The check names its `check` validators name, with a valid name.
+  checks: CheckUse[];
 }
 
 // The reference data files of the input directory, by reference data name.
@@ -142,6 +163,8 @@ export type ReferenceDataLookup = ReadonlyMap<string, ReferenceDataInfo>;
 class FormChecker {
   readonly reporter = new Reporter();
   private readonly references = new Set<string>();
+  private readonly checks: CheckUse[] = [];
+  private readonly checkFields: PendingCheckFields[] = [];
   private defaultLocale: string | undefined;
 
   constructor(private readonly referenceData: ReferenceDataLookup) {}
@@ -157,6 +180,7 @@ class FormChecker {
     const result: FormCheck = {
       reporter: this.reporter,
       references: this.references,
+      checks: this.checks,
     };
     const reporter = this.reporter;
     if (!expectRecord(value, [], reporter)) return result;
@@ -205,6 +229,7 @@ class FormChecker {
     // Expressions and the issue title refer to fields anywhere in the form, so
     // they are checked once every field is known.
     for (const expression of this.expressions) this.checkExpression(expression);
+    for (const pending of this.checkFields) this.checkCheckFields(pending);
     if (
       expectKey(value, "issueTitle", [], reporter) &&
       expectString(value.issueTitle, ["issueTitle"], reporter)
@@ -389,16 +414,23 @@ class FormChecker {
       if (has(value, key)) this.queueExpression(value[key], [...path, key]);
     }
     if (has(value, "validators"))
-      info.hasRegexValidator = this.checkValidators(value.validators, [
-        ...path,
-        "validators",
-      ]);
+      info.hasRegexValidator = this.checkValidators(
+        value.validators,
+        [...path, "validators"],
+        typeof value.name === "string" && value.name !== ""
+          ? value.name
+          : undefined,
+      );
     if (type === "dropdown" || type === "checkbox")
       this.checkChoiceField(value, type, path);
   }
 
   // Returns whether the field has a `regex` validator.
-  private checkValidators(value: unknown, path: Path): boolean {
+  private checkValidators(
+    value: unknown,
+    path: Path,
+    owner: string | undefined,
+  ): boolean {
     const reporter = this.reporter;
     if (!Array.isArray(value)) {
       reporter.report(
@@ -414,17 +446,26 @@ class FormChecker {
       if (!expectRecord(validator, itemPath, reporter)) return;
       if (!expectKey(validator, "type", itemPath, reporter)) return;
       const type = validator.type;
-      if (type !== "regex" && type !== "expression") {
+      if (!Object.hasOwn(VALIDATOR_CLASSES, type as string)) {
         reporter.report(
           "unsupported-validator-type",
           [...itemPath, "type"],
           typeof type === "string"
-            ? `validator type "${type}" is not supported; supported: regex, expression`
+            ? `validator type "${type}" is not supported; supported: regex, expression, check`
             : `expected a validator type, found ${describe(type)}`,
         );
         return;
       }
-      checkProperties(validator, VALIDATOR_CLASSES[type], itemPath, reporter);
+      if (type === "check") {
+        this.checkCheckValidator(validator, itemPath, owner);
+        return;
+      }
+      checkProperties(
+        validator,
+        VALIDATOR_CLASSES[type as ValidatorType],
+        itemPath,
+        reporter,
+      );
       if (has(validator, "text"))
         checkLocalizable(validator.text, [...itemPath, "text"], reporter);
       if (type === "regex") {
@@ -449,6 +490,79 @@ class FormChecker {
       }
     });
     return hasRegex;
+  }
+
+  // docs/custom-checks.md, "The check validator". Whether a file has the check
+  // name is checked in lint.ts, which reads the `checks` directory.
+  private checkCheckValidator(
+    validator: UnknownRecord,
+    path: Path,
+    owner: string | undefined,
+  ): void {
+    const reporter = this.reporter;
+    checkProperties(validator, "checkvalidator", path, reporter);
+    if (
+      expectKey(validator, "check", path, reporter) &&
+      checkIdentifier(
+        validator.check,
+        [...path, "check"],
+        "a check name",
+        reporter,
+      )
+    ) {
+      this.checks.push({ name: validator.check, path: [...path, "check"] });
+    }
+    if (expectKey(validator, "text", path, reporter))
+      checkLocalizable(validator.text, [...path, "text"], reporter);
+    if (!has(validator, "fields")) return;
+    const fieldsPath = [...path, "fields"];
+    if (!Array.isArray(validator.fields)) {
+      reporter.report(
+        "invalid-type",
+        fieldsPath,
+        `expected a sequence of field names, found ${describe(validator.fields)}`,
+      );
+      return;
+    }
+    const names: { name: string; path: Path }[] = [];
+    validator.fields.forEach((name: unknown, index: number) => {
+      if (typeof name === "string") {
+        names.push({ name, path: [...fieldsPath, index] });
+      } else {
+        reporter.report(
+          "invalid-type",
+          [...fieldsPath, index],
+          `expected a field name, found ${describe(name)}; quote the value`,
+        );
+      }
+    });
+    this.checkFields.push({ names, owner });
+  }
+
+  private checkCheckFields({ names, owner }: PendingCheckFields): void {
+    const seen = new Set<string>();
+    for (const { name, path } of names) {
+      if (!this.fields.has(name)) {
+        this.reporter.report(
+          "unknown-reference",
+          path,
+          `"${name}" is not the name of a field of the form`,
+        );
+      } else if (name === owner) {
+        this.reporter.report(
+          "check-own-field",
+          path,
+          `"${name}" is the field the validator is on, whose value the check always receives`,
+        );
+      } else if (seen.has(name)) {
+        this.reporter.report(
+          "duplicate-check-field",
+          path,
+          `"${name}" is already named in these fields`,
+        );
+      }
+      seen.add(name);
+    }
   }
 
   private checkChoiceField(

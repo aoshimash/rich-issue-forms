@@ -105,7 +105,7 @@ const definition: FormDefinition = {
 };
 
 describe("writeIssueForm", () => {
-  it("maps each field type and feature as docs/form-definition.md says", () => {
+  it("maps each field type and feature as docs/form-definition.md says", async () => {
     expect(parse(writeIssueForm(definition))).toEqual({
       name: "Every feature",
       description: "One of each.",
@@ -157,7 +157,7 @@ describe("writeIssueForm", () => {
     });
   });
 
-  it("starts with the marker and the command that writes it", () => {
+  it("starts with the marker and the command that writes it", async () => {
     const lines = writeIssueForm(definition).split("\n");
     expect(lines[0]).toBe(MARKER);
     expect(lines[1]).toBe(
@@ -165,7 +165,7 @@ describe("writeIssueForm", () => {
     );
   });
 
-  it("sets no permission-gated key", () => {
+  it("sets no permission-gated key", async () => {
     expect(Object.keys(parse(writeIssueForm(definition)))).toEqual([
       "name",
       "description",
@@ -174,7 +174,7 @@ describe("writeIssueForm", () => {
     ]);
   });
 
-  it("keeps a value from the definition a string, whatever it contains", () => {
+  it("keeps a value from the definition a string, whatever it contains", async () => {
     const hostile = [
       'Label"\nbody:\n  - type: markdown',
       "Yes",
@@ -268,32 +268,59 @@ describe("emitIssueForms", () => {
   });
 
   const emitted = () => join(templates, "rich-issue-forms-every-feature.yml");
-  const lintRules = () =>
-    lintDefinitions(input, { issueForms: true }).findings.map((f) => f.rule);
+  const lintRules = async () =>
+    (await lintDefinitions(input, { issueForms: true })).findings.map(
+      (f) => f.rule,
+    );
 
-  it("writes the issue form, which the linter then accepts", () => {
-    expect(lintRules()).toEqual(["issue-form-missing"]);
-    const result = emitIssueForms(input);
+  it("writes the issue form, which the linter then accepts", async () => {
+    expect(await lintRules()).toEqual(["issue-form-missing"]);
+    const result = await emitIssueForms(input);
     expect(result.written).toEqual([emitted()]);
     expect(readFileSync(emitted(), "utf8")).toBe(
       writeIssueForm(definition as FormDefinition),
     );
-    expect(lintRules()).toEqual([]);
-    expect(emitIssueForms(input).unchanged).toEqual([emitted()]);
+    expect(await lintRules()).toEqual([]);
+    expect((await emitIssueForms(input)).unchanged).toEqual([emitted()]);
   });
 
-  it("reports a definition change until the issue form is written again", () => {
-    emitIssueForms(input);
+  it("reports a definition change until the issue form is written again", async () => {
+    await emitIssueForms(input);
     writeFileSync(
       join(input, "forms", "every-feature.yaml"),
       form({ title: "Renamed" }),
     );
-    expect(lintRules()).toEqual(["issue-form-outdated"]);
-    emitIssueForms(input);
-    expect(lintRules()).toEqual([]);
+    expect(await lintRules()).toEqual(["issue-form-outdated"]);
+    await emitIssueForms(input);
+    expect(await lintRules()).toEqual([]);
   });
 
-  it("leaves hand-written issue templates untouched", () => {
+  it("drops a custom check, which the issue form cannot run, and lints clean with one", async () => {
+    const withCheck = structuredClone(definition);
+    const pages = withCheck.pages as { elements: Record<string, unknown>[] }[];
+    const name = pages[0]?.elements[0] as { validators: unknown[] };
+    name.validators.push({
+      type: "check",
+      check: "short",
+      fields: ["pick"],
+      text: "Too long",
+    });
+    expect(writeIssueForm(withCheck)).toBe(writeIssueForm(definition));
+    mkdirSync(join(input, "checks"));
+    writeFileSync(
+      join(input, "checks", "short.mjs"),
+      "export default (value) => value === null || value.length < 10;\n",
+    );
+    writeFileSync(
+      join(input, "forms", "every-feature.yaml"),
+      form({ pages: withCheck.pages }),
+    );
+    expect(await lintRules()).toEqual(["issue-form-missing"]);
+    expect((await emitIssueForms(input)).written).toEqual([emitted()]);
+    expect(await lintRules()).toEqual([]);
+  });
+
+  it("leaves hand-written issue templates untouched", async () => {
     const own = {
       "bug.yml": 'name: "Bug"\ndescription: "d"\nbody: []\n',
       "config.yml": "blank_issues_enabled: true\n",
@@ -303,49 +330,49 @@ describe("emitIssueForms", () => {
     };
     for (const [name, text] of Object.entries(own))
       writeFileSync(join(templates, name), text);
-    emitIssueForms(input);
+    await emitIssueForms(input);
     for (const [name, text] of Object.entries(own))
       expect(readFileSync(join(templates, name), "utf8")).toBe(text);
-    expect(lintRules()).toEqual([]);
+    expect(await lintRules()).toEqual([]);
   });
 
-  it("refuses to write over a file it did not write, and writes nothing", () => {
+  it("refuses to write over a file it did not write, and writes nothing", async () => {
     writeFileSync(emitted(), 'name: "Mine"\n');
     const orphan = join(templates, "rich-issue-forms-gone.yml");
     writeFileSync(orphan, `${MARKER}\nname: "Gone"\n`);
-    expect(() => emitIssueForms(input)).toThrow(/not written by/);
+    await expect(emitIssueForms(input)).rejects.toThrow(/not written by/);
     expect(readFileSync(emitted(), "utf8")).toBe('name: "Mine"\n');
     expect(existsSync(orphan)).toBe(true);
   });
 
-  it("removes the issue form of a form that no longer emits one", () => {
-    emitIssueForms(input);
+  it("removes the issue form of a form that no longer emits one", async () => {
+    await emitIssueForms(input);
     writeFileSync(
       join(input, "forms", "every-feature.yaml"),
       form({ emitIssueForm: false }),
     );
-    expect(lintRules()).toEqual(["issue-form-orphaned"]);
-    expect(emitIssueForms(input).removed).toEqual([emitted()]);
+    expect(await lintRules()).toEqual(["issue-form-orphaned"]);
+    expect((await emitIssueForms(input)).removed).toEqual([emitted()]);
     expect(existsSync(emitted())).toBe(false);
-    expect(lintRules()).toEqual([]);
+    expect(await lintRules()).toEqual([]);
   });
 
-  it("does not report an issue form as orphaned while its reference data has an error", () => {
-    emitIssueForms(input);
+  it("does not report an issue form as orphaned while its reference data has an error", async () => {
+    await emitIssueForms(input);
     writeFileSync(join(input, "data", "regions.yaml"), "choices: [\n");
-    expect(lintRules()).not.toContain("issue-form-orphaned");
-    expect(() => emitIssueForms(input)).toThrow(/yaml-syntax/);
+    expect(await lintRules()).not.toContain("issue-form-orphaned");
+    await expect(emitIssueForms(input)).rejects.toThrow(/yaml-syntax/);
     expect(existsSync(emitted())).toBe(true);
   });
 
-  it("does not report an issue form as orphaned while its form has an error", () => {
-    emitIssueForms(input);
+  it("does not report an issue form as orphaned while its form has an error", async () => {
+    await emitIssueForms(input);
     writeFileSync(
       join(input, "forms", "every-feature.yaml"),
       form({ placeholder: "x" }),
     );
-    expect(lintRules()).toEqual(["unsupported-property"]);
-    expect(() => emitIssueForms(input)).toThrow(/unsupported-property/);
+    expect(await lintRules()).toEqual(["unsupported-property"]);
+    await expect(emitIssueForms(input)).rejects.toThrow(/unsupported-property/);
     expect(existsSync(emitted())).toBe(true);
   });
 });
