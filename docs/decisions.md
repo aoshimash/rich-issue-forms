@@ -603,7 +603,7 @@ A file is vendored if and only if the version record lists it. The version recor
 - The build output only in the skill's `assets/`, with this repository's deploy workflow building from source as it does now: no second committed copy, but this repository's deploy workflow stays a variant of the vendored one, and the vendored workflow would run unchanged only in other repositories.
 - Committing the build output to the skill's `assets/` on every pull request: one copy, but whoever installs from the default branch gets unreleased files.
 
-**Unverified:** installing the skill with Claude Code from this repository, and with any second agent product; whether every installer copies the skill's files unchanged (Claude Code's documentation does not say how it treats dotfiles; the skill's `assets/` therefore holds the files under names without a leading dot, and the skill places them); the deploy workflow in a repository that holds only the vendored files and definitions (decision 14).
+**Unverified:** installing the skill with Claude Code from this repository, and with any second agent product; whether every installer copies the skill's files unchanged (Claude Code's documentation does not say how it treats dotfiles; the skill's `assets/` therefore holds the files under names without a leading dot, and the skill places them). The deploy workflow in a repository that holds only the vendored files and definitions is verified in decision 14.
 
 **Revisit if** a repository needs its definitions at another path, an agent product cannot install a skill directory of this size, the build stops being reproducible across machines, or the committed bundles grow the repository much faster than measured above.
 
