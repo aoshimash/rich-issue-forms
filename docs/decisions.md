@@ -138,6 +138,8 @@ The site of that test repository stays published and is public.
 
 The vendored issue check workflow is verified in the same test repository, building nothing; see decision 34.
 
+**Verified** on 2026-11-22 in a second private repository owned by a personal account, empty before the skill set it up (decision 36): the vendored files and deploy workflow of release `0.1.0` were placed by the skill, with the starting definitions, and the first push to `main` after Pages was enabled with GitHub Actions as the source deployed the site, installing nothing from a package registry. A later push that updated the vendored files redeployed it.
+
 **Unverified:** a repository whose default branch is not `main`; the gating of the jobs on the default branch is verified with one whose default branch is `main` (decision 31).
 
 **Revisit if** a repository has to publish the form site without GitHub Actions; the generated site would then have to be committed.
@@ -505,7 +507,9 @@ A custom check is a file `rich-issue-forms/checks/<check-name>.mjs`, next to `fo
 
 - *Deployed, in a test repository.* The vendored files of this change and the sample definitions, pushed to a private test repository owned by a personal account and deployed by the vendored deploy workflow: in Chrome 157, the form page under the repository's sub-path imported `_assets/checks/network-range.js` (HTTP 200) and showed the form.
 
-**Unverified:** this repository's deployed site, which is verified after the pull request is merged; Safari and Firefox.
+- *This repository's deployed site.* After pull request #69 was merged, the deploy run on the merge commit `602117a` published the form site. In Chrome 157, https://aoshimash.github.io/rich-issue-forms/forms/new-environment/ imported `_assets/checks/network-range.js` from the repository's sub-path. The ten sets of stage and network range of the local check gave the same result in the page as `check-issue.js --draft` built from that commit gave on Node.js 26.13.1: four passed and six failed the check, the failures each `{"type":"violation","field":"networkRange","rule":"check","check":"network-range"}`. Switching the stage from `production` to `staging` removed the error on `10.20.0.0/24` and switching back showed it again. With `10.20.0.0/24` and the stage `production`, completion was blocked; with `  10.20.0.0/22  `, the form completed. The body it wrote was byte-identical to the one the local build wrote and passed `check-issue.js`, and the same body with `/24` in both parts failed with the `check` violation. The new-issue page was not opened: `window.open` was replaced to capture its URL.
+
+**Unverified:** Safari and Firefox.
 
 **Revisit if** a form needs a rule that depends on reference data inside a check, a check has to run asynchronously, or a check that did not return is observed.
 
@@ -584,7 +588,7 @@ A file is vendored if and only if the version record lists it. The version recor
 - This repository is laid out as a repository above. `npm run build` writes the prebuilt files into `.github/rich-issue-forms/`, and they are committed. The CI job builds them on every pull request and fails if the result differs from the committed files. This repository's deploy workflow is the vendored deploy workflow itself, so it runs here exactly as it runs in any repository, building nothing.
 - The skill is the directory `skills/rich-issue-forms/` in this repository, in the Agent Skills format: a `SKILL.md` and supporting files. Its `assets/` holds the files of the latest release: the vendored files and the release's version record listing every one of them. They change only in a release.
 - A release is a pull request that sets the version, rebuilds, and copies the vendored files and version record into the skill's `assets/`. CI fails a pull request that changes the skill's `assets/` unless they are identical to the vendored files committed in the same commit. The merge commit is tagged `v<version>`.
-- Until the first release, `package.json` has the version `0.1.0-dev`, the version record carries it, and the skill directory does not exist: an empty `assets/` cannot be committed, and the skill's instructions are not written yet.
+- Until the first release, `package.json` had the version `0.1.0-dev`, the version record carried it, and the skill directory did not exist: an empty `assets/` cannot be committed. The first release, `0.1.0`, created it with the instructions and script for setup and update (decision 36).
 
 **Measured** on 2026-11-22 with a build of commit `14bd3c2`:
 
@@ -618,7 +622,9 @@ A file is vendored if and only if the version record lists it. The version recor
 - The build output only in the skill's `assets/`, with this repository's deploy workflow building from source as it does now: no second committed copy, but this repository's deploy workflow stays a variant of the vendored one, and the vendored workflow would run unchanged only in other repositories.
 - Committing the build output to the skill's `assets/` on every pull request: one copy, but whoever installs from the default branch gets unreleased files.
 
-**Unverified:** installing the skill with Claude Code from this repository, and with any second agent product; whether every installer copies the skill's files unchanged (Claude Code's documentation does not say how it treats dotfiles; the skill's `assets/` therefore holds the files under names without a leading dot, and the skill places them). The deploy workflow in a repository that holds only the vendored files and definitions is verified in decision 14.
+**Verified** on 2026-11-22 with Claude Code: the skill directory copied unchanged into a repository's `.claude/skills/rich-issue-forms/` was loaded and used for setup and update, and the files it placed from `assets/` had the SHA-256 that the release records (decision 36).
+
+**Unverified:** installing the skill with any second agent product, from Claude Code's personal skills directory, or as a Claude Code plugin; whether every installer copies the skill's files unchanged (Claude Code's documentation does not say how it treats dotfiles; the skill's `assets/` therefore holds the files under names without a leading dot, and the skill places them). The deploy workflow in a repository that holds only the vendored files and definitions is verified in decision 14.
 
 **Revisit if** a repository needs its definitions at another path, an agent product cannot install a skill directory of this size, the build stops being reproducible across machines, or the committed bundles grow the repository much faster than measured above.
 
@@ -733,9 +739,49 @@ A form opts in with `emitIssueForm: true`, a fifth survey property registered li
 
 **Revisit if** GitHub can offer an issue form from somewhere other than a file in the repository, an outdated emitted file is found in a repository, or GitHub changes its validation of issue forms.
 
+## 36. The skill's setup and update are one bundled Node.js script; setup writes starting definitions with an example form
+
+Agreed by the maintainer on 2026-11-22.
+
+The skill (`skills/rich-issue-forms/`, decision 31) has a `SKILL.md` with the instructions for setup and update, and one script, `scripts/vendored-files.mjs`, run as `node <skill-directory>/scripts/vendored-files.mjs status | setup --issue-check-workflow yes|no | update [--overwrite-modified] [<repository>]`. The script does everything mechanical: it checks every asset against the release's version record, copies the vendored files, writes the repository's version record, compares the installed files with it, and replaces and removes vendored files on update. The instructions do what needs a conversation: the warnings of SPEC 6.6, the question about the issue check workflow, the confirmation before a locally modified vendored file is overwritten, and the steps the maintainer takes in the repository's settings.
+
+- **Setup** refuses if the version record exists (the repository is installed; use update) or if any vendored path exists without one, and writes nothing in either case. It requires an explicit answer about the issue check workflow. If `rich-issue-forms/` does not exist, it copies the skill's `templates/rich-issue-forms/`: a site definition whose top page has one choice, and an example form definition, `forms/example.yaml`, that the choice leads to.
+- **Update** refuses a repository without a version record and a downgrade (SemVer precedence). It lists every vendored file whose content differs from the record or that is missing, and every file in `.github/rich-issue-forms/` that the record does not list, and writes nothing unless it is given `--overwrite-modified`. It then removes the vendored files the release no longer ships and the unlisted files, copies the release file by file, keeps the issue check workflow installed exactly if the old record lists it, writes the new record last, and prints the version change and the replaced, added, removed, and unchanged files. It never opens a path under `rich-issue-forms/`.
+- Every path in the repository's version record must be a file under `.github/rich-issue-forms/` or one of the two vendored workflows, with no `.` or `..` segment, and none of `.github/`, `.github/workflows/`, and `.github/rich-issue-forms/` may be a symbolic link; otherwise the script stops before writing anything. A symbolic link at a vendored file's path is replaced, not written through.
+- Exit statuses: 0 done or nothing to do, 1 refused with nothing written, 2 usage error, a repository directory that is not the root of a git working tree, or a damaged skill.
+
+**Why.**
+
+- *A script, not prose.* Hashing, comparing against the record, and copying a dozen files are what an agent re-derives differently each time, and a slip leaves a repository whose files differ from the release, which decision 5 exists to prevent. A script makes the result the same whichever agent runs it. Running a command is a capability every coding agent has (decision 11).
+- *Node.js, not a POSIX shell.* Node.js is already required: the vendored scripts run with it in the deploy workflow and locally for lint and the preview. A POSIX shell has no standard SHA-256 command (`sha256sum` on Linux, `shasum -a 256` on macOS) and no JSON parser, so the record would be read and written with text tools. The script imports only Node.js built-in modules and is plain JavaScript (`.mjs`), so it runs without the type stripping of decision 15 and installs nothing.
+- *Refusing instead of asking inside the script.* The script never prompts; it exits with status 1 and a list, and the agent asks the maintainer in the conversation. An interactive prompt would need a terminal that not every agent gives a command.
+- *The record is written last, and nothing is deleted as a whole directory.* If an update stops part way (a file that cannot be written), the old record still describes the installation, `status` lists what differs from it, and update with `--overwrite-modified` completes it. Deleting the directory first would delete the record too and leave files that neither setup nor update accepts.
+- *An unlisted file in the vendored directory counts as a local change.* Decision 31 replaces the directory as a whole; deleting a file the maintainer put there without saying so would lose it.
+- *An example form at setup.* The site definition requires a non-empty `choices` on the top page, and every choice leads to a form or a navigation page that itself has choices, so a site definition alone fails lint and the deploy. An example form lets the first push deploy a working site with no change to the format or the vendored files. Agreed by the maintainer on 2026-11-22 (issue #62).
+- *Emitted issue forms are written again after the vendored files.* Decision 35 makes them output of the vendored command over the form definitions, neither vendored nor the repository's own, and leaves it to update to run the command again. The instructions run it after the script, because it reads the definitions, which the script never opens, and its result belongs in the update's commit.
+- *The issue check workflow stays as chosen.* Decision 31 makes the record say whether it is installed; update reads that rather than asking again.
+- *Pages settings are the maintainer's.* The skill tells the maintainer to set the Pages source to GitHub Actions and never changes it, so setup needs no token with administration permission, and a repository's settings change only by its maintainer's hand.
+
+**Considered and left out.**
+
+- Writing the starting site definition from instructions, with the format read from `docs/site-definition.md`: the docs are not in the installed skill, and a fixed template lints the same way every time.
+- A Claude Code marketplace file (`.claude-plugin/marketplace.json`) so that the skill installs with `/plugin install`: one more maintained file for one product; maintainers asking for it: not measured. The skill directory copied as it is works in every product that reads skill directories (decision 31).
+- Detecting an existing Pages site in the script from local files: a site published from a branch leaves no file to find. The instructions use the REST API through the GitHub CLI when it is available, and otherwise ask the maintainer.
+
+**Verified** on 2026-11-22 with Claude Code 2.1.327 (`claude -p` with `--resume`, model Opus) on macOS with Node.js 25.8.1, in a new private repository owned by a personal account (`aoshimash/rich-issue-forms-skill-test`). The skill directory of the release commit (with custom checks and issue template output) was copied unchanged into the repository's `.claude/skills/rich-issue-forms/`, excluded from git. Before setup, every file of the repository had been removed in a commit; Pages had been enabled through the REST API with GitHub Actions as the source (standing in for the maintainer) during an earlier run of the same check.
+
+- *Setup.* Asked to set up rich-issue-forms, Claude Code loaded the skill, ran `status`, found the existing Pages site through `GET /repos/{owner}/{repo}/pages`, gave both warnings, and asked whether to continue and whether to install the issue check workflow, before writing anything. After the answer it ran `setup --issue-check-workflow yes` and the linter, and listed the settings step, the push, and what to do if the deploy job failed. Every vendored file had the SHA-256 that the release records. In the earlier run, in the same repository while it was empty and before Pages was enabled, the API answered HTTP 404 and only the public-exposure warning was given.
+- *Deploy.* Committing and pushing the files to `main` started "Deploy form site", which succeeded; its steps were checkout, `setup-node`, the committed site generator, the Pages artifact upload, and the deployment, with no package installed. Unauthenticated requests returned HTTP 200 for the top page, the example form, and `_assets/form-site.js`, which was byte-identical to the release. Replacing the starting definitions with this repository's sample (a custom check in `checks/`, reference data, cases, and a form that emits an issue form), writing its emitted issue form, and pushing deployed again.
+- *Update.* Newer releases were simulated by building the release commit with the version `0.1.1` (a changed comment in the deploy workflow) and then `0.1.2` (a changed line in every emitted issue form), each followed by `copy-release`, and replacing the installed skill directory. With one line appended to the installed `generate-site.js`, Claude Code, asked to update, reported the modified file and asked before overwriting, with nothing written; after the answer it ran `update --overwrite-modified` and reported "from 0.1.0 to 0.1.1". For `0.1.2` it reported "from 0.1.1 to 0.1.2", wrote the emitted issue form again with the changed line, ran the linter and the 16 cases, and confirmed that only `.github/` changed. The SHA-256 of every file under `rich-issue-forms/`, the custom check included, was the same before and after both updates, and each push of an update redeployed the site.
+- The script's behavior, including the refusals and the record path check, is covered by `src/skill-script.test.ts`, which runs it against the skill's own assets.
+
+**Unverified:** setup and update from an agent product other than Claude Code (SPEC 12); Claude Code loading the skill from the personal directory `~/.claude/skills/` (the project directory was used) or from a plugin; Windows and Linux as the maintainer's machine; Node.js versions other than 25.8.1 (local) and 26 (the tests in CI) for the script.
+
+**Revisit if** a second agent product cannot run a Node.js script from a skill, maintainers need to add or remove the issue check workflow after setup, or vendored files edited in repositories turn out to be common.
+
 ## 37. The issue check reads a body without a data block with the readings of SPEC 6.3 and rejects what they leave open
 
-**Proposed** in the pull request for issue #63; not yet agreed by the maintainer.
+Agreed by the maintainer on 2026-11-22.
 
 For a body without a data block, the issue check takes the form ID from the form ID section, reads the fields' sections with the same reader the body module already has, leaves out empty sections, and evaluates the values with the same evaluation as a data block's values. [issue-check.md](issue-check.md) states the results and [issue-check-rules.md](issue-check-rules.md) the two rules added. The choices below are the ones SPEC 6.3 and 6.4 do not dictate.
 
