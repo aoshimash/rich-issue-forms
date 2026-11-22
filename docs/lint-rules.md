@@ -36,7 +36,7 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 
 | Identifier | Severity | Reported for | Defined in |
 | --- | --- | --- | --- |
-| `yaml-syntax` | error | A file that is not valid YAML, including a repeated mapping key and more than one document. The file is not checked further | [Decision 18](decisions.md#18-yaml-is-parsed-with-yaml-yaml-12-core-schema-set-explicitly) |
+| `yaml-syntax` | error | A file that is not valid YAML, including a repeated mapping key, more than one document, and aliases that expand too far. The file is not checked further | [Decision 18](decisions.md#18-yaml-is-parsed-with-yaml-yaml-12-core-schema-set-explicitly) |
 | `invalid-type` | error | A value of the wrong YAML type: a mapping, sequence, string, or `true`/`false` where another type is expected, or an empty string where a name is expected | Both format references, the "Value" columns |
 | `missing-key` | error | A required key that is absent. Reported at the mapping | Both format references, the "Required" columns |
 | `empty-sequence` | error | `choices`, `pages`, `elements`, or `fixedValues` that is an empty sequence | Both format references |
@@ -54,7 +54,7 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | `choice-target` | error | A choice with both or neither of `page` and `form` | [Choice](site-definition.md#choice) |
 | `duplicate-page-id` | error | Two children of the same page with the same identifier. Reported at the second | [Identifiers](site-definition.md#identifiers) |
 | `reserved-page-id` | error | A child of the top page with the identifier `forms` | [Identifiers](site-definition.md#identifiers) |
-| `missing-form` | error | A choice whose `form` is not the form ID of any form definition | [SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions) |
+| `missing-form` | error | A choice whose `form` is not the form ID of any form definition. Not reported while a form definition is not valid YAML or has no valid `formId`, since that form's ID is not known | [SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions) |
 | `untargeted-form` | warning | A form ID that no choice targets. Reported in the form definition. Not reported while the site definition is missing or not valid YAML | [SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions) |
 
 ### Form definitions
@@ -96,5 +96,5 @@ Rules stated in the format references that the linter does not check:
 | A validator SHOULD NOT depend on leading or trailing white space or on CR ([`validators`](form-definition.md#validators-regex-and-expression)) | It is a property of what a regular expression or an expression accepts, not of how it is written |
 | The `regex` validator of a `text` field referenced by `issueTitle` SHOULD bound the length of its value ([Issue title](form-definition.md#issue-title)) | Only the presence of a `regex` validator is checked (`issue-title-unbounded`). Whether a regular expression bounds the length of what it matches is not decided |
 | The form's `title` and `description` are required when the form emits an issue form ([Form](form-definition.md#form)) | The issue template output does not exist yet, and no property declares that a form emits one |
-| Every consistency check of reference data, and the recommendation to report a reference data file that no form refers to ([Consistency checks](reference-data.md#consistency-checks)) | Reference data is not implemented. `referenceData` is reported as `reference-data-not-implemented`, and the `data` directory is not read. `choices-or-reference-data`, and `referenceData` on a field type other than `dropdown` or `checkbox` (`unsupported-property`), are checked already |
+| Every rule of [reference-data.md](reference-data.md): its consistency checks, the recommendation to report a reference data file that no form refers to, and the recommendation that a long list be a `dropdown` | Reference data is not implemented. `referenceData` is reported as `reference-data-not-implemented`, and the `data` directory is not read. `choices-or-reference-data`, and `referenceData` on a field type other than `dropdown` or `checkbox` (`unsupported-property`), are checked already |
 | A repository has exactly one site definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) | The linter reads one input directory; a definition elsewhere in the repository is not visible to it |

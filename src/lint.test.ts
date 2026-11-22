@@ -917,10 +917,11 @@ describe("lintDefinitions", () => {
   it.each(cases)("reports %s", (_name, rule, file, path, change) => {
     const definitions = valid();
     change(definitions);
-    const findings = lint(definitions);
-    expect(findings).toContainEqual(
-      expect.objectContaining({ rule, file, path, severity: rules[rule] }),
-    );
+    const findings = lint(definitions).filter((f) => f.rule === rule);
+    // Exactly one finding of the rule, where the change was made.
+    expect(findings).toEqual([
+      expect.objectContaining({ file, path, severity: rules[rule] }),
+    ]);
   });
 
   it("has a case for every finding", () => {
@@ -999,8 +1000,59 @@ describe("lintDefinitions", () => {
     const definitions = valid();
     definitions.text["forms/f.yaml"] = "formId: f\npages: [\n";
     const found = lint(definitions).find((f) => f.rule === "yaml-syntax");
-    expect(found?.line).toBeGreaterThan(0);
-    expect(found?.column).toBeGreaterThan(0);
+    expect([found?.line, found?.column]).toEqual([3, 1]);
+    expect(found?.message).not.toMatch(/at line/);
+  });
+
+  it("reports aliases that expand too far as a syntax error", () => {
+    const definitions = valid();
+    const row = (alias: string) => `[${Array(10).fill(alias).join(", ")}]`;
+    definitions.text["forms/f.yaml"] = [
+      "a: &a [x, x, x, x, x, x, x, x, x, x]",
+      `b: &b ${row("*a")}`,
+      `c: &c ${row("*b")}`,
+      `d: ${row("*c")}`,
+      "",
+    ].join("\n");
+    expect(lint(definitions).map((f) => `${f.file} ${f.rule}`)).toEqual([
+      "forms/f.yaml yaml-syntax",
+    ]);
+  });
+
+  it("does not report a choice as targeting no form while a form's ID is unknown", () => {
+    const definitions = valid();
+    definitions.text["forms/f.yaml"] = "formId: f\npages: [\n";
+    expect(lint(definitions).map((f) => f.rule)).toEqual(["yaml-syntax"]);
+  });
+
+  it("skips a directory whose name ends in .yaml", () => {
+    const definitions = valid();
+    const findings = lint(definitions);
+    mkdirSync(join(work, "input/forms/x.yaml"));
+    expect(lintDefinitions(join(work, "input")).findings).toEqual(findings);
+  });
+
+  it("places a finding at a key, for keys and null keys", () => {
+    const definitions = valid();
+    definitions.text["site.yaml"] = [
+      "defaultLocale: en",
+      "top:",
+      "  id: top",
+      "  title: {default: T, en_US: x}",
+      "  description: D",
+      "  choices:",
+      "    - label: A form",
+      "      form: f",
+      "~: 1",
+      "",
+    ].join("\n");
+    const at = (rule: RuleId) =>
+      lint(definitions)
+        .filter((f) => f.rule === rule)
+        .map((f) => [f.line, f.column, f.path]);
+    expect(at("top-page-id")).toEqual([[3, 3, "top.id"]]);
+    expect(at("invalid-locale")).toEqual([[4, 23, "top.title.en_US"]]);
+    expect(at("unknown-key")).toEqual([[9, 1, '""']]);
   });
 
   it("does not report forms as untargeted when the site definition is unreadable", () => {

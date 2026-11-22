@@ -1,7 +1,7 @@
 // The linter: reads the site definition and the form definitions from an
 // input directory and reports every finding, with its file and location
 // (SPEC 6.2, 6.6). docs/lint-rules.md lists the findings.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { isMap, isScalar, isSeq, LineCounter, type Node } from "yaml";
 import type { FormDefinition } from "./form";
@@ -64,11 +64,32 @@ class SourceFile {
         path: formatPath([]),
         rule: "yaml-syntax",
         severity: rules["yaml-syntax"],
-        message: error.message.split("\n")[0] ?? error.message,
+        // The first line, without the position it already carries.
+        message: (error.message.split("\n")[0] ?? error.message).replace(
+          / at line \d+, column \d+:?$/,
+          "",
+        ),
       });
     }
-    this.parsed = document.errors.length === 0;
-    this.value = this.parsed ? document.toJS() : undefined;
+    let value: unknown;
+    let parsed = document.errors.length === 0;
+    if (parsed) {
+      try {
+        value = document.toJS();
+      } catch (error) {
+        // For example, aliases that expand too far.
+        parsed = false;
+        this.findings.push({
+          file,
+          path: formatPath([]),
+          rule: "yaml-syntax",
+          severity: rules["yaml-syntax"],
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    this.parsed = parsed;
+    this.value = value;
   }
 
   get hasErrors(): boolean {
@@ -103,7 +124,8 @@ class SourceFile {
       if (isMap(node)) {
         const pair = node.items.find(
           (item) =>
-            isScalar(item.key) && String(item.key.value) === String(segment),
+            isScalar(item.key) && // A null key is read as the property "".
+            String(item.key.value ?? "") === String(segment),
         );
         if (pair === undefined) break;
         const keyOffset = rangeStart(pair.key);
@@ -149,20 +171,33 @@ export function lintDefinitions(inputDir: string): LintResult {
   const formsDir = join(inputDir, FORMS_DIR);
   const formFiles = existsSync(formsDir)
     ? readdirSync(formsDir)
-        .filter((name) => name.endsWith(".yaml"))
+        .filter(
+          (name) =>
+            name.endsWith(".yaml") && statSync(join(formsDir, name)).isFile(),
+        )
         .sort()
     : [];
 
   // form ID -> the file that declares it first and where.
   const declared = new Map<string, { source: SourceFile; formId: string }>();
   const formSources: SourceFile[] = [];
+  // Whether some form definition's form ID is not known, because the file is
+  // not valid YAML or its formId is not valid. A choice targeting that form
+  // would otherwise be reported as targeting no form.
+  let unknownFormId = false;
   for (const name of formFiles) {
     const source = new SourceFile(join(formsDir, name));
     formSources.push(source);
-    if (!source.parsed) continue;
+    if (!source.parsed) {
+      unknownFormId = true;
+      continue;
+    }
     const check = checkFormDefinition(source.value);
     source.add(check.reporter.issues);
-    if (check.formId === undefined) continue;
+    if (check.formId === undefined) {
+      unknownFormId = true;
+      continue;
+    }
     const first = declared.get(check.formId);
     if (first !== undefined) {
       source.addIssue({
@@ -195,7 +230,7 @@ export function lintDefinitions(inputDir: string): LintResult {
       site.add(check.reporter.issues);
       for (const target of check.targets) {
         targeted.add(target.formId);
-        if (!declared.has(target.formId)) {
+        if (!declared.has(target.formId) && !unknownFormId) {
           site.addIssue({
             rule: "missing-form",
             path: target.path,

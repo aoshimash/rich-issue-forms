@@ -71,7 +71,11 @@ export function formatPath(path: Path): string {
   let text = "";
   for (const segment of path) {
     if (typeof segment === "number") text += `[${segment}]`;
-    else text += text === "" ? segment : `.${segment}`;
+    else {
+      // A null key is read as "", which would otherwise vanish.
+      const key = segment === "" ? '""' : segment;
+      text += text === "" ? key : `.${key}`;
+    }
   }
   return text === "" ? "(root)" : text;
 }

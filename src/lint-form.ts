@@ -44,7 +44,7 @@ const CHOICE_FIELD_PROPERTIES = [
 
 // The properties docs/form-definition.md lists, at each place, keyed by the
 // form library's class for that place. `fixedValue` is not a library class.
-// src/lint-form.test.ts checks every name against the library's registry.
+// src/lint.test.ts checks every name against the library's registry.
 export const SUPPORTED_PROPERTIES = {
   survey: [
     "formId",
