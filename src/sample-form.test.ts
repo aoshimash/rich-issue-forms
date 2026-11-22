@@ -60,6 +60,13 @@ describe("sample form", () => {
     expect(form.jsonErrors ?? []).toEqual([]);
   });
 
+  it("declares its issue title and fixed values", () => {
+    expect(definition.issueTitle).toBe("New environment: {environmentName}");
+    expect(definition.fixedValues).toEqual([
+      { name: "queue", value: "infrastructure" },
+    ]);
+  });
+
   it("reports a validation error when a value changes, and clears it when fixed", () => {
     form.setValue("project", "Web");
     expect(errors("project")).toEqual([

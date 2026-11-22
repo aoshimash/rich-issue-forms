@@ -22,7 +22,9 @@ Form definitions and reference data are published with the Pages site. Unless yo
 
 ## Try the sample
 
-The repository contains a sample site definition and form definition in [sample/](sample). With Node.js 26:
+The sample form site is deployed at <https://aoshimash.github.io/rich-issue-forms/>.
+
+The repository contains a sample site definition and form definition in [sample/](sample). To generate the site yourself, with Node.js 26:
 
 ```sh
 npm ci
