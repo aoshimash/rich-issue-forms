@@ -51,14 +51,26 @@ function escapeHtml(text: string): string {
 
 // One page of the form site. `root` is the relative path from the page to the
 // form site's base, so the same output works at any base path (decision 19).
+// The header, title, and description are written in the default locale, so
+// the page is not empty while the runtime loads; the runtime redraws them in
+// the display locale. A form page also holds the empty form area.
 function pageHtml(
   root: string,
   lang: string,
   title: string,
+  description: string | undefined,
   data: PageData,
 ): string {
   // Escaping `<` keeps `</script>` in a definition from closing the element.
   const json = JSON.stringify(data).replaceAll("<", "\\u003c");
+  const intro =
+    description === undefined
+      ? ""
+      : `\n<p class="rif-description">${escapeHtml(description)}</p>`;
+  const formArea =
+    data.kind === "form"
+      ? `\n<div class="rif-form rif-loading" aria-busy="true"></div>`
+      : "";
   return `<!doctype html>
 <html lang="${escapeHtml(lang)}">
 <head>
@@ -69,7 +81,9 @@ function pageHtml(
 <script type="module" src="${root}${ASSETS_DIR}/${RUNTIME_SCRIPT}"></script>
 </head>
 <body>
-<main id="form-site"></main>
+<main id="form-site">
+<header class="rif-header"><h1 class="rif-title">${escapeHtml(title)}</h1></header>${intro}${formArea}
+</main>
 <script type="application/json" id="form-site-data">${json}</script>
 </body>
 </html>
@@ -151,7 +165,15 @@ export async function generateSite({
       }),
     };
     const title = localize(page.title, site.defaultLocale, site.defaultLocale);
-    pages.push({ path, html: pageHtml(root, site.defaultLocale, title, data) });
+    const description = localize(
+      page.description,
+      site.defaultLocale,
+      site.defaultLocale,
+    );
+    pages.push({
+      path,
+      html: pageHtml(root, site.defaultLocale, title, description, data),
+    });
   }
 
   // Check name -> the file it is copied from. A check no form uses is not
@@ -172,6 +194,7 @@ export async function generateSite({
       "../../",
       definition.defaultLocale,
       defaultText(definition.title) ?? formId,
+      defaultText(definition.description),
       { kind: "form", definition, repository, checks: used },
     );
     pages.push({ path: ["forms", formId], html });

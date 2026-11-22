@@ -5,6 +5,7 @@ import "survey-core/survey-core.css";
 // locale it ships, so that any display locale a definition uses gets it.
 import "survey-core/i18n";
 import "./form-site.css";
+import { surveyLocalization } from "survey-core";
 import { renderSurvey } from "survey-js-ui";
 import { writeOnCompletion } from "./completion";
 import {
@@ -14,10 +15,11 @@ import {
   setFaultPolicy,
 } from "./custom-check";
 import { createForm } from "./form";
-import { localize, pickLocale } from "./locale";
+import { baseLanguage, localize, pickLocale } from "./locale";
 import { type MessageKey, message } from "./messages";
 import type { Handover } from "./new-issue";
 import type { FormData, NavigationData, PageData } from "./page-data";
+import { formTheme } from "./theme";
 
 const STORAGE_KEY = "rich-issue-forms:locale";
 
@@ -94,8 +96,17 @@ function localeSwitcher(
   return select;
 }
 
+// The text direction comes from the form library's bundled locales, the only
+// place that records it, by base language (`ar` for `ar-EG`); a locale it does
+// not know is left to right.
+function localeDirection(locale: string): string {
+  const directions = surveyLocalization.localeDirections;
+  return directions[locale] ?? directions[baseLanguage(locale)] ?? "ltr";
+}
+
 function setDocumentLocale(locale: string): void {
   document.documentElement.lang = locale;
+  document.documentElement.dir = localeDirection(locale);
 }
 
 function renderNavigation(root: HTMLElement, data: NavigationData): void {
@@ -269,6 +280,14 @@ function renderForm(root: HTMLElement, data: FormData): void {
   revalidateDependents(model);
   // The form site shows its own panel instead of the library's completed page.
   model.showCompletedPage = false;
+  // The page header shows the title and description, as on a navigation
+  // page, and the form fills the page's column (decision 40).
+  model.showTitle = false;
+  model.widthMode = "responsive";
+  model.fitToContainer = false;
+  model.applyTheme(formTheme);
+  const title = element("h1", "rif-title");
+  const description = element("p", "rif-description");
   const defaultLocale = data.definition.defaultLocale;
   const available = [
     defaultLocale,
@@ -296,6 +315,9 @@ function renderForm(root: HTMLElement, data: FormData): void {
     model.locale = locale;
     setDocumentLocale(locale);
     document.title = model.locTitle.renderedHtml || data.definition.formId;
+    title.textContent = document.title;
+    description.textContent = model.locDescription.renderedHtml;
+    description.hidden = description.textContent === "";
     drawOutcome();
   };
   apply(current);
@@ -339,11 +361,12 @@ function renderForm(root: HTMLElement, data: FormData): void {
     },
   });
 
-  const header = element("header", "rif-header rif-form-header");
+  const header = element("header", "rif-header");
+  header.append(title);
   if (available.length > 1)
     header.append(localeSwitcher(available, current, apply));
   const container = element("div", "rif-form");
-  root.replaceChildren(header, outcomeArea, container);
+  root.replaceChildren(header, description, outcomeArea, container);
   renderSurvey(model, container);
 }
 
@@ -387,7 +410,18 @@ function renderLoadFailure(
       error instanceof Error ? error.message : String(error),
     ),
   );
-  root.replaceChildren(panel);
+  // In place of the form area, below the header the page was generated with,
+  // which stays in the default locale and is marked so.
+  const { defaultLocale } = data.definition;
+  for (const node of root.querySelectorAll<HTMLElement>(
+    ".rif-header, .rif-description",
+  )) {
+    node.lang = defaultLocale;
+    node.dir = localeDirection(defaultLocale);
+  }
+  const formArea = root.querySelector(".rif-form");
+  if (formArea !== null) formArea.replaceWith(panel);
+  else root.replaceChildren(panel);
 }
 
 const root = document.getElementById("form-site");

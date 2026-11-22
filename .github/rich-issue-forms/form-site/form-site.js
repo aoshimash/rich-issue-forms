@@ -73500,60 +73500,60 @@ function K() {
 function q(e) {
 	return e.children;
 }
-function J(e, t) {
+function gy(e, t) {
 	this.props = e, this.context = t;
 }
-function gy(e, t) {
-	if (t == null) return e.__ ? gy(e.__, e.__i + 1) : null;
+function _y(e, t) {
+	if (t == null) return e.__ ? _y(e.__, e.__i + 1) : null;
 	for (var n; t < e.__k.length; t++) if ((n = e.__k[t]) != null && n.__e != null) return n.__e;
-	return typeof e.type == "function" ? gy(e) : null;
+	return typeof e.type == "function" ? _y(e) : null;
 }
-function _y(e) {
+function vy(e) {
 	var t, n;
 	if ((e = e.__) != null && e.__c != null) {
 		for (e.__e = e.__c.base = null, t = 0; t < e.__k.length; t++) if ((n = e.__k[t]) != null && n.__e != null) {
 			e.__e = e.__c.base = n.__e;
 			break;
 		}
-		return _y(e);
+		return vy(e);
 	}
 }
-function vy(e) {
-	(!e.__d && (e.__d = !0) && ty.push(e) && !yy.__r++ || ny != W.debounceRendering) && ((ny = W.debounceRendering) || ry)(yy);
+function yy(e) {
+	(!e.__d && (e.__d = !0) && ty.push(e) && !by.__r++ || ny != W.debounceRendering) && ((ny = W.debounceRendering) || ry)(by);
 }
-function yy() {
-	for (var e, t, n, r, i, a, o, s = 1; ty.length;) ty.length > s && ty.sort(iy), e = ty.shift(), s = ty.length, e.__d && (n = void 0, r = void 0, i = (r = (t = e).__v).__e, a = [], o = [], t.__P && ((n = py({}, r)).__v = r.__v + 1, W.vnode && W.vnode(n), Oy(t.__P, n, r, t.__n, t.__P.namespaceURI, 32 & r.__u ? [i] : null, a, i ?? gy(r), !!(32 & r.__u), o), n.__v = r.__v, n.__.__k[n.__i] = n, Ay(a, n, o), r.__e = r.__ = null, n.__e != i && _y(n)));
-	yy.__r = 0;
+function by() {
+	for (var e, t, n, r, i, a, o, s = 1; ty.length;) ty.length > s && ty.sort(iy), e = ty.shift(), s = ty.length, e.__d && (n = void 0, r = void 0, i = (r = (t = e).__v).__e, a = [], o = [], t.__P && ((n = py({}, r)).__v = r.__v + 1, W.vnode && W.vnode(n), ky(t.__P, n, r, t.__n, t.__P.namespaceURI, 32 & r.__u ? [i] : null, a, i ?? _y(r), !!(32 & r.__u), o), n.__v = r.__v, n.__.__k[n.__i] = n, jy(a, n, o), r.__e = r.__ = null, n.__e != i && vy(n)));
+	by.__r = 0;
 }
-function by(e, t, n, r, i, a, o, s, c, l, u) {
+function xy(e, t, n, r, i, a, o, s, c, l, u) {
 	var d, f, p, m, h, g, _, v = r && r.__k || uy, ee = t.length;
-	for (c = xy(n, t, v, c, ee), d = 0; d < ee; d++) (p = n.__k[d]) != null && (f = p.__i == -1 ? ly : v[p.__i] || ly, p.__i = d, g = Oy(e, p, f, i, a, o, s, c, l, u), m = p.__e, p.ref && f.ref != p.ref && (f.ref && Ny(f.ref, null, p), u.push(p.ref, p.__c || m, p)), h == null && m != null && (h = m), (_ = !!(4 & p.__u)) || f.__k === p.__k ? c = Sy(p, c, e, _) : typeof p.type == "function" && g !== void 0 ? c = g : m && (c = m.nextSibling), p.__u &= -7);
+	for (c = Sy(n, t, v, c, ee), d = 0; d < ee; d++) (p = n.__k[d]) != null && (f = p.__i == -1 ? ly : v[p.__i] || ly, p.__i = d, g = ky(e, p, f, i, a, o, s, c, l, u), m = p.__e, p.ref && f.ref != p.ref && (f.ref && Py(f.ref, null, p), u.push(p.ref, p.__c || m, p)), h == null && m != null && (h = m), (_ = !!(4 & p.__u)) || f.__k === p.__k ? c = Cy(p, c, e, _) : typeof p.type == "function" && g !== void 0 ? c = g : m && (c = m.nextSibling), p.__u &= -7);
 	return n.__e = h, c;
 }
-function xy(e, t, n, r, i) {
+function Sy(e, t, n, r, i) {
 	var a, o, s, c, l, u = n.length, d = u, f = 0;
-	for (e.__k = Array(i), a = 0; a < i; a++) (o = t[a]) != null && typeof o != "boolean" && typeof o != "function" ? (c = a + f, (o = e.__k[a] = typeof o == "string" || typeof o == "number" || typeof o == "bigint" || o.constructor == String ? hy(null, o, null, null, null) : fy(o) ? hy(q, { children: o }, null, null, null) : o.constructor === void 0 && o.__b > 0 ? hy(o.type, o.props, o.key, o.ref ? o.ref : null, o.__v) : o).__ = e, o.__b = e.__b + 1, s = null, (l = o.__i = wy(o, n, c, d)) != -1 && (d--, (s = n[l]) && (s.__u |= 2)), s == null || s.__v == null ? (l == -1 && (i > u ? f-- : i < u && f++), typeof o.type != "function" && (o.__u |= 4)) : l != c && (l == c - 1 ? f-- : l == c + 1 ? f++ : (l > c ? f-- : f++, o.__u |= 4))) : e.__k[a] = null;
-	if (d) for (a = 0; a < u; a++) (s = n[a]) != null && !(2 & s.__u) && (s.__e == r && (r = gy(s)), Py(s, s));
+	for (e.__k = Array(i), a = 0; a < i; a++) (o = t[a]) != null && typeof o != "boolean" && typeof o != "function" ? (c = a + f, (o = e.__k[a] = typeof o == "string" || typeof o == "number" || typeof o == "bigint" || o.constructor == String ? hy(null, o, null, null, null) : fy(o) ? hy(q, { children: o }, null, null, null) : o.constructor === void 0 && o.__b > 0 ? hy(o.type, o.props, o.key, o.ref ? o.ref : null, o.__v) : o).__ = e, o.__b = e.__b + 1, s = null, (l = o.__i = Ty(o, n, c, d)) != -1 && (d--, (s = n[l]) && (s.__u |= 2)), s == null || s.__v == null ? (l == -1 && (i > u ? f-- : i < u && f++), typeof o.type != "function" && (o.__u |= 4)) : l != c && (l == c - 1 ? f-- : l == c + 1 ? f++ : (l > c ? f-- : f++, o.__u |= 4))) : e.__k[a] = null;
+	if (d) for (a = 0; a < u; a++) (s = n[a]) != null && !(2 & s.__u) && (s.__e == r && (r = _y(s)), Fy(s, s));
 	return r;
 }
-function Sy(e, t, n, r) {
+function Cy(e, t, n, r) {
 	var i, a;
 	if (typeof e.type == "function") {
-		for (i = e.__k, a = 0; i && a < i.length; a++) i[a] && (i[a].__ = e, t = Sy(i[a], t, n, r));
+		for (i = e.__k, a = 0; i && a < i.length; a++) i[a] && (i[a].__ = e, t = Cy(i[a], t, n, r));
 		return t;
 	}
-	e.__e != t && (r && (t && e.type && !t.parentNode && (t = gy(e)), n.insertBefore(e.__e, t || null)), t = e.__e);
+	e.__e != t && (r && (t && e.type && !t.parentNode && (t = _y(e)), n.insertBefore(e.__e, t || null)), t = e.__e);
 	do
 		t &&= t.nextSibling;
 	while (t != null && t.nodeType == 8);
 	return t;
 }
-function Cy(e, t) {
+function wy(e, t) {
 	return t ||= [], e == null || typeof e == "boolean" || (fy(e) ? e.some(function(e) {
-		Cy(e, t);
+		wy(e, t);
 	}) : t.push(e)), t;
 }
-function wy(e, t, n, r) {
+function Ty(e, t, n, r) {
 	var i, a, o, s = e.key, c = e.type, l = t[n], u = l != null && !(2 & l.__u);
 	if (l === null && e.key == null || u && s == l.key && c == l.type) return n;
 	if (r > +!!u) {
@@ -73561,16 +73561,16 @@ function wy(e, t, n, r) {
 	}
 	return -1;
 }
-function Ty(e, t, n) {
+function Ey(e, t, n) {
 	t[0] == "-" ? e.setProperty(t, n ?? "") : e[t] = n == null ? "" : typeof n != "number" || dy.test(t) ? n : n + "px";
 }
-function Ey(e, t, n, r, i) {
+function Dy(e, t, n, r, i) {
 	var a, o;
 	n: if (t == "style") {
 		if (typeof n == "string") e.style.cssText = n;
 		else {
-			if (typeof r == "string" && (e.style.cssText = r = ""), r) for (t in r) n && t in n || Ty(e.style, t, "");
-			if (n) for (t in n) r && n[t] == r[t] || Ty(e.style, t, n[t]);
+			if (typeof r == "string" && (e.style.cssText = r = ""), r) for (t in r) n && t in n || Ey(e.style, t, "");
+			if (n) for (t in n) r && n[t] == r[t] || Ey(e.style, t, n[t]);
 		}
 	} else if (t[0] == "o" && t[1] == "n") a = t != (t = t.replace(ay, "$1")), o = t.toLowerCase(), t = o in e || t == "onFocusOut" || t == "onFocusIn" ? o.slice(2) : t.slice(2), e.l ||= {}, e.l[t + a] = n, n ? r ? n.u = r.u : (n.u = oy, e.addEventListener(t, a ? cy : sy, a)) : e.removeEventListener(t, a ? cy : sy, a);
 	else {
@@ -73582,7 +73582,7 @@ function Ey(e, t, n, r, i) {
 		typeof n == "function" || (n == null || !1 === n && t[4] != "-" ? e.removeAttribute(t) : e.setAttribute(t, t == "popover" && n == 1 ? "" : n));
 	}
 }
-function Dy(e) {
+function Oy(e) {
 	return function(t) {
 		if (this.l) {
 			var n = this.l[t.type + e];
@@ -73592,12 +73592,12 @@ function Dy(e) {
 		}
 	};
 }
-function Oy(e, t, n, r, i, a, o, s, c, l) {
+function ky(e, t, n, r, i, a, o, s, c, l) {
 	var u, d, f, p, m, h, g, _, v, ee, te, ne, re, ie, ae, oe, se, y = t.type;
 	if (t.constructor !== void 0) return null;
 	128 & n.__u && (c = !!(32 & n.__u), a = [s = t.__e = n.__e]), (u = W.__b) && u(t);
 	n: if (typeof y == "function") try {
-		if (_ = t.props, v = "prototype" in y && y.prototype.render, ee = (u = y.contextType) && r[u.__c], te = u ? ee ? ee.props.value : u.__ : r, n.__c ? g = (d = t.__c = n.__c).__ = d.__E : (v ? t.__c = d = new y(_, te) : (t.__c = d = new J(_, te), d.constructor = y, d.render = Fy), ee && ee.sub(d), d.props = _, d.state || (d.state = {}), d.context = te, d.__n = r, f = d.__d = !0, d.__h = [], d._sb = []), v && d.__s == null && (d.__s = d.state), v && y.getDerivedStateFromProps != null && (d.__s == d.state && (d.__s = py({}, d.__s)), py(d.__s, y.getDerivedStateFromProps(_, d.__s))), p = d.props, m = d.state, d.__v = t, f) v && y.getDerivedStateFromProps == null && d.componentWillMount != null && d.componentWillMount(), v && d.componentDidMount != null && d.__h.push(d.componentDidMount);
+		if (_ = t.props, v = "prototype" in y && y.prototype.render, ee = (u = y.contextType) && r[u.__c], te = u ? ee ? ee.props.value : u.__ : r, n.__c ? g = (d = t.__c = n.__c).__ = d.__E : (v ? t.__c = d = new y(_, te) : (t.__c = d = new gy(_, te), d.constructor = y, d.render = Iy), ee && ee.sub(d), d.props = _, d.state || (d.state = {}), d.context = te, d.__n = r, f = d.__d = !0, d.__h = [], d._sb = []), v && d.__s == null && (d.__s = d.state), v && y.getDerivedStateFromProps != null && (d.__s == d.state && (d.__s = py({}, d.__s)), py(d.__s, y.getDerivedStateFromProps(_, d.__s))), p = d.props, m = d.state, d.__v = t, f) v && y.getDerivedStateFromProps == null && d.componentWillMount != null && d.componentWillMount(), v && d.componentDidMount != null && d.__h.push(d.componentDidMount);
 		else {
 			if (v && y.getDerivedStateFromProps == null && _ !== p && d.componentWillReceiveProps != null && d.componentWillReceiveProps(_, te), !d.__e && d.shouldComponentUpdate != null && !1 === d.shouldComponentUpdate(_, d.__s, te) || t.__v == n.__v) {
 				for (t.__v != n.__v && (d.props = _, d.state = d.__s, d.__d = !1), t.__e = n.__e, t.__k = n.__k, t.__k.some(function(e) {
@@ -73616,7 +73616,7 @@ function Oy(e, t, n, r, i, a, o, s, c, l) {
 		} else do
 			d.__d = !1, re && re(t), u = d.render(d.props, d.state, d.context), d.state = d.__s;
 		while (d.__d && ++ie < 25);
-		d.state = d.__s, d.getChildContext != null && (r = py(py({}, r), d.getChildContext())), v && !f && d.getSnapshotBeforeUpdate != null && (h = d.getSnapshotBeforeUpdate(p, m)), oe = u, u != null && u.type === q && u.key == null && (oe = jy(u.props.children)), s = by(e, fy(oe) ? oe : [oe], t, n, r, i, a, o, s, c, l), d.base = t.__e, t.__u &= -161, d.__h.length && o.push(d), g && (d.__E = d.__ = null);
+		d.state = d.__s, d.getChildContext != null && (r = py(py({}, r), d.getChildContext())), v && !f && d.getSnapshotBeforeUpdate != null && (h = d.getSnapshotBeforeUpdate(p, m)), oe = u, u != null && u.type === q && u.key == null && (oe = My(u.props.children)), s = xy(e, fy(oe) ? oe : [oe], t, n, r, i, a, o, s, c, l), d.base = t.__e, t.__u &= -161, d.__h.length && o.push(d), g && (d.__E = d.__ = null);
 	} catch (e) {
 		if (t.__v = null, c || a != null) {
 			if (e.then) {
@@ -73624,19 +73624,19 @@ function Oy(e, t, n, r, i, a, o, s, c, l) {
 				a[a.indexOf(s)] = null, t.__e = s;
 			} else {
 				for (se = a.length; se--;) my(a[se]);
-				ky(t);
+				Ay(t);
 			}
-		} else t.__e = n.__e, t.__k = n.__k, e.then || ky(t);
+		} else t.__e = n.__e, t.__k = n.__k, e.then || Ay(t);
 		W.__e(e, t, n);
 	}
-	else a == null && t.__v == n.__v ? (t.__k = n.__k, t.__e = n.__e) : s = t.__e = My(n.__e, t, n, r, i, a, o, c, l);
+	else a == null && t.__v == n.__v ? (t.__k = n.__k, t.__e = n.__e) : s = t.__e = Ny(n.__e, t, n, r, i, a, o, c, l);
 	return (u = W.diffed) && u(t), 128 & t.__u ? void 0 : s;
 }
-function ky(e) {
-	e && e.__c && (e.__c.__e = !0), e && e.__k && e.__k.forEach(ky);
+function Ay(e) {
+	e && e.__c && (e.__c.__e = !0), e && e.__k && e.__k.forEach(Ay);
 }
-function Ay(e, t, n) {
-	for (var r = 0; r < n.length; r++) Ny(n[r], n[++r], n[++r]);
+function jy(e, t, n) {
+	for (var r = 0; r < n.length; r++) Py(n[r], n[++r], n[++r]);
 	W.__c && W.__c(t, e), e.some(function(t) {
 		try {
 			e = t.__h, t.__h = [], e.some(function(e) {
@@ -73647,10 +73647,10 @@ function Ay(e, t, n) {
 		}
 	});
 }
-function jy(e) {
-	return typeof e != "object" || !e || e.__b && e.__b > 0 ? e : fy(e) ? e.map(jy) : py({}, e);
+function My(e) {
+	return typeof e != "object" || !e || e.__b && e.__b > 0 ? e : fy(e) ? e.map(My) : py({}, e);
 }
-function My(e, t, n, r, i, a, o, s, c) {
+function Ny(e, t, n, r, i, a, o, s, c) {
 	var l, u, d, f, p, m, h, g = n.props, _ = t.props, v = t.type;
 	if (v == "svg" ? i = "http://www.w3.org/2000/svg" : v == "math" ? i = "http://www.w3.org/1998/Math/MathML" : i ||= "http://www.w3.org/1999/xhtml", a != null) {
 		for (l = 0; l < a.length; l++) if ((p = a[l]) && "setAttribute" in p == !!v && (v ? p.localName == v : p.nodeType == 3)) {
@@ -73669,17 +73669,17 @@ function My(e, t, n, r, i, a, o, s, c) {
 			if (l == "dangerouslySetInnerHTML") d = p;
 			else if (!(l in _)) {
 				if (l == "value" && "defaultValue" in _ || l == "checked" && "defaultChecked" in _) continue;
-				Ey(e, l, null, p, i);
+				Dy(e, l, null, p, i);
 			}
 		}
-		for (l in _) p = _[l], l == "children" ? f = p : l == "dangerouslySetInnerHTML" ? u = p : l == "value" ? m = p : l == "checked" ? h = p : s && typeof p != "function" || g[l] === p || Ey(e, l, p, g[l], i);
+		for (l in _) p = _[l], l == "children" ? f = p : l == "dangerouslySetInnerHTML" ? u = p : l == "value" ? m = p : l == "checked" ? h = p : s && typeof p != "function" || g[l] === p || Dy(e, l, p, g[l], i);
 		if (u) s || d && (u.__html == d.__html || u.__html == e.innerHTML) || (e.innerHTML = u.__html), t.__k = [];
-		else if (d && (e.innerHTML = ""), by(t.type == "template" ? e.content : e, fy(f) ? f : [f], t, n, r, v == "foreignObject" ? "http://www.w3.org/1999/xhtml" : i, a, o, a ? a[0] : n.__k && gy(n, 0), s, c), a != null) for (l = a.length; l--;) my(a[l]);
-		s || (l = "value", v == "progress" && m == null ? e.removeAttribute("value") : m != null && (m !== e[l] || v == "progress" && !m || v == "option" && m != g[l]) && Ey(e, l, m, g[l], i), l = "checked", h != null && h != e[l] && Ey(e, l, h, g[l], i));
+		else if (d && (e.innerHTML = ""), xy(t.type == "template" ? e.content : e, fy(f) ? f : [f], t, n, r, v == "foreignObject" ? "http://www.w3.org/1999/xhtml" : i, a, o, a ? a[0] : n.__k && _y(n, 0), s, c), a != null) for (l = a.length; l--;) my(a[l]);
+		s || (l = "value", v == "progress" && m == null ? e.removeAttribute("value") : m != null && (m !== e[l] || v == "progress" && !m || v == "option" && m != g[l]) && Dy(e, l, m, g[l], i), l = "checked", h != null && h != e[l] && Dy(e, l, h, g[l], i));
 	}
 	return e;
 }
-function Ny(e, t, n) {
+function Py(e, t, n) {
 	try {
 		if (typeof e == "function") {
 			var r = typeof e.__u == "function";
@@ -73689,9 +73689,9 @@ function Ny(e, t, n) {
 		W.__e(e, n);
 	}
 }
-function Py(e, t, n) {
+function Fy(e, t, n) {
 	var r, i;
-	if (W.unmount && W.unmount(e), (r = e.ref) && (r.current && r.current != e.__e || Ny(r, null, t)), (r = e.__c) != null) {
+	if (W.unmount && W.unmount(e), (r = e.ref) && (r.current && r.current != e.__e || Py(r, null, t)), (r = e.__c) != null) {
 		if (r.componentWillUnmount) try {
 			r.componentWillUnmount();
 		} catch (e) {
@@ -73699,17 +73699,17 @@ function Py(e, t, n) {
 		}
 		r.base = r.__P = null;
 	}
-	if (r = e.__k) for (i = 0; i < r.length; i++) r[i] && Py(r[i], t, n || typeof e.type != "function");
+	if (r = e.__k) for (i = 0; i < r.length; i++) r[i] && Fy(r[i], t, n || typeof e.type != "function");
 	n || my(e.__e), e.__c = e.__ = e.__e = void 0;
 }
-function Fy(e, t, n) {
+function Iy(e, t, n) {
 	return this.constructor(e, n);
 }
-function Iy(e, t, n) {
-	var r, i, a, o;
-	t == document && (t = document.documentElement), W.__ && W.__(e, t), i = (r = typeof n == "function") ? null : n && n.__k || t.__k, a = [], o = [], Oy(t, e = (!r && n || t).__k = G(q, null, [e]), i || ly, ly, t.namespaceURI, !r && n ? [n] : i ? null : t.firstChild ? $v.call(t.childNodes) : null, a, !r && n ? n : i ? i.__e : t.firstChild, r, o), Ay(a, e, o);
-}
 function Ly(e, t, n) {
+	var r, i, a, o;
+	t == document && (t = document.documentElement), W.__ && W.__(e, t), i = (r = typeof n == "function") ? null : n && n.__k || t.__k, a = [], o = [], ky(t, e = (!r && n || t).__k = G(q, null, [e]), i || ly, ly, t.namespaceURI, !r && n ? [n] : i ? null : t.firstChild ? $v.call(t.childNodes) : null, a, !r && n ? n : i ? i.__e : t.firstChild, r, o), jy(a, e, o);
+}
+function Ry(e, t, n) {
 	var r, i, a, o, s = py({}, e.props);
 	for (a in e.type && e.type.defaultProps && (o = e.type.defaultProps), t) a == "key" ? r = t[a] : a == "ref" ? i = t[a] : s[a] = t[a] === void 0 && o != null ? o[a] : t[a];
 	return arguments.length > 2 && (s.children = arguments.length > 3 ? $v.call(arguments, 2) : n), hy(e.type, s, r || e.key, i || e.ref, null);
@@ -73721,132 +73721,132 @@ $v = uy.slice, W = { __e: function(e, t, n, r) {
 		e = t;
 	}
 	throw e;
-} }, ey = 0, J.prototype.setState = function(e, t) {
+} }, ey = 0, gy.prototype.setState = function(e, t) {
 	var n = this.__s != null && this.__s != this.state ? this.__s : this.__s = py({}, this.state);
-	typeof e == "function" && (e = e(py({}, n), this.props)), e && py(n, e), e != null && this.__v && (t && this._sb.push(t), vy(this));
-}, J.prototype.forceUpdate = function(e) {
-	this.__v && (this.__e = !0, e && this.__h.push(e), vy(this));
-}, J.prototype.render = q, ty = [], ry = typeof Promise == "function" ? Promise.prototype.then.bind(Promise.resolve()) : setTimeout, iy = function(e, t) {
+	typeof e == "function" && (e = e(py({}, n), this.props)), e && py(n, e), e != null && this.__v && (t && this._sb.push(t), yy(this));
+}, gy.prototype.forceUpdate = function(e) {
+	this.__v && (this.__e = !0, e && this.__h.push(e), yy(this));
+}, gy.prototype.render = q, ty = [], ry = typeof Promise == "function" ? Promise.prototype.then.bind(Promise.resolve()) : setTimeout, iy = function(e, t) {
 	return e.__v.__b - t.__v.__b;
-}, yy.__r = 0, ay = /(PointerCapture)$|Capture$/i, oy = 0, sy = Dy(!1), cy = Dy(!0);
-var Ry, zy, By, Vy = [], Hy = W, Uy = Hy.__b, Wy = Hy.__r, Gy = Hy.diffed, Ky = Hy.__c, qy = Hy.unmount, Jy = Hy.__;
-function Yy() {
-	for (var e; e = Vy.shift();) if (e.__P && e.__H) try {
-		e.__H.__h.forEach(Qy), e.__H.__h.forEach($y), e.__H.__h = [];
+}, by.__r = 0, ay = /(PointerCapture)$|Capture$/i, oy = 0, sy = Oy(!1), cy = Oy(!0);
+var zy, By, Vy, Hy = [], Uy = W, Wy = Uy.__b, Gy = Uy.__r, Ky = Uy.diffed, qy = Uy.__c, Jy = Uy.unmount, Yy = Uy.__;
+function Xy() {
+	for (var e; e = Hy.shift();) if (e.__P && e.__H) try {
+		e.__H.__h.forEach($y), e.__H.__h.forEach(eb), e.__H.__h = [];
 	} catch (t) {
-		e.__H.__h = [], Hy.__e(t, e.__v);
+		e.__H.__h = [], Uy.__e(t, e.__v);
 	}
 }
-Hy.__b = function(e) {
-	Ry = null, Uy && Uy(e);
-}, Hy.__ = function(e, t) {
-	e && t.__k && t.__k.__m && (e.__m = t.__k.__m), Jy && Jy(e, t);
-}, Hy.__r = function(e) {
-	Wy && Wy(e);
-	var t = (Ry = e.__c).__H;
-	t && (zy === Ry ? (t.__h = [], Ry.__h = [], t.__.forEach(function(e) {
-		e.__N && (e.__ = e.__N), e.u = e.__N = void 0;
-	})) : (t.__h.forEach(Qy), t.__h.forEach($y), t.__h = [])), zy = Ry;
-}, Hy.diffed = function(e) {
+Uy.__b = function(e) {
+	zy = null, Wy && Wy(e);
+}, Uy.__ = function(e, t) {
+	e && t.__k && t.__k.__m && (e.__m = t.__k.__m), Yy && Yy(e, t);
+}, Uy.__r = function(e) {
 	Gy && Gy(e);
+	var t = (zy = e.__c).__H;
+	t && (By === zy ? (t.__h = [], zy.__h = [], t.__.forEach(function(e) {
+		e.__N && (e.__ = e.__N), e.u = e.__N = void 0;
+	})) : (t.__h.forEach($y), t.__h.forEach(eb), t.__h = [])), By = zy;
+}, Uy.diffed = function(e) {
+	Ky && Ky(e);
 	var t = e.__c;
-	t && t.__H && (t.__H.__h.length && (Vy.push(t) !== 1 && By === Hy.requestAnimationFrame || ((By = Hy.requestAnimationFrame) || Zy)(Yy)), t.__H.__.forEach(function(e) {
+	t && t.__H && (t.__H.__h.length && (Hy.push(t) !== 1 && Vy === Uy.requestAnimationFrame || ((Vy = Uy.requestAnimationFrame) || Qy)(Xy)), t.__H.__.forEach(function(e) {
 		e.u && (e.__H = e.u), e.u = void 0;
-	})), zy = Ry = null;
-}, Hy.__c = function(e, t) {
+	})), By = zy = null;
+}, Uy.__c = function(e, t) {
 	t.some(function(e) {
 		try {
-			e.__h.forEach(Qy), e.__h = e.__h.filter(function(e) {
-				return !e.__ || $y(e);
+			e.__h.forEach($y), e.__h = e.__h.filter(function(e) {
+				return !e.__ || eb(e);
 			});
 		} catch (n) {
 			t.some(function(e) {
 				e.__h &&= [];
-			}), t = [], Hy.__e(n, e.__v);
+			}), t = [], Uy.__e(n, e.__v);
 		}
-	}), Ky && Ky(e, t);
-}, Hy.unmount = function(e) {
-	qy && qy(e);
+	}), qy && qy(e, t);
+}, Uy.unmount = function(e) {
+	Jy && Jy(e);
 	var t, n = e.__c;
 	n && n.__H && (n.__H.__.forEach(function(e) {
 		try {
-			Qy(e);
+			$y(e);
 		} catch (e) {
 			t = e;
 		}
-	}), n.__H = void 0, t && Hy.__e(t, n.__v));
+	}), n.__H = void 0, t && Uy.__e(t, n.__v));
 };
-var Xy = typeof requestAnimationFrame == "function";
-function Zy(e) {
-	var t, n = function() {
-		clearTimeout(r), Xy && cancelAnimationFrame(t), setTimeout(e);
-	}, r = setTimeout(n, 35);
-	Xy && (t = requestAnimationFrame(n));
-}
+var Zy = typeof requestAnimationFrame == "function";
 function Qy(e) {
-	var t = Ry, n = e.__c;
-	typeof n == "function" && (e.__c = void 0, n()), Ry = t;
+	var t, n = function() {
+		clearTimeout(r), Zy && cancelAnimationFrame(t), setTimeout(e);
+	}, r = setTimeout(n, 35);
+	Zy && (t = requestAnimationFrame(n));
 }
 function $y(e) {
-	var t = Ry;
-	e.__c = e.__(), Ry = t;
+	var t = zy, n = e.__c;
+	typeof n == "function" && (e.__c = void 0, n()), zy = t;
 }
-function eb(e, t) {
+function eb(e) {
+	var t = zy;
+	e.__c = e.__(), zy = t;
+}
+function tb(e, t) {
 	for (var n in t) e[n] = t[n];
 	return e;
 }
-function tb(e, t) {
+function nb(e, t) {
 	for (var n in e) if (n !== "__source" && !(n in t)) return !0;
 	for (var r in t) if (r !== "__source" && e[r] !== t[r]) return !0;
 	return !1;
 }
-function nb(e, t) {
+function rb(e, t) {
 	this.props = e, this.context = t;
 }
-(nb.prototype = new J()).isPureReactComponent = !0, nb.prototype.shouldComponentUpdate = function(e, t) {
-	return tb(this.props, e) || tb(this.state, t);
+(rb.prototype = new gy()).isPureReactComponent = !0, rb.prototype.shouldComponentUpdate = function(e, t) {
+	return nb(this.props, e) || nb(this.state, t);
 };
-var rb = W.__b;
+var ib = W.__b;
 W.__b = function(e) {
-	e.type && e.type.__f && e.ref && (e.props.ref = e.ref, e.ref = null), rb && rb(e);
+	e.type && e.type.__f && e.ref && (e.props.ref = e.ref, e.ref = null), ib && ib(e);
 }, typeof Symbol < "u" && Symbol.for;
-var ib = W.__e;
+var ab = W.__e;
 W.__e = function(e, t, n, r) {
 	if (e.then) {
 		for (var i, a = t; a = a.__;) if ((i = a.__c) && i.__c) return t.__e ?? (t.__e = n.__e, t.__k = n.__k), i.__c(e, t);
 	}
-	ib(e, t, n, r);
+	ab(e, t, n, r);
 };
-var ab = W.unmount;
-function ob(e, t, n) {
+var ob = W.unmount;
+function sb(e, t, n) {
 	return e && (e.__c && e.__c.__H && (e.__c.__H.__.forEach(function(e) {
 		typeof e.__c == "function" && e.__c();
-	}), e.__c.__H = null), (e = eb({}, e)).__c != null && (e.__c.__P === n && (e.__c.__P = t), e.__c.__e = !0, e.__c = null), e.__k = e.__k && e.__k.map(function(e) {
-		return ob(e, t, n);
+	}), e.__c.__H = null), (e = tb({}, e)).__c != null && (e.__c.__P === n && (e.__c.__P = t), e.__c.__e = !0, e.__c = null), e.__k = e.__k && e.__k.map(function(e) {
+		return sb(e, t, n);
 	})), e;
 }
-function sb(e, t, n) {
+function cb(e, t, n) {
 	return e && n && (e.__v = null, e.__k = e.__k && e.__k.map(function(e) {
-		return sb(e, t, n);
+		return cb(e, t, n);
 	}), e.__c && e.__c.__P === t && (e.__e && n.appendChild(e.__e), e.__c.__e = !0, e.__c.__P = n)), e;
 }
-function cb() {
+function lb() {
 	this.__u = 0, this.o = null, this.__b = null;
 }
-function lb(e) {
+function ub(e) {
 	var t = e.__.__c;
 	return t && t.__a && t.__a(e);
 }
-function ub() {
+function db() {
 	this.i = null, this.l = null;
 }
 W.unmount = function(e) {
 	var t = e.__c;
-	t && t.__R && t.__R(), t && 32 & e.__u && (e.type = null), ab && ab(e);
-}, (cb.prototype = new J()).__c = function(e, t) {
+	t && t.__R && t.__R(), t && 32 & e.__u && (e.type = null), ob && ob(e);
+}, (lb.prototype = new gy()).__c = function(e, t) {
 	var n = t.__c, r = this;
 	r.o ??= [], r.o.push(n);
-	var i = lb(r.__v), a = !1, o = function() {
+	var i = ub(r.__v), a = !1, o = function() {
 		a || (a = !0, n.__R = null, i ? i(s) : s());
 	};
 	n.__R = o;
@@ -73854,42 +73854,42 @@ W.unmount = function(e) {
 		if (!--r.__u) {
 			if (r.state.__a) {
 				var e = r.state.__a;
-				r.__v.__k[0] = sb(e, e.__c.__P, e.__c.__O);
+				r.__v.__k[0] = cb(e, e.__c.__P, e.__c.__O);
 			}
 			var t;
 			for (r.setState({ __a: r.__b = null }); t = r.o.pop();) t.forceUpdate();
 		}
 	};
 	r.__u++ || 32 & t.__u || r.setState({ __a: r.__b = r.__v.__k[0] }), e.then(o, o);
-}, cb.prototype.componentWillUnmount = function() {
+}, lb.prototype.componentWillUnmount = function() {
 	this.o = [];
-}, cb.prototype.render = function(e, t) {
+}, lb.prototype.render = function(e, t) {
 	if (this.__b) {
 		if (this.__v.__k) {
 			var n = document.createElement("div"), r = this.__v.__k[0].__c;
-			this.__v.__k[0] = ob(this.__b, n, r.__O = r.__P);
+			this.__v.__k[0] = sb(this.__b, n, r.__O = r.__P);
 		}
 		this.__b = null;
 	}
 	var i = t.__a && G(q, null, e.fallback);
 	return i && (i.__u &= -33), [G(q, null, t.__a ? null : e.children), i];
 };
-var db = function(e, t, n) {
+var fb = function(e, t, n) {
 	if (++n[1] === n[0] && e.l.delete(t), e.props.revealOrder && (e.props.revealOrder[0] !== "t" || !e.l.size)) for (n = e.i; n;) {
 		for (; n.length > 3;) n.pop()();
 		if (n[1] < n[0]) break;
 		e.i = n = n[2];
 	}
 };
-function fb(e) {
+function pb(e) {
 	return this.getChildContext = function() {
 		return e.context;
 	}, e.children;
 }
-function pb(e) {
+function mb(e) {
 	var t = this, n = e.h;
 	if (t.componentWillUnmount = function() {
-		Iy(null, t.v), t.v = null, t.h = null;
+		Ly(null, t.v), t.v = null, t.h = null;
 	}, t.h && t.h !== n && t.componentWillUnmount(), !t.v) {
 		for (var r = t.__v; r !== null && !r.__m && r.__ !== null;) r = r.__;
 		t.h = n, t.v = {
@@ -73908,26 +73908,26 @@ function pb(e) {
 			}
 		};
 	}
-	Iy(G(fb, { context: t.context }, e.__v), t.v);
+	Ly(G(pb, { context: t.context }, e.__v), t.v);
 }
-function mb(e, t) {
-	var n = G(pb, {
+function hb(e, t) {
+	var n = G(mb, {
 		__v: e,
 		h: t
 	});
 	return n.containerInfo = t, n;
 }
-(ub.prototype = new J()).__a = function(e) {
-	var t = this, n = lb(t.__v), r = t.l.get(e);
+(db.prototype = new gy()).__a = function(e) {
+	var t = this, n = ub(t.__v), r = t.l.get(e);
 	return r[0]++, function(i) {
 		var a = function() {
-			t.props.revealOrder ? (r.push(i), db(t, e, r)) : i();
+			t.props.revealOrder ? (r.push(i), fb(t, e, r)) : i();
 		};
 		n ? n(a) : a();
 	};
-}, ub.prototype.render = function(e) {
+}, db.prototype.render = function(e) {
 	this.i = null, this.l = /* @__PURE__ */ new Map();
-	var t = Cy(e.children);
+	var t = wy(e.children);
 	e.revealOrder && e.revealOrder[0] === "b" && t.reverse();
 	for (var n = t.length; n--;) this.l.set(t[n], this.i = [
 		1,
@@ -73935,24 +73935,24 @@ function mb(e, t) {
 		this.i
 	]);
 	return e.children;
-}, ub.prototype.componentDidUpdate = ub.prototype.componentDidMount = function() {
+}, db.prototype.componentDidUpdate = db.prototype.componentDidMount = function() {
 	var e = this;
 	this.l.forEach(function(t, n) {
-		db(e, n, t);
+		fb(e, n, t);
 	});
 };
-var hb = typeof Symbol < "u" && Symbol.for && Symbol.for("react.element") || 60103, gb = /^(?:accent|alignment|arabic|baseline|cap|clip(?!PathU)|color|dominant|fill|flood|font|glyph(?!R)|horiz|image(!S)|letter|lighting|marker(?!H|W|U)|overline|paint|pointer|shape|stop|strikethrough|stroke|text(?!L)|transform|underline|unicode|units|v|vector|vert|word|writing|x(?!C))[A-Z]/, _b = /^on(Ani|Tra|Tou|BeforeInp|Compo)/, vb = /[A-Z0-9]/g, yb = typeof document < "u", bb = function(e) {
+var gb = typeof Symbol < "u" && Symbol.for && Symbol.for("react.element") || 60103, _b = /^(?:accent|alignment|arabic|baseline|cap|clip(?!PathU)|color|dominant|fill|flood|font|glyph(?!R)|horiz|image(!S)|letter|lighting|marker(?!H|W|U)|overline|paint|pointer|shape|stop|strikethrough|stroke|text(?!L)|transform|underline|unicode|units|v|vector|vert|word|writing|x(?!C))[A-Z]/, vb = /^on(Ani|Tra|Tou|BeforeInp|Compo)/, yb = /[A-Z0-9]/g, bb = typeof document < "u", xb = function(e) {
 	return (typeof Symbol < "u" && typeof Symbol() == "symbol" ? /fil|che|rad/ : /fil|che|ra/).test(e);
 };
-function xb(e, t, n) {
-	return t.__k ?? (t.textContent = ""), Iy(e, t), typeof n == "function" && n(), e ? e.__c : null;
+function Sb(e, t, n) {
+	return t.__k ?? (t.textContent = ""), Ly(e, t), typeof n == "function" && n(), e ? e.__c : null;
 }
-J.prototype.isReactComponent = {}, [
+gy.prototype.isReactComponent = {}, [
 	"componentWillMount",
 	"componentWillReceiveProps",
 	"componentWillUpdate"
 ].forEach(function(e) {
-	Object.defineProperty(J.prototype, e, {
+	Object.defineProperty(gy.prototype, e, {
 		configurable: !0,
 		get: function() {
 			return this["UNSAFE_" + e];
@@ -73966,116 +73966,116 @@ J.prototype.isReactComponent = {}, [
 		}
 	});
 });
-var Sb = W.event;
-function Cb() {}
-function wb() {
+var Cb = W.event;
+function wb() {}
+function Tb() {
 	return this.cancelBubble;
 }
-function Tb() {
+function Eb() {
 	return this.defaultPrevented;
 }
 W.event = function(e) {
-	return Sb && (e = Sb(e)), e.persist = Cb, e.isPropagationStopped = wb, e.isDefaultPrevented = Tb, e.nativeEvent = e;
+	return Cb && (e = Cb(e)), e.persist = wb, e.isPropagationStopped = Tb, e.isDefaultPrevented = Eb, e.nativeEvent = e;
 };
-var Eb = {
+var Db = {
 	enumerable: !1,
 	configurable: !0,
 	get: function() {
 		return this.class;
 	}
-}, Db = W.vnode;
+}, Ob = W.vnode;
 W.vnode = function(e) {
 	typeof e.type == "string" && function(e) {
 		var t = e.props, n = e.type, r = {}, i = n.indexOf("-") === -1;
 		for (var a in t) {
 			var o = t[a];
-			if (!(a === "value" && "defaultValue" in t && o == null || yb && a === "children" && n === "noscript" || a === "class" || a === "className")) {
+			if (!(a === "value" && "defaultValue" in t && o == null || bb && a === "children" && n === "noscript" || a === "class" || a === "className")) {
 				var s = a.toLowerCase();
-				a === "defaultValue" && "value" in t && t.value == null ? a = "value" : a === "download" && !0 === o ? o = "" : s === "translate" && o === "no" ? o = !1 : s[0] === "o" && s[1] === "n" ? s === "ondoubleclick" ? a = "ondblclick" : s !== "onchange" || n !== "input" && n !== "textarea" || bb(t.type) ? s === "onfocus" ? a = "onfocusin" : s === "onblur" ? a = "onfocusout" : _b.test(a) && (a = s) : s = a = "oninput" : i && gb.test(a) ? a = a.replace(vb, "-$&").toLowerCase() : o === null && (o = void 0), s === "oninput" && r[a = s] && (a = "oninputCapture"), r[a] = o;
+				a === "defaultValue" && "value" in t && t.value == null ? a = "value" : a === "download" && !0 === o ? o = "" : s === "translate" && o === "no" ? o = !1 : s[0] === "o" && s[1] === "n" ? s === "ondoubleclick" ? a = "ondblclick" : s !== "onchange" || n !== "input" && n !== "textarea" || xb(t.type) ? s === "onfocus" ? a = "onfocusin" : s === "onblur" ? a = "onfocusout" : vb.test(a) && (a = s) : s = a = "oninput" : i && _b.test(a) ? a = a.replace(yb, "-$&").toLowerCase() : o === null && (o = void 0), s === "oninput" && r[a = s] && (a = "oninputCapture"), r[a] = o;
 			}
 		}
-		n == "select" && r.multiple && Array.isArray(r.value) && (r.value = Cy(t.children).forEach(function(e) {
+		n == "select" && r.multiple && Array.isArray(r.value) && (r.value = wy(t.children).forEach(function(e) {
 			e.props.selected = r.value.indexOf(e.props.value) != -1;
-		})), n == "select" && r.defaultValue != null && (r.value = Cy(t.children).forEach(function(e) {
+		})), n == "select" && r.defaultValue != null && (r.value = wy(t.children).forEach(function(e) {
 			e.props.selected = r.multiple ? r.defaultValue.indexOf(e.props.value) != -1 : r.defaultValue == e.props.value;
-		})), t.class && !t.className ? (r.class = t.class, Object.defineProperty(r, "className", Eb)) : (t.className && !t.class || t.class && t.className) && (r.class = r.className = t.className), e.props = r;
-	}(e), e.$$typeof = hb, Db && Db(e);
+		})), t.class && !t.className ? (r.class = t.class, Object.defineProperty(r, "className", Db)) : (t.className && !t.class || t.class && t.className) && (r.class = r.className = t.className), e.props = r;
+	}(e), e.$$typeof = gb, Ob && Ob(e);
 };
-var Ob = W.__r;
+var kb = W.__r;
 W.__r = function(e) {
-	Ob && Ob(e), e.__c;
+	kb && kb(e), e.__c;
 };
-var kb = W.diffed;
+var Ab = W.diffed;
 W.diffed = function(e) {
-	kb && kb(e);
+	Ab && Ab(e);
 	var t = e.props, n = e.__e;
 	n != null && e.type === "textarea" && "value" in t && t.value !== n.value && (n.value = t.value == null ? "" : t.value);
 };
-function Ab(e) {
-	return !!e && e.$$typeof === hb;
-}
 function jb(e) {
-	return Ab(e) ? Ly.apply(null, arguments) : e;
+	return !!e && e.$$typeof === gb;
 }
-var Mb = function(e, t) {
+function Mb(e) {
+	return jb(e) ? Ry.apply(null, arguments) : e;
+}
+var Nb = function(e, t) {
 	return e(t);
 };
-function Nb(e, t) {
+function Pb(e, t) {
 	for (var n in t) e[n] = t[n];
 	return e;
 }
-function Pb(e, t) {
+function Fb(e, t) {
 	for (var n in e) if (n !== "__source" && !(n in t)) return !0;
 	for (var r in t) if (r !== "__source" && e[r] !== t[r]) return !0;
 	return !1;
 }
-function Fb(e, t) {
+function Ib(e, t) {
 	this.props = e, this.context = t;
 }
-(Fb.prototype = new J()).isPureReactComponent = !0, Fb.prototype.shouldComponentUpdate = function(e, t) {
-	return Pb(this.props, e) || Pb(this.state, t);
+(Ib.prototype = new gy()).isPureReactComponent = !0, Ib.prototype.shouldComponentUpdate = function(e, t) {
+	return Fb(this.props, e) || Fb(this.state, t);
 };
-var Ib = W.__b;
+var Lb = W.__b;
 W.__b = function(e) {
-	e.type && e.type.__f && e.ref && (e.props.ref = e.ref, e.ref = null), Ib && Ib(e);
+	e.type && e.type.__f && e.ref && (e.props.ref = e.ref, e.ref = null), Lb && Lb(e);
 }, typeof Symbol < "u" && Symbol.for;
-var Lb = W.__e;
+var Rb = W.__e;
 W.__e = function(e, t, n, r) {
 	if (e.then) {
 		for (var i, a = t; a = a.__;) if ((i = a.__c) && i.__c) return t.__e ?? (t.__e = n.__e, t.__k = n.__k), i.__c(e, t);
 	}
-	Lb(e, t, n, r);
+	Rb(e, t, n, r);
 };
-var Rb = W.unmount;
-function zb(e, t, n) {
+var zb = W.unmount;
+function Bb(e, t, n) {
 	return e && (e.__c && e.__c.__H && (e.__c.__H.__.forEach(function(e) {
 		typeof e.__c == "function" && e.__c();
-	}), e.__c.__H = null), (e = Nb({}, e)).__c != null && (e.__c.__P === n && (e.__c.__P = t), e.__c.__e = !0, e.__c = null), e.__k = e.__k && e.__k.map(function(e) {
-		return zb(e, t, n);
+	}), e.__c.__H = null), (e = Pb({}, e)).__c != null && (e.__c.__P === n && (e.__c.__P = t), e.__c.__e = !0, e.__c = null), e.__k = e.__k && e.__k.map(function(e) {
+		return Bb(e, t, n);
 	})), e;
 }
-function Bb(e, t, n) {
+function Vb(e, t, n) {
 	return e && n && (e.__v = null, e.__k = e.__k && e.__k.map(function(e) {
-		return Bb(e, t, n);
+		return Vb(e, t, n);
 	}), e.__c && e.__c.__P === t && (e.__e && n.appendChild(e.__e), e.__c.__e = !0, e.__c.__P = n)), e;
 }
-function Vb() {
+function Hb() {
 	this.__u = 0, this.o = null, this.__b = null;
 }
-function Hb(e) {
+function Ub(e) {
 	var t = e.__.__c;
 	return t && t.__a && t.__a(e);
 }
-function Ub() {
+function Wb() {
 	this.i = null, this.l = null;
 }
 W.unmount = function(e) {
 	var t = e.__c;
-	t && t.__R && t.__R(), t && 32 & e.__u && (e.type = null), Rb && Rb(e);
-}, (Vb.prototype = new J()).__c = function(e, t) {
+	t && t.__R && t.__R(), t && 32 & e.__u && (e.type = null), zb && zb(e);
+}, (Hb.prototype = new gy()).__c = function(e, t) {
 	var n = t.__c, r = this;
 	r.o ??= [], r.o.push(n);
-	var i = Hb(r.__v), a = !1, o = function() {
+	var i = Ub(r.__v), a = !1, o = function() {
 		a || (a = !0, n.__R = null, i ? i(s) : s());
 	};
 	n.__R = o;
@@ -74083,44 +74083,44 @@ W.unmount = function(e) {
 		if (!--r.__u) {
 			if (r.state.__a) {
 				var e = r.state.__a;
-				r.__v.__k[0] = Bb(e, e.__c.__P, e.__c.__O);
+				r.__v.__k[0] = Vb(e, e.__c.__P, e.__c.__O);
 			}
 			var t;
 			for (r.setState({ __a: r.__b = null }); t = r.o.pop();) t.forceUpdate();
 		}
 	};
 	r.__u++ || 32 & t.__u || r.setState({ __a: r.__b = r.__v.__k[0] }), e.then(o, o);
-}, Vb.prototype.componentWillUnmount = function() {
+}, Hb.prototype.componentWillUnmount = function() {
 	this.o = [];
-}, Vb.prototype.render = function(e, t) {
+}, Hb.prototype.render = function(e, t) {
 	if (this.__b) {
 		if (this.__v.__k) {
 			var n = document.createElement("div"), r = this.__v.__k[0].__c;
-			this.__v.__k[0] = zb(this.__b, n, r.__O = r.__P);
+			this.__v.__k[0] = Bb(this.__b, n, r.__O = r.__P);
 		}
 		this.__b = null;
 	}
 	var i = t.__a && G(q, null, e.fallback);
 	return i && (i.__u &= -33), [G(q, null, t.__a ? null : e.children), i];
 };
-var Wb = function(e, t, n) {
+var Gb = function(e, t, n) {
 	if (++n[1] === n[0] && e.l.delete(t), e.props.revealOrder && (e.props.revealOrder[0] !== "t" || !e.l.size)) for (n = e.i; n;) {
 		for (; n.length > 3;) n.pop()();
 		if (n[1] < n[0]) break;
 		e.i = n = n[2];
 	}
 };
-(Ub.prototype = new J()).__a = function(e) {
-	var t = this, n = Hb(t.__v), r = t.l.get(e);
+(Wb.prototype = new gy()).__a = function(e) {
+	var t = this, n = Ub(t.__v), r = t.l.get(e);
 	return r[0]++, function(i) {
 		var a = function() {
-			t.props.revealOrder ? (r.push(i), Wb(t, e, r)) : i();
+			t.props.revealOrder ? (r.push(i), Gb(t, e, r)) : i();
 		};
 		n ? n(a) : a();
 	};
-}, Ub.prototype.render = function(e) {
+}, Wb.prototype.render = function(e) {
 	this.i = null, this.l = /* @__PURE__ */ new Map();
-	var t = Cy(e.children);
+	var t = wy(e.children);
 	e.revealOrder && e.revealOrder[0] === "b" && t.reverse();
 	for (var n = t.length; n--;) this.l.set(t[n], this.i = [
 		1,
@@ -74128,21 +74128,21 @@ var Wb = function(e, t, n) {
 		this.i
 	]);
 	return e.children;
-}, Ub.prototype.componentDidUpdate = Ub.prototype.componentDidMount = function() {
+}, Wb.prototype.componentDidUpdate = Wb.prototype.componentDidMount = function() {
 	var e = this;
 	this.l.forEach(function(t, n) {
-		Wb(e, n, t);
+		Gb(e, n, t);
 	});
 };
-var Gb = typeof Symbol < "u" && Symbol.for && Symbol.for("react.element") || 60103, Kb = /^(?:accent|alignment|arabic|baseline|cap|clip(?!PathU)|color|dominant|fill|flood|font|glyph(?!R)|horiz|image(!S)|letter|lighting|marker(?!H|W|U)|overline|paint|pointer|shape|stop|strikethrough|stroke|text(?!L)|transform|underline|unicode|units|v|vector|vert|word|writing|x(?!C))[A-Z]/, qb = /^on(Ani|Tra|Tou|BeforeInp|Compo)/, Jb = /[A-Z0-9]/g, Yb = typeof document < "u", Xb = function(e) {
+var Kb = typeof Symbol < "u" && Symbol.for && Symbol.for("react.element") || 60103, qb = /^(?:accent|alignment|arabic|baseline|cap|clip(?!PathU)|color|dominant|fill|flood|font|glyph(?!R)|horiz|image(!S)|letter|lighting|marker(?!H|W|U)|overline|paint|pointer|shape|stop|strikethrough|stroke|text(?!L)|transform|underline|unicode|units|v|vector|vert|word|writing|x(?!C))[A-Z]/, Jb = /^on(Ani|Tra|Tou|BeforeInp|Compo)/, Yb = /[A-Z0-9]/g, Xb = typeof document < "u", Zb = function(e) {
 	return (typeof Symbol < "u" && typeof Symbol() == "symbol" ? /fil|che|rad/ : /fil|che|ra/).test(e);
 };
-J.prototype.isReactComponent = {}, [
+gy.prototype.isReactComponent = {}, [
 	"componentWillMount",
 	"componentWillReceiveProps",
 	"componentWillUpdate"
 ].forEach(function(e) {
-	Object.defineProperty(J.prototype, e, {
+	Object.defineProperty(gy.prototype, e, {
 		configurable: !0,
 		get: function() {
 			return this["UNSAFE_" + e];
@@ -74156,52 +74156,52 @@ J.prototype.isReactComponent = {}, [
 		}
 	});
 });
-var Zb = W.event;
-function Qb() {}
-function $b() {
+var Qb = W.event;
+function $b() {}
+function ex() {
 	return this.cancelBubble;
 }
-function ex() {
+function tx() {
 	return this.defaultPrevented;
 }
 W.event = function(e) {
-	return Zb && (e = Zb(e)), e.persist = Qb, e.isPropagationStopped = $b, e.isDefaultPrevented = ex, e.nativeEvent = e;
+	return Qb && (e = Qb(e)), e.persist = $b, e.isPropagationStopped = ex, e.isDefaultPrevented = tx, e.nativeEvent = e;
 };
-var tx = {
+var nx = {
 	enumerable: !1,
 	configurable: !0,
 	get: function() {
 		return this.class;
 	}
-}, nx = W.vnode;
+}, rx = W.vnode;
 W.vnode = function(e) {
 	typeof e.type == "string" && function(e) {
 		var t = e.props, n = e.type, r = {}, i = n.indexOf("-") === -1;
 		for (var a in t) {
 			var o = t[a];
-			if (!(a === "value" && "defaultValue" in t && o == null || Yb && a === "children" && n === "noscript" || a === "class" || a === "className")) {
+			if (!(a === "value" && "defaultValue" in t && o == null || Xb && a === "children" && n === "noscript" || a === "class" || a === "className")) {
 				var s = a.toLowerCase();
-				a === "defaultValue" && "value" in t && t.value == null ? a = "value" : a === "download" && !0 === o ? o = "" : s === "translate" && o === "no" ? o = !1 : s[0] === "o" && s[1] === "n" ? s === "ondoubleclick" ? a = "ondblclick" : s !== "onchange" || n !== "input" && n !== "textarea" || Xb(t.type) ? s === "onfocus" ? a = "onfocusin" : s === "onblur" ? a = "onfocusout" : qb.test(a) && (a = s) : s = a = "oninput" : i && Kb.test(a) ? a = a.replace(Jb, "-$&").toLowerCase() : o === null && (o = void 0), s === "oninput" && r[a = s] && (a = "oninputCapture"), r[a] = o;
+				a === "defaultValue" && "value" in t && t.value == null ? a = "value" : a === "download" && !0 === o ? o = "" : s === "translate" && o === "no" ? o = !1 : s[0] === "o" && s[1] === "n" ? s === "ondoubleclick" ? a = "ondblclick" : s !== "onchange" || n !== "input" && n !== "textarea" || Zb(t.type) ? s === "onfocus" ? a = "onfocusin" : s === "onblur" ? a = "onfocusout" : Jb.test(a) && (a = s) : s = a = "oninput" : i && qb.test(a) ? a = a.replace(Yb, "-$&").toLowerCase() : o === null && (o = void 0), s === "oninput" && r[a = s] && (a = "oninputCapture"), r[a] = o;
 			}
 		}
-		n == "select" && r.multiple && Array.isArray(r.value) && (r.value = Cy(t.children).forEach(function(e) {
+		n == "select" && r.multiple && Array.isArray(r.value) && (r.value = wy(t.children).forEach(function(e) {
 			e.props.selected = r.value.indexOf(e.props.value) != -1;
-		})), n == "select" && r.defaultValue != null && (r.value = Cy(t.children).forEach(function(e) {
+		})), n == "select" && r.defaultValue != null && (r.value = wy(t.children).forEach(function(e) {
 			e.props.selected = r.multiple ? r.defaultValue.indexOf(e.props.value) != -1 : r.defaultValue == e.props.value;
-		})), t.class && !t.className ? (r.class = t.class, Object.defineProperty(r, "className", tx)) : (t.className && !t.class || t.class && t.className) && (r.class = r.className = t.className), e.props = r;
-	}(e), e.$$typeof = Gb, nx && nx(e);
+		})), t.class && !t.className ? (r.class = t.class, Object.defineProperty(r, "className", nx)) : (t.className && !t.class || t.class && t.className) && (r.class = r.className = t.className), e.props = r;
+	}(e), e.$$typeof = Kb, rx && rx(e);
 };
-var rx = W.__r;
+var ix = W.__r;
 W.__r = function(e) {
-	rx && rx(e), e.__c;
+	ix && ix(e), e.__c;
 };
-var ix = W.diffed;
+var ax = W.diffed;
 W.diffed = function(e) {
-	ix && ix(e);
+	ax && ax(e);
 	var t = e.props, n = e.__e;
 	n != null && e.type === "textarea" && "value" in t && t.value !== n.value && (n.value = t.value == null ? "" : t.value);
 };
-var Y = class {
+var J = class {
 	constructor() {
 		this.creatorHash = {};
 	}
@@ -74221,11 +74221,11 @@ var Y = class {
 		return n == null ? null : n(t);
 	}
 };
-Y.Instance = new Y();
-var ax = class {
+J.Instance = new J();
+var ox = class {
 	static wrapRow(e, t, n) {
 		let r = e.getRowWrapperComponentName(n), i = e.getRowWrapperComponentData(n);
-		return Y.Instance.createElement(r, {
+		return J.Instance.createElement(r, {
 			element: t,
 			row: n,
 			componentData: i
@@ -74233,7 +74233,7 @@ var ax = class {
 	}
 	static wrapElement(e, t, n) {
 		let r = e.getElementWrapperComponentName(n), i = e.getElementWrapperComponentData(n);
-		return Y.Instance.createElement(r, {
+		return J.Instance.createElement(r, {
 			element: t,
 			question: n,
 			componentData: i
@@ -74241,7 +74241,7 @@ var ax = class {
 	}
 	static wrapQuestionContent(e, t, n) {
 		let r = e.getQuestionContentWrapperComponentName(n), i = e.getElementWrapperComponentData(n);
-		return Y.Instance.createElement(r, {
+		return J.Instance.createElement(r, {
 			element: t,
 			question: n,
 			componentData: i
@@ -74249,7 +74249,7 @@ var ax = class {
 	}
 	static wrapItemValue(e, t, n, r) {
 		let i = e.getItemValueWrapperComponentName(r, n), a = e.getItemValueWrapperComponentData(r, n);
-		return Y.Instance.createElement(i, {
+		return J.Instance.createElement(i, {
 			key: t?.key,
 			element: t,
 			question: n,
@@ -74259,7 +74259,7 @@ var ax = class {
 	}
 	static wrapMatrixCell(e, t, n, r = "cell") {
 		let i = e.getElementWrapperComponentName(n, r), a = e.getElementWrapperComponentData(n, r);
-		return Y.Instance.createElement(i, {
+		return J.Instance.createElement(i, {
 			element: t,
 			cell: n,
 			componentData: a
@@ -74267,9 +74267,9 @@ var ax = class {
 	}
 };
 z.platform = "react";
-var X = class e extends J {
+var Y = class e extends gy {
 	static renderLocString(e, t = null, n) {
-		return Y.Instance.createElement(e.renderAs, {
+		return J.Instance.createElement(e.renderAs, {
 			model: e.renderAsData,
 			style: t,
 			key: n
@@ -74372,14 +74372,14 @@ var X = class e extends J {
 	canUsePropInState(e) {
 		return !0;
 	}
-}, ox = class extends X {
+}, sx = class extends Y {
 	constructor(e) {
 		super(e);
 	}
 	get cssClasses() {
 		return this.props.cssClasses;
 	}
-}, sx = class extends X {
+}, cx = class extends Y {
 	constructor(e) {
 		super(e);
 	}
@@ -74420,7 +74420,7 @@ var X = class e extends J {
 	wrapCell(e, t, n) {
 		if (!n) return t;
 		let r = this.questionBase.survey, i = null;
-		return r && (i = ax.wrapMatrixCell(r, t, e, n)), i ?? t;
+		return r && (i = ox.wrapMatrixCell(r, t, e, n)), i ?? t;
 	}
 	setControl(e) {
 		e && (this.control = e);
@@ -74428,7 +74428,7 @@ var X = class e extends J {
 	setContent(e) {
 		e && (this.content = e);
 	}
-}, cx = class extends sx {
+}, lx = class extends cx {
 	constructor(e) {
 		super(e), this.updateValueOnEvent = (e) => {
 			b.isTwoValueEquals(this.questionBase.value, e.target.value, !1, !0, !1) || this.setValueCore(e.target.value);
@@ -74457,7 +74457,7 @@ var X = class e extends J {
 		return b.isValueEmpty(e) ? "" : e;
 	}
 };
-function lx(e, t, n = {
+function ux(e, t, n = {
 	processEsc: !0,
 	disableTabStop: !1
 }) {
@@ -74475,9 +74475,9 @@ function lx(e, t, n = {
 			let t = e.target;
 			t?.click && t.click();
 		}
-	}, jb(e, r);
+	}, Mb(e, r);
 }
-var Z = class extends J {
+var X = class extends gy {
 	constructor(e) {
 		super(e), this.svgIconRef = K();
 	}
@@ -74501,8 +74501,8 @@ var Z = class extends J {
 		this.updateSvg();
 	}
 };
-Y.Instance.registerElement("sv-svg-icon", (e) => G(Z, e));
-var ux = class extends J {
+J.Instance.registerElement("sv-svg-icon", (e) => G(X, e));
+var dx = class extends gy {
 	constructor(e) {
 		super(e);
 	}
@@ -74510,8 +74510,8 @@ var ux = class extends J {
 		return G("div", { className: `sd-action-bar__separator ${this.props.cssClasses}` });
 	}
 };
-Y.Instance.registerElement("sv-action-bar-separator", (e) => G(ux, e));
-var dx = class extends J {
+J.Instance.registerElement("sv-action-bar-separator", (e) => G(dx, e));
+var fx = class extends gy {
 	constructor(e) {
 		super(e), this.onChangedHandler = (e, t) => {
 			this.isRendering || this.setState({ changed: this.state && this.state.changed ? this.state.changed + 1 : 1 });
@@ -74562,8 +74562,8 @@ var dx = class extends J {
 		}, this.locStr.renderedHtml);
 	}
 };
-Y.Instance.registerElement(Ee.defaultRenderer, (e) => G(dx, e));
-var fx = class extends X {
+J.Instance.registerElement(Ee.defaultRenderer, (e) => G(fx, e));
+var px = class extends Y {
 	constructor(e) {
 		super(e), this.ref = K();
 	}
@@ -74574,7 +74574,7 @@ var fx = class extends X {
 		return this.item;
 	}
 	renderElement() {
-		let e = this.item.getActionRootCss(), t = this.item.needSeparator ? G(ux, null) : null, n = Y.Instance.createElement(this.item.component || "sv-action-bar-item", { item: this.item });
+		let e = this.item.getActionRootCss(), t = this.item.needSeparator ? G(dx, null) : null, n = J.Instance.createElement(this.item.component || "sv-action-bar-item", { item: this.item });
 		return G("div", {
 			className: e,
 			id: this.item.renderedId,
@@ -74587,7 +74587,7 @@ var fx = class extends X {
 	componentDidMount() {
 		super.componentDidMount(), this.item.updateModeCallback = (e, t) => {
 			queueMicrotask(() => {
-				Mb ? Mb(() => {
+				Nb ? Nb(() => {
 					this.item.mode = e;
 				}) : this.item.mode = e, queueMicrotask(() => {
 					t(e, this.ref.current);
@@ -74595,7 +74595,7 @@ var fx = class extends X {
 			});
 		}, this.item.afterRender();
 	}
-}, px = class extends X {
+}, mx = class extends Y {
 	constructor() {
 		super(...arguments), this.ref = K();
 	}
@@ -74609,19 +74609,19 @@ var fx = class extends X {
 		return G(q, null, this.renderInnerButton());
 	}
 	renderText() {
-		return this.item.hasTitle ? G(dx, {
+		return this.item.hasTitle ? G(fx, {
 			model: this.item.locTitle,
 			textClass: this.item.getActionBarItemTitleCss()
 		}) : null;
 	}
 	renderButtonContent() {
 		let e = this.renderText();
-		return G(q, null, this.item.iconName ? G(Z, {
+		return G(q, null, this.item.iconName ? G(X, {
 			className: this.item.cssClasses.itemIcon,
 			size: this.item.iconSize,
 			iconName: this.item.iconName,
 			title: this.item.tooltip || this.item.title
-		}) : null, e, this.item.markerIconName ? G(Z, {
+		}) : null, e, this.item.markerIconName ? G(X, {
 			className: this.item.cssClasses.itemMarkerIcon,
 			iconName: this.item.markerIconName,
 			size: "auto"
@@ -74629,7 +74629,7 @@ var fx = class extends X {
 	}
 	renderInnerButton() {
 		let e = this.item.getActionBarItemCss(), t = this.renderButtonContent(), n = this.item.disableTabStop ? -1 : void 0;
-		return lx(G("button", {
+		return ux(G("button", {
 			ref: this.ref,
 			className: e,
 			type: "button",
@@ -74656,8 +74656,8 @@ var fx = class extends X {
 		super.componentWillUnmount(), this.props.item.setInputElement(void 0);
 	}
 };
-Y.Instance.registerElement("sv-action-bar-item", (e) => G(px, e));
-var Q = class extends X {
+J.Instance.registerElement("sv-action-bar-item", (e) => G(mx, e));
+var Z = class extends Y {
 	constructor(e) {
 		super(e), this.rootRef = K();
 	}
@@ -74701,14 +74701,14 @@ var Q = class extends X {
 		}, e);
 	}
 	renderItems() {
-		return this.model.renderedActions.concat([]).map((e, t) => G(fx, {
+		return this.model.renderedActions.concat([]).map((e, t) => G(px, {
 			item: e,
 			key: e.uniqueId
 		}));
 	}
 };
-Y.Instance.registerElement("sv-action-bar", (e) => G(Q, e));
-var mx = class extends X {
+J.Instance.registerElement("sv-action-bar", (e) => G(Z, e));
+var hx = class extends Y {
 	constructor(e) {
 		super(e);
 	}
@@ -74719,7 +74719,7 @@ var mx = class extends X {
 		return this.props.element;
 	}
 	renderElement() {
-		return this.element.isTitleRenderedAsString ? X.renderLocString(this.element.locRenderedTitle) : G(q, null, this.renderTitleSpans(this.element.getTitleOwner(), this.cssClasses));
+		return this.element.isTitleRenderedAsString ? Y.renderLocString(this.element.locRenderedTitle) : G(q, null, this.renderTitleSpans(this.element.getTitleOwner(), this.cssClasses));
 	}
 	renderTitleSpans(e, t) {
 		var n = (e) => G("span", {
@@ -74734,7 +74734,7 @@ var mx = class extends X {
 			className: e.cssTitleNumber,
 			style: { position: "static" },
 			"aria-hidden": !0
-		}, i)), r.push(n("num-sp"))), e.isRequireTextBeforeTitle && (r.push(this.renderRequireText(e)), r.push(n("req-sp"))), r.push(X.renderLocString(e.locRenderedTitle, null, "q_title")), e.isRequireTextAfterTitle && (r.push(n("req-sp")), r.push(this.renderRequireText(e))), r;
+		}, i)), r.push(n("num-sp"))), e.isRequireTextBeforeTitle && (r.push(this.renderRequireText(e)), r.push(n("req-sp"))), r.push(Y.renderLocString(e.locRenderedTitle, null, "q_title")), e.isRequireTextAfterTitle && (r.push(n("req-sp")), r.push(this.renderRequireText(e))), r;
 	}
 	renderRequireText(e) {
 		return G("span", {
@@ -74744,7 +74744,7 @@ var mx = class extends X {
 			"aria-hidden": !0
 		}, e.requiredMark);
 	}
-}, hx = class extends X {
+}, gx = class extends Y {
 	get cssClasses() {
 		return this.props.cssClasses;
 	}
@@ -74755,15 +74755,15 @@ var mx = class extends X {
 		return this.props.renderActions === void 0 || this.props.renderActions;
 	}
 	renderElement() {
-		let e = G(mx, {
+		let e = G(hx, {
 			element: this.element,
 			cssClasses: this.cssClasses
 		});
-		return this.element.hasVisibleTitleActions ? G("div", { className: "sv-title-actions" }, G("span", { className: "sv-title-actions__title" }, e), this.renderActions ? G(Q, { model: this.element.getTitleToolbar() }) : null) : e;
+		return this.element.hasVisibleTitleActions ? G("div", { className: "sv-title-actions" }, G("span", { className: "sv-title-actions__title" }, e), this.renderActions ? G(Z, { model: this.element.getTitleToolbar() }) : null) : e;
 	}
 };
-Li.Instance.registerRenderer("element", "title-actions", "sv-title-actions"), Y.Instance.registerElement("sv-title-actions", (e) => G(hx, e));
-var gx = class extends X {
+Li.Instance.registerRenderer("element", "title-actions", "sv-title-actions"), J.Instance.registerElement("sv-title-actions", (e) => G(gx, e));
+var _x = class extends Y {
 	constructor(e) {
 		super(e);
 	}
@@ -74771,7 +74771,7 @@ var gx = class extends X {
 		return this.props.element;
 	}
 	renderTitleExpandableSvg() {
-		return this.element.showTitleExpandableSvg ? G("span", { className: this.element.getCssTitleExpandableSvgContainer() }, G(Z, {
+		return this.element.showTitleExpandableSvg ? G("span", { className: this.element.getCssTitleExpandableSvgContainer() }, G(X, {
 			className: this.element.getCssTitleExpandableSvg(),
 			iconName: this.element.titleExpandableSvgIconName,
 			size: "auto"
@@ -74780,7 +74780,7 @@ var gx = class extends X {
 	renderElement() {
 		let e = this.element;
 		if (!e || !e.hasTitle) return null;
-		let t = e.titleAriaLabel || void 0, n = this.renderTitleExpandableSvg(), r = G(hx, {
+		let t = e.titleAriaLabel || void 0, n = this.renderTitleExpandableSvg(), r = G(gx, {
 			element: e,
 			cssClasses: e.cssClasses,
 			renderActions: this.props.renderActions
@@ -74800,7 +74800,7 @@ var gx = class extends X {
 			onKeyUp: i
 		}, n, r);
 	}
-}, _x = class extends X {
+}, vx = class extends Y {
 	constructor(e) {
 		super(e), this.state = { changed: 0 }, this.rootRef = K();
 	}
@@ -74820,16 +74820,16 @@ var gx = class extends X {
 	}
 	renderTitle() {
 		if (!this.survey.renderedHasTitle) return null;
-		let e = X.renderLocString(this.survey.locDescription);
+		let e = Y.renderLocString(this.survey.locDescription);
 		return G("div", {
 			className: this.css.headerText,
 			style: { maxWidth: this.survey.titleMaxWidth }
-		}, G(gx, { element: this.survey }), this.survey.renderedHasDescription ? G("div", { className: this.css.description }, e) : null);
+		}, G(_x, { element: this.survey }), this.survey.renderedHasDescription ? G("div", { className: this.css.description }, e) : null);
 	}
 	renderLogoImage(e) {
 		if (!e) return null;
 		let t = this.survey.getElementWrapperComponentName(this.survey, "logo-image"), n = this.survey.getElementWrapperComponentData(this.survey, "logo-image");
-		return Y.Instance.createElement(t, { data: n });
+		return J.Instance.createElement(t, { data: n });
 	}
 	renderElement() {
 		return this.survey.renderedHasHeader ? G("div", {
@@ -74838,8 +74838,8 @@ var gx = class extends X {
 		}, this.renderLogoImage(this.survey.isLogoBefore), this.renderTitle(), this.renderLogoImage(this.survey.isLogoAfter), G("div", { className: this.css.headerClose })) : null;
 	}
 };
-Y.Instance.registerElement("survey-header", (e) => G(_x, e));
-var $ = class {
+J.Instance.registerElement("survey-header", (e) => G(vx, e));
+var Q = class {
 	constructor() {
 		this.creatorHash = {};
 	}
@@ -74856,15 +74856,15 @@ var $ = class {
 		return n == null ? null : n(t);
 	}
 };
-$.Instance = new $();
-var vx = class extends J {
+Q.Instance = new Q();
+var yx = class extends gy {
 	render() {
 		return G("div", { className: "sv-brand-info" }, G("a", {
 			className: "sv-brand-info__logo",
 			href: "https://surveyjs.io/?utm_source=built-in_links&utm_medium=online_survey_tool&utm_campaign=landing_page"
 		}, G("img", { src: "https://surveyjs.io/Content/Images/poweredby.svg" })), G("div", { className: "sv-brand-info__text" }, "Try and see how easy it is to ", G("a", { href: "https://surveyjs.io/create-survey?utm_source=built-in_links&utm_medium=online_survey_tool&utm_campaign=create_survey" }, "create a survey")), G("div", { className: "sv-brand-info__terms" }, G("a", { href: "https://surveyjs.io/TermsOfUse" }, "Terms of Use & Privacy Statement")));
 	}
-}, yx = class extends X {
+}, bx = class extends Y {
 	get notifier() {
 		return this.props.notifier;
 	}
@@ -74879,11 +74879,11 @@ var vx = class extends J {
 			style: e,
 			role: "alert",
 			"aria-live": "polite"
-		}, G("span", null, this.notifier.message), G(Q, { model: this.notifier.actionBar }));
+		}, G("span", null, this.notifier.message), G(Z, { model: this.notifier.actionBar }));
 	}
 };
-Y.Instance.registerElement("sv-notifier", (e) => G(yx, e));
-var bx = class extends X {
+J.Instance.registerElement("sv-notifier", (e) => G(bx, e));
+var xx = class extends Y {
 	renderElement() {
 		let e = this.props.survey.getContainerContentGroups(this.props.container), t = this.props.needRenderWrapper !== !1;
 		if (e.length == 0) return null;
@@ -74897,7 +74897,7 @@ var bx = class extends X {
 		}, e.elements.map((e) => this.renderComponent(e))) : this.renderComponent(e.elements[0]);
 	}
 	renderComponent(e) {
-		return Y.Instance.createElement(e.component, {
+		return J.Instance.createElement(e.component, {
 			survey: this.props.survey,
 			model: e.data,
 			container: this.props.container,
@@ -74905,8 +74905,8 @@ var bx = class extends X {
 		});
 	}
 };
-Y.Instance.registerElement("sv-components-container", (e) => G(bx, e));
-var xx = class extends J {
+J.Instance.registerElement("sv-components-container", (e) => G(xx, e));
+var Sx = class extends gy {
 	constructor(e) {
 		super(e), this.onIconsChanged = () => {
 			this.containerRef.current && (this.containerRef.current.innerHTML = Yv.iconsRenderedHtml());
@@ -74925,7 +74925,7 @@ var xx = class extends J {
 			ref: this.containerRef
 		});
 	}
-}, Sx = class extends X {
+}, Cx = class extends Y {
 	constructor(e) {
 		super(e), this.containerRef = K(), this.createModel();
 	}
@@ -74960,11 +74960,11 @@ var xx = class extends J {
 	renderElement() {
 		this.popup.model = this.model;
 		let e;
-		return e = this.model.isModal ? G(Cx, { model: this.popup }) : G(wx, { model: this.popup }), G("div", { ref: this.containerRef }, e);
+		return e = this.model.isModal ? G(wx, { model: this.popup }) : G(Tx, { model: this.popup }), G("div", { ref: this.containerRef }, e);
 	}
 };
-Y.Instance.registerElement("sv-popup", (e) => G(Sx, e));
-var Cx = class extends X {
+J.Instance.registerElement("sv-popup", (e) => G(Cx, e));
+var wx = class extends Y {
 	constructor(e) {
 		super(e), this.handleKeydown = (e) => {
 			this.model.onKeyDown(e);
@@ -75001,21 +75001,21 @@ var Cx = class extends X {
 		return G("div", { className: "sv-popup__body-header" }, this.model.title);
 	}
 	renderContent() {
-		return G("div", { className: "sv-popup__content" }, Y.Instance.createElement(this.model.contentComponentName, this.model.contentComponentData));
+		return G("div", { className: "sv-popup__content" }, J.Instance.createElement(this.model.contentComponentName, this.model.contentComponentData));
 	}
 	renderHeaderPopup(e) {
 		return e.showCloseButton ? G("button", {
 			tabIndex: -1,
 			className: "sv-popup__close-button sd-action sd-action--small sd-action--icon",
 			onClick: () => this.model.clickClose()
-		}, G(Z, {
+		}, G(X, {
 			className: "sv-popup__close-button-icon",
 			iconName: "icon-close-24x24",
 			size: "auto"
 		})) : null;
 	}
 	renderFooter(e) {
-		return G("div", { className: "sv-popup__body-footer" }, G(Q, { model: e.footerToolbar }));
+		return G("div", { className: "sv-popup__body-footer" }, G(Z, { model: e.footerToolbar }));
 	}
 	renderElement() {
 		if (!this.model.hasBeenShown) return null;
@@ -75036,7 +75036,7 @@ var Cx = class extends X {
 	componentDidMount() {
 		super.componentDidMount(), this.model.isVisible && this.model.updateOnShowing();
 	}
-}, wx = class extends Cx {
+}, Tx = class extends wx {
 	renderHeaderPopup(e) {
 		let t = e;
 		return !t || !t.showHeader ? null : t.isOverlay ? super.renderHeaderPopup(e) : G("span", {
@@ -75047,7 +75047,7 @@ var Cx = class extends X {
 			className: "sv-popup__pointer"
 		});
 	}
-}, Tx = class e extends X {
+}, Ex = class e extends Y {
 	createPopupModalManager() {
 		let e = new sv();
 		return e.onModalsChangedCallback = () => {
@@ -75071,7 +75071,7 @@ var Cx = class extends X {
 		e.clean(), this.modalDescriptors.splice(this.modalDescriptors.indexOf(e), 1), !i.showDialog && this.modalDescriptors[0] && this.modalDescriptors[0].init();
 	}
 	renderElement() {
-		return G(q, null, this.modalManager.getModals().map((e) => mb(G(Cx, { model: e }), e.container, e.uniqueId.toString())));
+		return G(q, null, this.modalManager.getModals().map((e) => hb(G(wx, { model: e }), e.container, e.uniqueId.toString())));
 	}
 	componentDidMount() {
 		super.componentDidMount(), e.addModalDescriptor(this.descriptor);
@@ -75080,13 +75080,13 @@ var Cx = class extends X {
 		super.componentWillUnmount(), this.modalManager.clear(), e.removeModalDescriptor(this.descriptor);
 	}
 };
-Tx.modalDescriptors = [];
-var Ex = { exports: {} }, Dx = Ex.exports, Ox;
-function kx() {
-	return Ox || (Ox = 1, (function(e, t) {
+Ex.modalDescriptors = [];
+var Dx = { exports: {} }, Ox = Dx.exports, kx;
+function Ax() {
+	return kx || (kx = 1, (function(e, t) {
 		(function(e, n) {
 			n(t);
-		})(Dx, (function(e) {
+		})(Ox, (function(e) {
 			e.icons = {
 				modernbooleancheckchecked: "<svg version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 24 24\"><polygon points=\"19,10 14,10 14,5 10,5 10,10 5,10 5,14 10,14 10,19 14,19 14,14 19,14 \"/></svg>",
 				modernbooleancheckind: "<svg version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 24 24\"><path d=\"M22,0H2C0.9,0,0,0.9,0,2v20c0,1.1,0.9,2,2,2h20c1.1,0,2-0.9,2-2V2C24,0.9,23.1,0,22,0z M21,18L6,3h15V18z M3,6l15,15H3V6z\"/></svg>",
@@ -75173,9 +75173,9 @@ function kx() {
 				"star-16x16": "<svg viewBox=\"0 0 16 16\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M11.5406 15.23C11.2506 15.23 10.9506 15.15 10.6806 15L8.00057 13.49L5.32057 15C4.72057 15.34 3.99057 15.3 3.44057 14.89C2.88057 14.48 2.62057 13.81 2.75057 13.13L3.35057 10.08L1.06057 7.96999C0.560569 7.49999 0.370569 6.79999 0.590569 6.14999C0.800569 5.48999 1.36057 5.03999 2.05057 4.95999L5.12057 4.58999L6.41057 1.77999C6.70057 1.14999 7.31057 0.759995 8.00057 0.759995C8.69057 0.759995 9.30057 1.14999 9.59057 1.77999L10.8806 4.58999L13.9506 4.95999C14.6306 5.03999 15.1906 5.49999 15.4106 6.14999C15.6206 6.80999 15.4406 7.49999 14.9406 7.96999L12.6606 10.09L13.2606 13.14C13.3906 13.82 13.1306 14.49 12.5706 14.9C12.2606 15.12 11.9006 15.23 11.5506 15.23H11.5406ZM7.99057 11.88C8.12057 11.88 8.24057 11.91 8.36057 11.98L11.4106 13.7C11.5306 13.77 11.6306 13.72 11.6806 13.68C11.7306 13.64 11.8006 13.57 11.7806 13.43L11.1006 9.96999C11.0506 9.71999 11.1306 9.44999 11.3206 9.27999L13.9006 6.87999C14.0006 6.78999 13.9806 6.67999 13.9706 6.61999C13.9606 6.55999 13.9006 6.46999 13.7606 6.44999L10.2806 6.02999C10.0206 5.99999 9.80057 5.83999 9.69057 5.59999L8.23057 2.40999C8.17057 2.27999 8.06057 2.25999 8.00057 2.25999C7.94057 2.25999 7.83057 2.27999 7.77057 2.40999L6.31057 5.59999C6.20057 5.83999 5.98057 5.99999 5.72057 6.02999L2.24057 6.44999C2.10057 6.46999 2.05057 6.55999 2.03057 6.61999C2.01057 6.67999 1.99057 6.78999 2.10057 6.87999L4.68057 9.27999C4.87057 9.45999 4.96057 9.71999 4.90057 9.96999L4.22057 13.43C4.19057 13.57 4.27057 13.64 4.32057 13.68C4.37057 13.72 4.47057 13.76 4.59057 13.7L7.64057 11.98C7.75057 11.92 7.88057 11.88 8.01057 11.88H7.99057Z\"/></svg>"
 			};
 		}));
-	})(Ex, Ex.exports)), Ex.exports;
+	})(Dx, Dx.exports)), Dx.exports;
 }
-var Ax = kx(), jx = class extends J {
+var jx = Ax(), Mx = class extends gy {
 	constructor(e) {
 		super(e), this.rootRef = K(), this.model = new Q_(), this.model.onInnerHeightChanged = (e) => {
 			this.props.onInnerHeightChanged && this.props.onInnerHeightChanged(e);
@@ -75201,8 +75201,8 @@ var Ax = kx(), jx = class extends J {
 		}, G("div", { className: "sv-scroll__scrollbar-sizer" })));
 	}
 };
-Y.Instance.registerElement("svc-scroll", (e) => G(jx, e)), Zv("v2", Ax.icons), Yv.registerIcons(Ax.icons);
-var Mx = class extends X {
+J.Instance.registerElement("svc-scroll", (e) => G(Mx, e)), Zv("v2", jx.icons), Yv.registerIcons(jx.icons);
+var Nx = class extends Y {
 	constructor(e) {
 		super(e), this.previousJSON = {}, this.isSurveyUpdated = !1, this.key = 0, this.createSurvey(e), this.updateSurvey(e, {}), this.rootRef = K(), this.rootNodeId = e.id || null, this.rootNodeClassName = e.className || "";
 	}
@@ -75236,7 +75236,7 @@ var Mx = class extends X {
 		let t = this.survey.backgroundImage ? G("div", {
 			className: this.css.rootBackgroundImage,
 			style: this.survey.backgroundImageStyle
-		}) : null, n = this.survey.headerView === "basic" ? G(_x, { survey: this.survey }) : null, r = function(e) {
+		}) : null, n = this.survey.headerView === "basic" ? G(vx, { survey: this.survey }) : null, r = function(e) {
 			e.preventDefault();
 		}, i = G("div", { className: "sv_custom_header" });
 		this.survey.hasLogo && (i = null);
@@ -75248,15 +75248,15 @@ var Mx = class extends X {
 			style: this.survey.themeVariables,
 			lang: this.survey.rootLang,
 			dir: this.survey.localeDir
-		}, G(jx, { disabled: this.survey.rootScrollDisabled }, this.survey.needRenderIcons ? G(xx, null) : null, G(Tx, null), G("div", { className: this.survey.wrapperFormCss }, t, G("form", { onSubmit: r }, G(jx, { disabled: this.survey.formScrollDisabled }, i, G("div", { className: this.css.container }, n, G(bx, {
+		}, G(Mx, { disabled: this.survey.rootScrollDisabled }, this.survey.needRenderIcons ? G(Sx, null) : null, G(Ex, null), G("div", { className: this.survey.wrapperFormCss }, t, G("form", { onSubmit: r }, G(Mx, { disabled: this.survey.formScrollDisabled }, i, G("div", { className: this.css.container }, n, G(xx, {
 			survey: this.survey,
 			container: "header",
 			needRenderWrapper: !1
-		}), e, G(bx, {
+		}), e, G(xx, {
 			survey: this.survey,
 			container: "footer",
 			needRenderWrapper: !1
-		})))), G(yx, { notifier: this.survey.notifier }))));
+		})))), G(bx, { notifier: this.survey.notifier }))));
 	}
 	renderElement() {
 		return this.doRender();
@@ -75271,7 +75271,7 @@ var Mx = class extends X {
 		return this.survey.showCompletedPage ? G(q, null, G("div", {
 			dangerouslySetInnerHTML: { __html: this.survey.processedCompletedHtml },
 			className: this.survey.completedCss
-		}), G(bx, {
+		}), G(xx, {
 			survey: this.survey,
 			container: "completePage",
 			needRenderWrapper: !1
@@ -75297,29 +75297,29 @@ var Mx = class extends X {
 		return this.survey.renderedWidth && (r.maxWidth = this.survey.renderedWidth), G("div", {
 			key: this.key,
 			className: this.survey.bodyContainerCss
-		}, G(bx, {
+		}, G(xx, {
 			survey: this.survey,
 			container: "left"
-		}), G("div", { className: "sv-components-column sv-components-column--expandable" }, G(bx, {
+		}), G("div", { className: "sv-components-column sv-components-column--expandable" }, G(xx, {
 			survey: this.survey,
 			container: "center"
 		}), G("div", {
 			id: t,
 			className: n,
 			style: r
-		}, G(bx, {
+		}, G(xx, {
 			survey: this.survey,
 			container: "contentTop"
-		}), e, G(bx, {
+		}), e, G(xx, {
 			survey: this.survey,
 			container: "contentBottom"
-		}), this.survey.showBrandInfo ? G(vx, null) : null)), G(bx, {
+		}), this.survey.showBrandInfo ? G(yx, null) : null)), G(xx, {
 			survey: this.survey,
 			container: "right"
 		}));
 	}
 	renderPage(e) {
-		return Y.Instance.createElement(this.survey.pageComponent || "sv-page", {
+		return J.Instance.createElement(this.survey.pageComponent || "sv-page", {
 			survey: this.survey,
 			page: e,
 			css: this.css,
@@ -75346,14 +75346,14 @@ var Mx = class extends X {
 		});
 	}
 	createQuestionElement(e) {
-		return $.Instance.createQuestion(e.isDefaultRendering() ? e.getTemplate() : e.getComponentName(), {
+		return Q.Instance.createQuestion(e.isDefaultRendering() ? e.getTemplate() : e.getComponentName(), {
 			question: e,
 			isDisplayMode: e.isInputReadOnly,
 			creator: this
 		});
 	}
 	renderError(e, t, n, r) {
-		return Y.Instance.createElement(this.survey.questionErrorComponent, {
+		return J.Instance.createElement(this.survey.questionErrorComponent, {
 			key: e,
 			error: t,
 			cssClasses: n,
@@ -75367,8 +75367,8 @@ var Mx = class extends X {
 		return this.survey.questionErrorLocation;
 	}
 };
-Y.Instance.registerElement("survey", (e) => G(Mx, e));
-var Nx = class extends X {
+J.Instance.registerElement("survey", (e) => G(Nx, e));
+var Px = class extends Y {
 	constructor(e) {
 		super(e), this.updateStateFunction = null, this.state = { update: 0 };
 	}
@@ -75389,7 +75389,7 @@ var Nx = class extends X {
 	componentWillUnmount() {
 		super.componentWillUnmount(), this.survey && this.updateStateFunction && (this.survey.onPageVisibleChanged.remove(this.updateStateFunction), this.updateStateFunction = null);
 	}
-}, Px = class extends ox {
+}, Fx = class extends sx {
 	constructor(e) {
 		super(e), this.circleLength = 440;
 	}
@@ -75409,7 +75409,7 @@ var Nx = class extends X {
 			let t = {
 				strokeDasharray: this.circleLength,
 				strokeDashoffset: this.progress
-			}, n = this.timerModel.showProgress ? G(Z, {
+			}, n = this.timerModel.showProgress ? G(X, {
 				className: this.timerModel.getProgressCss(),
 				style: t,
 				iconName: "icon-timercircle",
@@ -75420,8 +75420,8 @@ var Nx = class extends X {
 		return e;
 	}
 };
-Y.Instance.registerElement("sv-timerpanel", (e) => G(Px, e));
-var Fx = class extends X {
+J.Instance.registerElement("sv-timerpanel", (e) => G(Fx, e));
+var Ix = class extends Y {
 	constructor(e) {
 		super(e), this.element.cssClasses, this.rootRef = K();
 	}
@@ -75469,19 +75469,19 @@ var Fx = class extends X {
 		}, t);
 	}
 	createElement(e, t) {
-		if (!this.row.isNeedRender) return Y.Instance.createElement(e.skeletonComponentName, {
+		if (!this.row.isNeedRender) return J.Instance.createElement(e.skeletonComponentName, {
 			element: e,
 			css: this.css
 		});
 		let n = e.getTemplate();
-		return Y.Instance.isElementRegistered(n) || (n = "question"), Y.Instance.createElement(n, {
+		return J.Instance.isElementRegistered(n) || (n = "question"), J.Instance.createElement(n, {
 			element: e,
 			creator: this.creator,
 			survey: this.survey,
 			css: this.css
 		});
 	}
-}, Ix = class extends X {
+}, Lx = class extends Y {
 	constructor(e) {
 		super(e), this.rootRef = K(), this.recalculateCss();
 	}
@@ -75507,7 +75507,7 @@ var Fx = class extends X {
 		return !!this.row && !!this.survey && !!this.creator;
 	}
 	renderElementContent() {
-		let e = this.row.visibleElements.map((e, t) => G(Fx, {
+		let e = this.row.visibleElements.map((e, t) => G(Ix, {
 			element: e,
 			index: t,
 			row: this.row,
@@ -75523,7 +75523,7 @@ var Fx = class extends X {
 	}
 	renderElement() {
 		let e = this.survey, t = this.renderElementContent();
-		return ax.wrapRow(e, t, this.row) || t;
+		return ox.wrapRow(e, t, this.row) || t;
 	}
 	componentDidMount() {
 		if (super.componentDidMount(), this.row) {
@@ -75554,7 +75554,7 @@ var Fx = class extends X {
 	createElement(e, t) {
 		let n = t ? "-" + t : 0;
 		var r = e.getType();
-		return Y.Instance.isElementRegistered(r) || (r = "question"), Y.Instance.createElement(r, {
+		return J.Instance.isElementRegistered(r) || (r = "question"), J.Instance.createElement(r, {
 			key: e.name + n,
 			element: e,
 			creator: this.creator,
@@ -75562,7 +75562,7 @@ var Fx = class extends X {
 			css: this.css
 		});
 	}
-}, Lx = class extends X {
+}, Rx = class extends Y {
 	constructor(e) {
 		super(e), this.rootRef = K();
 	}
@@ -75623,7 +75623,7 @@ var Fx = class extends X {
 		return this.panelBase.visibleRows.map((t) => this.createRow(t, e));
 	}
 	createRow(e, t) {
-		return G(Ix, {
+		return G(Lx, {
 			key: e.id,
 			row: e,
 			survey: this.survey,
@@ -75631,7 +75631,7 @@ var Fx = class extends X {
 			css: t
 		});
 	}
-}, Rx = class extends X {
+}, zx = class extends Y {
 	constructor(e) {
 		super(e), this.textareaRef = K(), this.anchorRef = K(), this.initialValue = this.viewModel.getTextValue() || "";
 	}
@@ -75659,7 +75659,7 @@ var Fx = class extends X {
 		e.target == e.currentTarget && ((t = this.textareaRef.current) == null || t.focus());
 	}
 	renderGroup() {
-		return this.viewModel.hasVisibleInputActions ? G(Q, { model: this.viewModel.inputActionsContainer }) : null;
+		return this.viewModel.hasVisibleInputActions ? G(Z, { model: this.viewModel.inputActionsContainer }) : null;
 	}
 	renderElement() {
 		let e = this.viewModel.getCssClasses();
@@ -75699,23 +75699,23 @@ var Fx = class extends X {
 		}), this.renderGroup(), this.viewModel.question.resizeStyle === "none" ? null : G("div", {
 			className: e.grip,
 			ref: this.anchorRef
-		}, G(Z, {
+		}, G(X, {
 			iconName: e.gripIconId,
 			size: "auto"
 		})));
 	}
 };
-Y.Instance.registerElement("sv-text-area", (e) => G(Rx, e));
-var zx = class extends cx {
+J.Instance.registerElement("sv-text-area", (e) => G(zx, e));
+var Bx = class extends lx {
 	constructor(e) {
 		super(e);
 	}
 	renderElement() {
 		if (this.question.isReadOnlyRenderDiv()) return G("div", null, this.question.value);
 		let e = this.props.question.textAreaModel;
-		return G(q, null, G(Rx, { viewModel: e }));
+		return G(q, null, G(zx, { viewModel: e }));
 	}
-}, Bx = class extends ox {
+}, Vx = class extends sx {
 	constructor(e) {
 		super(e), this.textAreaModel = this.getTextAreaModel();
 	}
@@ -75730,13 +75730,13 @@ var zx = class extends cx {
 	}
 	renderElement() {
 		let e = this.props.question;
-		return e.isViewMode ? G("div", { className: e.viewModeCssClass }, this.getViewText()) : e.isReadOnlyRenderDiv() ? G("div", null, this.textAreaModel.getTextValue() || "") : G(Rx, {
+		return e.isViewMode ? G("div", { className: e.viewModeCssClass }, this.getViewText()) : e.isReadOnlyRenderDiv() ? G("div", null, this.textAreaModel.getTextValue() || "") : G(zx, {
 			key: this.getKey(),
 			viewModel: this.textAreaModel
 		});
 	}
 	getKey() {}
-}, Vx = class extends Bx {
+}, Hx = class extends Vx {
 	constructor(e) {
 		super(e);
 	}
@@ -75750,8 +75750,8 @@ var zx = class extends cx {
 		return this.props.item.uniqueId;
 	}
 };
-$.Instance.registerQuestion("comment", (e) => G(zx, e));
-var Hx = class extends sx {
+Q.Instance.registerQuestion("comment", (e) => G(Bx, e));
+var Ux = class extends cx {
 	constructor(e) {
 		super(e), this.widgetRef = K();
 	}
@@ -75792,7 +75792,7 @@ var Hx = class extends sx {
 		}
 		return G("div", { ref: this.widgetRef }, t);
 	}
-}, Ux = class extends X {
+}, Wx = class extends Y {
 	get element() {
 		return this.props.element;
 	}
@@ -75800,14 +75800,14 @@ var Hx = class extends sx {
 		return [this.element];
 	}
 	renderElement() {
-		let e = this.element, t = e.hasTitle ? G(gx, { element: e }) : null, n = e.hasDescriptionUnderTitle ? X.renderQuestionDescription(this.element) : null, r = e.hasAdditionalTitleToolbar ? G(Q, { model: e.additionalTitleToolbar }) : null, i = { width: void 0 };
+		let e = this.element, t = e.hasTitle ? G(_x, { element: e }) : null, n = e.hasDescriptionUnderTitle ? Y.renderQuestionDescription(this.element) : null, r = e.hasAdditionalTitleToolbar ? G(Z, { model: e.additionalTitleToolbar }) : null, i = { width: void 0 };
 		return e instanceof F && (i.width = e.titleWidth), G("div", {
 			className: e.cssHeader,
 			onClick: (t) => e.clickTitleFunction && e.clickTitleFunction(t.nativeEvent),
 			style: i
 		}, t, n, r);
 	}
-}, Wx = class extends ox {
+}, Gx = class extends sx {
 	constructor(e) {
 		super(e);
 	}
@@ -75824,7 +75824,7 @@ var Hx = class extends sx {
 		return G("div", { className: this.css.summary }, this.summary.items.map((e, t) => this.renderItem(e, t)));
 	}
 	renderNoItems() {
-		let e = this.summary.question, t = Y.Instance.createElement("sv-placeholder-" + e.getTemplate(), {
+		let e = this.summary.question, t = J.Instance.createElement("sv-placeholder-" + e.getTemplate(), {
 			cssClasses: this.css,
 			question: e
 		});
@@ -75835,14 +75835,14 @@ var Hx = class extends sx {
 			className: this.css.summaryRowActionEdit,
 			onClick: () => e.btnEdit.action(),
 			title: e.btnEdit.title
-		}, G(Z, {
+		}, G(X, {
 			iconName: "icon-editsmall-16x16",
 			iconSize: "auto"
 		})) : null, r = e.showRemove && e.btnRemove ? G("button", {
 			className: this.css.summaryRowActionDelete,
 			onClick: () => e.btnRemove.action(),
 			title: e.btnRemove.title
-		}, G(Z, {
+		}, G(X, {
 			iconName: "icon-delete-16x16",
 			iconSize: "auto"
 		})) : null;
@@ -75852,8 +75852,8 @@ var Hx = class extends sx {
 		}, G("div", { className: this.css.summaryRowContent }, this.renderLocString(e.locText)), G("div", { className: this.css.summaryRowActions }, n, r));
 	}
 };
-Y.Instance.registerElement("sv-singleinput-summary", (e) => G(Wx, e));
-var Gx = class extends X {
+J.Instance.registerElement("sv-singleinput-summary", (e) => G(Gx, e));
+var Kx = class extends Y {
 	constructor(e) {
 		super(e);
 	}
@@ -75874,20 +75874,20 @@ var Gx = class extends X {
 	renderItems() {
 		let e = [];
 		return this.items.concat([]).forEach((t, n) => {
-			n && e.push(G(Z, {
+			n && e.push(G(X, {
 				key: t.uniqueId + "_separator",
 				className: this.css.breadcrumbsSeparator,
 				iconName: "arrowright-16x16",
 				size: "auto"
-			})), e.push(G(fx, {
+			})), e.push(G(px, {
 				key: t.uniqueId,
 				item: t
 			}));
 		}), e;
 	}
 };
-Y.Instance.registerElement("sv-breadcrumbs", (e) => G(Gx, e));
-var Kx = class extends X {
+J.Instance.registerElement("sv-breadcrumbs", (e) => G(Kx, e));
+var qx = class extends Y {
 	renderHint(e, t) {
 		return e.alternatives.length > 0 ? G("span", {
 			className: e.className,
@@ -75907,9 +75907,9 @@ var Kx = class extends X {
 			"aria-hidden": "true"
 		}, e.items.map((e, t) => this.renderHint(e, t))) : null;
 	}
-}, qx = class e extends X {
+}, Jx = class e extends Y {
 	static renderQuestionBody(e, t) {
-		return t.customWidget ? G(Hx, {
+		return t.customWidget ? G(Ux, {
 			creator: e,
 			question: t
 		}) : e.createQuestionElement(t);
@@ -75975,7 +75975,7 @@ var Kx = class extends X {
 			"aria-describedby": e.ariaDescribedBy,
 			"aria-expanded": e.ariaExpanded,
 			onClick: (t) => e.clickRootFunction && e.clickRootFunction(t.nativeEvent)
-		}, c, G("div", { className: e.getQuestionContainerCss() }, a, G("div", { className: e.getHeaderAndContentContainerCss() }, r, l, i), o)), e.canShowKeyboardHints() ? G(Kx, { question: e }) : null);
+		}, c, G("div", { className: e.getQuestionContainerCss() }, a, G("div", { className: e.getHeaderAndContentContainerCss() }, r, l, i), o)), e.canShowKeyboardHints() ? G(qx, { question: e }) : null);
 	}
 	renderSingleInputQuestion(t, n) {
 		let r = t.singleInputQuestion, i = r.id;
@@ -75987,13 +75987,13 @@ var Kx = class extends X {
 		});
 	}
 	renderSingleInputBreadcrumbs(e, t) {
-		return G(Gx, {
+		return G(Kx, {
 			model: e.singleInputActions,
 			css: t
 		});
 	}
 	renderSingleInputSummary(e, t) {
-		return G(Wx, {
+		return G(Gx, {
 			summary: e.singleInputSummary,
 			creator: this.creator,
 			css: t
@@ -76001,31 +76001,31 @@ var Kx = class extends X {
 	}
 	wrapElement(e) {
 		let t = this.question.survey, n = null;
-		return t && (n = ax.wrapElement(t, e, this.question)), n ?? e;
+		return t && (n = ox.wrapElement(t, e, this.question)), n ?? e;
 	}
 	wrapQuestionContent(e) {
 		let t = this.question.survey, n = null;
-		return t && (n = ax.wrapQuestionContent(t, e, this.question)), n ?? e;
+		return t && (n = ox.wrapQuestionContent(t, e, this.question)), n ?? e;
 	}
 	renderQuestion() {
 		return e.renderQuestionBody(this.creator, this.question);
 	}
 	renderDescription() {
-		return X.renderQuestionDescription(this.question);
+		return Y.renderQuestionDescription(this.question);
 	}
 	renderComment(e) {
-		let t = X.renderLocString(this.question.locCommentText);
-		return G("div", { className: this.question.getCommentAreaCss() }, G("div", null, t), G(Bx, {
+		let t = Y.renderLocString(this.question.locCommentText);
+		return G("div", { className: this.question.getCommentAreaCss() }, G("div", null, t), G(Vx, {
 			question: this.question,
 			cssClasses: e,
 			isDisplayMode: this.question.isInputReadOnly
 		}));
 	}
 	renderHeader(e) {
-		return G(Ux, { element: e });
+		return G(Wx, { element: e });
 	}
 	renderErrors(e, t) {
-		return G(Jx, {
+		return G(Yx, {
 			element: this.question,
 			cssClasses: e,
 			creator: this.creator,
@@ -76034,8 +76034,8 @@ var Kx = class extends X {
 		});
 	}
 };
-Y.Instance.registerElement("question", (e) => G(qx, e));
-var Jx = class extends ox {
+J.Instance.registerElement("question", (e) => G(Jx, e));
+var Yx = class extends sx {
 	constructor(e) {
 		super(e);
 	}
@@ -76065,7 +76065,7 @@ var Jx = class extends ox {
 			"aria-atomic": "true"
 		}, e);
 	}
-}, Yx = class extends ox {
+}, Xx = class extends sx {
 	constructor(e) {
 		super(e);
 	}
@@ -76101,9 +76101,9 @@ var Jx = class extends ox {
 		return this.question.isVisible;
 	}
 	renderQuestion() {
-		return qx.renderQuestionBody(this.creator, this.question);
+		return Jx.renderQuestionBody(this.creator, this.question);
 	}
-}, Xx = class extends Yx {
+}, Zx = class extends Xx {
 	constructor(e) {
 		super(e), this.cellRef = K();
 	}
@@ -76139,9 +76139,9 @@ var Jx = class extends ox {
 	wrapCell(e, t) {
 		if (!e) return t;
 		let n = this.question.survey, r = null;
-		return n && (r = ax.wrapMatrixCell(n, t, e, this.props.reason)), r ?? t;
+		return n && (r = ox.wrapMatrixCell(n, t, e, this.props.reason)), r ?? t;
 	}
-}, Zx = class extends J {
+}, Qx = class extends gy {
 	constructor(e) {
 		super(e), this.state = { changed: 0 }, this.question && this.registerCallback(this.question);
 	}
@@ -76169,13 +76169,13 @@ var Jx = class extends ox {
 		this.question && this.unRegisterCallback(this.question);
 	}
 	render() {
-		return G(Jx, {
+		return G(Yx, {
 			element: this.question,
 			creator: this.props.creator,
 			cssClasses: this.question.cssClasses
 		});
 	}
-}, Qx = class extends Lx {
+}, $x = class extends Rx {
 	constructor(e) {
 		super(e);
 	}
@@ -76187,7 +76187,7 @@ var Jx = class extends ox {
 	}
 	renderElement() {
 		var e = this.renderTitle(), t = this.renderDescription(), n = this.renderRows(this.panelBase.cssClasses);
-		let r = G(Jx, {
+		let r = G(Yx, {
 			element: this.panelBase,
 			cssClasses: this.panelBase.cssClasses,
 			creator: this.creator
@@ -76199,16 +76199,16 @@ var Jx = class extends ox {
 		}, i, G("div", { className: this.page.cssContent }, r, n));
 	}
 	renderTitle() {
-		return G(gx, { element: this.page });
+		return G(_x, { element: this.page });
 	}
 	renderDescription() {
 		if (!this.page._showDescription) return null;
-		var e = X.renderLocString(this.page.locDescription);
+		var e = Y.renderLocString(this.page.locDescription);
 		return G("div", { className: this.panelBase.cssClasses.page.description }, e);
 	}
 };
-Y.Instance.registerElement("sv-page", (e) => G(Qx, e));
-var $x = class extends Lx {
+J.Instance.registerElement("sv-page", (e) => G($x, e));
+var eS = class extends Rx {
 	constructor(e) {
 		super(e), this.hasBeenExpanded = !1;
 	}
@@ -76216,7 +76216,7 @@ var $x = class extends Lx {
 		return this.panelBase;
 	}
 	renderElement() {
-		let e = this.renderHeader(), t = G(Jx, {
+		let e = this.renderHeader(), t = G(Yx, {
 			element: this.panelBase,
 			cssClasses: this.panelBase.cssClasses,
 			creator: this.creator
@@ -76232,11 +76232,11 @@ var $x = class extends Lx {
 		}, this.panel.showErrorsAbovePanel ? t : null, e, this.panel.showErrorsAbovePanel ? null : t, a);
 	}
 	renderHeader() {
-		return !this.panel.hasTitle && !this.panel.hasDescription ? null : G(Ux, { element: this.panel });
+		return !this.panel.hasTitle && !this.panel.hasDescription ? null : G(Wx, { element: this.panel });
 	}
 	wrapElement(e) {
 		let t = this.panel.survey, n = null;
-		return t && (n = ax.wrapElement(t, e, this.panel)), n ?? e;
+		return t && (n = ox.wrapElement(t, e, this.panel)), n ?? e;
 	}
 	renderContent(e, t, n) {
 		return G("div", {
@@ -76249,23 +76249,23 @@ var $x = class extends Lx {
 		}, t);
 	}
 	renderTitle() {
-		return this.panelBase.title ? G(gx, { element: this.panelBase }) : null;
+		return this.panelBase.title ? G(_x, { element: this.panelBase }) : null;
 	}
 	renderDescription() {
 		if (!this.panelBase.description) return null;
-		var e = X.renderLocString(this.panelBase.locDescription);
+		var e = Y.renderLocString(this.panelBase.locDescription);
 		return G("div", { className: this.panel.cssClasses.panel.description }, e);
 	}
 	renderBottom() {
 		let e = this.panel.getFooterToolbar();
-		return e.hasActions ? G(Q, { model: e }) : null;
+		return e.hasActions ? G(Z, { model: e }) : null;
 	}
 	getIsVisible() {
 		return this.panelBase.renderedIsContentVisible;
 	}
 };
-Y.Instance.registerElement("panel", (e) => G($x, e));
-var eS = class extends $x {
+J.Instance.registerElement("panel", (e) => G(eS, e));
+var tS = class extends eS {
 	constructor(e) {
 		super(e);
 	}
@@ -76325,7 +76325,7 @@ var eS = class extends $x {
 		if (t === "question") {
 			let t = this.flowPanel.getQuestionByName(e.textContent);
 			if (!t) return null;
-			let n = G(qx, {
+			let n = G(Jx, {
 				key: t.name,
 				element: t,
 				creator: this.creator,
@@ -76352,8 +76352,8 @@ var eS = class extends $x {
 		return G("f-panel", { style: e }, t);
 	}
 };
-Y.Instance.registerElement("flowpanel", (e) => G(eS, e));
-var tS = class extends sx {
+J.Instance.registerElement("flowpanel", (e) => G(tS, e));
+var nS = class extends cx {
 	constructor(e) {
 		super(e);
 	}
@@ -76415,7 +76415,7 @@ var tS = class extends sx {
 		return null;
 	}
 	renderItem(e, t, n, r, i) {
-		let a = Y.Instance.createElement(this.question.itemComponent, {
+		let a = J.Instance.createElement(this.question.itemComponent, {
 			key: e.uniqueId,
 			question: this.question,
 			cssClasses: n,
@@ -76427,9 +76427,9 @@ var tS = class extends sx {
 			isChecked: i,
 			creator: this.props.creator
 		}), o = this.question.survey, s = null;
-		return o && a && (s = ax.wrapItemValue(o, a, this.question, e)), s ?? a;
+		return o && a && (s = ox.wrapItemValue(o, a, this.question, e)), s ?? a;
 	}
-}, nS = class extends ox {
+}, rS = class extends sx {
 	constructor(e) {
 		super(e), this.handleOnChange = (e) => {
 			this.doOnItemChange(e);
@@ -76479,7 +76479,7 @@ var tS = class extends sx {
 		return null;
 	}
 	renderComment() {
-		return this.item.renderedIsCommentShowing ? G("div", { className: this.question.getCommentAreaCss(!0) }, G(Vx, {
+		return this.item.renderedIsCommentShowing ? G("div", { className: this.question.getCommentAreaCss(!0) }, G(Hx, {
 			question: this.question,
 			item: this.item,
 			cssClasses: this.question.cssClasses
@@ -76488,7 +76488,7 @@ var tS = class extends sx {
 	renderPanel() {
 		if (this.item.renderedIsPanelShowing) {
 			let e = this.item.panel;
-			return G($x, {
+			return G(eS, {
 				key: e.id,
 				element: e,
 				survey: this.question.survey,
@@ -76505,7 +76505,7 @@ var tS = class extends sx {
 	componentWillUnmount() {
 		super.componentWillUnmount(), this.question.isDesignMode || this.item.setRootElement(void 0);
 	}
-}, rS = class extends tS {
+}, iS = class extends nS {
 	constructor(e) {
 		super(e);
 	}
@@ -76522,7 +76522,7 @@ var tS = class extends sx {
 	getHeader() {
 		return this.question.hasHeadItems ? this.question.headItems.map((e, t) => this.renderItem(e, !1, this.question.cssClasses)) : null;
 	}
-}, iS = class extends nS {
+}, aS = class extends rS {
 	constructor(e) {
 		super(e), this.handleOnKeyDown = (e) => {
 			this.question.onChoiceKeyDown(e.nativeEvent);
@@ -76576,8 +76576,8 @@ var tS = class extends sx {
 		}, this.question.itemSvgIcon ? G("svg", { className: this.cssClasses.itemDecorator }, G("use", { xlinkHref: this.question.itemSvgIcon })) : null) : null, i));
 	}
 };
-Y.Instance.registerElement("survey-checkbox-item", (e) => G(iS, e)), $.Instance.registerQuestion("checkbox", (e) => G(rS, e));
-var aS = class extends sx {
+J.Instance.registerElement("survey-checkbox-item", (e) => G(aS, e)), Q.Instance.registerQuestion("checkbox", (e) => G(iS, e));
+var oS = class extends cx {
 	get question() {
 		return this.questionBase;
 	}
@@ -76612,7 +76612,7 @@ var aS = class extends sx {
 	}
 	renderItem(e, t, n, r, i, a, o, s, c) {
 		"" + e.uniqueId;
-		let l = this.renderLocString(e.locText), u = t, d = this.question.getNumberByIndex(u), f = this.question.getItemTabIndex(e), p = G(oS, {
+		let l = this.renderLocString(e.locText), u = t, d = this.question.getNumberByIndex(u), f = this.question.getItemTabIndex(e), p = G(sS, {
 			key: e.uniqueId,
 			text: l,
 			index: u,
@@ -76627,9 +76627,9 @@ var aS = class extends sx {
 			unrankedItem: c,
 			item: e
 		}), m = this.question.survey, h = null;
-		return m && (h = ax.wrapItemValue(m, p, this.question, e)), h ?? p;
+		return m && (h = ox.wrapItemValue(m, p, this.question, e)), h ?? p;
 	}
-}, oS = class extends ox {
+}, sS = class extends sx {
 	get text() {
 		return this.props.text;
 	}
@@ -76670,7 +76670,7 @@ var aS = class extends sx {
 		return G("svg", null, G("use", { xlinkHref: this.question.emptyIndexSvgIcon }));
 	}
 	renderElement() {
-		let e = Y.Instance.createElement(this.question.itemComponent, {
+		let e = J.Instance.createElement(this.question.itemComponent, {
 			item: this.item,
 			cssClasses: this.cssClasses
 		});
@@ -76687,7 +76687,7 @@ var aS = class extends sx {
 			style: { outline: "none" }
 		}, G("div", { className: this.cssClasses.itemGhostNode }), G("div", { className: this.cssClasses.itemContent }, G("div", { className: this.cssClasses.itemIconContainer }, G("svg", { className: this.question.getIconHoverCss() }, G("use", { xlinkHref: this.question.dragDropSvgIcon })), G("svg", { className: this.question.getIconFocusCss() }, G("use", { xlinkHref: this.question.arrowsSvgIcon }))), G("div", { className: this.question.getItemIndexClasses(this.item) }, !this.unrankedItem && this.indexText ? this.indexText : this.renderEmptyIcon()), e)));
 	}
-}, sS = class extends ox {
+}, cS = class extends sx {
 	get item() {
 		return this.props.item;
 	}
@@ -76695,11 +76695,11 @@ var aS = class extends sx {
 		return this.props.cssClasses;
 	}
 	renderElement() {
-		return G("div", { className: this.cssClasses.controlLabel }, X.renderLocString(this.item.locText));
+		return G("div", { className: this.cssClasses.controlLabel }, Y.renderLocString(this.item.locText));
 	}
 };
-Y.Instance.registerElement("sv-ranking-item", (e) => G(sS, e)), $.Instance.registerQuestion("ranking", (e) => G(aS, e));
-var cS = class extends X {
+J.Instance.registerElement("sv-ranking-item", (e) => G(cS, e)), Q.Instance.registerQuestion("ranking", (e) => G(oS, e));
+var lS = class extends Y {
 	constructor(e) {
 		super(e), this.handleOnMouseDown = this.handleOnMouseDown.bind(this);
 	}
@@ -76718,7 +76718,7 @@ var cS = class extends X {
 	handleOnMouseDown(e) {
 		this.question.onMouseDown();
 	}
-}, lS = class extends cS {
+}, uS = class extends lS {
 	renderElement() {
 		var e = this.renderLocString(this.item.locText);
 		return G("label", {
@@ -76742,8 +76742,8 @@ var cS = class extends X {
 		}, e));
 	}
 };
-Y.Instance.registerElement("sv-rating-item", (e) => G(lS, e));
-var uS = class extends cS {
+J.Instance.registerElement("sv-rating-item", (e) => G(uS, e));
+var dS = class extends lS {
 	renderElement() {
 		return G("label", {
 			className: this.item.className,
@@ -76764,19 +76764,19 @@ var uS = class extends cS {
 			onClick: this.props.handleOnClick,
 			onChange: () => {},
 			"aria-label": this.question.ariaLabel
-		}), G(Z, {
+		}), G(X, {
 			className: "sv-star",
 			size: "auto",
 			iconName: this.question.itemStarIcon
-		}), G(Z, {
+		}), G(X, {
 			className: "sv-star-2",
 			size: "auto",
 			iconName: this.question.itemStarIconAlt
 		}));
 	}
 };
-Y.Instance.registerElement("sv-rating-item-star", (e) => G(uS, e));
-var dS = class extends cS {
+J.Instance.registerElement("sv-rating-item-star", (e) => G(dS, e));
+var fS = class extends lS {
 	renderElement() {
 		return G("label", {
 			style: this.item.style,
@@ -76798,14 +76798,14 @@ var dS = class extends cS {
 			onClick: this.props.handleOnClick,
 			onChange: () => {},
 			"aria-label": this.question.ariaLabel
-		}), G(Z, {
+		}), G(X, {
 			size: "auto",
 			iconName: this.question.getItemSmileyIconName(this.item)
 		}));
 	}
 };
-Y.Instance.registerElement("sv-rating-item-smiley", (e) => G(dS, e));
-var fS = class extends X {
+J.Instance.registerElement("sv-rating-item-smiley", (e) => G(fS, e));
+var pS = class extends Y {
 	get item() {
 		return this.props.item;
 	}
@@ -76821,8 +76821,8 @@ var fS = class extends X {
 		return e.description ? G("div", { className: "sd-rating-dropdown-item_description" }, this.renderLocString(e.description, void 0, "locString")) : null;
 	}
 };
-Y.Instance.registerElement("sv-rating-dropdown-item", (e) => G(fS, e));
-var pS = class extends X {
+J.Instance.registerElement("sv-rating-dropdown-item", (e) => G(pS, e));
+var mS = class extends Y {
 	get model() {
 		return this.props.model || this.question.dropdownListModel;
 	}
@@ -76903,8 +76903,8 @@ var pS = class extends X {
 		})));
 	}
 };
-$.Instance.registerQuestion("sv-tagbox-filter", (e) => G(pS, e));
-var mS = class extends ox {
+Q.Instance.registerQuestion("sv-tagbox-filter", (e) => G(mS, e));
+var hS = class extends sx {
 	constructor(e) {
 		super(e), this.state = { changed: 0 }, this.setupModel();
 	}
@@ -76939,7 +76939,7 @@ var mS = class extends ox {
 			disabled: !this.item.isEnabled
 		}, this.item.text);
 	}
-}, hS = class extends cx {
+}, gS = class extends lx {
 	constructor() {
 		super(...arguments), this.click = (e) => {
 			var t;
@@ -76992,7 +76992,7 @@ var mS = class extends ox {
 			tabIndex: this.question.isDisabledAttr ? void 0 : 0,
 			className: this.question.getControlClass(),
 			ref: (e) => this.setControl(e)
-		}, this.renderReadOnlyElement(), this.renderEditorButtons()) : G(q, null, this.renderInput(), this.question.isInputReadOnly ? null : G(Sx, { model: this.dropdownListModel.popupModel })), G("div", {
+		}, this.renderReadOnlyElement(), this.renderEditorButtons()) : G(q, null, this.renderInput(), this.question.isInputReadOnly ? null : G(Cx, { model: this.dropdownListModel.popupModel })), G("div", {
 			className: e.selectWrapper,
 			onClick: this.click
 		}, t);
@@ -77000,7 +77000,7 @@ var mS = class extends ox {
 	renderValueElement() {
 		if (this.question.showInputFieldComponent) {
 			let e = this.renderState.getSelectedAction();
-			return Y.Instance.createElement(this.question.inputFieldComponentName, {
+			return J.Instance.createElement(this.question.inputFieldComponentName, {
 				item: e,
 				question: this.question
 			});
@@ -77072,14 +77072,14 @@ var mS = class extends ox {
 		return !e || !e.isCommentShowing ? null : G("div", {
 			key: e.uniqueId,
 			className: this.question.getCommentAreaCss(!0)
-		}, G(Vx, {
+		}, G(Hx, {
 			question: this.question,
 			item: e,
 			cssClasses: this.question.cssClasses
 		}));
 	}
 	renderEditorButtons() {
-		return G(Q, { model: this.renderState.editorButtons });
+		return G(Z, { model: this.renderState.editorButtons });
 	}
 	componentDidUpdate(e, t) {
 		super.componentDidUpdate(e, t), this.updateInputDomElement();
@@ -77098,7 +77098,7 @@ var mS = class extends ox {
 			b.isTwoValueEquals(t, e.value, !1, !0, !1) || (e.value = this.renderState.inputStringRendered);
 		}
 	}
-}, gS = class extends hS {
+}, _S = class extends gS {
 	constructor(e) {
 		super(e);
 	}
@@ -77107,8 +77107,8 @@ var mS = class extends ox {
 		return G("div", { className: this.question.renderCssRoot }, n, t);
 	}
 };
-$.Instance.registerQuestion("dropdown", (e) => G(gS, e));
-var _S = class extends ox {
+Q.Instance.registerQuestion("dropdown", (e) => G(_S, e));
+var vS = class extends sx {
 	constructor(e) {
 		super(e);
 	}
@@ -77128,22 +77128,22 @@ var _S = class extends ox {
 		})));
 	}
 	renderRemoveButton(e) {
-		return lx(G("div", {
+		return ux(G("div", {
 			tabIndex: 0,
 			className: this.question.cssClasses.cleanItemButton,
 			onClick: e
-		}, G(Z, {
+		}, G(X, {
 			className: this.question.cssClasses.cleanItemButtonSvg,
 			iconName: this.question.cssClasses.cleanItemButtonIconId,
 			size: "auto"
 		})));
 	}
-}, vS = class extends hS {
+}, yS = class extends gS {
 	constructor(e) {
 		super(e);
 	}
 	renderItem(e, t) {
-		return G(_S, {
+		return G(vS, {
 			key: e,
 			question: this.question,
 			item: t
@@ -77170,15 +77170,15 @@ var _S = class extends ox {
 			"aria-controls": e.ariaQuestionControls,
 			"aria-activedescendant": e.ariaQuestionActivedescendant,
 			ref: (e) => this.setControl(e)
-		}, G("div", { className: this.question.cssClasses.controlValue }, t, e.needRenderInput ? G(pS, { question: this.question }) : null), this.renderEditorButtons());
+		}, G("div", { className: this.question.cssClasses.controlValue }, t, e.needRenderInput ? G(mS, { question: this.question }) : null), this.renderEditorButtons());
 	}
 	renderElement() {
 		let e = this.question.cssClasses, t = this.renderOther(this.question.otherItem, e), n = this.renderSelect(e);
 		return G("div", { className: this.question.renderCssRoot }, n, t);
 	}
 };
-$.Instance.registerQuestion("tagbox", (e) => G(vS, e));
-var yS = class extends gS {
+Q.Instance.registerQuestion("tagbox", (e) => G(yS, e));
+var bS = class extends _S {
 	constructor(e) {
 		super(e);
 	}
@@ -77205,18 +77205,18 @@ var yS = class extends gS {
 			"aria-invalid": this.question.a11y_input_ariaInvalid,
 			"aria-errormessage": this.question.a11y_input_ariaErrormessage,
 			required: this.question.isRequired
-		}, this.question.allowClear ? G("option", { value: "" }, this.question.placeholder) : null, this.question.visibleChoices.map((e) => G(mS, {
+		}, this.question.allowClear ? G("option", { value: "" }, this.question.placeholder) : null, this.question.visibleChoices.map((e) => G(hS, {
 			key: e.uniqueId,
 			item: e
 		})));
 		return G("div", { className: e.selectWrapper }, G("div", { className: this.question.getControlClass() }, t, this.renderEditorButtons()));
 	}
 	renderEditorButtons() {
-		return G(Q, { model: this.question.inputActionBar });
+		return G(Z, { model: this.question.inputActionBar });
 	}
 };
-$.Instance.registerQuestion("sv-dropdown-select", (e) => G(yS, e)), Li.Instance.registerRenderer("dropdown", "select", "sv-dropdown-select");
-var bS = class extends sx {
+Q.Instance.registerQuestion("sv-dropdown-select", (e) => G(bS, e)), Li.Instance.registerRenderer("dropdown", "select", "sv-dropdown-select");
+var xS = class extends cx {
 	constructor(e) {
 		super(e), this.state = { rowsChanged: 0 };
 	}
@@ -77246,7 +77246,7 @@ var bS = class extends sx {
 		}
 		for (var o = [], s = this.question.visibleRows, r = 0; r < s.length; r++) {
 			var c = s[r];
-			o.push(G(xS, {
+			o.push(G(SS, {
 				key: c.uniqueId,
 				question: this.question,
 				cssClasses: e,
@@ -77263,7 +77263,7 @@ var bS = class extends sx {
 			role: "presentation"
 		}, l, G("tbody", { className: this.question.getTableBodyCss() }, o))));
 	}
-}, xS = class extends ox {
+}, SS = class extends sx {
 	constructor(e) {
 		super(e);
 	}
@@ -77279,7 +77279,7 @@ var bS = class extends sx {
 	wrapCell(e, t, n) {
 		if (!n) return t;
 		let r = this.question.survey, i = null;
-		return r && (i = ax.wrapMatrixCell(r, t, e, n)), i ?? t;
+		return r && (i = ox.wrapMatrixCell(r, t, e, n)), i ?? t;
 	}
 	canRender() {
 		return !!this.row;
@@ -77309,7 +77309,7 @@ var bS = class extends sx {
 					onClick: e ? e(a) : () => {}
 				}, this.renderLocString(this.question.getCellDisplayLocText(t.name, a)));
 			} else {
-				let e = Y.Instance.createElement(n, {
+				let e = J.Instance.createElement(n, {
 					question: this.question,
 					row: this.row,
 					column: a,
@@ -77332,7 +77332,7 @@ var bS = class extends sx {
 	cellClick(e, t) {
 		e.cellClick(t), this.setState({ value: e.value });
 	}
-}, SS = class extends ox {
+}, CS = class extends sx {
 	constructor(e) {
 		super(e), this.handleOnMouseDown = this.handleOnMouseDown.bind(this), this.handleOnChange = this.handleOnChange.bind(this);
 	}
@@ -77387,8 +77387,8 @@ var bS = class extends sx {
 		});
 	}
 };
-Y.Instance.registerElement("survey-matrix-cell", (e) => G(SS, e)), $.Instance.registerQuestion("matrix", (e) => G(bS, e));
-var CS = class extends sx {
+J.Instance.registerElement("survey-matrix-cell", (e) => G(CS, e)), Q.Instance.registerQuestion("matrix", (e) => G(xS, e));
+var wS = class extends cx {
 	constructor(e) {
 		super(e);
 	}
@@ -77420,15 +77420,15 @@ var CS = class extends sx {
 		});
 	}
 };
-$.Instance.registerQuestion("html", (e) => G(CS, e));
-var wS = class extends J {
+Q.Instance.registerQuestion("html", (e) => G(wS, e));
+var TS = class extends gy {
 	render() {
-		return G("div", { className: "sd-loading-indicator" }, G(Z, {
+		return G("div", { className: "sd-loading-indicator" }, G(X, {
 			iconName: "icon-loading",
 			size: "auto"
 		}));
 	}
-}, TS = class extends sx {
+}, ES = class extends cx {
 	constructor(e) {
 		super(e);
 	}
@@ -77436,7 +77436,7 @@ var wS = class extends J {
 		return this.questionBase;
 	}
 	renderElement() {
-		let e = this.question.allowShowPreview ? this.renderPreview() : null, t = this.question.showLoadingIndicator ? this.renderLoadingIndicator() : null, n = this.question.isPlayingVideo ? this.renderVideo() : null, r = this.question.showFileDecorator ? this.renderFileDecorator() : null, i = this.question.fileNavigatorVisible ? G(Q, { model: this.question.fileNavigator }) : null, a = this.question.renderedAcceptedTypes, o = this.isDisplayMode ? this.question.getReadOnlyFileCss() : this.question.cssClasses.fileInput, s = this.isDisplayMode ? { color: "transparent" } : {}, c;
+		let e = this.question.allowShowPreview ? this.renderPreview() : null, t = this.question.showLoadingIndicator ? this.renderLoadingIndicator() : null, n = this.question.isPlayingVideo ? this.renderVideo() : null, r = this.question.showFileDecorator ? this.renderFileDecorator() : null, i = this.question.fileNavigatorVisible ? G(Z, { model: this.question.fileNavigator }) : null, a = this.question.renderedAcceptedTypes, o = this.isDisplayMode ? this.question.getReadOnlyFileCss() : this.question.cssClasses.fileInput, s = this.isDisplayMode ? { color: "transparent" } : {}, c;
 		return this.question.isViewMode && this.question.isEmpty() ? G("div", {
 			className: this.question.viewModeCssClass,
 			id: this.question.inputId,
@@ -77489,26 +77489,26 @@ var wS = class extends J {
 		}, r, t, n, e, i)));
 	}
 	renderFileDecorator() {
-		let e = this.question.actionsContainerVisible ? G(Q, { model: this.question.actionsContainer }) : null;
+		let e = this.question.actionsContainerVisible ? G(Z, { model: this.question.actionsContainer }) : null;
 		return G("div", { className: this.question.getFileDecoratorCss() }, this.question.showDragAreaPlaceholder ? G("span", { className: this.question.cssClasses.dragAreaPlaceholder }, this.renderLocString(this.question.locRenderedPlaceholder)) : !1, G("div", { className: this.question.cssClasses.wrapper }, e));
 	}
 	renderPreview() {
-		return Y.Instance.createElement("sv-file-preview", { question: this.question });
+		return J.Instance.createElement("sv-file-preview", { question: this.question });
 	}
 	renderLoadingIndicator() {
-		return G("div", { className: this.question.cssClasses.loadingIndicator }, G(wS, null));
+		return G("div", { className: this.question.cssClasses.loadingIndicator }, G(TS, null));
 	}
 	renderVideo() {
-		return G("div", { className: this.question.cssClasses.videoContainer }, G(fx, { item: this.question.changeCameraAction }), G(fx, { item: this.question.closeCameraAction }), G("video", {
+		return G("div", { className: this.question.cssClasses.videoContainer }, G(px, { item: this.question.changeCameraAction }), G(px, { item: this.question.closeCameraAction }), G("video", {
 			autoPlay: !0,
 			playsInline: !0,
 			id: this.question.videoId,
 			className: this.question.cssClasses.video
-		}), G(fx, { item: this.question.takePictureAction }));
+		}), G(px, { item: this.question.takePictureAction }));
 	}
 };
-$.Instance.registerQuestion("file", (e) => G(TS, e));
-var ES = class extends ox {
+Q.Instance.registerQuestion("file", (e) => G(ES, e));
+var DS = class extends sx {
 	constructor(e) {
 		super(e);
 	}
@@ -77516,25 +77516,25 @@ var ES = class extends ox {
 		return this.props.item && this.props.item.data.question || this.props.data.question;
 	}
 	renderElement() {
-		return lx(G("label", {
+		return ux(G("label", {
 			tabIndex: 0,
 			className: this.props.item.getActionBarItemCss(),
 			htmlFor: this.question.inputId,
 			"aria-label": this.question.chooseButtonText,
 			onClick: (e) => this.question.chooseFile(e.nativeEvent)
-		}, this.props.item.iconName ? G(Z, {
+		}, this.props.item.iconName ? G(X, {
 			title: this.question.chooseButtonText,
 			iconName: this.question.cssClasses.chooseFileIconId,
 			size: "auto",
 			className: this.props.item.cssClasses.itemIcon
-		}) : null, this.props.item.hasTitle ? G(dx, {
+		}) : null, this.props.item.hasTitle ? G(fx, {
 			model: this.props.item.locTitle,
 			textClass: this.props.item.getActionBarItemTitleCss()
 		}) : null));
 	}
 };
-Y.Instance.registerElement("sv-file-choose-btn", (e) => G(ES, e));
-var DS = class extends X {
+J.Instance.registerElement("sv-file-choose-btn", (e) => G(DS, e));
+var OS = class extends Y {
 	get question() {
 		return this.props.question;
 	}
@@ -77542,7 +77542,7 @@ var DS = class extends X {
 		return this.props.page;
 	}
 	renderElement() {
-		let e = this.page.items.map((e, t) => Y.Instance.createElement("sv-file-item", {
+		let e = this.page.items.map((e, t) => J.Instance.createElement("sv-file-item", {
 			item: e,
 			question: this.question,
 			key: t
@@ -77552,7 +77552,7 @@ var DS = class extends X {
 			id: this.page.renderedId
 		}, e);
 	}
-}, OS = class extends X {
+}, kS = class extends Y {
 	get question() {
 		return this.props.question;
 	}
@@ -77568,7 +77568,7 @@ var DS = class extends X {
 		}, t.name));
 	}
 	renderElement() {
-		let e = this.question.renderedPages.map((e, t) => G(DS, {
+		let e = this.question.renderedPages.map((e, t) => G(OS, {
 			page: e,
 			question: this.question,
 			key: e.id
@@ -77579,8 +77579,8 @@ var DS = class extends X {
 		return this.question.showPreviewContainer;
 	}
 };
-Y.Instance.registerElement("sv-file-preview", (e) => G(OS, e));
-var kS = class extends X {
+J.Instance.registerElement("sv-file-preview", (e) => G(kS, e));
+var AS = class extends Y {
 	get question() {
 		return this.props.question;
 	}
@@ -77612,18 +77612,18 @@ var kS = class extends X {
 				width: this.question.imageWidth
 			},
 			alt: "File preview"
-		}) : this.question.cssClasses.defaultImage ? G(Z, {
+		}) : this.question.cssClasses.defaultImage ? G(X, {
 			iconName: this.question.cssClasses.defaultImageIconId,
 			size: "auto",
 			className: this.question.cssClasses.defaultImage
-		}) : null, e.name && !this.question.isReadOnly ? G(fx, { item: this.question.getRemoveFileButton(e) }) : null), this.renderFileSign(this.question.cssClasses.fileSignBottom, e));
+		}) : null, e.name && !this.question.isReadOnly ? G(px, { item: this.question.getRemoveFileButton(e) }) : null), this.renderFileSign(this.question.cssClasses.fileSignBottom, e));
 	}
 	canRender() {
 		return this.question.showPreviewContainer;
 	}
 };
-Y.Instance.registerElement("sv-file-item", (e) => G(kS, e));
-var AS = class extends sx {
+J.Instance.registerElement("sv-file-item", (e) => G(AS, e));
+var jS = class extends cx {
 	constructor(e) {
 		super(e);
 	}
@@ -77636,10 +77636,10 @@ var AS = class extends sx {
 	}
 	renderCell(e, t, n) {
 		let r;
-		return r = e.isErrorsCell ? G(Zx, {
+		return r = e.isErrorsCell ? G(Qx, {
 			question: e.item.editor,
 			creator: this.creator
-		}) : G(jS, {
+		}) : G(MS, {
 			question: this.question,
 			item: e.item,
 			creator: this.creator,
@@ -77663,7 +77663,7 @@ var AS = class extends sx {
 			className: n.row
 		}, i);
 	}
-}, jS = class extends ox {
+}, MS = class extends sx {
 	get question() {
 		return this.props.question;
 	}
@@ -77681,23 +77681,23 @@ var AS = class extends sx {
 		return this.question.itemTitleWidth && (n.minWidth = this.question.itemTitleWidth, n.width = this.question.itemTitleWidth), G("label", { className: this.question.getItemLabelCss(e) }, G("span", {
 			className: t.itemTitle,
 			style: n
-		}, G(mx, {
+		}, G(hx, {
 			element: e.editor,
 			cssClasses: e.editor.cssClasses
-		})), G(MS, {
+		})), G(NS, {
 			cssClasses: t,
 			itemCss: this.question.getItemCss(),
 			question: e.editor,
 			creator: this.creator
 		}));
 	}
-}, MS = class extends Yx {
+}, NS = class extends Xx {
 	renderElement() {
 		return G("div", { className: this.itemCss }, this.renderContent());
 	}
 };
-$.Instance.registerQuestion("multipletext", (e) => G(AS, e));
-var NS = class extends tS {
+Q.Instance.registerQuestion("multipletext", (e) => G(jS, e));
+var PS = class extends nS {
 	constructor(e) {
 		super(e);
 	}
@@ -77721,7 +77721,7 @@ var NS = class extends tS {
 	isItemChecked(e, t) {
 		return e.value === t;
 	}
-}, PS = class extends nS {
+}, FS = class extends rS {
 	constructor(e) {
 		super(e), this.handleOnKeyDown = (e) => {
 			var t, n;
@@ -77788,8 +77788,8 @@ var NS = class extends tS {
 		}, this.question.itemSvgIcon ? G("svg", { className: this.cssClasses.itemDecorator }, G("use", { xlinkHref: this.question.itemSvgIcon })) : null) : null, r));
 	}
 };
-Y.Instance.registerElement("survey-radiogroup-item", (e) => G(PS, e)), $.Instance.registerQuestion("radiogroup", (e) => G(NS, e));
-var FS = class extends cx {
+J.Instance.registerElement("survey-radiogroup-item", (e) => G(FS, e)), Q.Instance.registerQuestion("radiogroup", (e) => G(PS, e));
+var IS = class extends lx {
 	constructor(e) {
 		super(e);
 	}
@@ -77832,7 +77832,7 @@ var FS = class extends cx {
 		});
 	}
 	renderGroup() {
-		return this.question.hasVisibleInputActions ? G(Q, { model: this.question.inputActionsContainer }) : null;
+		return this.question.hasVisibleInputActions ? G(Z, { model: this.question.inputActionsContainer }) : null;
 	}
 	renderElement() {
 		return G("div", {
@@ -77861,8 +77861,8 @@ var FS = class extends cx {
 		super.componentDidUpdate(e, t), this.question && this.question instanceof pm && ((n = this.question) == null || n.updateInputValueFromMask());
 	}
 };
-$.Instance.registerQuestion("text", (e) => G(FS, e));
-var IS = class extends sx {
+Q.Instance.registerQuestion("text", (e) => G(IS, e));
+var LS = class extends cx {
 	constructor(e) {
 		super(e), this.handleOnChange = this.handleOnChange.bind(this), this.handleOnClick = this.handleOnClick.bind(this), this.handleOnLabelClick = this.handleOnLabelClick.bind(this), this.handleOnSwitchClick = this.handleOnSwitchClick.bind(this), this.handleOnKeyDown = this.handleOnKeyDown.bind(this), this.checkRef = K();
 	}
@@ -77930,13 +77930,13 @@ var IS = class extends sx {
 		}, G("span", { className: this.question.getLabelCss(!this.question.swapOrder) }, this.renderLocString(this.question.locLabelRight)))));
 	}
 };
-$.Instance.registerQuestion("boolean", (e) => G(IS, e));
-var LS = class extends IS {
+Q.Instance.registerQuestion("boolean", (e) => G(LS, e));
+var RS = class extends LS {
 	constructor(e) {
 		super(e);
 	}
 	renderElement() {
-		let e = this.question.cssClasses, t = this.question.getCheckboxItemCss(), n = this.question.canRenderLabelDescription ? X.renderQuestionDescription(this.question) : null;
+		let e = this.question.cssClasses, t = this.question.getCheckboxItemCss(), n = this.question.canRenderLabelDescription ? Y.renderQuestionDescription(this.question) : null;
 		return G("div", {
 			className: e.rootCheckbox,
 			onKeyDown: (e) => this.question.onKeyDown(e.nativeEvent ?? e)
@@ -77963,14 +77963,14 @@ var LS = class extends IS {
 		}, this.question.svgIcon ? G("svg", { className: e.checkboxItemDecorator }, G("use", { xlinkHref: this.question.svgIcon })) : null, G("span", { className: "check" })), this.question.isLabelRendered && G("span", {
 			className: e.checkboxControlLabel,
 			id: this.question.labelRenderedAriaID
-		}, G(hx, {
+		}, G(gx, {
 			element: this.question,
 			cssClasses: this.question.cssClasses
 		}))), n));
 	}
 };
-$.Instance.registerQuestion("sv-boolean-checkbox", (e) => G(LS, e)), Li.Instance.registerRenderer("boolean", "checkbox", "sv-boolean-checkbox");
-var RS = class extends IS {
+Q.Instance.registerQuestion("sv-boolean-checkbox", (e) => G(RS, e)), Li.Instance.registerRenderer("boolean", "checkbox", "sv-boolean-checkbox");
+var zS = class extends LS {
 	constructor(e) {
 		super(e);
 	}
@@ -78007,13 +78007,13 @@ var RS = class extends IS {
 		}, this.question.swapOrder ? G(q, null, this.renderRadioItem(this.question.getValueTrue(), this.question.locLabelTrue), this.renderRadioItem(this.question.getValueFalse(), this.question.locLabelFalse)) : G(q, null, this.renderRadioItem(this.question.getValueFalse(), this.question.locLabelFalse), this.renderRadioItem(this.question.getValueTrue(), this.question.locLabelTrue))));
 	}
 };
-$.Instance.registerQuestion("sv-boolean-radio", (e) => G(RS, e)), Li.Instance.registerRenderer("boolean", "radio", "sv-boolean-radio");
-var zS = class extends IS {
+Q.Instance.registerQuestion("sv-boolean-radio", (e) => G(zS, e)), Li.Instance.registerRenderer("boolean", "radio", "sv-boolean-radio");
+var BS = class extends LS {
 	constructor(e) {
 		super(e);
 	}
 	renderElement() {
-		let e = this.question.cssClasses, t = lx(G("div", {
+		let e = this.question.cssClasses, t = ux(G("div", {
 			className: this.question.getSwitchButtonCss(),
 			tabIndex: 0,
 			role: "checkbox",
@@ -78030,7 +78030,7 @@ var zS = class extends IS {
 		}, t, this.question.isLabelRendered && G("div", { className: e.switchCaption }, G("div", {
 			className: e.switchTitle,
 			id: this.question.labelRenderedAriaID
-		}, G(hx, {
+		}, G(gx, {
 			element: this.question,
 			cssClasses: this.question.cssClasses
 		}))));
@@ -78040,8 +78040,8 @@ var zS = class extends IS {
 		(t?.closest)?.call(t, ".sd-action-bar") || (this.question.booleanValue = !this.question.booleanValue);
 	}
 };
-$.Instance.registerQuestion("sv-boolean-switch", (e) => G(zS, e)), Li.Instance.registerRenderer("boolean", "switch", "sv-boolean-switch");
-var BS = class extends sx {
+Q.Instance.registerQuestion("sv-boolean-switch", (e) => G(BS, e)), Li.Instance.registerRenderer("boolean", "switch", "sv-boolean-switch");
+var VS = class extends cx {
 	constructor(e) {
 		super(e), this.state = { value: this.question.value };
 	}
@@ -78052,8 +78052,8 @@ var BS = class extends sx {
 		return G("div", null);
 	}
 };
-$.Instance.registerQuestion("empty", (e) => G(BS, e));
-var VS = class extends X {
+Q.Instance.registerQuestion("empty", (e) => G(VS, e));
+var HS = class extends Y {
 	constructor(e) {
 		super(e), this.root = K(), this.onPointerDownHandler = (e) => {
 			this.parentMatrix.onPointerDown(e.nativeEvent, this.model.row);
@@ -78086,8 +78086,8 @@ var VS = class extends X {
 		}, this.props.children) : null;
 	}
 };
-Y.Instance.registerElement("sv-matrix-row", (e) => G(VS, e));
-var HS = class extends ox {
+J.Instance.registerElement("sv-matrix-row", (e) => G(HS, e));
+var US = class extends sx {
 	constructor() {
 		super(...arguments), this.onClick = (e) => {
 			this.cell.toggleSort(e.shiftKey || e.ctrlKey || e.metaKey);
@@ -78115,7 +78115,7 @@ var HS = class extends ox {
 		}, G("span", { className: e.sortTitleCss }, this.props.content), G("span", {
 			className: e.sortCss,
 			"aria-hidden": "true"
-		}, G(Z, {
+		}, G(X, {
 			iconName: e.sortIconName,
 			size: 16
 		}), n ? G("span", { className: e.sortRankCss }, n) : null), t ? G("span", {
@@ -78124,8 +78124,8 @@ var HS = class extends ox {
 		}, t) : null);
 	}
 };
-Y.Instance.registerElement("sv-matrix-header-sort-button", (e) => G(HS, e));
-var US = class extends X {
+J.Instance.registerElement("sv-matrix-header-sort-button", (e) => G(US, e));
+var WS = class extends Y {
 	get question() {
 		return this.props.question;
 	}
@@ -78174,21 +78174,21 @@ var US = class extends X {
 	renderRow(e, t, n, r) {
 		let i = [], a = t.cells;
 		for (var o = 0; o < a.length; o++) i.push(this.renderCell(a[o], n, r));
-		return G(q, { key: "row" + e }, r == "row-footer" ? G("tr", { className: t.className }, i) : G(VS, {
+		return G(q, { key: "row" + e }, r == "row-footer" ? G("tr", { className: t.className }, i) : G(HS, {
 			model: t,
 			parentMatrix: this.question
 		}, i));
 	}
 	renderCell(e, t, n) {
 		let r = "cell" + e.id;
-		if (e.hasQuestion) return G(JS, {
+		if (e.hasQuestion) return G(YS, {
 			key: r,
 			cssClasses: t,
 			cell: e,
 			creator: this.creator,
 			reason: n
 		});
-		if (e.isErrorsCell && e.isErrorsCell) return G(KS, {
+		if (e.isErrorsCell && e.isErrorsCell) return G(qS, {
 			cell: e,
 			key: r,
 			keyValue: r,
@@ -78208,19 +78208,19 @@ var US = class extends X {
 	}
 	renderCellContent(e, t, n) {
 		let r = null, i = null;
-		if ((e.width || e.minWidth) && (i = {}, e.width && (i.width = e.width), e.minWidth && (i.minWidth = e.minWidth)), e.hasTitle && (t = "row-header", r = G(q, null, this.renderLocString(e.locTitle), e.column ? G(qS, {
+		if ((e.width || e.minWidth) && (i = {}, e.width && (i.width = e.width), e.minWidth && (i.minWidth = e.minWidth)), e.hasTitle && (t = "row-header", r = G(q, null, this.renderLocString(e.locTitle), e.column ? G(JS, {
 			column: e.column,
 			question: this.question
-		}) : null), e.isSortable && (r = Y.Instance.createElement("sv-matrix-header-sort-button", {
+		}) : null), e.isSortable && (r = J.Instance.createElement("sv-matrix-header-sort-button", {
 			cell: e,
 			question: this.question,
 			content: r
-		}))), e.isActionsCell && (r = Y.Instance.createElement("sv-matrixdynamic-actions-cell", {
+		}))), e.isActionsCell && (r = J.Instance.createElement("sv-matrixdynamic-actions-cell", {
 			question: this.question,
 			cssClasses: n,
 			cell: e,
 			model: e.item.getData()
-		})), e.hasPanel && (r = G($x, {
+		})), e.hasPanel && (r = G(eS, {
 			key: e.panel.id,
 			element: e.panel,
 			survey: this.question.survey,
@@ -78235,7 +78235,7 @@ var US = class extends X {
 		let e = this.renderHeader(), t = this.renderFooter(), n = this.renderRows();
 		return G("table", { className: this.question.getTableCss() }, e, n, t);
 	}
-}, WS = class extends sx {
+}, GS = class extends cx {
 	constructor(e) {
 		super(e), this.question.renderedTable;
 	}
@@ -78246,22 +78246,22 @@ var US = class extends X {
 		return this.renderTableDiv();
 	}
 	renderRecordsBar() {
-		return Y.Instance.createElement("sv-action-bar", { model: this.question.recordsBar.pagerActions });
+		return J.Instance.createElement("sv-action-bar", { model: this.question.recordsBar.pagerActions });
 	}
 	renderSortBar() {
-		return this.question.sortBarLocation === "top" ? G("div", { className: this.question.cssClasses.sortBarTop }, G(Q, { model: this.question.recordsBar.sortActions })) : null;
+		return this.question.sortBarLocation === "top" ? G("div", { className: this.question.cssClasses.sortBarTop }, G(Z, { model: this.question.recordsBar.sortActions })) : null;
 	}
 	renderTableDiv() {
 		return G("div", {
 			className: this.question.getTableWrapperCss(),
 			ref: (e) => this.setControl(e)
-		}, G(US, {
+		}, G(WS, {
 			question: this.question,
 			creator: this.creator,
 			wrapCell: (e, t, n) => this.wrapCell(e, t, n)
 		}));
 	}
-}, GS = class extends ox {
+}, KS = class extends sx {
 	constructor(e) {
 		super(e);
 	}
@@ -78269,12 +78269,12 @@ var US = class extends X {
 		return this.props.model;
 	}
 	renderElement() {
-		return G(Q, {
+		return G(Z, {
 			model: this.model,
 			handleClick: !1
 		});
 	}
-}, KS = class extends Zx {
+}, qS = class extends Qx {
 	constructor(e) {
 		super(e);
 	}
@@ -78296,8 +78296,8 @@ var US = class extends X {
 		return super.getQuestionPropertiesToTrack().concat(["visible"]);
 	}
 };
-Y.Instance.registerElement("sv-matrixdynamic-actions-cell", (e) => G(GS, e));
-var qS = class extends ox {
+J.Instance.registerElement("sv-matrixdynamic-actions-cell", (e) => G(KS, e));
+var JS = class extends sx {
 	constructor(e) {
 		super(e);
 	}
@@ -78313,7 +78313,7 @@ var qS = class extends ox {
 	renderElement() {
 		return this.column.isRenderedRequired ? G(q, null, G("span", null, "\xA0"), G("span", { className: this.question.cssClasses.cellRequiredMark }, this.column.requiredMark)) : null;
 	}
-}, JS = class extends Xx {
+}, YS = class extends Zx {
 	constructor(e) {
 		super(e);
 	}
@@ -78354,10 +78354,10 @@ var qS = class extends ox {
 		return this.cell.isVisible ? super.renderElement() : null;
 	}
 	renderCellContent() {
-		let e = super.renderCellContent(), t = this.cell.showResponsiveTitle ? G("span", { className: this.cell.responsiveTitleCss }, this.renderLocString(this.cell.responsiveLocTitle), G(qS, {
+		let e = super.renderCellContent(), t = this.cell.showResponsiveTitle ? G("span", { className: this.cell.responsiveTitleCss }, this.renderLocString(this.cell.responsiveLocTitle), G(JS, {
 			column: this.cell.column,
 			question: this.cell.matrix
-		})) : null, n = this.cell.matrix.isMobile ? G(Jx, {
+		})) : null, n = this.cell.matrix.isMobile ? G(Yx, {
 			element: this.cell.question,
 			creator: this.props.creator,
 			cssClasses: this.question.cssClasses
@@ -78365,18 +78365,18 @@ var qS = class extends ox {
 		return G(q, null, this.cell.matrix.getErrorLocation() === "top" ? n : null, t, e, this.cell.matrix.getErrorLocation() === "bottom" ? n : null);
 	}
 	renderQuestion() {
-		return this.question.isVisible ? this.cell.isChoice ? this.cell.isOtherChoice ? this.renderOtherComment() : this.cell.isCheckbox ? this.renderCellCheckboxButton() : this.renderCellRadiogroupButton() : qx.renderQuestionBody(this.creator, this.question) : G(q, null);
+		return this.question.isVisible ? this.cell.isChoice ? this.cell.isOtherChoice ? this.renderOtherComment() : this.cell.isCheckbox ? this.renderCellCheckboxButton() : this.renderCellRadiogroupButton() : Jx.renderQuestionBody(this.creator, this.question) : G(q, null);
 	}
 	renderOtherComment() {
 		let e = this.cell.question, t = e.cssClasses || {};
-		return G(Vx, {
+		return G(Hx, {
 			question: e,
 			item: e.otherItem,
 			cssClasses: t
 		});
 	}
 	renderCellCheckboxButton() {
-		return G(iS, {
+		return G(aS, {
 			key: this.cell.question.id + "item" + this.cell.choiceIndex,
 			question: this.cell.question,
 			cssClasses: this.cell.question.cssClasses,
@@ -78389,7 +78389,7 @@ var qS = class extends ox {
 		});
 	}
 	renderCellRadiogroupButton() {
-		return G(PS, {
+		return G(FS, {
 			key: this.cell.question.id + "item" + this.cell.choiceIndex,
 			question: this.cell.question,
 			cssClasses: this.cell.question.cssClasses,
@@ -78405,7 +78405,7 @@ var qS = class extends ox {
 	getCellAriaLabel() {
 		return this.question.parentQuestion.getCellAriaLabel(this.cell.row, this.cell.column);
 	}
-}, YS = class extends WS {
+}, XS = class extends GS {
 	constructor(e) {
 		super(e);
 	}
@@ -78416,8 +78416,8 @@ var qS = class extends ox {
 		if (this.question.showPager) return G("div", { className: this.question.cssClasses.footerBar }, this.renderRecordsBar());
 	}
 };
-$.Instance.registerQuestion("matrixdropdown", (e) => G(YS, e));
-var XS = class extends WS {
+Q.Instance.registerQuestion("matrixdropdown", (e) => G(XS, e));
+var ZS = class extends GS {
 	constructor(e) {
 		super(e), this.handleOnRowAddClick = this.handleOnRowAddClick.bind(this);
 	}
@@ -78435,20 +78435,20 @@ var XS = class extends WS {
 		return this.matrix.getShowToolbar("bottom") || this.matrix.showPager ? G("div", { className: this.matrix.cssClasses.footerBar }, this.matrix.getShowToolbar("bottom") ? this.renderToolbar() : null, this.matrix.showPager ? this.renderRecordsBar() : null) : null;
 	}
 	renderToolbar() {
-		return Y.Instance.createElement("sv-action-bar", { model: this.matrix.toolbar });
+		return J.Instance.createElement("sv-action-bar", { model: this.matrix.toolbar });
 	}
 	renderHeaderBar() {
 		return this.matrix.getShowToolbar("top") ? G("div", { className: this.matrix.cssClasses.headerBar }, this.renderToolbar()) : null;
 	}
 	renderNoRowsContent(e) {
-		return Y.Instance.createElement("sv-placeholder-matrixdynamic", {
+		return J.Instance.createElement("sv-placeholder-matrixdynamic", {
 			cssClasses: e,
 			question: this.matrix
 		});
 	}
 };
-$.Instance.registerQuestion("matrixdynamic", (e) => G(XS, e));
-var ZS = class extends ox {
+Q.Instance.registerQuestion("matrixdynamic", (e) => G(ZS, e));
+var QS = class extends sx {
 	constructor(e) {
 		super(e);
 	}
@@ -78456,12 +78456,12 @@ var ZS = class extends ox {
 		let e = this.props.cssClasses, t = this.props.question, n = this.renderLocString(t.locNoRowsText), r = G("div", {
 			id: t.noRowsTextId,
 			className: e.noRowsText
-		}, n), i = t.getShowPlaceholderToolbar() ? Y.Instance.createElement("sv-action-bar", { model: t.toolbar }) : null;
+		}, n), i = t.getShowPlaceholderToolbar() ? J.Instance.createElement("sv-action-bar", { model: t.toolbar }) : null;
 		return G("div", { className: e.noRowsSection }, r, i);
 	}
 };
-Y.Instance.registerElement("sv-placeholder-matrixdynamic", (e) => G(ZS, e));
-var QS = class extends sx {
+J.Instance.registerElement("sv-placeholder-matrixdynamic", (e) => G(QS, e));
+var $S = class extends cx {
 	constructor(e) {
 		super(e);
 	}
@@ -78491,7 +78491,7 @@ var QS = class extends sx {
 	renderElement() {
 		let e = [], t = this.question.cssClasses;
 		this.question.renderedPanels.forEach((n, r) => {
-			e.push(G($S, {
+			e.push(G(eC, {
 				key: n.id,
 				panel: n,
 				question: this.question,
@@ -78502,13 +78502,13 @@ var QS = class extends sx {
 			}));
 		});
 		let n = this.question.isRangeShowing && this.question.isProgressTopShowing ? this.renderRange() : null, r = this.renderNavigator(), i = this.renderPlaceholder(t);
-		return G("div", { className: t.root }, this.question.hasTabbedMenu ? G("div", { className: this.question.getTabsContainerCss() }, G(Q, { model: this.question.tabbedMenu })) : null, this.renderSortBar(), i, n, G("div", { className: this.question.cssClasses.panelsContainer }, e), r);
+		return G("div", { className: t.root }, this.question.hasTabbedMenu ? G("div", { className: this.question.getTabsContainerCss() }, G(Z, { model: this.question.tabbedMenu })) : null, this.renderSortBar(), i, n, G("div", { className: this.question.cssClasses.panelsContainer }, e), r);
 	}
 	renderSortBar() {
-		return this.question.sortBarLocation === "top" ? G("div", { className: this.question.cssClasses.sortBarTop }, G(Q, { model: this.question.recordsBar.sortActions })) : null;
+		return this.question.sortBarLocation === "top" ? G("div", { className: this.question.cssClasses.sortBarTop }, G(Z, { model: this.question.recordsBar.sortActions })) : null;
 	}
 	renderRecordsBar() {
-		return Y.Instance.createElement("sv-action-bar", { model: this.question.recordsBar.pagerActions });
+		return J.Instance.createElement("sv-action-bar", { model: this.question.recordsBar.pagerActions });
 	}
 	renderRange() {
 		return G("div", { className: this.question.cssClasses.progress }, G("div", {
@@ -78521,15 +78521,15 @@ var QS = class extends sx {
 	renderNavigator() {
 		if (!this.question.showFooter) return null;
 		let e = this.question.showFooterProgress ? this.renderRange() : null;
-		return G("div", { className: this.question.cssClasses.footerBar }, e, this.question.showFooterButtons ? G(Q, { model: this.question.footerToolbar }) : null, this.question.showPager ? this.renderRecordsBar() : null);
+		return G("div", { className: this.question.cssClasses.footerBar }, e, this.question.showFooterButtons ? G(Z, { model: this.question.footerToolbar }) : null, this.question.showPager ? this.renderRecordsBar() : null);
 	}
 	renderPlaceholder(e) {
-		return this.question.getShowNoEntriesPlaceholder() ? Y.Instance.createElement("sv-placeholder-paneldynamic", {
+		return this.question.getShowNoEntriesPlaceholder() ? J.Instance.createElement("sv-placeholder-paneldynamic", {
 			cssClasses: e,
 			question: this.question
 		}) : null;
 	}
-}, $S = class extends X {
+}, eC = class extends Y {
 	get question() {
 		return this.props.question;
 	}
@@ -78548,7 +78548,7 @@ var QS = class extends sx {
 	}
 	renderElement() {
 		let e = this.renderButton(), t = this.question.showSeparator(this.index) ? G("hr", { className: this.question.cssClasses.separator }) : null;
-		return G(q, null, G("div", { className: this.question.getPanelWrapperCss(this.panel) }, G($x, {
+		return G(q, null, G("div", { className: this.question.getPanelWrapperCss(this.panel) }, G(eS, {
 			element: this.panel,
 			cssClasses: this.props.cssClasses,
 			isDisplayMode: this.isDisplayMode,
@@ -78556,21 +78556,21 @@ var QS = class extends sx {
 		}), e), t);
 	}
 	renderButton() {
-		return this.question.canRenderRemovePanelOnRight(this.panel) ? G(fx, { item: this.question.getRemovePanelAction(this.panel) }) : null;
+		return this.question.canRenderRemovePanelOnRight(this.panel) ? G(px, { item: this.question.getRemovePanelAction(this.panel) }) : null;
 	}
 };
-$.Instance.registerQuestion("paneldynamic", (e) => G(QS, e));
-var eC = class extends ox {
+Q.Instance.registerQuestion("paneldynamic", (e) => G($S, e));
+var tC = class extends sx {
 	constructor(e) {
 		super(e);
 	}
 	renderElement() {
 		let e = this.props.cssClasses, t = this.props.question;
-		return G("div", { className: e.noEntriesPlaceholder }, G("span", { id: t.noEntriesTextId }, this.renderLocString(t.locNoEntriesText)), t.getShowPlaceholderToolbar() ? G(Q, { model: t.footerToolbar }) : null);
+		return G("div", { className: e.noEntriesPlaceholder }, G("span", { id: t.noEntriesTextId }, this.renderLocString(t.locNoEntriesText)), t.getShowPlaceholderToolbar() ? G(Z, { model: t.footerToolbar }) : null);
 	}
 };
-Y.Instance.registerElement("sv-placeholder-paneldynamic", (e) => G(eC, e));
-var tC = class extends Nx {
+J.Instance.registerElement("sv-placeholder-paneldynamic", (e) => G(tC, e));
+var nC = class extends Px {
 	constructor(e) {
 		super(e);
 	}
@@ -78604,8 +78604,8 @@ var tC = class extends Nx {
 		}, G("span", { className: z_.getProgressTextInBarCss(this.model.css) }, this.progressText)), G("span", { className: z_.getProgressTextUnderBarCss(this.model.css) }, this.progressText));
 	}
 };
-Y.Instance.registerElement("sv-progress-pages", (e) => G(tC, e)), Y.Instance.registerElement("sv-progress-questions", (e) => G(tC, e)), Y.Instance.registerElement("sv-progress-correctquestions", (e) => G(tC, e)), Y.Instance.registerElement("sv-progress-requiredquestions", (e) => G(tC, e));
-var nC = class extends Nx {
+J.Instance.registerElement("sv-progress-pages", (e) => G(nC, e)), J.Instance.registerElement("sv-progress-questions", (e) => G(nC, e)), J.Instance.registerElement("sv-progress-correctquestions", (e) => G(nC, e)), J.Instance.registerElement("sv-progress-requiredquestions", (e) => G(nC, e));
+var rC = class extends Px {
 	constructor(e) {
 		super(e);
 	}
@@ -78643,7 +78643,7 @@ var nC = class extends Nx {
 		}), e;
 	}
 	renderListElement(e, t) {
-		let n = X.renderLocString(e.locNavigationTitle), r = this.model.isListElementClickable(t) ? () => this.model.clickListElement(e) : void 0;
+		let n = Y.renderLocString(e.locNavigationTitle), r = this.model.isListElementClickable(t) ? () => this.model.clickListElement(e) : void 0;
 		return G("li", {
 			key: e.uniqueId,
 			className: this.model.getListElementCss(t),
@@ -78669,8 +78669,8 @@ var nC = class extends Nx {
 		}, this.model.showItemNumbers ? this.model.getItemNumber(e) : this.model.isListElementPassed(t) ? G("svg", { className: this.css.progressButtonsCheckIcon }, G("use", { xlinkHref: `#icon-${this.css.progressButtonsCheckIconId}` })) : G("div", { className: this.css.progressButtonsDot })));
 	}
 };
-Y.Instance.registerElement("sv-progress-buttons", (e) => G(nC, e));
-var rC = class extends X {
+J.Instance.registerElement("sv-progress-buttons", (e) => G(rC, e));
+var iC = class extends Y {
 	constructor(e) {
 		super(e), this.handleKeydown = (e) => {
 			this.model.onKeyDown(e);
@@ -78687,7 +78687,7 @@ var rC = class extends X {
 	}
 	renderElement() {
 		if (!this.item) return null;
-		let e = this.model.getItemClass(this.item), t = this.item.component || this.model.itemComponent, n = this.item.data, r = Y.Instance.createElement(t, {
+		let e = this.model.getItemClass(this.item), t = this.item.component || this.model.itemComponent, n = this.item.data, r = J.Instance.createElement(t, {
 			item: this.item,
 			key: this.item.id,
 			model: this.model,
@@ -78706,7 +78706,7 @@ var rC = class extends X {
 				this.model.onItemLeave(this.item);
 			}
 		}, r), a = this.item.needSeparator ? G("div", { className: this.model.cssClasses.itemSeparator }) : null, o = { display: this.model.isItemVisible(this.item) ? null : "none" };
-		return lx(G("li", {
+		return ux(G("li", {
 			className: e,
 			role: this.model.listItemRole,
 			style: o,
@@ -78723,8 +78723,8 @@ var rC = class extends X {
 		super.componentDidMount(), this.model.onItemRended(this.item, this.elementRef?.current);
 	}
 };
-Y.Instance.registerElement("sv-list-item", (e) => G(rC, e));
-var iC = class extends X {
+J.Instance.registerElement("sv-list-item", (e) => G(iC, e));
+var aC = class extends Y {
 	get model() {
 		return this.props.model;
 	}
@@ -78736,11 +78736,11 @@ var iC = class extends X {
 			className: this.model.cssClasses.emptyContainer,
 			role: "status",
 			"aria-label": this.model.getLocalizationString("loadingData")
-		}, G(wS, null));
+		}, G(TS, null));
 	}
 };
-Y.Instance.registerElement("sv-list-loading", (e) => G(iC, e));
-var aC = class extends X {
+J.Instance.registerElement("sv-list-loading", (e) => G(aC, e));
+var oC = class extends Y {
 	constructor(e) {
 		super(e), this.handleKeydown = (e) => {
 			this.model.onKeyDown(e);
@@ -78788,7 +78788,7 @@ var aC = class extends X {
 	renderItems() {
 		if (!this.model) return null;
 		let e = this.model.renderedActions;
-		return e ? e.map((e, t) => G(rC, {
+		return e ? e.map((e, t) => G(iC, {
 			model: this.model,
 			item: e,
 			key: "item" + t
@@ -78806,11 +78806,11 @@ var aC = class extends X {
 				onClick: (e) => {
 					this.model.onClickSearchClearButton(e);
 				}
-			}, G(Z, {
+			}, G(X, {
 				iconName: "icon-searchclear",
 				size: "auto"
 			})) : null;
-			return G("div", { className: this.model.cssClasses.filter }, G("div", { className: this.model.cssClasses.filterBox }, G("div", { className: this.model.cssClasses.filterIcon }, G(Z, {
+			return G("div", { className: this.model.cssClasses.filter }, G("div", { className: this.model.cssClasses.filterBox }, G("div", { className: this.model.cssClasses.filterIcon }, G(X, {
 				iconName: "icon-search",
 				size: "auto"
 			})), G("input", {
@@ -78826,7 +78826,7 @@ var aC = class extends X {
 		return null;
 	}
 	emptyContent() {
-		if (this.model.loadingState === "loading") return Y.Instance.createElement(this.model.loadingComponent, { model: this.model });
+		if (this.model.loadingState === "loading") return J.Instance.createElement(this.model.loadingComponent, { model: this.model });
 		let e = { display: this.model.isEmpty ? null : "none" };
 		return G("div", {
 			className: this.model.cssClasses.emptyContainer,
@@ -78837,21 +78837,21 @@ var aC = class extends X {
 		}, this.model.emptyMessage));
 	}
 };
-Y.Instance.registerElement("sv-list", (e) => G(aC, e));
-var oC = class extends Nx {
+J.Instance.registerElement("sv-list", (e) => G(oC, e));
+var sC = class extends Px {
 	componentDidMount() {
 		super.componentDidMount(), this.props.model.updateStickyTOCSize(this.survey.rootElement);
 	}
 	renderElement() {
 		let e = this.props.model, t;
-		return t = e.isMobile ? G("div", { onClick: e.togglePopup }, G(Z, {
+		return t = e.isMobile ? G("div", { onClick: e.togglePopup }, G(X, {
 			iconName: e.icon,
 			size: 24
-		}), G(Sx, { model: e.popupModel })) : G(aC, { model: e.listModel }), G("div", { className: e.containerCss }, t);
+		}), G(Cx, { model: e.popupModel })) : G(oC, { model: e.listModel }), G("div", { className: e.containerCss }, t);
 	}
 };
-Y.Instance.registerElement("sv-navigation-toc", (e) => G(oC, e));
-var sC = class extends sx {
+J.Instance.registerElement("sv-navigation-toc", (e) => G(sC, e));
+var cC = class extends cx {
 	constructor(e) {
 		super(e), this.handleOnClick = this.handleOnClick.bind(this);
 	}
@@ -78865,7 +78865,7 @@ var sC = class extends sx {
 		super.componentDidMount(), this.setState({ value: this.question.value });
 	}
 	renderItem(e, t) {
-		return Y.Instance.createElement(this.question.itemComponent, {
+		return J.Instance.createElement(this.question.itemComponent, {
 			question: this.question,
 			item: e,
 			index: t,
@@ -78894,8 +78894,8 @@ var sC = class extends sx {
 		}), this.question.hasMinLabel ? G("span", { className: e.minText }, t) : null, this.question.renderedRateItems.map((e, t) => this.renderItem(e, t)), this.question.hasMaxLabel ? G("span", { className: e.maxText }, n) : null));
 	}
 };
-$.Instance.registerQuestion("rating", (e) => G(sC, e));
-var cC = class extends hS {
+Q.Instance.registerQuestion("rating", (e) => G(cC, e));
+var lC = class extends gS {
 	constructor(e) {
 		super(e);
 	}
@@ -78904,8 +78904,8 @@ var cC = class extends hS {
 		return G("div", { className: this.question.cssClasses.rootDropdown }, t);
 	}
 };
-$.Instance.registerQuestion("sv-rating-dropdown", (e) => G(cC, e)), Li.Instance.registerRenderer("rating", "dropdown", "sv-rating-dropdown");
-var lC = class extends sx {
+Q.Instance.registerQuestion("sv-rating-dropdown", (e) => G(lC, e)), Li.Instance.registerRenderer("rating", "dropdown", "sv-rating-dropdown");
+var uC = class extends cx {
 	constructor(e) {
 		super(e), this.rangeInputRef = K();
 	}
@@ -79024,7 +79024,7 @@ var lC = class extends sx {
 	getLabels() {
 		let e = [], { renderedLabels: t, cssClasses: n } = this.question;
 		for (let n = 0; n < t.length; n++) {
-			let r = Y.Instance.createElement("sv-slider-label-item", {
+			let r = J.Instance.createElement("sv-slider-label-item", {
 				item: t[n],
 				question: this.question,
 				key: t[n].id
@@ -79034,8 +79034,8 @@ var lC = class extends sx {
 		return G("div", { className: n.labelsContainer }, G("div", null, e));
 	}
 };
-$.Instance.registerQuestion("slider", (e) => G(lC, e));
-var uC = class extends sx {
+Q.Instance.registerQuestion("slider", (e) => G(uC, e));
+var dC = class extends cx {
 	constructor(e) {
 		super(e);
 	}
@@ -79053,8 +79053,8 @@ var uC = class extends sx {
 		}, this.question.formatedValue);
 	}
 };
-$.Instance.registerQuestion("expression", (e) => G(uC, e));
-var dC = class extends sx {
+Q.Instance.registerQuestion("expression", (e) => G(dC, e));
+var fC = class extends cx {
 	get question() {
 		return this.questionBase;
 	}
@@ -79066,8 +79066,8 @@ var dC = class extends sx {
 		}, this.question.viewDisplayText);
 	}
 };
-$.Instance.registerQuestion("sv-question-view", (e) => G(dC, e)), Li.Instance.registerRenderer("question", "view", "sv-question-view");
-var fC = class extends Mx {
+Q.Instance.registerQuestion("sv-question-view", (e) => G(fC, e)), Li.Instance.registerRenderer("question", "view", "sv-question-view");
+var pC = class extends Nx {
 	constructor(e) {
 		super(e), this.handleOnExpanded = this.handleOnExpanded.bind(this);
 	}
@@ -79099,13 +79099,13 @@ var fC = class extends Mx {
 		return e.locTitle ? G("div", { className: e.cssHeaderTitleCollapsed }, e.locTitle.renderedHtml) : null;
 	}
 	renderExpandIcon() {
-		return G(Z, {
+		return G(X, {
 			iconName: "icon-restore_16x16",
 			size: 16
 		});
 	}
 	renderCollapseIcon() {
-		return G(Z, {
+		return G(X, {
 			iconName: "icon-minimize_16x16",
 			size: 16
 		});
@@ -79116,17 +79116,17 @@ var fC = class extends Mx {
 			onClick: () => {
 				e.hide(), typeof this.props.onClose == "function" && this.props.onClose();
 			}
-		}, G(Z, {
+		}, G(X, {
 			iconName: "icon-close_16x16",
 			size: 16
 		}));
 	}
 	renderAllowFullScreenButon(e) {
 		let t;
-		return t = e.isFullScreen ? G(Z, {
+		return t = e.isFullScreen ? G(X, {
 			iconName: "icon-back-to-panel_16x16",
 			size: 16
-		}) : G(Z, {
+		}) : G(X, {
 			iconName: "icon-full-screen_16x16",
 			size: 16
 		}), G("div", {
@@ -79142,7 +79142,7 @@ var fC = class extends Mx {
 	createSurvey(e) {
 		e ||= {}, super.createSurvey(e), this.popup = new Z_(null, this.survey), e.closeOnCompleteTimeout && (this.popup.closeOnCompleteTimeout = e.closeOnCompleteTimeout), this.popup.allowClose = e.allowClose, this.popup.allowFullScreen = e.allowFullScreen, this.popup.isShowing = !0, !this.popup.isExpanded && (e.expanded || e.isExpanded) && this.popup.expand();
 	}
-}, pC = class extends sx {
+}, mC = class extends cx {
 	constructor(e) {
 		super(e);
 	}
@@ -79224,15 +79224,15 @@ var fC = class extends Mx {
 		};
 	}
 	renderItem(e, t) {
-		let n = G(mC, {
+		let n = G(hC, {
 			key: e.uniqueId,
 			question: this.question,
 			item: e,
 			cssClasses: t
 		}), r = this.question.survey, i = null;
-		return r && (i = ax.wrapItemValue(r, n, this.question, e)), i ?? n;
+		return r && (i = ox.wrapItemValue(r, n, this.question, e)), i ?? n;
 	}
-}, mC = class extends ox {
+}, hC = class extends sx {
 	constructor(e) {
 		super(e), this.handleOnChange = this.handleOnChange.bind(this), this.handleOnKeyDown = this.handleOnKeyDown.bind(this), this.handleOnBlur = this.handleOnBlur.bind(this);
 	}
@@ -79283,7 +79283,7 @@ var fC = class extends Mx {
 	renderElement() {
 		let e = this.item, t = this.question, n = this.cssClasses;
 		var r = t.isItemSelected(e), i = t.getItemClass(e), a = null;
-		t.showLabel && (a = G("span", { className: t.cssClasses.itemText }, e.text ? X.renderLocString(e.locText) : e.value));
+		t.showLabel && (a = G("span", { className: t.cssClasses.itemText }, e.text ? Y.renderLocString(e.locText) : e.value));
 		var o = { objectFit: this.question.imageFit }, s = null;
 		if (e.locImageLink.renderedHtml && this.question.contentMode === "image" && (s = G("img", {
 			className: n.image,
@@ -79320,7 +79320,7 @@ var fC = class extends Mx {
 			s = G("div", {
 				className: n.itemNoImage,
 				style: e
-			}, n.itemNoImageSvgIcon ? G(Z, {
+			}, n.itemNoImageSvgIcon ? G(X, {
 				className: n.itemNoImageSvgIcon,
 				iconName: this.question.cssClasses.itemNoImageSvgIconId,
 				size: 48
@@ -79352,15 +79352,15 @@ var fC = class extends Mx {
 		}, this.question.getChoiceKeyBadge(e)) : null, this.question.cssClasses.checkedItemDecorator ? G("span", {
 			className: this.question.cssClasses.checkedItemDecorator,
 			"aria-hidden": "true"
-		}, this.question.cssClasses.checkedItemSvgIconId ? G(Z, {
+		}, this.question.cssClasses.checkedItemSvgIconId ? G(X, {
 			size: "auto",
 			className: this.question.cssClasses.checkedItemSvgIcon,
 			iconName: this.question.cssClasses.checkedItemSvgIconId
 		}) : null) : null, s), a)));
 	}
 };
-$.Instance.registerQuestion("imagepicker", (e) => G(pC, e));
-var hC = class extends sx {
+Q.Instance.registerQuestion("imagepicker", (e) => G(mC, e));
+var gC = class extends cx {
 	constructor(e) {
 		super(e), this.state = {
 			width: void 0,
@@ -79392,8 +79392,8 @@ var hC = class extends sx {
 		}));
 	}
 };
-$.Instance.registerQuestion("imagemap", (e) => G(hC, e));
-var gC = class extends sx {
+Q.Instance.registerQuestion("imagemap", (e) => G(gC, e));
+var _C = class extends cx {
 	constructor(e) {
 		super(e);
 	}
@@ -79451,26 +79451,26 @@ var gC = class extends sx {
 			title: this.question.renderedAltText
 		}));
 		var r = null;
-		return (!this.question.imageLink || this.question.contentNotLoaded) && (r = G("div", { className: this.question.cssClasses.noImage }, G(Z, {
+		return (!this.question.imageLink || this.question.contentNotLoaded) && (r = G("div", { className: this.question.cssClasses.noImage }, G(X, {
 			iconName: this.question.cssClasses.noImageSvgIconId,
 			size: 48
 		}))), G("div", { className: this.question.cssClasses.root }, n, r);
 	}
 };
-$.Instance.registerQuestion("image", (e) => G(gC, e));
-var _C = class {
+Q.Instance.registerQuestion("image", (e) => G(_C, e));
+var vC = class {
 	constructor(e) {
 		this.survey = e;
 	}
 	createQuestionElement(e) {
-		return $.Instance.createQuestion(e.isDefaultRendering() ? e.getTemplate() : e.getComponentName(), {
+		return Q.Instance.createQuestion(e.isDefaultRendering() ? e.getTemplate() : e.getComponentName(), {
 			question: e,
 			isDisplayMode: e.isInputReadOnly,
 			creator: this
 		});
 	}
 	renderError(e, t, n, r) {
-		return Y.Instance.createElement(this.survey.questionErrorComponent, {
+		return J.Instance.createElement(this.survey.questionErrorComponent, {
 			key: e,
 			error: t,
 			cssClasses: n,
@@ -79483,12 +79483,12 @@ var _C = class {
 	questionErrorLocation() {
 		return this.survey.questionErrorLocation;
 	}
-}, vC = class extends X {
+}, yC = class extends Y {
 	constructor() {
 		super(...arguments), this.rootRef = K();
 	}
 	getCreator(e) {
-		return this.creatorSurvey !== e && (this.creator = new _C(e), this.creatorSurvey = e), this.creator;
+		return this.creatorSurvey !== e && (this.creator = new vC(e), this.creatorSurvey = e), this.creator;
 	}
 	componentDidMount() {
 		super.componentDidMount(), this.updateRootElement();
@@ -79510,7 +79510,7 @@ var _C = class {
 	renderElement() {
 		let e = this.props.editor;
 		if (!e || e.isDisposed) return null;
-		let t = e.survey, n = t.currentPage ? G(Qx, {
+		let t = e.survey, n = t.currentPage ? G($x, {
 			survey: t,
 			page: t.currentPage,
 			css: t.css,
@@ -79521,7 +79521,7 @@ var _C = class {
 			ref: this.rootRef
 		}, n);
 	}
-}, yC = class extends X {
+}, bC = class extends Y {
 	get modal() {
 		let e = this.props.holder;
 		return e ? e.modal : void 0;
@@ -79537,7 +79537,7 @@ var _C = class {
 	}
 	renderSearch(e) {
 		let t = e.cssClasses, n = e.searchCss;
-		return G("div", { className: t.modalSection }, G("div", { className: n.root }, G(Z, {
+		return G("div", { className: t.modalSection }, G("div", { className: n.root }, G(X, {
 			className: t.searchIcon,
 			iconName: "icon-search-24x24",
 			size: "auto"
@@ -79550,7 +79550,7 @@ var _C = class {
 			onChange: (t) => {
 				e.filterText = t.target.value;
 			}
-		}), e.showSearchClear ? G(px, { item: e.searchClearAction }) : null));
+		}), e.showSearchClear ? G(mx, { item: e.searchClearAction }) : null));
 	}
 	renderPresets(e) {
 		if (!e.presetsToolbar.hasVisibleActions) return null;
@@ -79562,17 +79562,17 @@ var _C = class {
 		}, G("div", { className: t.modalSectionHeader }, G("div", {
 			className: t.modalSectionTitle,
 			id: e.presetsTitleId
-		}, e.presetsTitle)), G(Q, { model: e.presetsToolbar }));
+		}, e.presetsTitle)), G(Z, { model: e.presetsToolbar }));
 	}
 	renderExpression(e) {
 		if (!e.showExpression) return null;
 		let t = e.cssClasses;
-		return G("div", { className: t.modalSection + " " + t.modalExpression }, G("div", { className: t.modalSectionTitle }, e.expressionTitle), G("div", { className: t.modalExpressionText }, e.presetExpression), G(Q, { model: e.expressionToolbar }));
+		return G("div", { className: t.modalSection + " " + t.modalExpression }, G("div", { className: t.modalSectionTitle }, e.expressionTitle), G("div", { className: t.modalExpressionText }, e.presetExpression), G(Z, { model: e.expressionToolbar }));
 	}
 	renderNothingFound(e) {
 		if (!e.isNothingFound) return null;
 		let t = e.cssClasses;
-		return G("div", { className: t.modalNothingFound }, G(Z, {
+		return G("div", { className: t.modalNothingFound }, G(X, {
 			className: t.modalNothingFoundIcon,
 			iconName: "icon-search-24x24",
 			size: "auto"
@@ -79582,14 +79582,14 @@ var _C = class {
 		let e = this.modal;
 		if (!e) return null;
 		let t = e.cssClasses;
-		return G("div", { className: t.modalContent }, this.renderSearch(e), this.renderPresets(e), this.renderExpression(e), this.renderNothingFound(e), G(vC, {
+		return G("div", { className: t.modalContent }, this.renderSearch(e), this.renderPresets(e), this.renderExpression(e), this.renderNothingFound(e), G(yC, {
 			editor: e.editor,
 			className: e.editorCss
 		}));
 	}
 };
-Y.Instance.registerElement(Eg, (e) => G(yC, e));
-var bC = class extends X {
+J.Instance.registerElement(Eg, (e) => G(bC, e));
+var xC = class extends Y {
 	get dialog() {
 		let e = this.props.holder;
 		return e ? e.presetDialog : void 0;
@@ -79602,14 +79602,14 @@ var bC = class extends X {
 		let e = this.dialog;
 		if (!e) return null;
 		let t = e.form, n = e.hasSurveyContent;
-		return G("div", { className: e.contentCss }, t ? G(vC, {
+		return G("div", { className: e.contentCss }, t ? G(yC, {
 			key: t.uniqueId,
 			editor: {
 				survey: t,
 				isDisposed: e.isDisposed
 			},
 			className: e.formCss
-		}) : null, n ? G(vC, {
+		}) : null, n ? G(yC, {
 			editor: {
 				survey: e.survey,
 				isDisposed: e.isDisposed
@@ -79618,8 +79618,8 @@ var bC = class extends X {
 		}) : null);
 	}
 };
-Y.Instance.registerElement(Ag, (e) => G(bC, e));
-var xC = class extends X {
+J.Instance.registerElement(Ag, (e) => G(xC, e));
+var SC = class extends Y {
 	get popup() {
 		let e = this.props.holder;
 		return e ? e.fieldPopup : void 0;
@@ -79638,7 +79638,7 @@ var xC = class extends X {
 		let t = e.list;
 		if (!t || !e.showSearch) return null;
 		let n = e.cssClasses;
-		return G("div", { className: n.popupSearch }, G(Z, {
+		return G("div", { className: n.popupSearch }, G(X, {
 			className: n.popupSearchIcon,
 			iconName: "icon-search-24x24",
 			size: "auto"
@@ -79659,15 +79659,15 @@ var xC = class extends X {
 	renderElement() {
 		let e = this.popup;
 		if (!e) return null;
-		let t = e.cssClasses, n = e.list ? G(aC, { model: e.list }) : G(vC, {
+		let t = e.cssClasses, n = e.list ? G(oC, { model: e.list }) : G(yC, {
 			editor: e.editor,
 			className: t.editor
-		}), r = e.footerToolbar.hasActions ? G("div", { className: t.popupFooter }, G(Q, { model: e.footerToolbar })) : null, i = e.showHeader ? G("div", { className: t.popupHeader }, G("div", { className: t.popupTitle }, e.title), G(Q, { model: e.headerToolbar })) : null;
+		}), r = e.footerToolbar.hasActions ? G("div", { className: t.popupFooter }, G(Z, { model: e.footerToolbar })) : null, i = e.showHeader ? G("div", { className: t.popupHeader }, G("div", { className: t.popupTitle }, e.title), G(Z, { model: e.headerToolbar })) : null;
 		return G("div", { className: t.popup }, this.renderSearch(e), i, G("div", { className: t.popupBody }, n), r);
 	}
 };
-Y.Instance.registerElement(Dg, (e) => G(xC, e));
-var SC = class extends X {
+J.Instance.registerElement(Dg, (e) => G(SC, e));
+var CC = class extends Y {
 	get popup() {
 		let e = this.props.holder;
 		return e ? e.saveAsPopup : void 0;
@@ -79680,14 +79680,14 @@ var SC = class extends X {
 		let e = this.popup;
 		if (!e) return null;
 		let t = e.cssClasses;
-		return G("div", { className: t.popup }, G("div", { className: t.popupBody }, G(vC, {
+		return G("div", { className: t.popup }, G("div", { className: t.popupBody }, G(yC, {
 			editor: e,
 			className: t.editor
-		})), G("div", { className: t.popupFooter }, G(Q, { model: e.footerToolbar })));
+		})), G("div", { className: t.popupFooter }, G(Z, { model: e.footerToolbar })));
 	}
 };
-Y.Instance.registerElement(Og, (e) => G(SC, e));
-var CC = class extends X {
+J.Instance.registerElement(Og, (e) => G(CC, e));
+var wC = class extends Y {
 	getStateElement() {
 		return this.props.item;
 	}
@@ -79699,7 +79699,7 @@ var CC = class extends X {
 		let i = G("span", {
 			className: t.getItemCheckCss(e),
 			"aria-hidden": "true"
-		}, G("span", { className: n.listItemCheckDecorator }, G(Z, {
+		}, G("span", { className: n.listItemCheckDecorator }, G(X, {
 			iconName: "icon-check-16x16",
 			size: "auto",
 			css: n.listItemCheckIcon
@@ -79707,8 +79707,8 @@ var CC = class extends X {
 		return G("div", { className: n.listItem }, i, r);
 	}
 };
-Y.Instance.registerElement(Th, (e) => G(CC, e));
-var wC = class extends px {
+J.Instance.registerElement(Th, (e) => G(wC, e));
+var TC = class extends mx {
 	get chip() {
 		return this.item;
 	}
@@ -79719,12 +79719,12 @@ var wC = class extends px {
 		super.componentWillUnmount(), this.viewModel.dispose();
 	}
 	renderElement() {
-		let e = this.chip, t = e.isClearable ? G(px, { item: e.clearAction }) : null;
+		let e = this.chip, t = e.isClearable ? G(mx, { item: e.clearAction }) : null;
 		return G("div", { className: e.boxCss }, this.renderInnerButton(), t);
 	}
 };
-Y.Instance.registerElement(kg, (e) => G(wC, e));
-var TC = class extends sx {
+J.Instance.registerElement(kg, (e) => G(TC, e));
+var EC = class extends cx {
 	constructor() {
 		super(...arguments), this.chipsRef = K();
 	}
@@ -79747,7 +79747,7 @@ var TC = class extends sx {
 		let e = this.question;
 		if (!e.showSearch) return null;
 		let t = e.cssClasses, n = e.searchCss;
-		return G("div", { className: t.searchRow }, G("div", { className: e.searchRootCss }, G(Z, {
+		return G("div", { className: t.searchRow }, G("div", { className: e.searchRootCss }, G(X, {
 			className: t.searchIcon,
 			iconName: "icon-search-24x24",
 			size: "auto"
@@ -79761,21 +79761,21 @@ var TC = class extends sx {
 			onChange: (t) => {
 				e.searchString = t.target.value;
 			}
-		}), e.showSearchClear ? G(px, { item: e.searchClearAction }) : null), G(Q, { model: e.searchToolbar }));
+		}), e.showSearchClear ? G(mx, { item: e.searchClearAction }) : null), G(Z, { model: e.searchToolbar }));
 	}
 	renderElement() {
 		let e = this.question, t = e.cssClasses;
 		return G("div", { className: e.getQuestionRootCss() }, this.renderSearch(), G("div", { className: t.chipsRow }, G("div", {
 			className: e.chipsCss,
 			ref: this.chipsRef
-		}, G(Q, { model: e.chipsToolbar })), G(Q, { model: e.clearToolbar })), G("div", { className: t.popups }, e.popupChips.map((e) => G(Sx, {
+		}, G(Z, { model: e.chipsToolbar })), G(Z, { model: e.clearToolbar })), G("div", { className: t.popups }, e.popupChips.map((e) => G(Cx, {
 			key: e.id,
 			model: e.popupModel
 		}))));
 	}
 };
-$.Instance.registerQuestion("filter", (e) => G(TC, e));
-var EC = class extends sx {
+Q.Instance.registerQuestion("filter", (e) => G(EC, e));
+var DC = class extends cx {
 	constructor(e) {
 		super(e), this.state = { value: this.question.value };
 	}
@@ -79821,14 +79821,14 @@ var EC = class extends sx {
 		}) : null;
 	}
 	renderLoadingIndicator() {
-		return G("div", { className: this.question.cssClasses.loadingIndicator }, G(wS, null));
+		return G("div", { className: this.question.cssClasses.loadingIndicator }, G(TS, null));
 	}
 	renderToolbar() {
-		return G(Q, { model: this.question.toolbar });
+		return G(Z, { model: this.question.toolbar });
 	}
 };
-$.Instance.registerQuestion("signaturepad", (e) => G(EC, e));
-var DC = class extends sx {
+Q.Instance.registerQuestion("signaturepad", (e) => G(DC, e));
+var OC = class extends cx {
 	constructor(e) {
 		super(e);
 	}
@@ -79843,7 +79843,7 @@ var DC = class extends sx {
 		return G("div", { className: this.question.getControlClass() }, e);
 	}
 	renderItems() {
-		return this.question.visibleChoices.map((e, t) => G(OC, {
+		return this.question.visibleChoices.map((e, t) => G(kC, {
 			key: this.question.inputId + "_" + t,
 			item: e,
 			question: this.question,
@@ -79851,8 +79851,8 @@ var DC = class extends sx {
 		}));
 	}
 };
-$.Instance.registerQuestion("buttongroup", (e) => G(DC, e));
-var OC = class extends X {
+Q.Instance.registerQuestion("buttongroup", (e) => G(OC, e));
+var kC = class extends Y {
 	constructor(e) {
 		super(e);
 	}
@@ -79877,7 +79877,7 @@ var OC = class extends X {
 		}, t, G("div", { className: this.model.css.decorator }, e, n));
 	}
 	renderIcon() {
-		return this.model.iconName ? G(Z, {
+		return this.model.iconName ? G(X, {
 			className: this.model.css.icon,
 			iconName: this.model.iconName,
 			size: this.model.iconSize || 24
@@ -79909,7 +79909,7 @@ var OC = class extends X {
 			title: this.model.caption.renderedHtml
 		}, e);
 	}
-}, kC = class extends hS {
+}, AC = class extends gS {
 	constructor(e) {
 		super(e);
 	}
@@ -79918,8 +79918,8 @@ var OC = class extends X {
 		return G("div", { className: this.question.cssClasses.rootDropdown }, t);
 	}
 };
-$.Instance.registerQuestion("sv-buttongroup-dropdown", (e) => G(kC, e)), Li.Instance.registerRenderer("buttongroup", "dropdown", "sv-buttongroup-dropdown");
-var AC = class extends cx {
+Q.Instance.registerQuestion("sv-buttongroup-dropdown", (e) => G(AC, e)), Li.Instance.registerRenderer("buttongroup", "dropdown", "sv-buttongroup-dropdown");
+var jC = class extends lx {
 	constructor(e) {
 		super(e);
 	}
@@ -79932,9 +79932,9 @@ var AC = class extends cx {
 		return this.question.contentQuestion && e.push(this.question.contentQuestion), e;
 	}
 	renderElement() {
-		return qx.renderQuestionBody(this.creator, this.question.contentQuestion);
+		return Jx.renderQuestionBody(this.creator, this.question.contentQuestion);
 	}
-}, jC = class extends cx {
+}, MC = class extends lx {
 	constructor(e) {
 		super(e);
 	}
@@ -79942,15 +79942,15 @@ var AC = class extends cx {
 		return !!this.question.contentPanel;
 	}
 	renderElement() {
-		return G($x, {
+		return G(eS, {
 			element: this.question.contentPanel,
 			creator: this.creator,
 			survey: this.question.survey
 		});
 	}
 };
-$.Instance.registerQuestion("custom", (e) => G(AC, e)), $.Instance.registerQuestion("composite", (e) => G(jC, e));
-var MC = class extends X {
+Q.Instance.registerQuestion("custom", (e) => G(jC, e)), Q.Instance.registerQuestion("composite", (e) => G(MC, e));
+var NC = class extends Y {
 	get model() {
 		return this.props.model;
 	}
@@ -79963,20 +79963,20 @@ var MC = class extends X {
 	renderElement() {
 		if (!this.item) return null;
 		let e = this.renderLocString(this.item.locTitle, void 0, "locString");
-		return G(q, null, this.item.iconName ? G(Z, {
+		return G(q, null, this.item.iconName ? G(X, {
 			className: this.model.cssClasses.itemIcon,
 			iconName: this.item.iconName,
 			size: this.item.iconSize,
 			"aria-label": this.item.title
-		}) : null, e, this.item.markerIconName ? G(Z, {
+		}) : null, e, this.item.markerIconName ? G(X, {
 			className: this.item.cssClasses.itemMarkerIcon,
 			iconName: this.item.markerIconName,
 			size: "auto"
 		}) : null);
 	}
 };
-Y.Instance.registerElement("sv-list-item-content", (e) => G(MC, e));
-var NC = class extends X {
+J.Instance.registerElement("sv-list-item-content", (e) => G(NC, e));
+var PC = class extends Y {
 	get model() {
 		return this.props.model;
 	}
@@ -79987,20 +79987,20 @@ var NC = class extends X {
 		return this.item;
 	}
 	renderElement() {
-		return this.item ? G(q, null, Y.Instance.createElement("sv-list-item-content", {
+		return this.item ? G(q, null, J.Instance.createElement("sv-list-item-content", {
 			item: this.item,
 			key: "content" + this.item.id,
 			model: this.model
-		}), G(Sx, { model: this.item?.popupModel })) : null;
+		}), G(Cx, { model: this.item?.popupModel })) : null;
 	}
 };
-Y.Instance.registerElement("sv-list-item-group", (e) => G(NC, e));
-var PC = class extends px {
+J.Instance.registerElement("sv-list-item-group", (e) => G(PC, e));
+var FC = class extends mx {
 	constructor(e) {
 		super(e);
 	}
 	renderInnerButton() {
-		return G(q, null, super.renderInnerButton(), G(Sx, { model: this.item.popupModel }));
+		return G(q, null, super.renderInnerButton(), G(Cx, { model: this.item.popupModel }));
 	}
 	componentDidMount() {
 		super.componentDidMount(), this.viewModel = new An(this.item);
@@ -80009,8 +80009,8 @@ var PC = class extends px {
 		super.componentWillUnmount(), this.viewModel.dispose();
 	}
 };
-Y.Instance.registerElement("sv-action-bar-item-dropdown", (e) => G(PC, e));
-var FC = class extends X {
+J.Instance.registerElement("sv-action-bar-item-dropdown", (e) => G(FC, e));
+var IC = class extends Y {
 	get item() {
 		return this.props.item;
 	}
@@ -80018,11 +80018,11 @@ var FC = class extends X {
 		return this.item;
 	}
 	renderElement() {
-		return Y.Instance.createElement("sv-action-bar", { model: this.item.data });
+		return J.Instance.createElement("sv-action-bar", { model: this.item.data });
 	}
 };
-Y.Instance.registerElement("sv-sort-bar-level", (e) => G(FC, e));
-var IC = class extends X {
+J.Instance.registerElement("sv-sort-bar-level", (e) => G(IC, e));
+var LC = class extends Y {
 	constructor(e) {
 		super(e), this.reactOnStrChanged = () => {
 			this.setState({ locLogoLinkchanged: this.state && this.state.locLogoLink ? this.state.locLogoLink + 1 : 1 });
@@ -80059,8 +80059,8 @@ var IC = class extends X {
 		}))), G(q, null, e);
 	}
 };
-Y.Instance.registerElement("sv-logo-image", (e) => G(IC, e));
-var LC = class extends ox {
+J.Instance.registerElement("sv-logo-image", (e) => G(LC, e));
+var RC = class extends sx {
 	get question() {
 		return this.props.item.data.question;
 	}
@@ -80085,15 +80085,15 @@ var LC = class extends ox {
 		}, this.renderIcon());
 	}
 	renderIcon() {
-		return this.question.iconDragElement ? G(Z, {
+		return this.question.iconDragElement ? G(X, {
 			className: this.question.cssClasses.dragElementDecorator,
 			size: this.props.item.iconSize,
 			iconName: this.props.item.iconName
 		}) : G("span", { className: this.question.cssClasses.iconDrag });
 	}
 };
-Y.Instance.registerElement("sv-matrix-drag-drop-icon", (e) => G(LC, e));
-var RC = class extends ox {
+J.Instance.registerElement("sv-matrix-drag-drop-icon", (e) => G(RC, e));
+var zC = class extends sx {
 	get data() {
 		return this.props.item && this.props.item.data || this.props.data;
 	}
@@ -80104,18 +80104,18 @@ var RC = class extends ox {
 		return G("div", { className: this.question.cssClasses.progressText }, this.question.progressText);
 	}
 };
-Y.Instance.registerElement("sv-paneldynamic-progress-text", (e) => G(RC, e));
-var zC = class extends J {
+J.Instance.registerElement("sv-paneldynamic-progress-text", (e) => G(zC, e));
+var BC = class extends gy {
 	render() {
 		let e = this.props.error, t = this.props.cssClasses;
 		return G("div", null, G("span", {
 			className: e.getCssIcon(t),
 			"aria-hidden": "true"
-		}), G("span", { className: this.props.cssClasses.error.item || void 0 }, G(dx, { model: e.locText })));
+		}), G("span", { className: this.props.cssClasses.error.item || void 0 }, G(fx, { model: e.locText })));
 	}
 };
-Y.Instance.registerElement("sv-question-error", (e) => G(zC, e));
-var BC = class extends X {
+J.Instance.registerElement("sv-question-error", (e) => G(BC, e));
+var VC = class extends Y {
 	getStateElement() {
 		return this.item;
 	}
@@ -80152,8 +80152,8 @@ var BC = class extends X {
 		}, G("div", { className: e.labelTick }), G("div", { className: e.labelTextContainer }, s, c));
 	}
 };
-Y.Instance.registerElement("sv-slider-label-item", (e) => G(BC, e));
-var VC = class extends J {
+J.Instance.registerElement("sv-slider-label-item", (e) => G(VC, e));
+var HC = class extends gy {
 	render() {
 		return G("div", {
 			className: "sv-skeleton-element",
@@ -80162,8 +80162,8 @@ var VC = class extends J {
 		});
 	}
 };
-Y.Instance.registerElement("sv-skeleton", (e) => G(VC, e));
-var HC = class extends X {
+J.Instance.registerElement("sv-skeleton", (e) => G(HC, e));
+var UC = class extends Y {
 	get counter() {
 		return this.props.item ? this.props.item.data.counter : this.props.counter;
 	}
@@ -80177,31 +80177,31 @@ var HC = class extends X {
 		return this.counter ? G("div", { className: this.remainingCharacterCounter }, this.counter.remainingCharacterCounter) : null;
 	}
 };
-Y.Instance.registerElement("sv-character-counter", (e) => G(HC, e));
-var UC = class extends X {
+J.Instance.registerElement("sv-character-counter", (e) => G(UC, e));
+var WC = class extends Y {
 	get model() {
 		return this.props.model;
 	}
 	renderLogoImage() {
 		let e = this.model.survey.getElementWrapperComponentName(this.model.survey, "logo-image"), t = this.model.survey.getElementWrapperComponentData(this.model.survey, "logo-image");
-		return Y.Instance.createElement(e, { data: t });
+		return J.Instance.createElement(e, { data: t });
 	}
 	renderElement() {
 		return G("div", { className: "sv-header--mobile" }, this.model.survey.hasLogo ? G("div", { className: "sv-header__logo" }, this.renderLogoImage()) : null, this.model.survey.hasTitle ? G("div", {
 			className: "sv-header__title",
 			style: { maxWidth: this.model.renderedTextAreaWidth }
-		}, G(gx, { element: this.model.survey })) : null, this.model.survey.renderedHasDescription ? G("div", {
+		}, G(_x, { element: this.model.survey })) : null, this.model.survey.renderedHasDescription ? G("div", {
 			className: "sv-header__description",
 			style: { maxWidth: this.model.renderedTextAreaWidth }
-		}, G("div", { className: this.model.survey.css.description }, X.renderLocString(this.model.survey.locDescription))) : null);
+		}, G("div", { className: this.model.survey.css.description }, Y.renderLocString(this.model.survey.locDescription))) : null);
 	}
-}, WC = class extends X {
+}, GC = class extends Y {
 	get model() {
 		return this.props.model;
 	}
 	renderLogoImage() {
 		let e = this.model.survey.getElementWrapperComponentName(this.model.survey, "logo-image"), t = this.model.survey.getElementWrapperComponentData(this.model.survey, "logo-image");
-		return Y.Instance.createElement(e, { data: t });
+		return J.Instance.createElement(e, { data: t });
 	}
 	renderElement() {
 		return G("div", {
@@ -80213,12 +80213,12 @@ var UC = class extends X {
 		}, this.model.showLogo ? G("div", { className: "sv-header__logo" }, this.renderLogoImage()) : null, this.model.showTitle ? G("div", {
 			className: "sv-header__title",
 			style: { maxWidth: this.model.textAreaWidth }
-		}, G(gx, { element: this.model.survey })) : null, this.model.showDescription ? G("div", {
+		}, G(_x, { element: this.model.survey })) : null, this.model.showDescription ? G("div", {
 			className: "sv-header__description",
 			style: { maxWidth: this.model.textAreaWidth }
-		}, G("div", { className: this.model.survey.css.description }, X.renderLocString(this.model.survey.locDescription))) : null));
+		}, G("div", { className: this.model.survey.css.description }, Y.renderLocString(this.model.survey.locDescription))) : null));
 	}
-}, GC = class extends X {
+}, KC = class extends Y {
 	get model() {
 		return this.props.model;
 	}
@@ -80228,10 +80228,10 @@ var UC = class extends X {
 	renderElement() {
 		if (this.model.survey = this.props.survey, this.props.survey.headerView !== "advanced" || this.model.isEmpty) return null;
 		let e = null;
-		return e = this.props.survey.isMobile ? G(UC, { model: this.model }) : G("div", {
+		return e = this.props.survey.isMobile ? G(WC, { model: this.model }) : G("div", {
 			className: this.model.contentClasses,
 			style: { maxWidth: this.model.maxWidth }
-		}, this.model.cells.map((e, t) => G(WC, {
+		}, this.model.cells.map((e, t) => G(GC, {
 			key: t,
 			model: e
 		}))), G("div", {
@@ -80252,8 +80252,8 @@ var UC = class extends X {
 		super.componentDidUpdate(e, t), this.model.processResponsiveness();
 	}
 };
-Y.Instance.registerElement("sv-header", (e) => G(GC, e));
-var KC = class extends J {
+J.Instance.registerElement("sv-header", (e) => G(KC, e));
+var qC = class extends gy {
 	constructor(e) {
 		super(e), this.onInput = (e) => {
 			this.locStr.text = e.target.innerText;
@@ -80302,63 +80302,63 @@ var KC = class extends J {
 		}, this.locStr.renderedHtml);
 	}
 };
-Y.Instance.registerElement(Ee.editableRenderer, (e) => G(KC, e));
-function qC(e, t, n = {}) {
-	xb(G(Mx, {
-		model: e,
-		...n
-	}), t);
-}
+J.Instance.registerElement(Ee.editableRenderer, (e) => G(qC, e));
 function JC(e, t, n = {}) {
-	xb(G(fC, {
+	Sb(G(Nx, {
 		model: e,
 		...n
 	}), t);
 }
-function YC(e) {
+function YC(e, t, n = {}) {
+	Sb(G(pC, {
+		model: e,
+		...n
+	}), t);
+}
+function XC(e) {
 	return this.each(function() {
-		JC(e.model, this, e);
+		YC(e.model, this, e);
 	});
 }
-var XC = globalThis;
-typeof globalThis > "u" && (XC = window);
-var ZC = XC.jQuery || XC.$;
-if (ZC !== void 0) QC(ZC);
+var ZC = globalThis;
+typeof globalThis > "u" && (ZC = window);
+var QC = ZC.jQuery || ZC.$;
+if (QC !== void 0) $C(QC);
 else try {
-	ZC = e("jquery"), QC(ZC);
+	QC = e("jquery"), $C(QC);
 } catch {}
-function QC(e) {
+function $C(e) {
 	e.fn.extend({
 		Survey: function(e) {
 			return this.each(function() {
-				qC(e.model, this, e);
+				JC(e.model, this, e);
 			});
 		},
-		PopupSurvey: YC,
-		SurveyWindow: YC
+		PopupSurvey: XC,
+		SurveyWindow: XC
 	});
 }
 z.platform = "js-ui", z.prototype.render = function(e = null) {
-	this.renderCallback ? this.renderCallback() : qC(this, e);
+	this.renderCallback ? this.renderCallback() : JC(this, e);
 }, Jv("3.2.7", "survey-js-ui");
 // src/custom-check.ts
-var $C = /* @__PURE__ */ new Map();
-function ew(e, t) {
-	$C.set(e, t);
+var ew = /* @__PURE__ */ new Map();
+function tw(e, t) {
+	ew.set(e, t);
 }
-var tw = class extends Error {
+var nw = class extends Error {
 	check;
 	field;
 	constructor(e, t, n, r) {
 		super(`custom check "${e}" on field "${t}" ${n}`, r), this.check = e, this.field = t, this.name = "CheckFault";
 	}
-}, nw = (e) => {
+}, rw = (e) => {
 	throw e;
 };
-function rw(e) {
-	nw = e;
-}
 function iw(e) {
+	rw = e;
+}
+function aw(e) {
 	let t;
 	try {
 		t = e instanceof Error ? e.message : String(e);
@@ -80367,11 +80367,11 @@ function iw(e) {
 	}
 	return JSON.stringify(t);
 }
-function aw(e) {
+function ow(e) {
 	return e.isVisible && e.isParentVisible;
 }
-function ow(e) {
-	if (!aw(e)) return null;
+function sw(e) {
+	if (!ow(e)) return null;
 	let t = e.value, n = e.getType();
 	if (n === "checkbox") {
 		if (!Array.isArray(t)) return null;
@@ -80379,18 +80379,18 @@ function ow(e) {
 		return n.length === 0 ? null : Object.freeze(n);
 	}
 	if (typeof t != "string") return null;
-	let r = n === "text" || n === "comment" ? pw(t) : t;
+	let r = n === "text" || n === "comment" ? mw(t) : t;
 	return r === "" ? null : r;
 }
-function sw(e, t) {
+function cw(e, t) {
 	let n = Object.create(null), r = e.survey;
 	for (let i of [e.name, ...t]) {
 		let t = i === e.name ? e : r?.getQuestionByName(i);
-		n[i] = t == null ? null : ow(t);
+		n[i] = t == null ? null : sw(t);
 	}
 	return Object.freeze(n);
 }
-var cw = class extends Di {
+var lw = class extends Di {
 	getType() {
 		return "checkvalidator";
 	}
@@ -80408,17 +80408,17 @@ var cw = class extends Di {
 		this.setPropertyValue("fields", e);
 	}
 	validate(e, t) {
-		let n = this.errorOwner, r = n?.name ?? t ?? "", i = this.errorOwner, a = $C.get(this.check), o, s;
-		if (a === void 0) s = new tw(this.check, r, "is not loaded");
+		let n = this.errorOwner, r = n?.name ?? t ?? "", i = this.errorOwner, a = ew.get(this.check), o, s;
+		if (a === void 0) s = new nw(this.check, r, "is not loaded");
 		else {
-			let e = sw(n, this.fields);
+			let e = cw(n, this.fields);
 			try {
-				o = a(e[n.name] ?? null, e), typeof o != "boolean" && (s = new tw(this.check, r, `returned ${o === null ? "null" : typeof o}, not true or false`));
+				o = a(e[n.name] ?? null, e), typeof o != "boolean" && (s = new nw(this.check, r, `returned ${o === null ? "null" : typeof o}, not true or false`));
 			} catch (e) {
-				s = new tw(this.check, r, `threw ${iw(e)}`, { cause: e });
+				s = new nw(this.check, r, `threw ${aw(e)}`, { cause: e });
 			}
 		}
-		return s === void 0 ? o === !0 ? null : new Ei(e, new wi(this.getErrorText(r), i)) : new Ei(e, new wi(nw(s), i));
+		return s === void 0 ? o === !0 ? null : new Ei(e, new wi(this.getErrorText(r), i)) : new Ei(e, new wi(rw(s), i));
 	}
 };
 S.findClass("checkvalidator") || S.addClass("checkvalidator", [{
@@ -80427,10 +80427,10 @@ S.findClass("checkvalidator") || S.addClass("checkvalidator", [{
 }, {
 	name: "fields",
 	type: "string[]"
-}], () => new cw(), "surveyvalidator");
-function lw(e) {
+}], () => new lw(), "surveyvalidator");
+function uw(e) {
 	let t = (t) => {
-		for (let n of e.getAllQuestions()) t.includes(n.name) || n.validators.some((e) => e instanceof cw && e.fields.some((e) => t.includes(e))) && (n.isEmpty() && n.errors.length === 0 || n.validate(!0));
+		for (let n of e.getAllQuestions()) t.includes(n.name) || n.validators.some((e) => e instanceof lw && e.fields.some((e) => t.includes(e))) && (n.isEmpty() && n.errors.length === 0 || n.validate(!0));
 	};
 	e.onValueChanged.add((e, n) => t([n.name])), e.onQuestionVisibleChanged.add((e, n) => t([n.name])), e.onPageVisibleChanged.add((e, n) => t(n.page.questions.map((e) => e.name)));
 }
@@ -80445,8 +80445,8 @@ for (let e of [
 	name: e,
 	visible: !1
 });
-function uw(e) {
-	Te.defaultLocale = e.defaultLocale, fw(e);
+function dw(e) {
+	Te.defaultLocale = e.defaultLocale, pw(e);
 	let t = new z(e);
 	return t.checkErrorsMode = "onValueChanged", t.textUpdateMode = "onTyping", t.clearInvisibleValues = "onComplete", t.clearDisabledChoices = !0, t.onCompleting.add((e, t) => {
 		for (let t of e.getAllQuestions()) {
@@ -80454,27 +80454,27 @@ function uw(e) {
 			if (e !== "text" && e !== "comment") continue;
 			let n = t.value;
 			if (typeof n != "string") continue;
-			let r = pw(n);
+			let r = mw(n);
 			r !== n && (t.value = r);
 		}
 		e.validate(!0, !0, void 0, !0) || (t.allow = !1);
 	}), t;
 }
-var dw = /* @__PURE__ */ new Set();
-function fw(e) {
+var fw = /* @__PURE__ */ new Set();
+function pw(e) {
 	let t = Array.isArray(e.pages) ? e.pages : [];
 	for (let e of t) {
 		let t = Array.isArray(e?.elements) ? e.elements : [];
 		for (let e of t) if (Array.isArray(e?.choices)) {
-			for (let t of e.choices) if (typeof t == "object" && t) for (let e of Object.keys(t)) S.findProperty("checkboxitem", e) || (S.addProperty("itemvalue", { name: e }), dw.add(e));
+			for (let t of e.choices) if (typeof t == "object" && t) for (let e of Object.keys(t)) S.findProperty("checkboxitem", e) || (S.addProperty("itemvalue", { name: e }), fw.add(e));
 		}
 	}
 }
-function pw(e) {
+function mw(e) {
 	return e.replace(/\r\n?/g, "\n").trim();
 }
 // src/issue-body.ts
-function mw(e) {
+function hw(e) {
 	let t = e.pages;
 	if (!Array.isArray(t)) throw Error("the definition has no pages");
 	let n = [];
@@ -80497,12 +80497,12 @@ function mw(e) {
 				if (typeof t != "string") throw Error(`field "${r}": a choice value is not a string`);
 				i.push({
 					value: t,
-					label: n === void 0 ? t : hw(n, r)
+					label: n === void 0 ? t : gw(n, r)
 				});
 			}
 		}
 		if (n.some((e) => e.name === r)) throw Error(`field "${r}": declared twice`);
-		let a = hw(t.title, r);
+		let a = gw(t.title, r);
 		for (let e of [a, ...i.map((e) => e.label)]) if (/[\n\r]/.test(e)) throw Error(`field "${r}": a line break in a label`);
 		n.push({
 			name: r,
@@ -80513,72 +80513,72 @@ function mw(e) {
 	}
 	return n;
 }
-function hw(e, t) {
+function gw(e, t) {
 	if (typeof e == "string") return e;
 	let n = e?.default;
 	if (typeof n == "string") return n;
 	throw Error(`field "${t}": no text in the default locale`);
 }
-var gw = class extends Error {
+var _w = class extends Error {
 	field;
 	constructor(e, t) {
 		super(`field "${e}": ${t}`), this.field = e, this.name = "UnwritableValueError";
 	}
 };
-function _w(e, t) {
+function vw(e, t) {
 	if (t == null) return null;
 	switch (e.type) {
 		case "text":
 		case "comment": {
-			if (typeof t != "string") throw new gw(e.name, "not a string");
-			let n = pw(t);
-			if (e.type === "text" && n.includes("\n")) throw new gw(e.name, "a line break in a text");
+			if (typeof t != "string") throw new _w(e.name, "not a string");
+			let n = mw(t);
+			if (e.type === "text" && n.includes("\n")) throw new _w(e.name, "a line break in a text");
 			return n === "" ? null : n;
 		}
 		case "dropdown":
-			if (typeof t != "string") throw new gw(e.name, "not a string");
-			if (!e.choices.some((e) => e.value === t)) throw new gw(e.name, `no choice "${t}"`);
+			if (typeof t != "string") throw new _w(e.name, "not a string");
+			if (!e.choices.some((e) => e.value === t)) throw new _w(e.name, `no choice "${t}"`);
 			return t;
 		case "checkbox":
-			if (!Array.isArray(t) || !t.every((e) => typeof e == "string")) throw new gw(e.name, "not an array of strings");
-			if (new Set(t).size !== t.length) throw new gw(e.name, "a repeated choice");
-			for (let n of t) if (!e.choices.some((e) => e.value === n)) throw new gw(e.name, `no choice "${n}"`);
+			if (!Array.isArray(t) || !t.every((e) => typeof e == "string")) throw new _w(e.name, "not an array of strings");
+			if (new Set(t).size !== t.length) throw new _w(e.name, "a repeated choice");
+			for (let n of t) if (!e.choices.some((e) => e.value === n)) throw new _w(e.name, `no choice "${n}"`);
 			return t.length === 0 ? null : e.choices.map((e) => e.value).filter((e) => t.includes(e));
 	}
 }
-function vw(e, t) {
+function yw(e, t) {
 	let n = e.choices.find((e) => e.value === t);
 	if (n === void 0) throw Error(`no choice "${t}"`);
 	return n.label;
 }
-function yw(e, t) {
+function bw(e, t) {
 	switch (e.type) {
 		case "text":
-		case "comment": return t ?? bw;
-		case "dropdown": return t === null ? xw : vw(e, t);
-		case "checkbox": return t === null ? bw : t.map((t) => vw(e, t)).join(", ");
+		case "comment": return t ?? xw;
+		case "dropdown": return t === null ? Sw : yw(e, t);
+		case "checkbox": return t === null ? xw : t.map((t) => yw(e, t)).join(", ");
 	}
 }
-var bw = "_No response_", xw = "None";
-function Sw(e, t) {
-	let n = mw(e), r = Cw(e, n, t);
+var xw = "_No response_", Sw = "None";
+function Cw(e, t) {
+	let n = hw(e), r = ww(e, n, t);
 	return {
-		title: Mw(e, n, new Map(r.map(([e, t]) => [e.name, t]))),
-		body: Tw(e, r)
+		title: Nw(e, n, new Map(r.map(([e, t]) => [e.name, t]))),
+		body: Ew(e, r)
 	};
 }
-function Cw(e, t, n) {
+function ww(e, t, n) {
 	let r = /* @__PURE__ */ new Map(), i = /* @__PURE__ */ new Map();
 	for (let e of t) {
 		let t = Object.hasOwn(n, e.name) ? n[e.name] : void 0;
 		try {
-			r.set(e.name, _w(e, t));
+			r.set(e.name, vw(e, t));
 		} catch (t) {
-			if (!(t instanceof gw)) throw t;
+			if (!(t instanceof _w)) throw t;
 			i.set(e.name, t);
 		}
 	}
-	let { included: a, kept: o } = ww(e, t.map((e) => e.name), r), s = [];
+	let { included: a, kept: o } = Tw(e, t.map((e) => e.name), r), s = [];
 	for (let e of t) {
 		if (!a.has(e.name)) continue;
 		if (!o.has(e.name)) {
@@ -80591,10 +80591,10 @@ function Cw(e, t, n) {
 	}
 	return s;
 }
-function ww(e, t, n) {
+function Tw(e, t, n) {
 	let r = new Set(t);
 	for (;;) {
-		let t = uw(e), i = Object.create(null);
+		let t = dw(e), i = Object.create(null);
 		for (let [e, t] of n) t !== null && r.has(e) && (i[e] = t);
 		t.data = i, t.data = i;
 		let a = new Set(t.getAllQuestions().filter((e) => e.isVisible && e.isParentVisible).map((e) => e.name)), o = new Set([...r].filter((e) => a.has(e)));
@@ -80605,43 +80605,43 @@ function ww(e, t, n) {
 		r = o;
 	}
 }
-function Tw(e, t) {
-	let n = Aw(e, t);
-	return t.length === 0 ? n : `${Ew(t)}\n\n${n}`;
+function Ew(e, t) {
+	let n = jw(e, t);
+	return t.length === 0 ? n : `${Dw(t)}\n\n${n}`;
 }
-function Ew(e) {
-	return e.map(([e, t]) => Dw(e, t)).join("\n\n");
+function Dw(e) {
+	return e.map(([e, t]) => Ow(e, t)).join("\n\n");
 }
-function Dw(e, t) {
-	return `### ${e.label}\n\n${yw(e, t)}`;
+function Ow(e, t) {
+	return `### ${e.label}\n\n${bw(e, t)}`;
 }
-var Ow = [
+var kw = [
 	"<details>",
 	"<summary>Form data</summary>",
 	"",
 	"```json"
-], kw = [
+], Aw = [
 	"```",
 	"",
 	"</details>"
 ];
-function Aw(e, t) {
+function jw(e, t) {
 	if (typeof e.formId != "string") throw Error("the definition has no formId");
-	let n = [["form", JSON.stringify(e.formId)], ["fields", jw(t.map(([e, t]) => [e.name, JSON.stringify(t)]))]], r = e.fixedValues;
+	let n = [["form", JSON.stringify(e.formId)], ["fields", Mw(t.map(([e, t]) => [e.name, JSON.stringify(t)]))]], r = e.fixedValues;
 	if (r !== void 0 && r.length > 0) {
 		for (let { name: e, value: t } of r) if (typeof e != "string" || typeof t != "string") throw Error("a fixed value's name or value is not a string");
-		n.push(["fixed", jw(r.map(({ name: e, value: t }) => [e, JSON.stringify(t)]))]);
+		n.push(["fixed", Mw(r.map(({ name: e, value: t }) => [e, JSON.stringify(t)]))]);
 	}
 	return [
-		...Ow,
-		jw(n),
-		...kw
+		...kw,
+		Mw(n),
+		...Aw
 	].join("\n");
 }
-function jw(e) {
+function Mw(e) {
 	return `{${e.map(([e, t]) => `${JSON.stringify(e)}:${t}`).join(",")}}`;
 }
-function Mw(e, t, n) {
+function Nw(e, t, n) {
 	let r = e.issueTitle;
 	if (typeof r != "string") throw Error("the definition has no issueTitle");
 	let i = "", a = 0;
@@ -80656,40 +80656,40 @@ function Mw(e, t, n) {
 		let s = r.slice(e + 1, o), c = t.find((e) => e.name === s);
 		if (c === void 0 || c.type === "comment") throw Error(`issueTitle: "{${s}}" does not refer to a text, dropdown, or checkbox field`);
 		let l = n.get(s);
-		l != null && (i += yw(c, l)), a = o + 1;
+		l != null && (i += bw(c, l)), a = o + 1;
 	}
 	return i.trim();
 }
-function Nw(e, t, n) {
+function Pw(e, t, n) {
 	let r = [];
 	t !== void 0 && r.push(`title=${encodeURIComponent(t)}`), n !== void 0 && r.push(`body=${encodeURIComponent(n)}`);
 	let i = `https://github.com/${e.owner}/${e.name}/issues/new`;
 	return r.length === 0 ? i : `${i}?${r.join("&")}`;
 }
-function Pw(e, t) {
-	let n = Nw(e, t.title, t.body);
+function Fw(e, t) {
+	let n = Pw(e, t.title, t.body);
 	if (n.length <= 8191) return {
 		kind: "prefilled",
 		url: n
 	};
-	let r = Nw(e, t.title);
+	let r = Pw(e, t.title);
 	return r.length <= 8191 ? {
 		kind: "clipboard",
 		url: r,
 		body: t.body
 	} : {
 		kind: "clipboard",
-		url: Nw(e),
+		url: Pw(e),
 		body: t.body,
 		title: t.title
 	};
 }
 // src/completion.ts
-function Fw(e, t, n, r) {
+function Iw(e, t, n, r) {
 	let i;
 	e.onCompleting.add((e, a) => {
 		if (i = void 0, a.allow) try {
-			i = Pw(n, Sw(t, e.data));
+			i = Fw(n, Cw(t, e.data));
 		} catch (e) {
 			a.allow = !1, r.failed(e);
 		}
@@ -80698,23 +80698,23 @@ function Fw(e, t, n, r) {
 	});
 }
 // src/locale.ts
-function Iw(e) {
+function Lw(e) {
 	let t = e.indexOf("-");
 	return t > 0 ? e.slice(0, t) : e;
 }
-function Lw(e, t, n) {
-	return typeof e == "string" || t === n ? typeof e == "string" ? e : e.default : e[t] ?? e[Iw(t)] ?? e.default;
-}
 function Rw(e, t, n) {
+	return typeof e == "string" || t === n ? typeof e == "string" ? e : e.default : e[t] ?? e[Lw(t)] ?? e.default;
+}
+function zw(e, t, n) {
 	let r = new Map(t.map((e) => [e.toLowerCase(), e]));
 	for (let t of e) {
-		let e = r.get(t.toLowerCase()) ?? r.get(Iw(t).toLowerCase());
+		let e = r.get(t.toLowerCase()) ?? r.get(Lw(t).toLowerCase());
 		if (e !== void 0) return e;
 	}
 	return n;
 }
 // src/messages.ts
-var zw = {
+var Bw = {
 	opened: {
 		default: "The new-issue page opens in a new tab. Review the issue there and create it.",
 		ja: "Issue の作成ページが新しいタブで開きます。内容を確認して Issue を作成してください。"
@@ -80772,170 +80772,226 @@ var zw = {
 		ja: "フォームを読み込めませんでした。フォームサイトの不具合です。下のメッセージを添えて報告してください。"
 	}
 };
-function Bw(e, t) {
-	return Lw(zw[e], t, "en");
+function Vw(e, t) {
+	return Rw(Bw[e], t, "en");
 }
-// src/form-site.ts
-var Vw = "rich-issue-forms:locale";
-function Hw() {
+// src/theme.ts
+var Hw = {
+	themeName: "rich-issue-forms",
+	colorPalette: "light",
+	isPanelless: !1,
+	cssVariables: {
+		"--sjs2-typography-font-family-text": "var(--rif-font)",
+		"--sjs2-typography-font-size-default": "var(--rif-text-md)",
+		"--sjs2-typography-font-size-component-page-title": "var(--rif-text-lg)",
+		"--sjs2-color-project-brand-600": "var(--rif-accent)",
+		"--sjs2-color-bg-brand-primary-dim": "var(--rif-accent-strong)",
+		"--sjs2-color-fg-brand-primary": "var(--rif-accent)",
+		"--sjs2-color-fg-brand-primary-dim": "var(--rif-accent-strong)",
+		"--sjs2-color-utility-surface-survey": "var(--rif-page)",
+		"--sjs2-color-bg-basic-primary": "var(--rif-surface)",
+		"--sjs2-color-bg-basic-secondary": "var(--rif-surface)",
+		"--sjs2-color-bg-basic-primary-dim": "var(--rif-page)",
+		"--sjs2-color-fg-basic-primary": "var(--rif-text)",
+		"--sjs2-color-fg-basic-secondary": "var(--rif-text-muted)",
+		"--sjs2-color-fg-basic-tertiary": "var(--rif-text-muted)",
+		"--sjs2-color-border-basic-secondary": "var(--rif-control-border)",
+		"--sjs2-color-component-panel-simple-default-border": "var(--rif-hairline)",
+		"--sjs2-color-utility-shadow-surface-default": "var(--rif-hairline)",
+		"--sjs2-border-effect-floating-default": "0px 0px 0px 1px var(--rif-control-border)",
+		"--sjs2-color-utility-a11y": "var(--rif-accent)",
+		"--sjs2-border-width-a11y": "2px",
+		"--sjs2-color-component-formbox-readonly-bg": "var(--rif-page)",
+		"--sjs2-color-component-formbox-disabled-bg": "var(--rif-page)",
+		"--sjs2-color-component-checkbox-false-readonly-bg": "var(--rif-page)",
+		"--sjs2-color-component-checkbox-false-readonly-border": "var(--rif-hairline)",
+		"--sjs2-color-bg-alert-primary": "var(--rif-danger)",
+		"--sjs2-color-fg-alert-primary": "var(--rif-danger)",
+		"--sjs2-color-border-alert-primary": "var(--rif-danger)",
+		"--sjs2-color-component-message-error-bg": "var(--rif-danger-tint)",
+		"--sjs2-color-component-message-error-text": "var(--rif-text)",
+		"--sjs2-radius-form": "var(--rif-radius)",
+		"--sjs2-radius-component-panel": "var(--rif-radius)",
+		"--sjs2-radius-component-drop": "var(--rif-radius)",
+		"--sjs2-radius-component-drop-item": "var(--rif-radius)",
+		"--sjs2-layout-component-page-content-area-padding-horizontal": "0px",
+		"--sjs2-layout-component-page-header-padding-horizontal": "0px",
+		"--sjs2-layout-component-page-content-area-gap-vertical": "var(--rif-space-4)",
+		"--sjs2-layout-component-survey-footer-padding-horizontal": "0px",
+		"--sjs2-layout-component-survey-box-gap-vertical": "var(--rif-space-4)",
+		"--sjs2-layout-component-page-box-gap-vertical": "var(--rif-space-3)",
+		"--sjs2-layout-component-panel-simple-content-area-padding-horizontal": "var(--rif-space-5)",
+		"--sjs2-layout-component-panel-simple-content-area-padding-top": "var(--rif-space-4)",
+		"--sjs2-layout-component-panel-simple-content-area-padding-bottom": "var(--rif-space-5)"
+	}
+}, Uw = "rich-issue-forms:locale";
+function Ww() {
 	try {
-		return localStorage.getItem(Vw);
+		return localStorage.getItem(Uw);
 	} catch {
 		return null;
 	}
 }
-function Uw(e) {
+function Gw(e) {
 	try {
-		localStorage.setItem(Vw, e);
+		localStorage.setItem(Uw, e);
 	} catch {}
 }
-function Ww(e, t) {
-	let n = Hw();
-	return n !== null && e.includes(n) ? n : Rw(navigator.languages, e, t);
+function Kw(e, t) {
+	let n = Ww();
+	return n !== null && e.includes(n) ? n : zw(navigator.languages, e, t);
 }
-function Gw(e, t, n) {
+function $(e, t, n) {
 	let r = document.createElement(e);
 	return r.className = t, n !== void 0 && (r.textContent = n), r;
 }
-function Kw(e) {
+function qw(e) {
 	try {
 		return new Intl.DisplayNames([e], { type: "language" }).of(e) ?? e;
 	} catch {
 		return e;
 	}
 }
-function qw(e, t, n) {
-	let r = Gw("select", "rif-locale");
+function Jw(e, t, n) {
+	let r = $("select", "rif-locale");
 	r.setAttribute("aria-label", "Language");
 	for (let n of e) {
 		let e = document.createElement("option");
-		e.value = n, e.textContent = Kw(n), e.selected = n === t, r.append(e);
+		e.value = n, e.textContent = qw(n), e.selected = n === t, r.append(e);
 	}
 	return r.addEventListener("change", () => {
-		Uw(r.value), n(r.value);
+		Gw(r.value), n(r.value);
 	}), r;
 }
-function Jw(e) {
-	document.documentElement.lang = e;
+function Yw(e) {
+	let t = Te.localeDirections;
+	return t[e] ?? t[Lw(e)] ?? "ltr";
 }
-function Yw(e, t) {
+function Xw(e) {
+	document.documentElement.lang = e, document.documentElement.dir = Yw(e);
+}
+function Zw(e, t) {
 	let n = (r) => {
-		let i = (e) => Lw(e, r, t.defaultLocale);
-		Jw(r), document.title = i(t.title);
-		let a = Gw("header", "rif-header");
-		a.append(Gw("h1", "rif-title", i(t.title))), t.locales.length > 1 && a.append(qw(t.locales, r, n));
-		let o = Gw("ul", "rif-choices");
+		let i = (e) => Rw(e, r, t.defaultLocale);
+		Xw(r), document.title = i(t.title);
+		let a = $("header", "rif-header");
+		a.append($("h1", "rif-title", i(t.title))), t.locales.length > 1 && a.append(Jw(t.locales, r, n));
+		let o = $("ul", "rif-choices");
 		for (let e of t.choices) {
-			let t = Gw("a", "rif-choice");
-			t.href = e.href, t.append(Gw("span", "rif-choice-label", i(e.label))), e.description !== void 0 && t.append(Gw("span", "rif-choice-description", i(e.description)));
+			let t = $("a", "rif-choice");
+			t.href = e.href, t.append($("span", "rif-choice-label", i(e.label))), e.description !== void 0 && t.append($("span", "rif-choice-description", i(e.description)));
 			let n = document.createElement("li");
 			n.append(t), o.append(n);
 		}
-		e.replaceChildren(a, Gw("p", "rif-description", i(t.description)), o);
+		e.replaceChildren(a, $("p", "rif-description", i(t.description)), o);
 	};
-	n(Ww(t.locales, t.defaultLocale));
+	n(Kw(t.locales, t.defaultLocale));
 }
-function Xw(e) {
+function Qw(e) {
 	try {
 		return navigator.clipboard.writeText(e).then(() => !0, () => !1);
 	} catch {
 		return Promise.resolve(!1);
 	}
 }
-function Zw(e) {
+function $w(e) {
 	e.select();
 	try {
 		if (document.execCommand("copy")) return Promise.resolve(!0);
 	} catch {}
-	return Xw(e.value);
+	return Qw(e.value);
 }
-var Qw = 0;
-function $w(e, t, n, r, i) {
-	let a = `rif-outcome-text-${++Qw}`, o = Gw("label", "rif-outcome-label", e);
+var eT = 0;
+function tT(e, t, n, r, i) {
+	let a = `rif-outcome-text-${++eT}`, o = $("label", "rif-outcome-label", e);
 	o.htmlFor = a;
 	let s;
-	r ? (s = Gw("textarea", "rif-outcome-body"), s.rows = 12) : s = Gw("input", "rif-outcome-title"), s.id = a, s.readOnly = !0, s.value = n;
-	let c = Gw("button", "rif-outcome-copy", t);
+	r ? (s = $("textarea", "rif-outcome-body"), s.rows = 12) : s = $("input", "rif-outcome-title"), s.id = a, s.readOnly = !0, s.value = n;
+	let c = $("button", "rif-outcome-copy", t);
 	return c.type = "button", c.addEventListener("click", () => {
-		Zw(s).then((e) => i?.(e));
+		$w(s).then((e) => i?.(e));
 	}), [
 		o,
 		s,
 		c
 	];
 }
-function eT(e, t, n) {
-	let r = (e) => Bw(e, t), i = Gw("section", "rif-outcome");
-	if (e.kind !== "written") return i.classList.add("rif-outcome-failed"), i.setAttribute("role", "alert"), e.kind === "unencodable" ? i.append(Gw("p", "rif-outcome-text", r("unencodable"))) : i.append(Gw("p", "rif-outcome-text", r("failed")), Gw("pre", "rif-outcome-detail", e.detail)), i;
+function nT(e, t, n) {
+	let r = (e) => Vw(e, t), i = $("section", "rif-outcome");
+	if (e.kind !== "written") return i.classList.add("rif-outcome-failed"), i.setAttribute("role", "alert"), e.kind === "unencodable" ? i.append($("p", "rif-outcome-text", r("unencodable"))) : i.append($("p", "rif-outcome-text", r("failed")), $("pre", "rif-outcome-detail", e.detail)), i;
 	i.setAttribute("role", "status");
 	let { handover: a } = e;
-	i.append(Gw("p", "rif-outcome-text", r(a.kind === "prefilled" ? "opened" : "tooLong")));
-	let o = Gw("a", "rif-outcome-link", r("openPage"));
+	i.append($("p", "rif-outcome-text", r(a.kind === "prefilled" ? "opened" : "tooLong")));
+	let o = $("a", "rif-outcome-link", r("openPage"));
 	if (o.href = a.url, o.target = "_blank", o.rel = "noopener", i.append(o), a.kind === "prefilled") return i;
-	let s = Gw("p", "rif-outcome-status");
+	let s = $("p", "rif-outcome-status");
 	e.copied !== void 0 && (s.textContent = r(e.copied ? "copied" : "notCopied"));
 	let c = (t) => {
 		e.copied = t, s.isConnected ? s.textContent = r(t ? "copied" : "notCopied") : n();
 	};
-	return a.title !== void 0 && i.append(Gw("p", "rif-outcome-text", r("titleTooLong")), ...$w(r("title"), r("copyTitle"), a.title, !1)), i.append(s, ...$w(r("body"), r("copy"), a.body, !0, c)), i;
+	return a.title !== void 0 && i.append($("p", "rif-outcome-text", r("titleTooLong")), ...tT(r("title"), r("copyTitle"), a.title, !1)), i.append(s, ...tT(r("body"), r("copy"), a.body, !0, c)), i;
 }
-function tT(e, t) {
-	let n = uw(t.definition);
-	lw(n), n.showCompletedPage = !1;
-	let r = t.definition.defaultLocale, i = [r, ...n.getUsedLocales().filter((e) => e !== r)], a = Gw("div", "rif-outcome-area"), o, s = Ww(i, r), c = () => {
-		a.replaceChildren(...o === void 0 ? [] : [eT(o, s, c)]);
+function rT(e, t) {
+	let n = dw(t.definition);
+	uw(n), n.showCompletedPage = !1, n.showTitle = !1, n.widthMode = "responsive", n.fitToContainer = !1, n.applyTheme(Hw);
+	let r = $("h1", "rif-title"), i = $("p", "rif-description"), a = t.definition.defaultLocale, o = [a, ...n.getUsedLocales().filter((e) => e !== a)], s = $("div", "rif-outcome-area"), c, l = Kw(o, a), u = () => {
+		s.replaceChildren(...c === void 0 ? [] : [nT(c, l, u)]);
 	};
-	rw((e) => (console.error(e), Bw("checkFault", s)));
-	let l = (e) => {
-		s = e, n.locale = e, Jw(e), document.title = n.locTitle.renderedHtml || t.definition.formId, c();
+	iw((e) => (console.error(e), Vw("checkFault", l)));
+	let d = (e) => {
+		l = e, n.locale = e, Xw(e), document.title = n.locTitle.renderedHtml || t.definition.formId, r.textContent = document.title, i.textContent = n.locDescription.renderedHtml, i.hidden = i.textContent === "", u();
 	};
-	l(s), n.onCompleting.add(() => {
-		o = void 0, c();
-	}), Fw(n, t.definition, t.repository, {
+	d(l), n.onCompleting.add(() => {
+		c = void 0, u();
+	}), Iw(n, t.definition, t.repository, {
 		written(e) {
 			let t = {
 				kind: "written",
 				handover: e
 			};
-			o = t, e.kind === "clipboard" && Xw(e.body).then((e) => {
-				o === t && t.copied === void 0 && (t.copied = e, c());
-			}), window.open(e.url, "_blank", "noopener"), c();
+			c = t, e.kind === "clipboard" && Qw(e.body).then((e) => {
+				c === t && t.copied === void 0 && (t.copied = e, u());
+			}), window.open(e.url, "_blank", "noopener"), u();
 		},
 		failed(e) {
-			e instanceof URIError ? o = { kind: "unencodable" } : (console.error(e), o = {
+			e instanceof URIError ? c = { kind: "unencodable" } : (console.error(e), c = {
 				kind: "failed",
 				detail: e instanceof Error ? e.message : String(e)
-			}), c();
+			}), u();
 		}
 	});
-	let u = Gw("header", "rif-header rif-form-header");
-	i.length > 1 && u.append(qw(i, s, l));
-	let d = Gw("div", "rif-form");
-	e.replaceChildren(u, a, d), qC(n, d);
+	let f = $("header", "rif-header");
+	f.append(r), o.length > 1 && f.append(Jw(o, l, d));
+	let p = $("div", "rif-form");
+	e.replaceChildren(f, i, s, p), JC(n, p);
 }
-async function nT(e) {
+async function iT(e) {
 	for (let { name: t, url: n } of e) {
 		let e = await import(
 			/* @vite-ignore */
 			new URL(n, document.baseURI).href
 );
 		if (typeof e.default != "function") throw Error(`the default export of the custom check "${t}" is not a function`);
-		ew(t, e.default);
+		tw(t, e.default);
 	}
 }
-function rT(e, t, n) {
+function aT(e, t, n) {
 	console.error(n);
-	let r = Ww([
+	let r = Kw([
 		t.definition.defaultLocale,
 		"en",
 		"ja"
 	], t.definition.defaultLocale);
-	Jw(r);
-	let i = Gw("section", "rif-outcome rif-outcome-failed");
-	i.setAttribute("role", "alert"), i.append(Gw("p", "rif-outcome-text", Bw("loadFailed", r)), Gw("pre", "rif-outcome-detail", n instanceof Error ? n.message : String(n))), e.replaceChildren(i);
+	Xw(r);
+	let i = $("section", "rif-outcome rif-outcome-failed");
+	i.setAttribute("role", "alert"), i.append($("p", "rif-outcome-text", Vw("loadFailed", r)), $("pre", "rif-outcome-detail", n instanceof Error ? n.message : String(n)));
+	let { defaultLocale: a } = t.definition;
+	for (let t of e.querySelectorAll(".rif-header, .rif-description")) t.lang = a, t.dir = Yw(a);
+	let o = e.querySelector(".rif-form");
+	o === null ? e.replaceChildren(i) : o.replaceWith(i);
 }
-var iT = document.getElementById("form-site"), aT = document.getElementById("form-site-data");
-if (iT !== null && aT?.textContent) {
-	let e = JSON.parse(aT.textContent);
-	e.kind === "navigation" ? Yw(iT, e) : nT(e.checks).then(() => tT(iT, e), (t) => rT(iT, e, t));
+var oT = document.getElementById("form-site"), sT = document.getElementById("form-site-data");
+if (oT !== null && sT?.textContent) {
+	let e = JSON.parse(sT.textContent);
+	e.kind === "navigation" ? Zw(oT, e) : iT(e.checks).then(() => rT(oT, e), (t) => aT(oT, e, t));
 }
