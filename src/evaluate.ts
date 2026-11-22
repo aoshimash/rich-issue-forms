@@ -120,7 +120,8 @@ class Violations {
   // Declared fields first, in declaration order; unknown names keep the order
   // in which they were added. Rules in the order of `rules`.
   list(questions: Question[]): Violation[] {
-    const declared = questions.map((question) => question.name);
+    // A name the definition declares twice is listed once.
+    const declared = [...new Set(questions.map((question) => question.name))];
     const unknown = [...this.byField.keys()].filter(
       (name) => !declared.includes(name),
     );
@@ -180,12 +181,20 @@ function assign(
     new Set(
       names.filter((name) => !same(form.getValue(name), values.get(name))),
     );
+  // When the values never settle, the library drops values in turn, so the
+  // state the rules are evaluated in depends on when the loop stops. The
+  // number of rounds is even, so that it does not depend on the number of
+  // unrelated fields, and every field that differed in either of the last
+  // two rounds is returned.
+  const limit = names.length + 1 + ((names.length + 1) % 2);
+  let previous = new Set<string>();
   let left = new Set(names);
-  for (let round = 0; round <= names.length && left.size > 0; round++) {
+  for (let round = 0; round < limit && left.size > 0; round++) {
+    previous = left;
     form.data = data;
     left = differing();
   }
-  return left;
+  return left.size === 0 ? left : new Set([...previous, ...left]);
 }
 
 function same(held: unknown, given: string | string[] | undefined): boolean {

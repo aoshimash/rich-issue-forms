@@ -150,6 +150,8 @@ describe("applied only in the UI", () => {
   });
 
   it("exclusive choice with another choice", () => {
+    // The module reads the choice's isExclusive, which survey-core declares
+    // on CheckboxItem only; this test fails if that property goes away.
     expect(
       evaluate(sample, {
         ...staging,
@@ -277,10 +279,11 @@ describe("applied only in the UI", () => {
   });
 
   it("a value the library does not hold after assignment is reported, not lost", () => {
-    // Each choice is offered only while the other field is empty, so every
-    // assignment hides both, the library clears both, and the next one starts
-    // with both offered again.
-    const form = definition([
+    // Each choice is offered only while the other field is empty. Every
+    // assignment starts with one choice offered and the other hidden, so the
+    // library keeps one value and drops the other, in turn: the values never
+    // settle, and both are reported.
+    const elements = [
       {
         type: "dropdown",
         name: "x",
@@ -291,15 +294,33 @@ describe("applied only in the UI", () => {
         name: "y",
         choices: [{ value: "b", visibleIf: "{x} empty" }, "z"],
       },
-    ]);
-    expect(evaluate(form, { x: "a", y: "b" })).toEqual([
-      { field: "x", rule: "hidden-choice" },
+    ];
+    const expected = [
       { field: "x", rule: "value-not-held" },
-    ]);
+      { field: "y", rule: "hidden-choice" },
+      { field: "y", rule: "value-not-held" },
+    ];
+    expect(evaluate(definition(elements), { x: "a", y: "b" })).toEqual(
+      expected,
+    );
+    // An unrelated field does not change the result.
+    expect(
+      evaluate(definition([...elements, { type: "text", name: "note" }]), {
+        x: "a",
+        y: "b",
+      }),
+    ).toEqual(expected);
   });
 });
 
 describe("rules the library evaluates", () => {
+  it("a field name declared twice is reported once", () => {
+    const field = { type: "text", name: "t", isRequired: true };
+    expect(evaluate(definition([field], [field]), {})).toEqual([
+      { field: "t", rule: "required" },
+    ]);
+  });
+
   it("isRequired: absent, null, blank text, and an empty array", () => {
     const { project: _, databaseSize: __, ...rest } = staging;
     expect(
