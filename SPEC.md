@@ -200,7 +200,11 @@ The skill SHOULD work with more than one agent product. Product-specific capabil
 - **An issue is untrusted input.** It can be written or edited without the form site, so client-side validation can be bypassed. The issue check MUST treat the issue body as data. It MUST NOT evaluate or execute any part of it. Issue consumers SHOULD do the same.
 - **A pass concerns the input, not the author.** It means the values satisfy the form's rules. The issue check does not consider the author's repository permission; in a public repository anyone can create an issue.
 - **No permission-gated query parameters.** The form site MUST NOT set new-issue query parameters that require a repository permission, such as `labels`. A URL containing a parameter the requester lacks permission for returns HTTP 404 (**Verified**).
-- **Pages visibility is the maintainer's responsibility.** The site definition, form definitions, and reference data are served by the form site. Access control for a Pages site requires GitHub Enterprise Cloud (**Verified**). Without it, the site SHOULD be assumed publicly accessible, even when the repository is private (**Unverified**). The project warns about this and guarantees nothing.
+- **Pages visibility is the maintainer's responsibility.** The site definition, form definitions, and reference data are served by the form site. The project warns about the following and guarantees nothing.
+  - A private repository can publish a Pages site only when the account that owns it is not on GitHub Free or GitHub Free for organizations (**Verified**, "Creating a GitHub Pages site").
+  - A Pages site is publicly accessible, without signing in, even when the repository is private, unless the site is published privately (**Verified**, "Creating a GitHub Pages site" and the Pages test in [References](#13-references)).
+  - Publishing a site privately (access control) requires an organization account on GitHub Enterprise Cloud (**Verified**, "GitHub's plans" and "Changing the visibility of your GitHub Pages site"). For a repository owned by a personal account, the request is refused (**Verified**, Pages test).
+  - Unless the form site is published privately, everything it serves MUST be treated as public.
 
 ## 9. Non-goals
 
@@ -250,7 +254,6 @@ v1 is complete when a sample form in this repository passes through every flow i
 | How an issue created from an emitted issue form carries the form ID | Try the available element types in a test issue form; if none fits, decide how the issue check determines the form |
 | Whether the `template` and `body` query parameters can be combined | Try it against a test repository |
 | How GitHub renders a `<details>` element containing JSON, and whether it survives editing in the web editor | Create and edit a test issue containing one |
-| Whether a Pages site of a private repository is publicly accessible without access control, and on which plans Pages is available for private repositories | Read GitHub's plan documentation; confirm with a test repository |
 | Display locale selection from the browser's preferred languages in real browsers | Open a form with different browser language settings |
 | Repeating groups: rules across rows, and a body layout with no GitHub issue form equivalent | Prototype one repeating group with a cross-row rule |
 | Local preview with reload, without product-specific agent capabilities | Prototype it and use it from two different agent products |
@@ -265,3 +268,10 @@ GitHub documentation, read on 2026-11-22:
 - GitHub Docs, "Changing the visibility of your GitHub Pages site": https://docs.github.com/en/enterprise-cloud@latest/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site
 - GitHub Docs, "Syntax for issue forms": https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms
 - GitHub Docs, "Syntax for GitHub's form schema": https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-githubs-form-schema
+- GitHub Docs, "Creating a GitHub Pages site": https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site
+- GitHub Docs, "GitHub's plans": https://docs.github.com/en/get-started/learning-about-github/githubs-plans
+- GitHub Docs, "About privately published GitHub Pages sites": https://docs.github.com/en/enterprise-cloud@latest/pages/getting-started-with-github-pages/about-privately-published-github-pages-sites
+
+Tests performed on 2026-11-22:
+
+- Pages test: in a private test repository owned by a personal account whose plan allows Pages for private repositories, enabling Pages through the REST API succeeded (HTTP 201, `"public": true`). A placeholder page published from it returned HTTP 200 with its content to a request without credentials. Setting the site's visibility to private through the REST API returned HTTP 422, "Current plan does not support private GitHub Pages".
