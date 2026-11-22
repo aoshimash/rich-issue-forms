@@ -138,7 +138,7 @@ The site of that test repository stays published and is public.
 
 The vendored issue check workflow is verified in the same test repository, building nothing; see decision 34.
 
-**Verified** on 2026-11-22 in a second private repository owned by a personal account, empty before the skill set it up (decision 35): the vendored files and deploy workflow of release `0.1.0` were placed by the skill, with the starting definitions, and the first push to `main` after Pages was enabled with GitHub Actions as the source deployed the site, installing nothing from a package registry. A later push that updated the vendored files redeployed it.
+**Verified** on 2026-11-22 in a second private repository owned by a personal account, empty before the skill set it up (decision 36): the vendored files and deploy workflow of release `0.1.0` were placed by the skill, with the starting definitions, and the first push to `main` after Pages was enabled with GitHub Actions as the source deployed the site, installing nothing from a package registry. A later push that updated the vendored files redeployed it.
 
 **Unverified:** a repository whose default branch is not `main`; the gating of the jobs on the default branch is verified with one whose default branch is `main` (decision 31).
 
@@ -573,7 +573,7 @@ A file is vendored if and only if the version record lists it. The version recor
 - This repository is laid out as a repository above. `npm run build` writes the prebuilt files into `.github/rich-issue-forms/`, and they are committed. The CI job builds them on every pull request and fails if the result differs from the committed files. This repository's deploy workflow is the vendored deploy workflow itself, so it runs here exactly as it runs in any repository, building nothing.
 - The skill is the directory `skills/rich-issue-forms/` in this repository, in the Agent Skills format: a `SKILL.md` and supporting files. Its `assets/` holds the files of the latest release: the vendored files and the release's version record listing every one of them. They change only in a release.
 - A release is a pull request that sets the version, rebuilds, and copies the vendored files and version record into the skill's `assets/`. CI fails a pull request that changes the skill's `assets/` unless they are identical to the vendored files committed in the same commit. The merge commit is tagged `v<version>`.
-- Until the first release, `package.json` had the version `0.1.0-dev`, the version record carried it, and the skill directory did not exist: an empty `assets/` cannot be committed. The first release, `0.1.0`, created it with the instructions and script for setup and update (decision 35).
+- Until the first release, `package.json` had the version `0.1.0-dev`, the version record carried it, and the skill directory did not exist: an empty `assets/` cannot be committed. The first release, `0.1.0`, created it with the instructions and script for setup and update (decision 36).
 
 **Measured** on 2026-11-22 with a build of commit `14bd3c2`:
 
@@ -607,7 +607,7 @@ A file is vendored if and only if the version record lists it. The version recor
 - The build output only in the skill's `assets/`, with this repository's deploy workflow building from source as it does now: no second committed copy, but this repository's deploy workflow stays a variant of the vendored one, and the vendored workflow would run unchanged only in other repositories.
 - Committing the build output to the skill's `assets/` on every pull request: one copy, but whoever installs from the default branch gets unreleased files.
 
-**Verified** on 2026-11-22 with Claude Code: the skill directory copied unchanged into a repository's `.claude/skills/rich-issue-forms/` was loaded and used for setup and update, and the files it placed from `assets/` had the SHA-256 that the release records (decision 35).
+**Verified** on 2026-11-22 with Claude Code: the skill directory copied unchanged into a repository's `.claude/skills/rich-issue-forms/` was loaded and used for setup and update, and the files it placed from `assets/` had the SHA-256 that the release records (decision 36).
 
 **Unverified:** installing the skill with any second agent product, from Claude Code's personal skills directory, or as a Claude Code plugin; whether every installer copies the skill's files unchanged (Claude Code's documentation does not say how it treats dotfiles; the skill's `assets/` therefore holds the files under names without a leading dot, and the skill places them). The deploy workflow in a repository that holds only the vendored files and definitions is verified in decision 14.
 
@@ -688,9 +688,9 @@ The vendored workflow `.github/workflows/rich-issue-forms-issue-check.yml` (deci
 
 **Revisit if** custom checks are implemented (the run then executes repository code from the default branch, under the same permissions and time limit), maintainers ask for runs on `reopened`, or a repository needs failed runs for unidentified forms.
 
-## 35. The skill's setup and update are one bundled Node.js script; setup writes starting definitions with an example form
+## 36. The skill's setup and update are one bundled Node.js script; setup writes starting definitions with an example form
 
-Proposed in the pull request for issue #62; awaiting the maintainer's agreement.
+Agreed by the maintainer on 2026-11-22.
 
 The skill (`skills/rich-issue-forms/`, decision 31) has a `SKILL.md` with the instructions for setup and update, and one script, `scripts/vendored-files.mjs`, run as `node <skill-directory>/scripts/vendored-files.mjs status | setup --issue-check-workflow yes|no | update [--overwrite-modified] [<repository>]`. The script does everything mechanical: it checks every asset against the release's version record, copies the vendored files, writes the repository's version record, compares the installed files with it, and replaces and removes vendored files on update. The instructions do what needs a conversation: the warnings of SPEC 6.6, the question about the issue check workflow, the confirmation before a locally modified vendored file is overwritten, and the steps the maintainer takes in the repository's settings.
 

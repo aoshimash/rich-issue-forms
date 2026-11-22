@@ -33,7 +33,7 @@ In your repository, ask the agent to set up rich-issue-forms (in Claude Code, `/
 - **Setup** copies the prebuilt files into `.github/rich-issue-forms/` and `.github/workflows/`, records their version in `.github/rich-issue-forms/version.json`, and creates `rich-issue-forms/site.yaml` with an example form. It warns you about what the Pages site makes public, asks whether to install the issue check workflow, and tells you what to change in **Settings → Pages**: it never changes repository settings, commits, or pushes on its own.
 - **Update**: ask the agent to update rich-issue-forms after installing a newer skill. It replaces the files under `.github/rich-issue-forms/` and the `rich-issue-forms-*` workflows, never anything under `rich-issue-forms/`, and asks before overwriting a vendored file that was changed in your repository.
 
-Verified with Claude Code on macOS. Other agent products, other operating systems, and Claude Code's personal skills directory have not been tried ([decision 35](docs/decisions.md#35-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form)).
+Verified with Claude Code on macOS. Other agent products, other operating systems, and Claude Code's personal skills directory have not been tried ([decision 36](docs/decisions.md#36-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form)).
 
 ## Before you adopt
 
