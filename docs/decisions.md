@@ -157,11 +157,13 @@ The site generator writes one HTML file for each navigation page and each form, 
 
 ## 20. Input too long for a prefilled URL is handed over through the clipboard
 
+**Status: proposed, not yet agreed.** Remove this line when the maintainer agrees.
+
 When the new-issue URL carrying the complete body would be longer than 8,191 bytes, the form site does not put the body in the URL. On completion it writes the complete body to the clipboard, opens the new-issue URL with the `title` query parameter only, and tells the requester to paste into the body field. It also shows the complete body with a copy control, so the requester can copy it by hand if writing to the clipboard fails. When the URL fits, the form site opens it with `title` and `body` as in decision 4.
 
 The form site compares the exact URL it would open against the limit. It does not estimate the length from the number of characters entered.
 
-**Why.** SPEC 6.1 requires no server-side component, no access token, and no re-entry of input. The clipboard holds a body of any length within the browser, and one paste is not re-entering input. The pasted body is byte-for-byte the body that would have been in the URL, so the issue check sees the same issue either way. Ways that keep the body in the URL (compressing it, dropping the data block, shortening the human-readable part) only move the limit, and dropping or shortening a part breaks SPEC 6.3.
+**Why.** SPEC 6.1 requires no server-side component, no access token, and no re-entry of input. The clipboard is not subject to the URL limit, and one paste is not re-entering input. The body written to the clipboard is the body that would have been in the URL, so if the paste arrives unchanged the issue check sees the same issue either way. Ways that keep the body in the URL (compressing it, dropping the data block, shortening the human-readable part) only move the limit, and dropping or shortening a part breaks SPEC 6.3.
 
 **Measured** on 2026-11-22 against a private test repository on github.com whose `/<owner>/<repo>/issues/new` path is 46 characters. The length is the full URL, `https://github.com/` included, after percent-encoding; every character of such a URL is ASCII, so characters and bytes are the same count.
 
@@ -172,22 +174,22 @@ The form site compares the exact URL it would open against the limit. It does no
 | Firefox | Unverified | Unverified | Unverified | — |
 | curl, no cookies | — | 8,192 (HTTP 414) | See below | Unauthenticated HTTP request, not a browser |
 
-- Chrome, method: bisection with `fetch` from a github.com page, which sends the session's cookies, reading the status code: single requests from 5,000 to 16,000 bytes, then three requests at each of 8,150, 8,189 to 8,193, and 8,200 bytes; then real navigations at 8,191 and 8,192 bytes.
+- Chrome, method: bisection with `fetch` from a github.com page, which sends the session's cookies, reading the status code: single requests at 5,000, 6,000, 6,900, 7,000, 7,500, 8,000, 8,100, 8,191, 8,192, 9,000, and 16,000 bytes, then three requests at each of 8,150, 8,189 to 8,193, and 8,200 bytes; then real navigations at 8,191 and 8,192 bytes.
 - Chrome, body integrity: at 8,191 bytes the new-issue page opened with the title prefilled and the body field equal to the expected text, for an ASCII body (5,578 characters) and a Japanese body (1,206 characters) with headings, line breaks, `&`, and quotes.
 - Chrome, same boundary for an ASCII body and a Japanese body of the same encoded length, and when the padding was in `title` or in an extra query parameter instead of `body`. The limit applies to the URL as a whole, not to one parameter.
 - Chrome: the URL with `title` only opens the blank new-issue page with the title prefilled and the body field empty.
-- curl, no cookies: lengths up to about 6,925 bytes returned HTTP 404 (the repository is private), lengths from about 6,926 to 8,010 returned HTTP 500 with an "Internal server error" page, and lengths from about 8,020 to 8,191 had the connection reset. The lower boundary varied between repeated requests, and some repeats were rate-limited (HTTP 429). The signed-in browser did not show this; only the HTTP 414 boundary at 8,192 bytes was the same.
-- Because the limit counts the full URL, the room left for `title` and `body` is 8,191 bytes minus the length of `https://github.com/<owner>/<repo>/issues/new?title=&body=`, which depends on the repository.
+- curl, no cookies: lengths up to 6,910 bytes returned HTTP 404 (the repository is private); 6,925 to 6,927 returned HTTP 404 or HTTP 500 varying between repeats; 6,928 to 8,010 returned HTTP 500 with an "Internal server error" page; 8,020 to 8,191 had the connection reset. 8,011 to 8,019 were not tested. Some repeats were rate-limited (HTTP 429). The signed-in browser did not show this; only the HTTP 414 boundary at 8,192 bytes was the same.
+- Derived, not measured with a second repository: because the limit counts the full URL, the room left for `title` and `body` is 8,191 bytes minus the length of `https://github.com/<owner>/<repo>/issues/new?title=&body=`, which depends on the repository.
 
-**Data block contribution**, measured on 2026-11-22 with a draft of both body parts (SPEC 6.3; the exact format is not decided yet, so these figures are re-measured once it is). Draft human-readable part: `### <label>`, a blank line, the value, a blank line between fields, choice labels in the default locale, a multi-select field as one `- [x]` / `- [ ]` line per choice. Draft data block: one line of compact JSON with the form ID and every field's name and value, in a fenced `json` block inside `<details>`. Form: the sample form `new-environment` on its production path, where every page is shown (10 fields), with a free-text answer of 217 characters in English or 98 in Japanese.
+**Data block contribution**, measured on 2026-11-22 with a draft of both body parts (SPEC 6.3; the exact format is not decided yet, so these figures are re-measured once it is). Draft human-readable part: `### <label>`, a blank line, the value, a blank line between fields, choice labels in the default locale, a multi-select field as one `- [x]` / `- [ ]` line per choice. Draft data block: one line of compact JSON with the form ID and every field's name and value (the sample form has no fixed value besides the form ID), in a fenced `json` block inside `<details>`. Form: the sample form `new-environment` on its production path, where every page is shown (10 fields), with a free-text answer of 217 characters in English or 98 in Japanese.
 
 | Free-text answer | URL, human-readable part only | URL, both parts | Data block adds |
 | --- | --- | --- | --- |
 | English, 217 characters | 976 | 1,806 | 830 |
 | Japanese, 98 characters | 1,555 | 2,964 | 1,409 |
 
-Every value appears in both parts, so each character entered costs its percent-encoded size twice: 2 bytes for an ASCII letter or digit, 6 for a space, 18 for a Japanese character. With this form, the URL reaches the limit at about 2,500 characters of English free text, or 388 characters of Japanese.
+Every value appears in both parts, so each character entered costs its percent-encoded size twice: 2 bytes for an ASCII letter or digit, 6 for a space, 18 for a Japanese character. With this form, the URL reaches the limit when the free-text answer, sample text included, is about 2,500 characters of English (four-letter words separated by spaces, 2.8 bytes per character) or 388 characters of Japanese.
 
-**Unverified:** the limit in Safari and Firefox; whether writing to the clipboard and then opening the new-issue page from the same completion action works in each major browser.
+**Unverified:** the limit in Safari and Firefox; whether writing to the clipboard and then opening the new-issue page from the same completion action works in each major browser; whether a pasted body arrives in the body field unchanged (line endings included); the limit for a repository whose owner and name have a different length.
 
 **Revisit if** Safari or Firefox fails below 8,192 bytes (the threshold becomes the lowest limit measured), a major browser does not allow the clipboard write on completion, or GitHub changes the limit.
