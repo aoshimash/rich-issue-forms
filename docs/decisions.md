@@ -292,3 +292,40 @@ A form definition has two more top-level properties, registered with the library
 - *The name `fixedValues`.* It is SPEC's term. `fixed`, the data block's member, would read as a boolean on the survey object.
 
 **Revisit if** the library gains a property for either, a consumer needs typed fixed values, GitHub's maximum issue title length turns out to be shorter than titles forms produce, or a form needs a reference to a `comment` field.
+
+## 26. Reference data is the form library's own choice format, in YAML files resolved at deploy time
+
+Agreed by the maintainer on 2026-11-22.
+
+A reference data file is a YAML file in `data/` with a `defaultLocale` and a sequence of rows. A row is a choice in the form library's format (`value`, localizable `text`) with string attributes added. A `dropdown` or `checkbox` names a file with `referenceData` instead of `choices`, and has the file's rows as its choices. Dependent choices are the library's `choicesVisibleIf` comparing another field with an attribute through `{$item.<attribute>}`. The site generator writes the choices into each form's page at deploy time; the issue check reads the same files when it runs. The format is in [reference-data.md](reference-data.md).
+
+**Why.**
+
+- *Stay with the library's format (decision 1).* The library's own documentation implements cascading dropdowns this way: choices carrying custom properties and a `choicesVisibleIf` such as `{college} = {$item.college}` ("Element Properties" in [design-survey-conditional-logic.md](https://github.com/surveyjs/survey-library/blob/v3.2.7/docs/design-survey-conditional-logic.md#element-properties), tag `v3.2.7`, read 2026-11-22). A row is therefore a library choice, and a field with `referenceData` means exactly the same field with `choices` set to the rows. Every rule of form-definition.md for choices, the issue body, the issue check, and the issue template output applies unchanged, and the issue check evaluates hidden choices with the library as it already does. The only additions are the `referenceData` property and the file's root mapping.
+- *Attributes are restricted.* The library drops a choice key that is not a registered choice property, so the form site and the issue check register each attribute name as a property of the library's choice class (`Serializer.addProperty("itemvalue", …)`, the registration the library's example uses) before building the form. A name that is already a property or member of the choice object would change the choice itself, so the linter rejects it. The pattern `^[a-z][A-Za-z0-9]*$` keeps a name readable in `{$item.<attribute>}`, where a hyphen would be read as a minus. Attribute values are strings, because they are compared with a choice field's value, which is a string.
+- *Rows have no conditions of their own.* A condition in a row would name fields of one form, so the file could not serve forms whose fields are named differently. Filtering belongs to the field that uses the data.
+- *Resolved at deploy time.* The site generator already runs at deploy time and reads every input of the form site (decision 14). Writing the choices into each form's page means the form site makes no request at input time (SPEC 6.2, decision 8), and needs no fetch path that has to work at any base path (decision 19). The issue check reads the same files with the same code, so the two cannot disagree about the data of one commit. An issue is then checked against the data of the commit the check runs from, which SPEC 10 states: reference data is as current as the last commit that changed it.
+- *`defaultLocale` in the file.* A file can serve several forms. The `default` text has to be in a known locale for the issue body to be in the form's default locale, and the linter can compare a declared locale but not the language of a text.
+- *Labels distinct within the whole file.* The field's choices are all rows of the file, and decision 24 requires distinct labels among a field's choices: a reader of a body without a data block maps a label to a value before any condition can be evaluated (SPEC 6.3). The rules therefore hold across all rows, not only the rows one condition leaves.
+- *Alternatives weighed.*
+  - `choicesByUrl` pointing at a static JSON file on the form site: library-native, but a request at input time, and the issue check has no site to request it from; decision 24 already excludes it.
+  - CSV files with columns for `value`, each locale's label, and attributes: compact for long lists and easy to export from a spreadsheet, but a second file format and parser (decision 18), and a column-naming convention for translations of the project's own. How often reference data is exported from a spreadsheet: not measured.
+  - Rows with their own `visibleIf` naming another field: no new syntax, but ties the file to the field names of one form.
+  - A project-specific filter declaration expanded into each choice's `visibleIf`: a syntax the library's documentation does not describe, for what `{$item.<attribute>}` already expresses.
+  - The parent's value encoded in the choice value, filtered with `{item} contains {region}` (as in the sample form): no attributes, but constrains values and matches substrings (`north` in `northeast`).
+  - A file that is a bare sequence of rows, its `default` text in the default locale of whichever form uses it: shorter, but a form with another default locale would write labels in the wrong language without any report.
+- *Size.* Occurrences of a form that needed reference data: not measured; no form other than the sample exists. The verified size below is the one tested, not a limit chosen from use.
+
+**Verified** on 2026-11-22 by running `survey-core` 3.2.7 without a browser on Node.js 25.8.1, with small definitions. `src/reference-data.test.ts` asserts the results that the format relies on, so a library upgrade that changes one fails CI:
+
+- A choice key that is not a registered choice property is dropped from the choice. Once registered on `itemvalue`, it is kept on the choices of a `dropdown` (`choiceitem`) and of a `checkbox` (`checkboxitem`).
+- `{$item.<attribute>}` in `choicesVisibleIf` reads it: with `{region} = {$item.region}`, the list is empty while `region` is empty and holds the rows of the chosen region after it is set, for a `dropdown` and a `checkbox`. Localized `text` is shown in the display locale.
+- `setData()` reports a choice hidden by such a condition as `invalidChoiceValue`, as for any hidden choice (decision 24); `validate()` does not reject it.
+- A `dropdown` has `searchEnabled` on by default; typing into it (setting `inputStringRendered` on its list model) narrows the choices the condition leaves visible, matching labels in the display locale and not the `default` text.
+- Switching the other field clears a selected choice that it hides.
+
+In one run, not kept as a test: one file of 10,000 rows referred to by a `dropdown` and a `checkbox` in one form, filtered by a field with 50 values. The condition left 200 rows, and typing narrowed them correctly. Building the form took about 0.3 s and a change of the filtering field about 0.1 s, in Node.js on an Apple M1 Pro; 1,000 rows took about 0.06 s and 0.02 s.
+
+**Unverified:** load and response time of a form site page with that many rows in a browser; the size of such a page; whether a GitHub issue form accepts a `dropdown` with that many options for the issue template output.
+
+**Revisit if** a form needs a choice that belongs to several values of another field (an attribute holding a list), reference data has to be filtered by something other than another field's value, or a form site page with a form's reference data becomes too slow to load.
