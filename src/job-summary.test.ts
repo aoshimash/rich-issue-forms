@@ -99,6 +99,17 @@ describe("formatJobSummary", () => {
     expect(Buffer.byteLength(summary)).toBeLessThan(1024 * 1024);
   });
 
+  it("describes a finding without members", () => {
+    const summary = formatJobSummary({
+      result: "fail",
+      form: "x",
+      findings: [{ type: "unread-text" }],
+    });
+    expect(summary).toContain(
+      "| unread&#45;text | Text before the first section, which belongs to no field |",
+    );
+  });
+
   it("says that an unidentified form is not a pass", async () => {
     expect(
       formatJobSummary({
@@ -116,6 +127,14 @@ describe("formatJobSummary", () => {
     });
     expect(unknown).toContain("(`unknown-form`). Form: &#34;&#60;x&#62;&#34;.");
     expect(unknown).toContain("it is not a pass");
+    expect(
+      formatJobSummary({
+        result: "unidentified-form",
+        form: null,
+        reason: "invalid-form-id-section",
+        findings: [],
+      }),
+    ).toContain("**Unidentified form** (`invalid-form-id-section`)");
   });
 
   it("states why the check could not run, with the lint errors", async () => {

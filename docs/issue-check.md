@@ -1,6 +1,6 @@
 # Issue check: command and output
 
-How to run the issue check ([SPEC 6.4](../SPEC.md#64-issue-check)) as a command, and the result it prints. Readers: maintainers and automation that run it, issue consumers and agents that read its output, and whoever implements or changes it. The rules a violation names are in [issue-check-rules.md](issue-check-rules.md). The reasons for the choices below are in [docs/decisions.md](decisions.md), entry 28.
+How to run the issue check ([SPEC 6.4](../SPEC.md#64-issue-check)) as a command, and the result it prints. Readers: maintainers and automation that run it, issue consumers and agents that read its output, and whoever implements or changes it. The rules a violation names are in [issue-check-rules.md](issue-check-rules.md). The reasons for the choices below are in [docs/decisions.md](decisions.md), entries 28 and 37.
 
 The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described in RFC 2119. Terms are used as defined in [SPEC section 4](../SPEC.md#4-terminology).
 
@@ -25,15 +25,26 @@ The command prints its result once, when Node.js has nothing left to run. A cust
 
 The input is the issue body as GitHub stores it. The body is data: it is parsed, never evaluated ([SPEC 8](../SPEC.md#8-trust-and-visibility)). The body is read as [SPEC 6.3](../SPEC.md#63-issue-body-format), "Reading a body", defines.
 
-**How the form is identified.** The form is the one whose `formId` equals the data block's `form` member. In a body without a data block (an issue created from an emitted issue form, or written by hand), it is the one whose `formId` equals the value of the form ID section, the `### Form ID` section that ends such a body ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Form ID section").
+**How the form is identified.** The form is the one whose `formId` equals the data block's `form` member. In a body without a data block (an issue created from an emitted issue form, or written by hand), it is the one whose `formId` equals the value of the form ID section: the text after the last line that is exactly `### Form ID`, without white space at either end ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Form ID section"). A body with a data block is identified by its data block only, even when it also has a line `### Form ID`.
 
-- A body without a data block and without a form ID section is `unidentified-form` with the reason `no-data-block`, whatever its other sections say.
+- A body without a data block and without a line `### Form ID` is `unidentified-form` with the reason `no-data-block`, whatever its other sections say.
+- A body without a data block whose form ID section's value is not a form ID (lowercase ASCII letters and digits in groups joined by single hyphens) is `unidentified-form` with the reason `invalid-form-id-section`, and `form` is `null`. This is the case when more text or sections follow the last `### Form ID` line, or when the section is empty.
 - A data block whose `form`, or a form ID section whose value, no form definition declares is `unidentified-form` with the reason `unknown-form`; `form` is that `form` member or value.
-
-**Not implemented yet:** the command does not read the form ID section. It reports every body without a data block as `unidentified-form` with the reason `no-data-block`, and does not read its sections.
 - A malformed data block is not read, so its `form` member does not identify a form: the result is `fail`, with `form` `null`.
 
-With the form identified, the result lists, in this order: the disagreements between the two parts, the violations of the form's rules, and the violations of its fixed values. The rules are evaluated on the normalized text values; a `text` or `comment` value in the data block that is not normalized is itself a violation (`not-normalized`).
+For a body with a data block and the form identified, the result lists, in this order: the disagreements between the two parts, the violations of the form's rules, and the violations of its fixed values. The rules are evaluated on the normalized text values; a `text` or `comment` value in the data block that is not normalized is itself a violation (`not-normalized`).
+
+**A body without a data block.** With the form identified, its sections are read from the part before the form ID section, as SPEC 6.3, "Reading a body", defines: for each field in declaration order, the first line `### <label>` (the label in the form's default locale) after the previous section's heading; a text value without white space at either end; `_No response_` for an empty text or multiple choice and `None` for an empty single choice; a multiple choice's labels in any order. The result lists, in this order:
+
+- `unread-text`, if there is text other than white space before the first section, which belongs to no field;
+- the violations of the form's rules, evaluated on the values read. A section with an empty value is left out before the rules are evaluated, so the empty section of a field that is not an included field is not a violation, and a field without a section is evaluated as having an empty value. A section of a field that is not an included field with a value is a violation (`not-included`). A choice section that names a label the field does not have, or names one twice, is a violation (`unknown-label`, `repeated-label`), and the field is then evaluated as having an empty value.
+
+Further, for a body without a data block:
+
+- **Custom checks run on the values read.** A field with a `check` validator is checked as it is for a body with a data block: the check receives the values read from the sections, choice labels already turned into choice values, and `null` for a field whose section is empty or missing ([custom-checks.md](custom-checks.md#what-it-receives-and-returns)). A field with `unknown-label` or `repeated-label` is passed to its check, and to the checks that name it in `fields`, as `null`.
+- **Fixed values are not checked.** Such a body cannot carry them; a consumer takes them from the form definition.
+- **The current form definition is used.** The body does not say which version of the form definition it was created from. After a label or a choice label is renamed, the old heading is not found, so its field is evaluated as empty and the heading is read as part of the section before it, or, for the first field, as text before the first section (`unread-text`); an old choice label is `unknown-label`. A field added since is evaluated as empty. These are reported as violations like any other; nothing in the result says that the definition changed.
+- **A line in a value is read as what it looks like.** A value containing the line `### <label>` of a later field, or `### Form ID`, makes that line a heading, if it is the one found first, or the last `### Form ID` line. GitHub writes such a value without escaping it ([SPEC 6.3](../SPEC.md#63-issue-body-format)). The form ID section of an issue created from an emitted issue form is always last, so a `### Form ID` line in a value does not change the form.
 
 ### Draft mode
 
@@ -87,7 +98,7 @@ The command prints its result as one JSON object, on one line, on standard outpu
 | `result` | Always | One of the result identifiers below |
 | `form` | Except for `could-not-run` | The form ID of the form checked against, or the form ID that no definition declares; `null` when no form ID was read |
 | `findings` | Except for `could-not-run` | The findings, as below. Empty for `pass` and `unidentified-form`; not empty for `fail` |
-| `reason` | `unidentified-form` | `no-data-block` or `unknown-form`, as above |
+| `reason` | `unidentified-form` | `no-data-block`, `invalid-form-id-section`, or `unknown-form`, as above |
 | `issue` | Draft mode, except for `could-not-run` | `{"title": …, "body": …}`, or `null` |
 | `message` | `could-not-run` | What prevented the check, for a reader |
 
@@ -105,6 +116,7 @@ Examples:
 ```json
 {"result":"pass","form":"new-environment","findings":[]}
 {"result":"fail","form":"new-environment","findings":[{"type":"disagreement","reason":"parts-differ"},{"type":"violation","field":"project","rule":"regex"}]}
+{"result":"fail","form":"new-environment","findings":[{"type":"violation","field":"stage","rule":"unknown-label"},{"type":"violation","field":"stage","rule":"required"}]}
 {"result":"unidentified-form","form":null,"reason":"no-data-block","findings":[]}
 {"result":"could-not-run","message":"the definitions in forms have 1 lint error(s)"}
 ```
@@ -126,6 +138,7 @@ Each finding is a JSON object whose `type` member says what it is. Its other mem
 | `violation` | `field`, `rule`, `check` | `rule` is `check`: the field fails a custom check. `check` is the check name ([custom-checks.md](custom-checks.md#violations-and-messages)) |
 | `violation` | `fixedValue`, `rule` | `rule` is `fixed-value`: the data block's `fixed` member is not as declared for this fixed value. `fixedValue` is the fixed value's name, or the member's name for an extra member; `null` for a `fixed` member without members when the form declares no fixed value |
 | `disagreement` | `reason`, and `field` for `unrenderable-value` | The two parts of the body disagree; see below |
+| `unread-text` | — | In a body without a data block: text other than white space before the first section of a field. It belongs to no field |
 | `malformed-data-block` | `reason`, and the member below | The data block is malformed (SPEC 6.3); see below |
 
 Disagreement reasons:
