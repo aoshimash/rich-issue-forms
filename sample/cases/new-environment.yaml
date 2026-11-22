@@ -12,7 +12,7 @@ cases:
       stage: "development"
       environmentName: "web-development"
       region: "north"
-      zone: "north-1"
+      zone: "zone-1"
       services: ["cache", "queue"]
       instances: "1"
     expect: pass
@@ -23,7 +23,7 @@ cases:
       stage: "staging"
       environmentName: "web-staging"
       region: "south"
-      zone: "south-1"
+      zone: "zone-3"
       services: ["database", "public-endpoint"]
       databaseSize: "medium"
       instances: "1"
@@ -35,7 +35,7 @@ cases:
       stage: "production"
       environmentName: "web-production"
       region: "east"
-      zone: "east-2"
+      zone: "zone-5"
       services: ["database", "cache"]
       databaseSize: "large"
       instances: "2"
@@ -49,7 +49,7 @@ cases:
       stage: "development"
       environmentName: "web-development"
       region: "west"
-      zone: "west-1"
+      zone: "zone-6"
       services: ["none"]
       instances: "1"
     expect: pass
@@ -60,7 +60,7 @@ cases:
       stage: "development"
       environmentName: "web-sandbox"
       region: "north"
-      zone: "north-2"
+      zone: "zone-2"
       services: ["none"]
       instances: "1"
     expect: pass
@@ -72,7 +72,7 @@ cases:
       stage: "development"
       environmentName: "web-development"
       region: "north"
-      zone: "north-1"
+      zone: "zone-1"
       services: ["none"]
       instances: "1"
     expect:
@@ -85,7 +85,7 @@ cases:
       stage: "development"
       environmentName: "web-development"
       region: "north"
-      zone: "north-1"
+      zone: "zone-1"
       services: ["none"]
       instances: "1"
     expect:
@@ -98,7 +98,7 @@ cases:
       stage: "production"
       environmentName: "web-production"
       region: "east"
-      zone: "east-1"
+      zone: "zone-4"
       services: ["none"]
       instances: "1"
       approver: "approver-1"
@@ -113,7 +113,7 @@ cases:
       stage: "development"
       environmentName: "web-development"
       region: "north"
-      zone: "north-1"
+      zone: "zone-1"
       services: ["cache"]
       databaseSize: "small"
       instances: "1"
@@ -127,7 +127,7 @@ cases:
       stage: "staging"
       environmentName: "web-staging"
       region: "north"
-      zone: "north-1"
+      zone: "zone-1"
       services: ["none"]
       instances: "1"
       approver: "approver-1"
@@ -141,7 +141,7 @@ cases:
       stage: "development"
       environmentName: "web-development"
       region: "north"
-      zone: "north-1"
+      zone: "zone-1"
       services: ["public-endpoint"]
       instances: "1"
     expect:
@@ -156,7 +156,7 @@ cases:
       stage: "development"
       environmentName: "web-development"
       region: "north"
-      zone: "east-1"
+      zone: "zone-4"
       services: ["none"]
       instances: "1"
     expect:
@@ -171,7 +171,7 @@ cases:
       stage: "development"
       environmentName: "web-development"
       region: "north"
-      zone: "north-1"
+      zone: "zone-1"
       services: ["none", "cache"]
       instances: "1"
     expect:

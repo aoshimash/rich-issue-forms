@@ -1,7 +1,7 @@
 // Fixture tests (docs/fixture-tests.md): the sample form's case files, the
 // reading of case files, the comparison, and the `--cases` mode of the issue
 // check command with its exit statuses.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -10,17 +10,12 @@ import {
   readCaseFile,
   runFixtureTests,
 } from "./fixture-tests";
-import type { FormDefinition } from "./form";
 import { exitStatus, runIssueCheck } from "./issue-check-command";
-import { parseYaml } from "./yaml";
+import { sampleDefinition, sampleDir } from "./sample-definition";
 
-const sampleDir = new URL("../sample/", import.meta.url).pathname;
 const sampleCases = join(sampleDir, "cases");
 
-const sample = parseYaml(
-  readFileSync(join(sampleDir, "forms/new-environment.yaml"), "utf8"),
-) as FormDefinition;
-const forms = new Map([["new-environment", sample]]);
+const forms = new Map([["new-environment", sampleDefinition()]]);
 
 // Values that pass: a development environment with no services.
 const passing = `
@@ -28,7 +23,7 @@ const passing = `
       stage: "development"
       environmentName: "web-development"
       region: "north"
-      zone: "north-1"
+      zone: "zone-1"
       services: ["none"]
       instances: "1"`;
 

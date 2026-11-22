@@ -90,7 +90,7 @@ cases:
       stage: "development"
       environmentName: "web-development"
       region: "north"
-      zone: "north-1"
+      zone: "zone-1"
       services: ["cache"]
       instances: "1"
     expect: pass
@@ -101,7 +101,7 @@ cases:
       stage: "production"
       environmentName: "web-production"
       region: "east"
-      zone: "east-1"
+      zone: "zone-4"
       services: ["none"]
       instances: "1"
       approver: "approver-1"
