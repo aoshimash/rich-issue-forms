@@ -16,6 +16,7 @@ A form definition MUST use only the properties listed in this document, at the p
 | [`comment`](#comment) | Field type | No |
 | [`dropdown`](#dropdown) | Field type | Yes: value among the choices |
 | [`checkbox`](#checkbox) | Field type | Yes: values among the choices |
+| [`referenceData`](reference-data.md) | Field property (`dropdown`, `checkbox`) | As for `choices`: see the field type |
 | [`title`, `description`](#title-and-description-help-text) | Field properties | No |
 | [`isRequired`, `requiredIf`](#isrequired-and-requiredif) | Field properties | No |
 | [`validators`: `regex`, `expression`](#validators-regex-and-expression) | Field property | No |
@@ -42,8 +43,8 @@ Every item a form MUST support ([SPEC 6.1](../SPEC.md#61-form-site), Forms) and 
 | Conditional logic: enablement (a disabled choice or a read-only field) | [Choice `enableIf`](#choice-enableif); [`enableIf`](#enableif-on-a-field) on a field |
 | Conditional logic: requiredness | [`requiredIf`](#isrequired-and-requiredif) |
 | Mutually exclusive choices within a multi-select field | [Choice `isExclusive`](#choice-isexclusive) on a [`checkbox`](#checkbox) |
-| Choice lists from reference data, with type-ahead filtering | [`dropdown`](#dropdown) (type-ahead filtering is on by default). How reference data fills `choices` is not defined here ([Not covered](#not-covered-by-this-list)) |
-| Dependent choices | [`choicesVisibleIf`, choice `visibleIf`](#choice-visibleif-and-choicesvisibleif) referring to another field |
+| Choice lists from reference data, with type-ahead filtering | [`dropdown`](#dropdown) (type-ahead filtering is on by default) with `referenceData` ([reference-data.md](reference-data.md)) |
+| Dependent choices | [`choicesVisibleIf`, choice `visibleIf`](#choice-visibleif-and-choicesvisibleif) referring to another field; over reference data, with `{$item.<attribute>}` ([reference-data.md](reference-data.md#dependent-choices)) |
 | Computed default values | [`defaultValueExpression`](#defaultvalueexpression) |
 | Multi-page forms with conditional page visibility | [`pages`](#pages); [`visibleIf`](#visibleif-on-a-field-or-a-page) on a page |
 | Localization | [Localizable strings](#localizable-strings); the form's `defaultLocale` ([decision 20](decisions.md#20-a-form-definition-declares-its-form-id-and-default-locale-as-two-added-survey-properties)) |
@@ -122,10 +123,11 @@ A single-choice field over a list of choices, with type-ahead filtering (the lib
 
 | Property | Required | Value |
 | --- | --- | --- |
-| `choices` | Yes | A non-empty sequence of [choices](#choices) |
+| `choices` | Exactly one of `choices` and `referenceData` | A non-empty sequence of [choices](#choices) |
+| `referenceData` | Exactly one of `choices` and `referenceData` | A reference data name: the choices are the rows of that reference data file ([reference-data.md](reference-data.md)) |
 | `choicesVisibleIf` | No | See [choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) |
 
-- **SPEC 6.1:** choice lists with type-ahead filtering; dependent choices.
+- **SPEC 6.1:** choice lists with type-ahead filtering; choice lists populated from reference data; dependent choices.
 - **Kind:** single choice. JSON string: the `value` of the chosen choice.
 - **Human-readable part:** the layout of a single-selection `dropdown` element: the chosen choice's label in the default locale, as in `### Dropdown` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md); empty, as in `### Dropdown` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md).
 - **Issue check:** **applied only in the UI:** the list offers only its choices, but the library's validation accepts any value. The issue check MUST reject a value that is not the `value` of one of the field's choices. (The library's `setData` reports it as `invalidChoiceValue`, and an array as `invalidValueType`.) Hidden and disabled choices: see their entries.
@@ -137,10 +139,11 @@ A multiple-choice field over a list of choices.
 
 | Property | Required | Value |
 | --- | --- | --- |
-| `choices` | Yes | A non-empty sequence of [choices](#choices); a choice MAY also have `isExclusive` |
+| `choices` | Exactly one of `choices` and `referenceData` | A non-empty sequence of [choices](#choices); a choice MAY also have `isExclusive` |
+| `referenceData` | Exactly one of `choices` and `referenceData` | A reference data name: the choices are the rows of that reference data file ([reference-data.md](reference-data.md)) |
 | `choicesVisibleIf` | No | See [choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) |
 
-- **SPEC 6.1:** mutually exclusive choices within a multi-select field; dependent choices.
+- **SPEC 6.1:** mutually exclusive choices within a multi-select field; choice lists populated from reference data; dependent choices.
 - **Kind:** multiple choice. JSON array of strings: the `value` of each chosen choice, without repetition, in the order of the choice list.
 - **Human-readable part:** the layout of a multiple-selection `dropdown` element: the chosen choices' labels in the default locale, joined by `, `, as in `### Dropdown with multiple` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md) and [`all-chosen.md`](../fixtures/github-issue-forms/bodies/all-chosen.md); empty, as in `### Dropdown with multiple` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md). It is not written as a task list (`### Checkboxes`).
 - **Issue check:** **applied only in the UI:** the list offers only its choices, but the library's validation accepts any value, and `setData` accepts a string where an array is expected and a repeated choice. The issue check MUST reject a value that is not a JSON array of strings, an element that is not the `value` of one of the field's choices, and a repeated element. Hidden, disabled, and exclusive choices: see their entries.
@@ -148,7 +151,7 @@ A multiple-choice field over a list of choices.
 
 ### Choices
 
-A choice of a `dropdown` or a `checkbox` is either a string, which is both its value and its label, or a mapping:
+A choice of a `dropdown` or a `checkbox` is either a string, which is both its value and its label, or a mapping. A field with `referenceData` has the rows of its reference data file as choices instead ([reference-data.md](reference-data.md#row)); the rules below apply to them too.
 
 | Property | Required | Value |
 | --- | --- | --- |
@@ -230,7 +233,7 @@ An expression whose result is the field's initial value, recomputed while its in
 
 ### Choice `visibleIf` and `choicesVisibleIf`
 
-A choice's `visibleIf` is a condition under which that choice is offered. A field's `choicesVisibleIf` is a condition evaluated for each choice, with `{item}` standing for the choice's value. Referring to another field makes the choices dependent on it.
+A choice's `visibleIf` is a condition under which that choice is offered. A field's `choicesVisibleIf` is a condition evaluated for each choice, with `{item}` standing for the choice's value and, on a field with `referenceData`, `{$item.<attribute>}` for an attribute of the row ([reference-data.md](reference-data.md#dependent-choices)). Referring to another field makes the choices dependent on it.
 
 - **SPEC 6.1:** conditional visibility of choices; dependent choices.
 - **Issue body:** nothing of its own.
@@ -266,7 +269,7 @@ Every `title`, `description`, choice `text`, and validator `text` is a localizab
 
 ### Expressions
 
-Conditions (`visibleIf`, `enableIf`, `requiredIf`, `choicesVisibleIf`, the `expression` validator) and `defaultValueExpression` are written in the form library's expression language: field references (`{name}`, and `{item}` in `choicesVisibleIf`), literals, and its comparison, logical, arithmetic, and string operators. The only function supported is `iif`.
+Conditions (`visibleIf`, `enableIf`, `requiredIf`, `choicesVisibleIf`, the `expression` validator) and `defaultValueExpression` are written in the form library's expression language: field references (`{name}`, and `{item}` in `choicesVisibleIf`), attributes of reference data rows (`{$item.<attribute>}`, only in the `choicesVisibleIf` of a field with `referenceData`, [reference-data.md](reference-data.md#dependent-choices)), literals, and its comparison, logical, arithmetic, and string operators. The only function supported is `iif`.
 
 The issue check evaluates them with the form library on the given values, so they mean the same in the form site and in the issue check.
 
@@ -301,12 +304,12 @@ Everything not listed above is unsupported. Common ones a form author may reach 
 | `defaultValue` | `defaultValueExpression` with a literal (`"'value'"`) |
 | `readOnly` | `enableIf: "false"` |
 | `setValueIf`, `setValueExpression`, `resetValueIf`, `triggers`, `calculatedValues` | `defaultValueExpression` |
-| `choicesByUrl`, `choicesFromQuestion` | `choices` |
+| `choicesByUrl` | `referenceData` ([reference-data.md](reference-data.md)) |
+| `choicesFromQuestion` | `choices` |
 | `validators` of type `numeric`, `text`, `email`, `answercount` | `regex` or `expression` |
 | Functions other than `iif`, custom functions | Custom checks ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) for what expressions cannot express |
 | `placeholder`, `requiredErrorText`, other presentation properties | Not available |
 
 ## Not covered by this list
 
-- **Reference data.** How reference data supplies a field's `choices` ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) is not defined yet. The entries above apply to the resulting choices.
 - **Issue title and fixed values.** A form definition declares them ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)); their properties are not defined yet.
