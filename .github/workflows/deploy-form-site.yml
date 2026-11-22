@@ -1,0 +1,87 @@
+name: Deploy form site
+
+# Generates this repository's sample form site and publishes it with GitHub
+# Pages. The `generate` and `deploy` jobs are the deploy workflow in the form
+# a repository receives as a vendored file; `vendored-files` stands in for the
+# prebuilt files that such a repository has committed.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "sample/**"
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - ".node-version"
+      - ".github/workflows/deploy-form-site.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+# One deployment at a time; a queued run waits instead of cancelling the one
+# in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # Specific to this repository: build the prebuilt files from source.
+  vendored-files:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vendored-files
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  # The vendored form: run the site generator and upload its output. Nothing
+  # is installed from a package registry. The download step stands in for the
+  # prebuilt files a repository has committed.
+  generate:
+    needs: vendored-files
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: vendored-files
+          path: dist/
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - run: node dist/generate-site.js sample "$RUNNER_TEMP/form-site"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/form-site
+
+  deploy:
+    needs: generate
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -56,7 +56,7 @@ A `dropdown` or a `checkbox` MAY have `referenceData` instead of `choices`:
 | --- | --- | --- |
 | `referenceData` | Exactly one of `choices` and `referenceData` | A reference data name |
 
-The field then has the choices it would have with `choices` set to the file's rows, in the order of the file, with each attribute a property of its choice. Everything [form-definition.md](form-definition.md) states about the field's type and its choices applies to those choices: the kind of value, the human-readable part and the data block, the issue check (a value MUST be the `value` of one of the rows, and MUST NOT be a choice hidden under the given values), and the issue template output (every row is an option, in order). In the issue template output, dependent choices and type-ahead filtering are dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
+The field then has the choices it would have with `choices` set to the file's rows, in the order of the file, with each attribute a property of its choice. Everything [form-definition.md](form-definition.md) states about the field's type and its choices applies to those choices: the kind of value, the human-readable part and the data block, a reference to the field in the [issue title](form-definition.md#issue-title) (the chosen rows' labels in the default locale), the issue check (a value MUST be the `value` of one of the rows, and MUST NOT be a choice hidden under the given values), and the issue template output (every row is an option, in order). In the issue template output, dependent choices and type-ahead filtering are dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
 
 Any number of fields and forms MAY refer to the same reference data file.
 
