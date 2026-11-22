@@ -1,6 +1,6 @@
 # Form definition: supported field types and features
 
-The field types and features of the form library that a form definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) may use, and for each one: the SPEC requirement it serves, the value it yields and how that value appears in the issue body, how the issue check enforces it, and what the issue template output does with it. Readers: form authors, the skill that writes form definitions, and whoever implements the linter, the body writer, the issue check, and the issue template output. The reasons for including and excluding are in [docs/decisions.md](decisions.md), entry 22.
+The field types and features of the form library that a form definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) may use, and for each one: the SPEC requirement it serves, the value it yields and how that value appears in the issue body, how the issue check enforces it, and what the issue template output does with it. Readers: form authors, the skill that writes form definitions, and whoever implements the linter, the body writer, the issue check, and the issue template output. The reasons for including and excluding are in [docs/decisions.md](decisions.md), entry 24.
 
 The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described in RFC 2119. Terms are used as defined in [SPEC section 4](../SPEC.md#4-terminology). Field types, properties, and functions are named as the form library ([decision 1](decisions.md#1-form-library-surveyjs-form-library-definition-format-unchanged)) names them, at the version pinned in `package.json` (`survey-core` 3.2.7).
 
@@ -92,14 +92,16 @@ Every field has these properties, plus those of its type:
 
 and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf`, `enableIf`, and `defaultValueExpression`, described under [Features](#features).
 
-The issue body format ([SPEC 6.3](../SPEC.md#63-issue-body-format)) governs the layout of each value in the human-readable part, the representation of an empty value, and the structure of the data block. Below, each type states only the kind of value it yields, the JSON type of that value (how the data block holds it is the body format's), and the GitHub issue form element whose layout it shares, citing the captured body in [`fixtures/github-issue-forms/bodies/`](../fixtures/github-issue-forms/bodies/) that shows it.
+The issue body format ([SPEC 6.3](../SPEC.md#63-issue-body-format)) defines, for each kind of value, how it is normalized, how it is rendered in the human-readable part (empty or not), and how it is written in the data block, where an empty value is `null`. Below, each type states which of those kinds it yields, the JSON type of a non-empty value, and the GitHub issue form element whose layout it shares, citing the captured body in [`fixtures/github-issue-forms/bodies/`](../fixtures/github-issue-forms/bodies/) that shows it. No supported type yields the kinds *code* or *boolean set*.
+
+The labels of a form's fields in the default locale MUST be distinct, so that a heading in the human-readable part identifies one field.
 
 ### `text`
 
 A single-line text field. `inputType` is not supported; the field is plain text.
 
 - **SPEC 6.1:** none on its own; it is the field for a single-line value, which every listed feature applies to.
-- **Value:** single-line text. JSON string.
+- **Kind:** text. JSON string.
 - **Human-readable part:** the layout of an `input` element: the text, as in `### Input` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md); empty, as in `### Input` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md).
 - **Issue check:** **applied only in the UI:** the input element holds one line, but the library accepts a value with a line break. The issue check MUST reject a line break (LF or CR) in the value, and a value that is not a JSON string (the library does not report one).
 - **Issue template output:** an `input` element, `label` from `title`.
@@ -109,7 +111,7 @@ A single-line text field. `inputType` is not supported; the field is plain text.
 A multi-line text field.
 
 - **SPEC 6.1:** none on its own; it is the field for a multi-line value.
-- **Value:** multi-line text. JSON string.
+- **Kind:** multi-line text. JSON string.
 - **Human-readable part:** the layout of a `textarea` element without `render`: the text, line breaks kept, as in `### Textarea` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md); empty, as in `### Textarea` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md).
 - **Issue check:** a value that is not a JSON string MUST be rejected (the library does not report one).
 - **Issue template output:** a `textarea` element without `render`, `label` from `title`.
@@ -124,7 +126,7 @@ A single-choice field over a list of choices, with type-ahead filtering (the lib
 | `choicesVisibleIf` | No | See [choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) |
 
 - **SPEC 6.1:** choice lists with type-ahead filtering; dependent choices.
-- **Value:** single choice. JSON string: the `value` of the chosen choice.
+- **Kind:** single choice. JSON string: the `value` of the chosen choice.
 - **Human-readable part:** the layout of a single-selection `dropdown` element: the chosen choice's label in the default locale, as in `### Dropdown` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md); empty, as in `### Dropdown` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md).
 - **Issue check:** **applied only in the UI:** the list offers only its choices, but the library's validation accepts any value. The issue check MUST reject a value that is not the `value` of one of the field's choices. (The library's `setData` reports it as `invalidChoiceValue`, and an array as `invalidValueType`.) Hidden and disabled choices: see their entries.
 - **Issue template output:** a `dropdown` element, `label` from `title`, `options` the choices' labels in the default locale, in order.
@@ -139,10 +141,10 @@ A multiple-choice field over a list of choices.
 | `choicesVisibleIf` | No | See [choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) |
 
 - **SPEC 6.1:** mutually exclusive choices within a multi-select field; dependent choices.
-- **Value:** multiple choice. JSON array of strings: the `value` of each chosen choice, without repetition.
-- **Human-readable part:** the chosen choices' labels in the default locale. GitHub issue forms produce two layouts for a multiple choice: a comma-separated list (`### Dropdown with multiple` in [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md), [`all-chosen.md`](../fixtures/github-issue-forms/bodies/all-chosen.md), and [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md)) and a task list of every option (`### Checkboxes` in the same files). Which one this field uses is not decided yet ([Not covered](#not-covered-by-this-list)).
+- **Kind:** multiple choice. JSON array of strings: the `value` of each chosen choice, without repetition, in the order of the choice list.
+- **Human-readable part:** the layout of a multiple-selection `dropdown` element: the chosen choices' labels in the default locale, joined by `, `, as in `### Dropdown with multiple` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md) and [`all-chosen.md`](../fixtures/github-issue-forms/bodies/all-chosen.md); empty, as in `### Dropdown with multiple` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md). It is not written as a task list (`### Checkboxes`).
 - **Issue check:** **applied only in the UI:** the list offers only its choices, but the library's validation accepts any value, and `setData` accepts a string where an array is expected and a repeated choice. The issue check MUST reject a value that is not a JSON array of strings, an element that is not the `value` of one of the field's choices, and a repeated element. Hidden, disabled, and exclusive choices: see their entries.
-- **Issue template output:** the GitHub issue form element whose layout the field uses: a `dropdown` with `multiple: true` (`options` the labels) or `checkboxes` (one option per label), in choice order, `label` from `title`.
+- **Issue template output:** a `dropdown` element with `multiple: true`, `label` from `title`, `options` the choices' labels in the default locale, in order.
 
 ### Choices
 
@@ -156,7 +158,13 @@ A choice of a `dropdown` or a `checkbox` is either a string, which is both its v
 | `enableIf` | No | See [choice `enableIf`](#choice-enableif) |
 | `isExclusive` | No, `checkbox` only | See [choice `isExclusive`](#choice-isexclusive) |
 
-The labels of a field's choices in the default locale MUST be distinct, so that a label in the human-readable part identifies one choice. A choice `value` MUST be a string (YAML reads an unquoted `1` or `true` as another type).
+A choice's label in the default locale:
+
+- MUST be distinct from the labels of the field's other choices, so that a label in the human-readable part identifies one choice;
+- MUST NOT contain `, ` (comma, space), which separates the labels of a multiple choice;
+- MUST NOT be `None`, which is the human-readable part of an empty single choice.
+
+A choice `value` MUST be a string (YAML reads an unquoted `1` or `true` as another type).
 
 ## Features
 
@@ -197,8 +205,8 @@ A sequence of validators. Each has `type`, an optional `text` ([localizable stri
 A condition under which the field, or every field of the page, is shown.
 
 - **SPEC 6.1:** conditional visibility of fields and pages; skip logic (on a page).
-- **Issue body:** how a field that is hidden under the final values is represented is not decided yet ([SPEC 12](../SPEC.md#12-open-questions)).
-- **Issue check:** **applied only in the UI:** a hidden field takes no input, and on completion the library removes the value of every hidden field, but the library's validation accepts a value for a hidden field and does not validate it. The issue check MUST reject a value for a field that is hidden under the given values, and MUST NOT apply a hidden field's other rules.
+- **Issue body:** a field that is hidden under the final values, or on a page that is, is not an included field and appears in neither part ([SPEC 6.3](../SPEC.md#63-issue-body-format)).
+- **Issue check:** **applied only in the UI:** a hidden field takes no input, and on completion the library removes the value of every hidden field, but the library's validation accepts a value for a hidden field and does not validate it. The issue check MUST reject a value for a field that is hidden under the given values (a member in the data block, or a section with a value that is not empty), and MUST NOT apply a hidden field's other rules.
 - **Issue template output:** dropped; the field is always emitted ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
 
 ### `enableIf` on a field
@@ -207,7 +215,7 @@ A condition under which the field can be edited; otherwise it is read-only.
 
 - **SPEC 6.1:** conditional enablement (a read-only field).
 - **Issue body:** nothing of its own.
-- **Issue check:** **applied only in the UI:** the constraint is that the requester cannot edit the field while it is read-only. The library keeps a value entered before the field became read-only, so the final values cannot show whether the constraint was respected. The library also applies none of a read-only field's rules (`isRequired`, `requiredIf`, `validators`). The issue check MUST do the same, so that a value the form site accepted is not rejected: while a field is read-only under the given values, only its type is checked.
+- **Issue check:** **applied only in the UI:** the constraint is that the requester cannot edit the field while it is read-only. The library keeps a value entered before the field became read-only, so the final values cannot show whether the constraint was respected. The library also applies none of a read-only field's rules (`isRequired`, `requiredIf`, `validators`). The issue check MUST do the same, so that a value the form site accepted is not rejected: while a field is read-only under the given values, its `isRequired`, `requiredIf`, and `validators` are not applied. The checks of its type (JSON type, line breaks, the value among the choices, hidden, disabled, and exclusive choices, repetition) still apply; the form site clears hidden and disabled choices whether or not the field is read-only.
 - **Issue template output:** dropped; the field is always editable ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
 
 ### `defaultValueExpression`
@@ -270,8 +278,8 @@ These library settings are set by the form site and the browserless evaluation, 
 | --- | --- | --- |
 | `checkErrorsMode` | `onValueChanged` | [Decision 21](decisions.md#21-the-form-site-not-the-definition-sets-when-rules-are-evaluated) |
 | `textUpdateMode` | `onTyping` | [Decision 21](decisions.md#21-the-form-site-not-the-definition-sets-when-rules-are-evaluated) |
-| `clearInvisibleValues` | `onComplete` (the library's default): hidden fields' values are removed on completion | [Decision 22](decisions.md#22-supported-field-types-and-features) |
-| `clearDisabledChoices` | `true`: a selected choice is removed when it becomes disabled. It is not a definition property in the library | [Decision 22](decisions.md#22-supported-field-types-and-features) |
+| `clearInvisibleValues` | `onComplete` (the library's default): hidden fields' values are removed on completion | [Decision 24](decisions.md#24-supported-field-types-and-features) |
+| `clearDisabledChoices` | `true`: a selected choice is removed when it becomes disabled. It is not a definition property in the library | [Decision 24](decisions.md#24-supported-field-types-and-features) |
 
 ## Not supported
 
@@ -302,5 +310,3 @@ Everything not listed above is unsupported. Common ones a form author may reach 
 
 - **Reference data.** How reference data supplies a field's `choices` ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) is not defined yet. The entries above apply to the resulting choices.
 - **Issue title and fixed values.** A form definition declares them ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)); their properties are not defined yet.
-- **Layout of a multiple choice.** Whether a [`checkbox`](#checkbox) value is written as a comma-separated list or as a task list of every choice, and therefore which issue form element the issue template output emits for it, is decided with the exact issue body format ([SPEC 6.3](../SPEC.md#63-issue-body-format)).
-- **Hidden fields in the issue body.** How a field hidden under the final values is represented in both parts is an open question ([SPEC 12](../SPEC.md#12-open-questions)).

@@ -235,9 +235,11 @@ Byte counts are of the text after `encodeURIComponent`, which is what the prefil
 
 **Revisit if** GitHub changes the issue form layout or the rendering of `<details>` (both captured on 2026-11-22), a capture shows GitHub writing multiple choices in selection order or escaping values, or a consumer needs to tell body formats apart.
 
-## 22. Supported field types and features
+## 24. Supported field types and features
 
-A form definition may use four field types (`text`, `comment`, `dropdown`, `checkbox`) and the features listed in [form-definition.md](form-definition.md); anything else is unsupported. The form site clears a selected choice when it becomes disabled.
+Agreed by the maintainer on 2026-11-22.
+
+A form definition may use four field types (`text`, `comment`, `dropdown`, `checkbox`) and the features listed in [form-definition.md](form-definition.md); anything else is unsupported. The form site clears a selected choice when it becomes disabled. A `checkbox` value is written as a multiple choice (SPEC 6.3: the chosen labels joined by `, `), so a choice label may contain neither `, ` nor be `None`, and field labels are distinct within a form.
 
 **Why.**
 
@@ -250,6 +252,7 @@ A form definition may use four field types (`text`, `comment`, `dropdown`, `chec
   - `defaultValue`, `readOnly`: `defaultValueExpression` with a literal and `enableIf: "false"` express them, so one property per feature.
   - Functions other than `iif`: none is needed by an SPEC item. Functions that read the current date (`today`, `currentDate`, `age`, and others) would give the issue check, run later, a different result than the form site.
   - `maxLength`, `min`, `max`, and validators other than `regex` and `expression`: those two express every rule the others express.
+- *`checkbox` as a comma-separated multiple choice, not a task list.* SPEC 6.3 offers both kinds (multiple choice, boolean set). A multiple choice writes only what was chosen, which is shorter in the prefilled URL and reads as an answer; a task list writes every choice. A label containing `, ` would make the list ambiguous, and `None` is what an empty single choice renders as, so the linter reports both. Field labels must be distinct because, without a data block, a reader finds each field by its heading (SPEC 6.3); SPEC 6.3 does not require it.
 - *Clearing a choice when it becomes disabled.* SPEC 6.4 requires the issue check to reject a disabled choice. The library keeps a selected choice when it becomes disabled, so without this setting an issue created through the form site could fail the check (the sample form did: select "Public endpoint" for staging, then switch to development). The library has the setting (`clearDisabledChoices`) but does not read it from a definition, so the form site sets it, as decision 21 does for when rules are evaluated.
 - *A read-only field has no rule the issue check can enforce.* The constraint is that the requester cannot edit the field while it is read-only. The library keeps a value entered before the field became read-only, so the final values do not show whether the constraint was respected. The library also skips every rule of a read-only field, so the form site accepts whatever value it holds; the issue check does the same, because rejecting it would fail issues the form site created. Clearing the value when the field becomes read-only was not chosen: it would discard input the requester can no longer re-enter.
 - *`clearInvisibleValues` is fixed by the form site.* The issue check rejects a value for a hidden field; the library removes such values on completion by default, but a definition can change that setting, so the form site sets it.
