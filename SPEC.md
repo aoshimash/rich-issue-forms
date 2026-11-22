@@ -325,12 +325,11 @@ The skill SHOULD work with more than one agent product. Product-specific capabil
 
 Everything in section 6.
 
-Repeating groups (a set of fields that the requester can add and remove as rows) are part of v1 if the corresponding open question is answered positively; otherwise they move to "Later".
-
 v1 is complete when a sample form in this repository passes through every flow in section 7, including issue template output.
 
 ### Later
 
+- Repeating groups: a set of fields that the requester can add and remove as rows
 - Persisting partial input across browser sessions
 - Prefilling a form's fields from URL query parameters or from choices made on navigation pages
 - Editing an existing issue through the form
@@ -343,7 +342,6 @@ v1 is complete when a sample form in this repository passes through every flow i
 | How an issue created from an emitted issue form carries the form ID | Try the available element types in a test issue form; if none fits, decide how the issue check determines the form |
 | Whether the `template` and `body` query parameters can be combined | Try it against a test repository |
 | Display locale selection from the browser's preferred languages in real browsers | Open a form with different browser language settings |
-| Repeating groups: rules across rows, and a body layout with no GitHub issue form equivalent | Prototype one repeating group with a cross-row rule |
 | Local preview with reload from an agent product other than Claude Code. It is verified with Claude Code ([decision 11](docs/decisions.md#11-not-tied-to-one-agent-product)) | From a second agent product, start the preview, edit a form definition, and confirm that the open page reloads with the change |
 
 ## 13. References
