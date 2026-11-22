@@ -186,13 +186,14 @@ The form site compares the exact URL it would open against the limit. It does no
 | Client | Longest URL that works | Shortest URL that fails | Failure | Source |
 | --- | --- | --- | --- | --- |
 | Chrome 157, macOS, signed in | 8,191 | 8,192 | HTTP 414, page "Your request URL is too long." | Browser |
-| Safari | Unverified | Unverified | Unverified | — |
-| Firefox | Unverified | Unverified | Unverified | — |
+| Safari 27.2, macOS, signed in | 8,191 | 8,192 | Page "Your request URL is too long." (status code not read) | Browser, manual check |
+| Firefox 160.0, macOS, signed in | 8,191 | 8,192 | Page "Your request URL is too long." (status code not read) | Browser, manual check |
 | curl, no cookies | — | 8,192 (HTTP 414) | See below | Unauthenticated HTTP request, not a browser |
 
 - Chrome, method: bisection with `fetch` from a github.com page, which sends the session's cookies, reading the status code: single requests at 5,000, 6,000, 6,900, 7,000, 7,500, 8,000, 8,100, 8,191, 8,192, 9,000, and 16,000 bytes, then three requests at each of 8,150, 8,189 to 8,193, and 8,200 bytes; then real navigations at 8,191 and 8,192 bytes.
 - Chrome, body integrity: at 8,191 bytes the new-issue page opened with the title prefilled and the body field equal to the expected text, for an ASCII body (5,578 characters) and a Japanese body (1,206 characters) with headings, line breaks, `&`, and quotes.
 - Chrome, same boundary for an ASCII body and a Japanese body of the same encoded length, and when the padding was in `title` or in an extra query parameter instead of `body`. The limit applies to the URL as a whole, not to one parameter.
+- Safari and Firefox, method: the maintainer opened four prepared URLs (ASCII and Japanese bodies, 8,191 and 8,192 bytes each) on 2026-11-22 and reported that each 8,191-byte URL opened the new-issue page with the title prefilled and the body ending with its end marker, and each 8,192-byte URL showed the page above. Versions are those of the applications installed on the test machine.
 - Chrome: the URL with `title` only opens the blank new-issue page with the title prefilled and the body field empty.
 - curl, no cookies: lengths up to 6,910 bytes returned HTTP 404 (the repository is private); 6,925 to 6,927 returned HTTP 404 or HTTP 500 varying between repeats; 6,928 to 8,010 returned HTTP 500 with an "Internal server error" page; 8,020 to 8,191 had the connection reset. 8,011 to 8,019 were not tested. Some repeats were rate-limited (HTTP 429). The signed-in browser did not show this; only the HTTP 414 boundary at 8,192 bytes was the same.
 - Derived, not measured with a second repository: because the limit counts the full URL, the room left for `title` and `body` is 8,191 bytes minus the length of `https://github.com/<owner>/<repo>/issues/new?title=&body=`, which depends on the repository.
@@ -206,9 +207,9 @@ The form site compares the exact URL it would open against the limit. It does no
 
 Every value appears in both parts, so each character entered costs its percent-encoded size twice: 2 bytes for an ASCII letter or digit, 6 for a space, 18 for a Japanese character. With this form, the URL reaches the limit when the free-text answer, sample text included, is about 2,500 characters of English (four-letter words separated by spaces, 2.8 bytes per character) or 388 characters of Japanese.
 
-**Unverified:** the limit in Safari and Firefox; whether writing to the clipboard and then opening the new-issue page from the same completion action works in each major browser; whether a pasted body arrives in the body field unchanged (line endings included); the limit for a repository whose owner and name have a different length.
+**Unverified:** whether writing to the clipboard and then opening the new-issue page from the same completion action works in each major browser; whether a pasted body arrives in the body field unchanged (line endings included); the limit for a repository whose owner and name have a different length.
 
-**Revisit if** Safari or Firefox fails below 8,192 bytes (the threshold becomes the lowest limit measured), a major browser does not allow the clipboard write on completion, or GitHub changes the limit.
+**Revisit if** a browser fails below 8,192 bytes (the threshold becomes the lowest limit measured), a major browser does not allow the clipboard write on completion, or GitHub changes the limit.
 
 ## 23. Issue body: hidden fields left out, empty values as `null`, compact JSON in a fenced block
 
