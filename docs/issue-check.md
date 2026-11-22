@@ -111,5 +111,5 @@ An identifier, of a result, a finding type, a reason, or a rule, MUST NOT change
 
 ## Not covered
 
-- **Custom checks** and **reference data** are not implemented. A form definition that uses reference data does not lint clean, so the command does not run on it.
+- **Custom checks** ([custom-checks.md](custom-checks.md)) and **reference data** are not implemented. A form definition that uses either does not lint clean, so the command does not run on it. Once custom checks are implemented, a violation of one has the rule `check` and a `check` member naming it, and a check that throws or does not return a boolean makes the result `could-not-run`.
 - **The GitHub Actions workflow** that runs the issue check when an issue is opened or edited is not part of the command.
