@@ -28,8 +28,9 @@ The repository contains a sample site definition and form definition in [sample/
 
 ```sh
 npm ci
-npm run build        # the form site runtime, the site generator, and the linter, into dist/
+npm run build        # the form site runtime, the site generator, the linter, and the issue check, into dist/
 npm run lint-sample  # lint the sample definitions (docs/lint-rules.md)
+npm run check-sample # check a sample issue body (docs/issue-check.md)
 npm run sample       # the sample form site, into dist/sample-site/
 ```
 

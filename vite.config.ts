@@ -4,11 +4,13 @@ import { defineConfig } from "vitest/config";
 const NODE_PROGRAMS: Record<string, string> = {
   generator: "src/generate-site.ts",
   linter: "src/lint-definitions.ts",
+  "issue-check": "src/check-issue.ts",
 };
 
 // `vite build` builds the form site runtime for the browser into
 // dist/form-site/. `vite build --mode generator` builds the site generator
-// into dist/, next to the runtime it copies; `--mode linter` the linter.
+// into dist/, next to the runtime it copies; `--mode linter` the linter;
+// `--mode issue-check` the issue check.
 export default defineConfig(({ mode }) =>
   NODE_PROGRAMS[mode] !== undefined
     ? {

@@ -6,11 +6,11 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 
 ## Violations
 
-A violation is a field name and a rule identifier. A set of field values passes when it has no violation.
+A violation is a rule identifier and the field it concerns, or, for `fixed-value`, the fixed value (see the table). A set of field values passes when it has no violation.
 
 - The field name is the `name` of a field of the form definition, or, for `unknown-field`, the name as given.
 - A field and a rule are reported at most once, however many values or validators break the rule.
-- Violations are listed in the order in which the form definition declares the fields, across all pages, then unknown field names in the order in which they were given. The rules of one field are listed in the order of the table below.
+- Violations are listed in the order in which the form definition declares the fields, across all pages, then unknown field names in the order in which they were given. The rules of one field are listed in the order of the table below. Violations of `not-normalized` come after the other rules' violations, in the order in which the form definition declares the fields; violations of `fixed-value` come last, in the order of `fixedValues`, then extra members in the order of the data block.
 - An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 
 Fields are evaluated in the state the given values produce: visibility, read-only state, and the visibility and enablement of choices are those that the form's conditions yield on the given values. A field with no value, or with `null`, has an empty value.
@@ -32,6 +32,8 @@ Fields are evaluated in the state the given values produce: visibility, read-onl
 | `required` | is required (`isRequired`, or `requiredIf` true) and its value is empty: absent, `null`, text of only white space, or an empty array. The form library also reports it for a required `dropdown` or `checkbox` whose value has no element that is a choice it offers, so it can come with `not-a-choice` or `hidden-choice` | [`isRequired`, `requiredIf`](form-definition.md#isrequired-and-requiredif) |
 | `regex` | fails a `regex` validator | [`validators`](form-definition.md#validators-regex-and-expression) |
 | `expression` | fails an `expression` validator | [`validators`](form-definition.md#validators-regex-and-expression) |
+| `not-normalized` | is a `text` or `comment` field whose string value in the data block is not its normalized value ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Kinds of value"): it has CR, or white space at either end. The other rules are evaluated on the normalized value | [SPEC 6.3](../SPEC.md#63-issue-body-format), "Reading a body" |
+| `fixed-value` | is not a field: the violation names a fixed value in place of a field (`fixedValue` in the [output](issue-check.md#findings)). The data block's `fixed` member does not hold the declared value for it, or holds a member that the form does not declare | [Fixed values](form-definition.md#fixed-values) |
 
 The rules from `not-a-choice` to `exclusive-choice`, `line-break`, and `value-type` are evaluated on a read-only field too. `required`, `regex`, and `expression` are not evaluated on a read-only field ([`enableIf`](form-definition.md#enableif-on-a-field)), and when a field fails `required`, its validators are not evaluated.
 
@@ -39,5 +41,4 @@ The rules from `not-a-choice` to `exclusive-choice`, `line-break`, and `value-ty
 
 ## Not covered by this list
 
-- **Fixed values.** The check of a data block's `fixed` member ([fixed values](form-definition.md#fixed-values)) reports the fixed value's name and the rule "fixed value". Its identifier is assigned with its implementation.
 - **Reference data.** A field with `referenceData` takes its choices from the reference data file ([reference-data.md](reference-data.md)); the choice rules above apply to them once the issue check loads reference data.
