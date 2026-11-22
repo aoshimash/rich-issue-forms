@@ -80779,16 +80779,18 @@ function Vw(e, t) {
 var Hw = {
 	themeName: "rich-issue-forms",
 	colorPalette: "light",
-	isPanelless: !1,
+	isPanelless: !0,
 	cssVariables: {
 		"--sjs2-typography-font-family-text": "var(--rif-font)",
 		"--sjs2-typography-font-size-default": "var(--rif-text-md)",
+		"--sjs2-typography-line-height-default": "var(--rif-line)",
 		"--sjs2-typography-font-size-component-page-title": "var(--rif-text-lg)",
+		"--sjs2-typography-line-height-component-page-title": "1.5",
 		"--sjs2-color-project-brand-600": "var(--rif-accent)",
 		"--sjs2-color-bg-brand-primary-dim": "var(--rif-accent-strong)",
 		"--sjs2-color-fg-brand-primary": "var(--rif-accent)",
 		"--sjs2-color-fg-brand-primary-dim": "var(--rif-accent-strong)",
-		"--sjs2-color-utility-surface-survey": "var(--rif-page)",
+		"--sjs2-color-utility-surface-survey": "var(--rif-surface)",
 		"--sjs2-color-bg-basic-primary": "var(--rif-surface)",
 		"--sjs2-color-bg-basic-secondary": "var(--rif-surface)",
 		"--sjs2-color-bg-basic-primary-dim": "var(--rif-page)",
@@ -80796,33 +80798,49 @@ var Hw = {
 		"--sjs2-color-fg-basic-secondary": "var(--rif-text-muted)",
 		"--sjs2-color-fg-basic-tertiary": "var(--rif-text-muted)",
 		"--sjs2-color-border-basic-secondary": "var(--rif-control-border)",
-		"--sjs2-color-component-panel-simple-default-border": "var(--rif-hairline)",
-		"--sjs2-color-utility-shadow-surface-default": "var(--rif-hairline)",
 		"--sjs2-border-effect-floating-default": "0px 0px 0px 1px var(--rif-control-border)",
 		"--sjs2-color-utility-a11y": "var(--rif-accent)",
 		"--sjs2-border-width-a11y": "2px",
-		"--sjs2-color-component-formbox-readonly-bg": "var(--rif-page)",
-		"--sjs2-color-component-formbox-disabled-bg": "var(--rif-page)",
-		"--sjs2-color-component-checkbox-false-readonly-bg": "var(--rif-page)",
+		"--sjs2-color-component-formbox-readonly-bg": "var(--rif-fill-disabled)",
+		"--sjs2-color-component-formbox-disabled-bg": "var(--rif-fill-disabled)",
+		"--sjs2-color-component-checkbox-false-readonly-bg": "var(--rif-fill-disabled)",
 		"--sjs2-color-component-checkbox-false-readonly-border": "var(--rif-hairline)",
 		"--sjs2-color-bg-alert-primary": "var(--rif-danger)",
 		"--sjs2-color-fg-alert-primary": "var(--rif-danger)",
 		"--sjs2-color-border-alert-primary": "var(--rif-danger)",
-		"--sjs2-color-component-message-error-bg": "var(--rif-danger-tint)",
-		"--sjs2-color-component-message-error-text": "var(--rif-text)",
+		"--sjs2-color-component-message-error-bg": "transparent",
+		"--sjs2-color-component-message-error-text": "var(--rif-danger)",
+		"--sjs2-layout-component-message-box-padding-horizontal": "0px",
+		"--sjs2-layout-component-message-box-padding-vertical": "0px",
+		"--sjs2-color-component-action-brand-tertiary-surface-default-bg": "var(--rif-accent)",
+		"--sjs2-color-component-action-brand-tertiary-surface-default-label": "var(--rif-on-accent)",
+		"--sjs2-color-component-action-brand-tertiary-surface-hovered-bg": "var(--rif-accent-strong)",
+		"--sjs2-color-component-action-brand-tertiary-surface-hovered-label": "var(--rif-on-accent)",
+		"--sjs2-layout-component-action-large-box-padding-vertical": "var(--rif-control-padding-y)",
+		"--sjs2-layout-component-action-large-box-padding-horizontal": "var(--rif-space-4)",
+		"--sjs2-layout-component-action-large-label-padding-horizontal": "0px",
+		"--sjs2-color-component-formbox-default-bg": "var(--rif-page)",
+		"--sjs2-color-component-formbox-hovered-bg": "var(--rif-page)",
+		"--sjs2-color-component-formbox-invalid-bg": "var(--rif-page)",
+		"--sjs2-color-component-formbox-focused-bg": "var(--rif-surface)",
+		"--sjs2-layout-component-input-medium-content-padding-vertical": "var(--rif-control-padding-y)",
+		"--sjs2-layout-component-input-medium-content-padding-horizontal": "var(--rif-space-3)",
+		"--sjs2-layout-component-labeled-group-box-padding-vertical": "var(--rif-space-1)",
+		"--sjs2-layout-component-labeled-group-box-gap-vertical": "var(--rif-space-2)",
+		"--sjs2-layout-component-drop-item-box-padding-vertical": "var(--rif-control-padding-y)",
+		"--sjs2-layout-component-formbox-medium-padding-vertical": "0px",
+		"--sjs2-layout-component-action-small-box-padding-vertical": "var(--rif-control-padding-y)",
 		"--sjs2-radius-form": "var(--rif-radius)",
 		"--sjs2-radius-component-panel": "var(--rif-radius)",
 		"--sjs2-radius-component-drop": "var(--rif-radius)",
 		"--sjs2-radius-component-drop-item": "var(--rif-radius)",
 		"--sjs2-layout-component-page-content-area-padding-horizontal": "0px",
 		"--sjs2-layout-component-page-header-padding-horizontal": "0px",
-		"--sjs2-layout-component-page-content-area-gap-vertical": "var(--rif-space-4)",
+		"--sjs2-layout-component-page-content-area-gap-vertical": "var(--rif-space-5)",
+		"--sjs2-layout-component-question-box-gap-vertical": "var(--rif-space-2)",
 		"--sjs2-layout-component-survey-footer-padding-horizontal": "0px",
 		"--sjs2-layout-component-survey-box-gap-vertical": "var(--rif-space-4)",
-		"--sjs2-layout-component-page-box-gap-vertical": "var(--rif-space-3)",
-		"--sjs2-layout-component-panel-simple-content-area-padding-horizontal": "var(--rif-space-5)",
-		"--sjs2-layout-component-panel-simple-content-area-padding-top": "var(--rif-space-4)",
-		"--sjs2-layout-component-panel-simple-content-area-padding-bottom": "var(--rif-space-5)"
+		"--sjs2-layout-component-page-box-gap-vertical": "var(--rif-space-3)"
 	}
 }, Uw = "rich-issue-forms:locale";
 function Ww() {
@@ -80933,7 +80951,7 @@ function nT(e, t, n) {
 }
 function rT(e, t) {
 	let n = dw(t.definition);
-	uw(n), n.showCompletedPage = !1, n.showTitle = !1, n.widthMode = "responsive", n.fitToContainer = !1, n.applyTheme(Hw);
+	uw(n), n.showCompletedPage = !1, n.showTitle = !1, n.widthMode = "responsive", n.questionErrorLocation = "bottom", n.fitToContainer = !1, n.applyTheme(Hw);
 	let r = $("h1", "rif-title"), i = $("p", "rif-description"), a = t.definition.defaultLocale, o = [a, ...n.getUsedLocales().filter((e) => e !== a)], s = $("div", "rif-outcome-area"), c, l = Kw(o, a), u = () => {
 		s.replaceChildren(...c === void 0 ? [] : [nT(c, l, u)]);
 	};

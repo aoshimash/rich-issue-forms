@@ -284,6 +284,9 @@ function renderForm(root: HTMLElement, data: FormData): void {
   // page, and the form fills the page's column (decision 40).
   model.showTitle = false;
   model.widthMode = "responsive";
+  // Errors below the field they belong to, not above its title, where they
+  // read as belonging to the field before it.
+  model.questionErrorLocation = "bottom";
   model.fitToContainer = false;
   model.applyTheme(formTheme);
   const title = element("h1", "rif-title");
