@@ -656,6 +656,8 @@ This answers the trigger of decision 28 (how an issue without a data block carri
 
 ## 34. The issue check workflow runs on opened and edited issues, reads the body from the event payload, and fails only for `fail` and `could-not-run`
 
+Agreed by the maintainer on 2026-11-22.
+
 The vendored workflow `.github/workflows/rich-issue-forms-issue-check.yml` (decision 31) runs on the `issues` event's `opened` and `edited` activity types. It checks out the default branch, sets up Node.js 26, writes the issue body from the event payload file to a file, and runs `check-issue.js --job-summary "$GITHUB_STEP_SUMMARY" rich-issue-forms <file>` with workflow commands stopped. The run fails for `fail` (1) and `could-not-run` (2), and succeeds for `pass` (0) and `unidentified-form` (3). Its one job has `contents: read` and no other permission. [issue-check.md](issue-check.md#the-issue-check-workflow) states the behavior.
 
 **Why.**
