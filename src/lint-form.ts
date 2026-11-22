@@ -64,6 +64,7 @@ export const SUPPORTED_PROPERTIES = {
   checkboxitem: ["value", "text", "visibleIf", "enableIf", "isExclusive"],
   regexvalidator: ["type", "text", "regex"],
   expressionvalidator: ["type", "text", "expression"],
+  checkvalidator: ["type", "text", "check", "fields"],
   fixedValue: ["name", "value"],
 } as const satisfies Record<string, readonly string[]>;
 
@@ -75,6 +76,7 @@ type FieldType = (typeof FIELD_TYPES)[number];
 const VALIDATOR_CLASSES = {
   regex: "regexvalidator",
   expression: "expressionvalidator",
+  check: "checkvalidator",
 } as const;
 
 const FUNCTIONS = ["iif"];
@@ -351,7 +353,7 @@ class FormChecker {
       if (!expectRecord(validator, itemPath, reporter)) return;
       if (!expectKey(validator, "type", itemPath, reporter)) return;
       const type = validator.type;
-      if (type !== "regex" && type !== "expression") {
+      if (type !== "regex" && type !== "expression" && type !== "check") {
         reporter.report(
           "unsupported-validator-type",
           [...itemPath, "type"],
@@ -381,6 +383,8 @@ class FormChecker {
             );
           }
         }
+      } else if (type === "check") {
+        expectKey(validator, "check", itemPath, reporter);
       } else if (expectKey(validator, "expression", itemPath, reporter)) {
         this.queueExpression(validator.expression, [...itemPath, "expression"]);
       }

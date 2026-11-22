@@ -5,6 +5,7 @@ import type {
   QuestionSelectBase,
   SurveyValidator,
 } from "survey-core";
+import "./custom-check";
 import { createForm, type FormDefinition } from "./form";
 
 // The rules a violation can name. docs/issue-check-rules.md says what each
@@ -23,6 +24,7 @@ export const rules = [
   "required",
   "regex",
   "expression",
+  "check",
 ] as const;
 
 export type Rule = (typeof rules)[number];
@@ -284,5 +286,6 @@ function ruleOf(validator: SurveyValidator): Rule {
   const type = validator.getType();
   if (type === "regexvalidator") return "regex";
   if (type === "expressionvalidator") return "expression";
+  if (type === "checkvalidator") return "check";
   throw new Error(`unsupported validator "${type}"`);
 }

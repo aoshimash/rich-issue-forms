@@ -141,6 +141,23 @@ pages:
               default: West 1
               ja: 西 1
 
+      # PROTOTYPE (#43): a rule the expressions cannot express.
+      - type: text
+        name: networkRange
+        title:
+          default: Network range
+          ja: ネットワーク範囲
+        description:
+          default: A private IPv4 CIDR block, such as 10.20.0.0/22.
+          ja: "プライベート IPv4 の CIDR ブロック（例: 10.20.0.0/22）。"
+        validators:
+          - type: check
+            check: network-range
+            fields: [stage]
+            text:
+              default: Enter a private IPv4 CIDR block from /16 to /28 with no bits after the prefix; production needs /22 or larger.
+              ja: プレフィックス以降のビットが 0 の、/16〜/28 のプライベート IPv4 CIDR ブロックを入力してください。本番は /22 以上が必要です。
+
   - name: resources
     title:
       default: Resources

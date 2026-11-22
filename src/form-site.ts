@@ -7,6 +7,12 @@ import "survey-core/i18n";
 import "./form-site.css";
 import { renderSurvey } from "survey-js-ui";
 import { writeOnCompletion } from "./completion";
+import {
+  type CheckFunction,
+  registerCheck,
+  revalidateDependents,
+  setFaultPolicy,
+} from "./custom-check";
 import { createForm } from "./form";
 import { localize, pickLocale } from "./locale";
 import { type MessageKey, message } from "./messages";
@@ -260,6 +266,7 @@ function outcomePanel(
 
 function renderForm(root: HTMLElement, data: FormData): void {
   const model = createForm(data.definition);
+  revalidateDependents(model as never);
   // The form site shows its own panel instead of the library's completed page.
   model.showCompletedPage = false;
   const defaultLocale = data.definition.defaultLocale;
@@ -333,10 +340,40 @@ function renderForm(root: HTMLElement, data: FormData): void {
   renderSurvey(model, container);
 }
 
+// PROTOTYPE (#43): every check the form uses is loaded before the form is
+// built. A relative specifier given to import() resolves against this module's
+// URL, so the page-relative URL is resolved against the page first.
+async function loadChecks(checks: Record<string, string>): Promise<void> {
+  for (const [name, href] of Object.entries(checks)) {
+    const url = new URL(href, document.baseURI).href;
+    const module = (await import(/* @vite-ignore */ url)) as {
+      default?: unknown;
+    };
+    if (typeof module.default !== "function") {
+      throw new Error(`custom check "${name}": no default export function`);
+    }
+    registerCheck(name, module.default as CheckFunction);
+  }
+}
+
+setFaultPolicy({
+  onFault(fault) {
+    console.error(fault);
+    return "This field could not be checked. Report this to the form's maintainers.";
+  },
+});
+
 const root = document.getElementById("form-site");
 const source = document.getElementById("form-site-data");
 if (root !== null && source?.textContent) {
   const data = JSON.parse(source.textContent) as PageData;
   if (data.kind === "navigation") renderNavigation(root, data);
-  else renderForm(root, data);
+  else
+    loadChecks(data.checks ?? {}).then(
+      () => renderForm(root, data),
+      (error) => {
+        console.error(error);
+        root.textContent = `This form could not be loaded: ${error instanceof Error ? error.message : String(error)}`;
+      },
+    );
 }

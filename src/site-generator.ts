@@ -1,5 +1,6 @@
 import { cpSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { checksOf } from "./custom-check";
 import { formatFinding, lintDefinitions } from "./lint";
 import { type LocalizableString, localesOf, localize } from "./locale";
 import { parseRepository } from "./new-issue";
@@ -137,12 +138,19 @@ export function generateSite({
     pages.push({ path, html: pageHtml(root, site.defaultLocale, title, data) });
   }
 
+  const usedChecks = new Set<string>();
   for (const [formId, definition] of forms) {
+    // PROTOTYPE (#43): each check the form uses, relative to the page.
+    const checks: Record<string, string> = {};
+    for (const name of checksOf(definition)) {
+      usedChecks.add(name);
+      checks[name] = `../../${ASSETS_DIR}/checks/${name}.js`;
+    }
     const html = pageHtml(
       "../../",
       definition.defaultLocale,
       defaultText(definition.title) ?? formId,
-      { kind: "form", definition, repository },
+      { kind: "form", definition, repository, checks },
     );
     pages.push({ path: ["forms", formId], html });
   }
@@ -155,6 +163,12 @@ export function generateSite({
     const dir = join(outDir, ...path);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "index.html"), html);
+  }
+  for (const name of usedChecks) {
+    cpSync(
+      join(inputDir, "checks", `${name}.mjs`),
+      join(outDir, ASSETS_DIR, "checks", `${name}.js`),
+    );
   }
   for (const file of [RUNTIME_SCRIPT, RUNTIME_STYLES]) {
     cpSync(join(runtimeDir, file), join(outDir, ASSETS_DIR, file));

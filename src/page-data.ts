@@ -25,4 +25,6 @@ export interface FormData {
   definition: FormDefinition;
   // Whose new-issue page the form opens on completion (decision 29).
   repository: Repository;
+  // PROTOTYPE (#43): check name -> URL of its module, relative to the page.
+  checks?: Record<string, string>;
 }
