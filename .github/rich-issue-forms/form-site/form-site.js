@@ -80468,18 +80468,25 @@ function cw(e, t) {
 }
 var lw = "_No response_", uw = "None";
 function dw(e, t) {
-	let n = rw(e), r = /* @__PURE__ */ new Map(), i = /* @__PURE__ */ new Map();
-	for (let e of n) {
-		let n = Object.hasOwn(t, e.name) ? t[e.name] : void 0;
+	let n = rw(e), r = fw(e, n, t);
+	return {
+		title: xw(e, n, new Map(r.map(([e, t]) => [e.name, t]))),
+		body: mw(e, r)
+	};
+}
+function fw(e, t, n) {
+	let r = /* @__PURE__ */ new Map(), i = /* @__PURE__ */ new Map();
+	for (let e of t) {
+		let t = Object.hasOwn(n, e.name) ? n[e.name] : void 0;
 		try {
-			r.set(e.name, ow(e, n));
+			r.set(e.name, ow(e, t));
 		} catch (t) {
 			if (!(t instanceof aw)) throw t;
 			i.set(e.name, t);
 		}
 	}
-	let { included: a, kept: o } = fw(e, n.map((e) => e.name), r), s = [];
-	for (let e of n) {
+	let { included: a, kept: o } = pw(e, t.map((e) => e.name), r), s = [];
+	for (let e of t) {
 		if (!a.has(e.name)) continue;
 		if (!o.has(e.name)) {
 			s.push([e, null]);
@@ -80489,12 +80496,9 @@ function dw(e, t) {
 		if (t !== void 0) throw t;
 		s.push([e, r.get(e.name) ?? null]);
 	}
-	return {
-		title: yw(e, n, new Map(s.map(([e, t]) => [e.name, t]))),
-		body: pw(e, s)
-	};
+	return s;
 }
-function fw(e, t, n) {
+function pw(e, t, n) {
 	let r = new Set(t);
 	for (;;) {
 		let t = $C(e), i = Object.create(null);
@@ -80508,40 +80512,43 @@ function fw(e, t, n) {
 		r = o;
 	}
 }
-function pw(e, t) {
-	let n = _w(e, t);
-	return t.length === 0 ? n : `${mw(t)}\n\n${n}`;
+function mw(e, t) {
+	let n = yw(e, t);
+	return t.length === 0 ? n : `${hw(t)}\n\n${n}`;
 }
-function mw(e) {
-	return e.map(([e, t]) => `### ${e.label}\n\n${cw(e, t)}`).join("\n\n");
+function hw(e) {
+	return e.map(([e, t]) => gw(e, t)).join("\n\n");
 }
-var hw = [
+function gw(e, t) {
+	return `### ${e.label}\n\n${cw(e, t)}`;
+}
+var _w = [
 	"<details>",
 	"<summary>Form data</summary>",
 	"",
 	"```json"
-], gw = [
+], vw = [
 	"```",
 	"",
 	"</details>"
 ];
-function _w(e, t) {
+function yw(e, t) {
 	if (typeof e.formId != "string") throw Error("the definition has no formId");
-	let n = [["form", JSON.stringify(e.formId)], ["fields", vw(t.map(([e, t]) => [e.name, JSON.stringify(t)]))]], r = e.fixedValues;
+	let n = [["form", JSON.stringify(e.formId)], ["fields", bw(t.map(([e, t]) => [e.name, JSON.stringify(t)]))]], r = e.fixedValues;
 	if (r !== void 0 && r.length > 0) {
 		for (let { name: e, value: t } of r) if (typeof e != "string" || typeof t != "string") throw Error("a fixed value's name or value is not a string");
-		n.push(["fixed", vw(r.map(({ name: e, value: t }) => [e, JSON.stringify(t)]))]);
+		n.push(["fixed", bw(r.map(({ name: e, value: t }) => [e, JSON.stringify(t)]))]);
 	}
 	return [
-		...hw,
-		vw(n),
-		...gw
+		..._w,
+		bw(n),
+		...vw
 	].join("\n");
 }
-function vw(e) {
+function bw(e) {
 	return `{${e.map(([e, t]) => `${JSON.stringify(e)}:${t}`).join(",")}}`;
 }
-function yw(e, t, n) {
+function xw(e, t, n) {
 	let r = e.issueTitle;
 	if (typeof r != "string") throw Error("the definition has no issueTitle");
 	let i = "", a = 0;
@@ -80560,36 +80567,36 @@ function yw(e, t, n) {
 	}
 	return i.trim();
 }
-function bw(e, t, n) {
+function Sw(e, t, n) {
 	let r = [];
 	t !== void 0 && r.push(`title=${encodeURIComponent(t)}`), n !== void 0 && r.push(`body=${encodeURIComponent(n)}`);
 	let i = `https://github.com/${e.owner}/${e.name}/issues/new`;
 	return r.length === 0 ? i : `${i}?${r.join("&")}`;
 }
-function xw(e, t) {
-	let n = bw(e, t.title, t.body);
+function Cw(e, t) {
+	let n = Sw(e, t.title, t.body);
 	if (n.length <= 8191) return {
 		kind: "prefilled",
 		url: n
 	};
-	let r = bw(e, t.title);
+	let r = Sw(e, t.title);
 	return r.length <= 8191 ? {
 		kind: "clipboard",
 		url: r,
 		body: t.body
 	} : {
 		kind: "clipboard",
-		url: bw(e),
+		url: Sw(e),
 		body: t.body,
 		title: t.title
 	};
 }
 // src/completion.ts
-function Sw(e, t, n, r) {
+function ww(e, t, n, r) {
 	let i;
 	e.onCompleting.add((e, a) => {
 		if (i = void 0, a.allow) try {
-			i = xw(n, dw(t, e.data));
+			i = Cw(n, dw(t, e.data));
 		} catch (e) {
 			a.allow = !1, r.failed(e);
 		}
@@ -80598,23 +80605,23 @@ function Sw(e, t, n, r) {
 	});
 }
 // src/locale.ts
-function Cw(e) {
+function Tw(e) {
 	let t = e.indexOf("-");
 	return t > 0 ? e.slice(0, t) : e;
 }
-function ww(e, t, n) {
-	return typeof e == "string" || t === n ? typeof e == "string" ? e : e.default : e[t] ?? e[Cw(t)] ?? e.default;
+function Ew(e, t, n) {
+	return typeof e == "string" || t === n ? typeof e == "string" ? e : e.default : e[t] ?? e[Tw(t)] ?? e.default;
 }
-function Tw(e, t, n) {
+function Dw(e, t, n) {
 	let r = new Map(t.map((e) => [e.toLowerCase(), e]));
 	for (let t of e) {
-		let e = r.get(t.toLowerCase()) ?? r.get(Cw(t).toLowerCase());
+		let e = r.get(t.toLowerCase()) ?? r.get(Tw(t).toLowerCase());
 		if (e !== void 0) return e;
 	}
 	return n;
 }
 // src/messages.ts
-var Ew = {
+var Ow = {
 	opened: {
 		default: "The new-issue page opens in a new tab. Review the issue there and create it.",
 		ja: "Issue の作成ページが新しいタブで開きます。内容を確認して Issue を作成してください。"
@@ -80664,130 +80671,130 @@ var Ew = {
 		ja: "Issue を作成できませんでした。入力内容ではなくフォームサイトの不具合です。下のメッセージを添えて報告してください。"
 	}
 };
-function Dw(e, t) {
-	return ww(Ew[e], t, "en");
+function kw(e, t) {
+	return Ew(Ow[e], t, "en");
 }
 // src/form-site.ts
-var Ow = "rich-issue-forms:locale";
-function kw() {
+var Aw = "rich-issue-forms:locale";
+function jw() {
 	try {
-		return localStorage.getItem(Ow);
+		return localStorage.getItem(Aw);
 	} catch {
 		return null;
 	}
 }
-function Aw(e) {
+function Mw(e) {
 	try {
-		localStorage.setItem(Ow, e);
+		localStorage.setItem(Aw, e);
 	} catch {}
 }
-function jw(e, t) {
-	let n = kw();
-	return n !== null && e.includes(n) ? n : Tw(navigator.languages, e, t);
+function Nw(e, t) {
+	let n = jw();
+	return n !== null && e.includes(n) ? n : Dw(navigator.languages, e, t);
 }
-function Mw(e, t, n) {
+function Pw(e, t, n) {
 	let r = document.createElement(e);
 	return r.className = t, n !== void 0 && (r.textContent = n), r;
 }
-function Nw(e) {
+function Fw(e) {
 	try {
 		return new Intl.DisplayNames([e], { type: "language" }).of(e) ?? e;
 	} catch {
 		return e;
 	}
 }
-function Pw(e, t, n) {
-	let r = Mw("select", "rif-locale");
+function Iw(e, t, n) {
+	let r = Pw("select", "rif-locale");
 	r.setAttribute("aria-label", "Language");
 	for (let n of e) {
 		let e = document.createElement("option");
-		e.value = n, e.textContent = Nw(n), e.selected = n === t, r.append(e);
+		e.value = n, e.textContent = Fw(n), e.selected = n === t, r.append(e);
 	}
 	return r.addEventListener("change", () => {
-		Aw(r.value), n(r.value);
+		Mw(r.value), n(r.value);
 	}), r;
 }
-function Fw(e) {
+function Lw(e) {
 	document.documentElement.lang = e;
 }
-function Iw(e, t) {
+function Rw(e, t) {
 	let n = (r) => {
-		let i = (e) => ww(e, r, t.defaultLocale);
-		Fw(r), document.title = i(t.title);
-		let a = Mw("header", "rif-header");
-		a.append(Mw("h1", "rif-title", i(t.title))), t.locales.length > 1 && a.append(Pw(t.locales, r, n));
-		let o = Mw("ul", "rif-choices");
+		let i = (e) => Ew(e, r, t.defaultLocale);
+		Lw(r), document.title = i(t.title);
+		let a = Pw("header", "rif-header");
+		a.append(Pw("h1", "rif-title", i(t.title))), t.locales.length > 1 && a.append(Iw(t.locales, r, n));
+		let o = Pw("ul", "rif-choices");
 		for (let e of t.choices) {
-			let t = Mw("a", "rif-choice");
-			t.href = e.href, t.append(Mw("span", "rif-choice-label", i(e.label))), e.description !== void 0 && t.append(Mw("span", "rif-choice-description", i(e.description)));
+			let t = Pw("a", "rif-choice");
+			t.href = e.href, t.append(Pw("span", "rif-choice-label", i(e.label))), e.description !== void 0 && t.append(Pw("span", "rif-choice-description", i(e.description)));
 			let n = document.createElement("li");
 			n.append(t), o.append(n);
 		}
-		e.replaceChildren(a, Mw("p", "rif-description", i(t.description)), o);
+		e.replaceChildren(a, Pw("p", "rif-description", i(t.description)), o);
 	};
-	n(jw(t.locales, t.defaultLocale));
+	n(Nw(t.locales, t.defaultLocale));
 }
-function Lw(e) {
+function zw(e) {
 	try {
 		return navigator.clipboard.writeText(e).then(() => !0, () => !1);
 	} catch {
 		return Promise.resolve(!1);
 	}
 }
-function Rw(e) {
+function Bw(e) {
 	e.select();
 	try {
 		if (document.execCommand("copy")) return Promise.resolve(!0);
 	} catch {}
-	return Lw(e.value);
+	return zw(e.value);
 }
-var zw = 0;
-function Bw(e, t, n, r, i) {
-	let a = `rif-outcome-text-${++zw}`, o = Mw("label", "rif-outcome-label", e);
+var Vw = 0;
+function Hw(e, t, n, r, i) {
+	let a = `rif-outcome-text-${++Vw}`, o = Pw("label", "rif-outcome-label", e);
 	o.htmlFor = a;
 	let s;
-	r ? (s = Mw("textarea", "rif-outcome-body"), s.rows = 12) : s = Mw("input", "rif-outcome-title"), s.id = a, s.readOnly = !0, s.value = n;
-	let c = Mw("button", "rif-outcome-copy", t);
+	r ? (s = Pw("textarea", "rif-outcome-body"), s.rows = 12) : s = Pw("input", "rif-outcome-title"), s.id = a, s.readOnly = !0, s.value = n;
+	let c = Pw("button", "rif-outcome-copy", t);
 	return c.type = "button", c.addEventListener("click", () => {
-		Rw(s).then((e) => i?.(e));
+		Bw(s).then((e) => i?.(e));
 	}), [
 		o,
 		s,
 		c
 	];
 }
-function Vw(e, t, n) {
-	let r = (e) => Dw(e, t), i = Mw("section", "rif-outcome");
-	if (e.kind !== "written") return i.classList.add("rif-outcome-failed"), i.setAttribute("role", "alert"), e.kind === "unencodable" ? i.append(Mw("p", "rif-outcome-text", r("unencodable"))) : i.append(Mw("p", "rif-outcome-text", r("failed")), Mw("pre", "rif-outcome-detail", e.detail)), i;
+function Uw(e, t, n) {
+	let r = (e) => kw(e, t), i = Pw("section", "rif-outcome");
+	if (e.kind !== "written") return i.classList.add("rif-outcome-failed"), i.setAttribute("role", "alert"), e.kind === "unencodable" ? i.append(Pw("p", "rif-outcome-text", r("unencodable"))) : i.append(Pw("p", "rif-outcome-text", r("failed")), Pw("pre", "rif-outcome-detail", e.detail)), i;
 	i.setAttribute("role", "status");
 	let { handover: a } = e;
-	i.append(Mw("p", "rif-outcome-text", r(a.kind === "prefilled" ? "opened" : "tooLong")));
-	let o = Mw("a", "rif-outcome-link", r("openPage"));
+	i.append(Pw("p", "rif-outcome-text", r(a.kind === "prefilled" ? "opened" : "tooLong")));
+	let o = Pw("a", "rif-outcome-link", r("openPage"));
 	if (o.href = a.url, o.target = "_blank", o.rel = "noopener", i.append(o), a.kind === "prefilled") return i;
-	let s = Mw("p", "rif-outcome-status");
+	let s = Pw("p", "rif-outcome-status");
 	e.copied !== void 0 && (s.textContent = r(e.copied ? "copied" : "notCopied"));
 	let c = (t) => {
 		e.copied = t, s.isConnected ? s.textContent = r(t ? "copied" : "notCopied") : n();
 	};
-	return a.title !== void 0 && i.append(Mw("p", "rif-outcome-text", r("titleTooLong")), ...Bw(r("title"), r("copyTitle"), a.title, !1)), i.append(s, ...Bw(r("body"), r("copy"), a.body, !0, c)), i;
+	return a.title !== void 0 && i.append(Pw("p", "rif-outcome-text", r("titleTooLong")), ...Hw(r("title"), r("copyTitle"), a.title, !1)), i.append(s, ...Hw(r("body"), r("copy"), a.body, !0, c)), i;
 }
-function Hw(e, t) {
+function Ww(e, t) {
 	let n = $C(t.definition);
 	n.showCompletedPage = !1;
-	let r = t.definition.defaultLocale, i = [r, ...n.getUsedLocales().filter((e) => e !== r)], a = Mw("div", "rif-outcome-area"), o, s = jw(i, r), c = () => {
-		a.replaceChildren(...o === void 0 ? [] : [Vw(o, s, c)]);
+	let r = t.definition.defaultLocale, i = [r, ...n.getUsedLocales().filter((e) => e !== r)], a = Pw("div", "rif-outcome-area"), o, s = Nw(i, r), c = () => {
+		a.replaceChildren(...o === void 0 ? [] : [Uw(o, s, c)]);
 	}, l = (e) => {
-		s = e, n.locale = e, Fw(e), document.title = n.locTitle.renderedHtml || t.definition.formId, c();
+		s = e, n.locale = e, Lw(e), document.title = n.locTitle.renderedHtml || t.definition.formId, c();
 	};
 	l(s), n.onCompleting.add(() => {
 		o = void 0, c();
-	}), Sw(n, t.definition, t.repository, {
+	}), ww(n, t.definition, t.repository, {
 		written(e) {
 			let t = {
 				kind: "written",
 				handover: e
 			};
-			o = t, e.kind === "clipboard" && Lw(e.body).then((e) => {
+			o = t, e.kind === "clipboard" && zw(e.body).then((e) => {
 				o === t && t.copied === void 0 && (t.copied = e, c());
 			}), window.open(e.url, "_blank", "noopener"), c();
 		},
@@ -80798,13 +80805,13 @@ function Hw(e, t) {
 			}), c();
 		}
 	});
-	let u = Mw("header", "rif-header rif-form-header");
-	i.length > 1 && u.append(Pw(i, s, l));
-	let d = Mw("div", "rif-form");
+	let u = Pw("header", "rif-header rif-form-header");
+	i.length > 1 && u.append(Iw(i, s, l));
+	let d = Pw("div", "rif-form");
 	e.replaceChildren(u, a, d), qC(n, d);
 }
-var Uw = document.getElementById("form-site"), Ww = document.getElementById("form-site-data");
-if (Uw !== null && Ww?.textContent) {
-	let e = JSON.parse(Ww.textContent);
-	e.kind === "navigation" ? Iw(Uw, e) : Hw(Uw, e);
+var Gw = document.getElementById("form-site"), Kw = document.getElementById("form-site-data");
+if (Gw !== null && Kw?.textContent) {
+	let e = JSON.parse(Kw.textContent);
+	e.kind === "navigation" ? Rw(Gw, e) : Ww(Gw, e);
 }

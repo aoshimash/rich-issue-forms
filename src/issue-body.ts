@@ -105,7 +105,7 @@ function defaultText(text: unknown, field: string): string {
 
 // The value of a field as the data block's `fields` member holds it: `null`
 // for an empty value.
-type DataValue = null | string | string[];
+export type DataValue = null | string | string[];
 
 // A value the writer cannot write: of the wrong JSON type for its field, a
 // line break in a `text` value, a choice the field does not have, or a
@@ -217,6 +217,46 @@ export function writeIssue(
   values: Readonly<Record<string, unknown>>,
 ): WrittenIssue {
   const fields = fieldsOf(definition);
+  const written = includedValues(definition, fields, values);
+  return {
+    title: issueTitle(
+      definition,
+      fields,
+      new Map(written.map(([f, v]) => [f.name, v])),
+    ),
+    body: body(definition, written),
+  };
+}
+
+// One section of the human-readable part that the form site writes, with the
+// field and value it is written from.
+export interface WrittenSection {
+  field: Field;
+  // As the data block holds it: `null` for an empty value, choice values in
+  // the order of the choice list.
+  value: DataValue;
+  // `### <label>`, an empty line, and the rendered value.
+  text: string;
+}
+
+// The sections of the human-readable part that writeIssue writes for the same
+// values, one per included field, in order. The parity test (SPEC 6.6 (c))
+// compares them with the sections GitHub writes. Throws as writeIssue does.
+export function writeSections(
+  definition: FormDefinition,
+  values: Readonly<Record<string, unknown>>,
+): WrittenSection[] {
+  return includedValues(definition, fieldsOf(definition), values).map(
+    ([field, value]) => ({ field, value, text: section(field, value) }),
+  );
+}
+
+// The included fields under the values and the value written for each.
+function includedValues(
+  definition: FormDefinition,
+  fields: Field[],
+  values: Readonly<Record<string, unknown>>,
+): [Field, DataValue][] {
   const converted = new Map<string, DataValue>();
   const failures = new Map<string, UnwritableValueError>();
   for (const field of fields) {
@@ -247,14 +287,7 @@ export function writeIssue(
     if (failure !== undefined) throw failure;
     written.push([field, converted.get(field.name) ?? null]);
   }
-  return {
-    title: issueTitle(
-      definition,
-      fields,
-      new Map(written.map(([f, v]) => [f.name, v])),
-    ),
-    body: body(definition, written),
-  };
+  return written;
 }
 
 // What completing the form leaves: the included fields (SPEC 6.3: the
@@ -305,12 +338,11 @@ function body(definition: FormDefinition, written: [Field, DataValue][]) {
 }
 
 function humanReadablePart(written: [Field, DataValue][]): string {
-  return written
-    .map(
-      ([field, value]) =>
-        `### ${field.label}\n\n${renderedValue(field, value)}`,
-    )
-    .join("\n\n");
+  return written.map(([field, value]) => section(field, value)).join("\n\n");
+}
+
+function section(field: Field, value: DataValue): string {
+  return `### ${field.label}\n\n${renderedValue(field, value)}`;
 }
 
 const DATA_BLOCK_START = [

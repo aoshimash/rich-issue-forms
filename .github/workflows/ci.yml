@@ -40,3 +40,4 @@ jobs:
       - run: npm run lint-sample
       - run: npm run check-sample
       - run: npm run test-sample-cases
+      - run: npm run test-sample-parity

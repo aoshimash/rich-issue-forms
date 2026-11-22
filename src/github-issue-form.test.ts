@@ -1,0 +1,239 @@
+// The model of GitHub's output against every capture it claims to cover
+// (decision 38): each section it reproduces must equal the captured section
+// byte for byte. The values are those listed in
+// fixtures/github-issue-forms/README.md for each capture. A section of an
+// element the model does not reproduce (`textarea` with `render`,
+// `checkboxes`, `upload`) is skipped, and the next one is looked for after it.
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  type ElementInput,
+  githubBody,
+  githubSection,
+  InvalidIssueFormError,
+  type IssueFormElement,
+  modeledKind,
+  NotModeledError,
+  readIssueForm,
+} from "./github-issue-form";
+
+function fixture(path: string): string {
+  return readFileSync(
+    new URL(`../fixtures/github-issue-forms/${path}`, import.meta.url),
+    "utf8",
+  );
+}
+
+function covered(element: IssueFormElement): boolean {
+  try {
+    modeledKind(element);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Walks the capture section by section. Returns how many sections the model
+// reproduced; fails on the first that differs.
+function compareWithCapture(
+  elements: IssueFormElement[],
+  inputs: Record<string, ElementInput>,
+  captured: string,
+): number {
+  const submitted = elements.filter((element) => element.type !== "markdown");
+  let at = 0;
+  let reproduced = 0;
+  submitted.forEach((element, index) => {
+    const next = submitted[index + 1];
+    const end =
+      next === undefined
+        ? captured.length
+        : captured.indexOf(`\n\n### ${next.label}\n\n`, at);
+    expect(end, `the section after ${element.label}`).toBeGreaterThan(at);
+    const section = captured.slice(at, end);
+    if (covered(element)) {
+      expect(
+        githubSection(element, inputs[element.id as string]),
+        `section ${element.label}`,
+      ).toBe(section);
+      reproduced++;
+    } else {
+      expect(section.startsWith(`### ${element.label}\n\n`)).toBe(true);
+    }
+    at = end + 2;
+  });
+  expect(at).toBe(captured.length + 2);
+  return reproduced;
+}
+
+describe("the model reproduces the captures", () => {
+  const everyElement = readIssueForm(fixture("every-element.yml"));
+  const captures: [string, Record<string, ElementInput>][] = [
+    ["all-empty", {}],
+    [
+      "all-filled",
+      {
+        "single-line": "Single line value",
+        "multi-line": "First line\nSecond line",
+        "single-choice": ["Beta"],
+        "multiple-choice": ["Red", "Blue"],
+      },
+    ],
+    ["all-chosen", { "multiple-choice": ["Red", "Green", "Blue"] }],
+    ["multiple-reverse-order", { "multiple-choice": ["Blue", "Green", "Red"] }],
+    ["multiple-mixed-order", { "multiple-choice": ["Blue", "Red", "Green"] }],
+    [
+      "surrounding-white-space",
+      {
+        "single-line": "  two spaces before and after  ",
+        "multi-line": "\n\n  indented first line\nsecond line  \n\n",
+      },
+    ],
+    ["white-space-only", { "single-line": "   ", "multi-line": "\n \n" }],
+    [
+      "markdown-and-html",
+      {
+        "single-line": "**bold** <i>tag</i> &amp; ### Label",
+        "multi-line": [
+          "# Heading",
+          "- list item",
+          "*emphasis* and **strong**",
+          "```",
+          "fenced line",
+          "```",
+          "### Input",
+          "<b>tag</b> &amp; &lt;entity&gt;",
+          "<details><summary>Summary</summary>Hidden</details>",
+        ].join("\n"),
+      },
+    ],
+    ["backticks-in-code", {}],
+  ];
+  it.each(captures)("bodies/%s.md", (name, inputs) => {
+    // Input, Textarea, Dropdown, Dropdown with multiple.
+    expect(
+      compareWithCapture(everyElement, inputs, fixture(`bodies/${name}.md`)),
+    ).toBe(4);
+  });
+
+  const candidates = readIssueForm(fixture("form-id/form-id-candidates.yml"));
+  it("form-id/untouched.md", () => {
+    // The pre-filled values, left as they are.
+    const inputs = {
+      "form-id-input": "sample-form",
+      "form-id-textarea": "sample-form",
+      "form-id-dropdown": ["sample-form"],
+    };
+    expect(
+      compareWithCapture(candidates, inputs, fixture("form-id/untouched.md")),
+    ).toBe(4);
+  });
+  it("form-id/values-removed.md", () => {
+    const inputs = { "form-id-dropdown": ["sample-form"] };
+    expect(
+      compareWithCapture(
+        candidates,
+        inputs,
+        fixture("form-id/values-removed.md"),
+      ),
+    ).toBe(4);
+  });
+  it("form-id/issue-type.md, whole", () => {
+    const elements = readIssueForm(fixture("form-id/issue-type.yml"));
+    expect(githubBody(elements, new Map())).toBe(
+      fixture("form-id/issue-type.md"),
+    );
+  });
+
+  // The sample form's emitted issue form, as it was captured.
+  it("issue-template-output/sample-web-ui.md, whole", () => {
+    const elements = readIssueForm(
+      fixture("issue-template-output/sample-issue-form.yml"),
+    );
+    const inputs = new Map<string, ElementInput>([
+      ["project", "web"],
+      ["stage", ["Staging"]],
+      ["environmentName", "web-staging"],
+      ["region", ["North"]],
+      ["zone", ["Zone 1"]],
+      ["services", ["Database", "Cache"]],
+      ["databaseSize", ["Small"]],
+      ["instances", "2"],
+      ["form-id", ["new-environment"]],
+    ]);
+    expect(githubBody(elements, inputs)).toBe(
+      fixture("issue-template-output/sample-web-ui.md"),
+    );
+  });
+});
+
+describe("what the model refuses", () => {
+  const element = (
+    fields: Partial<IssueFormElement> & { type: string },
+  ): IssueFormElement => ({
+    label: "Label",
+    options: [],
+    multiple: false,
+    ...fields,
+  });
+  const reason = (run: () => unknown) => {
+    try {
+      run();
+    } catch (error) {
+      if (error instanceof NotModeledError) return error.reason;
+      throw error;
+    }
+    return "none";
+  };
+
+  it.each(["checkboxes", "upload", "something-else"])(
+    "a %s element",
+    (type) => {
+      expect(reason(() => githubSection(element({ type }), undefined))).toBe(
+        "element-not-modeled",
+      );
+    },
+  );
+  it("a textarea with render", () => {
+    expect(
+      reason(() =>
+        githubSection(element({ type: "textarea", render: "sh" }), "x"),
+      ),
+    ).toBe("element-not-modeled");
+  });
+  it.each<[string, Partial<IssueFormElement>, ElementInput]>([
+    ["an option the dropdown lacks", { options: ["A"] }, ["B"]],
+    ["two options in a single selection", { options: ["A", "B"] }, ["A", "B"]],
+    ["an option twice", { options: ["A"], multiple: true }, ["A", "A"]],
+    ["text for a dropdown", { options: ["A"] }, "A"],
+  ])("%s", (_, fields, input) => {
+    expect(
+      reason(() =>
+        githubSection(element({ type: "dropdown", ...fields }), input),
+      ),
+    ).toBe("cannot-enter");
+  });
+  it("options for an input", () => {
+    expect(reason(() => githubSection(element({ type: "input" }), ["A"]))).toBe(
+      "cannot-enter",
+    );
+  });
+
+  it.each([
+    ["not YAML", "body: [", "not valid YAML"],
+    ["no body", "name: x", "`body` is not a sequence"],
+    [
+      "a label that is not a string",
+      "body:\n  - type: input\n    attributes:\n      label: yes",
+      "label is not a string",
+    ],
+    [
+      "options that are not strings",
+      "body:\n  - type: dropdown\n    attributes:\n      label: L\n      options: [on]",
+      "options is not a sequence of strings",
+    ],
+  ])("refuses an issue form with %s", (_, text, message) => {
+    expect(() => readIssueForm(text)).toThrow(InvalidIssueFormError);
+    expect(() => readIssueForm(text)).toThrow(message);
+  });
+});
