@@ -92011,10 +92011,8 @@ var CHECKS_ASSETS_DIR = "checks";
 function escapeHtml$1(text) {
 	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;");
 }
-function pageHtml(root, lang, title, description, data) {
+function pageHtml(root, lang, title, data) {
 	const json = JSON.stringify(data).replaceAll("<", "\\u003c");
-	const intro = description === void 0 ? "" : `\n<p class="rif-description">${escapeHtml$1(description)}</p>`;
-	const formArea = data.kind === "form" ? `\n<div class="rif-form rif-loading" aria-busy="true"></div>` : "";
 	return `<!doctype html>
 <html lang="${escapeHtml$1(lang)}">
 <head>
@@ -92025,9 +92023,7 @@ function pageHtml(root, lang, title, description, data) {
 <script type="module" src="${root}${ASSETS_DIR}/${RUNTIME_SCRIPT}"><\/script>
 </head>
 <body>
-<main id="form-site">
-<header class="rif-header"><h1 class="rif-title">${escapeHtml$1(title)}</h1></header>${intro}${formArea}
-</main>
+<main id="form-site"></main>
 <script type="application/json" id="form-site-data">${json}<\/script>
 </body>
 </html>
@@ -92080,10 +92076,9 @@ async function generateSite({ inputDir, outDir, runtimeDir, repository: reposito
 			})
 		};
 		const title = localize(page.title, site.defaultLocale, site.defaultLocale);
-		const description = localize(page.description, site.defaultLocale, site.defaultLocale);
 		pages.push({
 			path,
-			html: pageHtml(root, site.defaultLocale, title, description, data)
+			html: pageHtml(root, site.defaultLocale, title, data)
 		});
 	}
 	const published = /* @__PURE__ */ new Map();
@@ -92097,7 +92092,7 @@ async function generateSite({ inputDir, outDir, runtimeDir, repository: reposito
 				url: `../../${ASSETS_DIR}/${CHECKS_ASSETS_DIR}/${name}.js`
 			};
 		});
-		const html = pageHtml("../../", definition.defaultLocale, defaultText(definition.title) ?? formId, defaultText(definition.description), {
+		const html = pageHtml("../../", definition.defaultLocale, defaultText(definition.title) ?? formId, {
 			kind: "form",
 			definition,
 			repository,
@@ -92142,7 +92137,7 @@ function escapeHtml(text) {
 }
 function previewAdditions(repository, build) {
 	const { owner, name } = parseRepository(repository);
-	return `<p id="rich-issue-forms-preview">Local preview. Completing a form opens the real new-issue page of <a href="${escapeHtml(`https://github.com/${owner}/${name}/issues`)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.</p>
+	return `<p id="rich-issue-forms-preview" style="margin:0;padding:0.5em 1em;background:#fff8c5;color:#3b2300;font:14px/1.4 system-ui,sans-serif;border-bottom:1px solid #d4a72c">Local preview. Completing a form opens the real new-issue page of <a href="${escapeHtml(`https://github.com/${owner}/${name}/issues`)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.</p>
 <script type="module">
 const build = "${build}";
 new EventSource("${EVENTS_PATH}").onmessage = (event) => {
@@ -92157,7 +92152,6 @@ function addToPage(html, additions) {
 	const end = at + 6;
 	return `${html.slice(0, end)}\n${additions}${html.slice(end)}`;
 }
-var ERROR_PAGE_STYLES = `/${ASSETS_DIR}/${RUNTIME_STYLES}`;
 function errorPage(error) {
 	return `<!doctype html>
 <html lang="en">
@@ -92165,13 +92159,12 @@ function errorPage(error) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Definition errors</title>
-<link rel="stylesheet" href="${ERROR_PAGE_STYLES}">
 </head>
 <body>
-<main id="form-site">
-<header class="rif-header"><h1 class="rif-title">The form site cannot be generated</h1></header>
-<p class="rif-description">Fix these definition errors; this page reloads when the definitions change.</p>
-<section class="rif-outcome rif-outcome-failed" role="alert"><pre class="rif-outcome-detail">${escapeHtml(error)}</pre></section>
+<main style="font:14px/1.5 system-ui,sans-serif;padding:1em">
+<h1 style="font-size:1.25em">The form site cannot be generated</h1>
+<p>Fix these definition errors; this page reloads when the definitions change.</p>
+<pre style="white-space:pre-wrap;background:#ffebe9;padding:1em">${escapeHtml(error)}</pre>
 </main>
 </body>
 </html>
@@ -92275,17 +92268,6 @@ async function startPreview(options) {
 			return;
 		}
 		const additions = previewAdditions(repository, build);
-		if (siteDir === void 0 && pathname === ERROR_PAGE_STYLES) {
-			let styles;
-			try {
-				styles = readFileSync(join(runtimeDir, RUNTIME_STYLES));
-			} catch {
-				response.writeHead(404).end();
-				return;
-			}
-			response.writeHead(200, { "Content-Type": CONTENT_TYPES[".css"] }).end(styles);
-			return;
-		}
 		if (siteDir === void 0) {
 			response.writeHead(500, { "Content-Type": CONTENT_TYPES[".html"] }).end(addToPage(errorPage(error ?? ""), additions));
 			return;
