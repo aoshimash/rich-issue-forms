@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isMap, isScalar, isSeq, LineCounter, type Node } from "yaml";
+import { type CheckFunction, checksOf } from "./custom-check";
 import type { FormDefinition } from "./form";
 import {
   compareIssueForms,
@@ -26,6 +27,7 @@ import {
 } from "./lint-rules";
 import { checkSiteDefinition } from "./lint-site";
 import { defaultText } from "./lint-values";
+import { isUsable, type LoadedChecks, loadChecks, ticks } from "./load-checks";
 import {
   DATA_DIR,
   type ReferenceData,
@@ -56,8 +58,26 @@ export interface LintResult {
   site?: SiteDefinition;
   // Every form definition without an error, by form ID, in file name order,
   // with its reference data resolved into choices (src/reference-data.ts).
-  // A form that refers to a reference data file with an error is left out.
+  // A form that refers to a reference data file with an error, or names a
+  // custom check that cannot be used, is left out.
   forms: Map<string, FormDefinition>;
+  // Every custom check that loaded without an error and whose default export
+  // is a function, by check name, with its file.
+  checks: Map<string, { file: string; run: CheckFunction }>;
+}
+
+export interface LintOptions {
+  // Awaited after the custom checks are loaded and before anything is
+  // reported, so that errors their top-level code leaves behind are seen.
+  // A command that runs to its end waits until Node.js has nothing left to
+  // run (untilIdle in src/load-checks.ts); the default lets the current turn
+  // finish.
+  settle?: () => Promise<void>;
+  // Also compare the emitted issue forms in the repository's
+  // `.github/ISSUE_TEMPLATE/` with the forms that opt in (decision 35). The
+  // linter's command does; the site generator does not, so that an outdated
+  // issue form does not hold back the form site.
+  issueForms?: boolean;
 }
 
 // A parsed YAML file that places issues at their source positions.
@@ -235,23 +255,27 @@ function lintReferenceData(inputDir: string): {
   return { files, sources };
 }
 
-export interface LintOptions {
-  // Also compare the emitted issue forms in the repository's
-  // `.github/ISSUE_TEMPLATE/` with the forms that opt in (decision 35). The
-  // linter's command does; the site generator does not, so that an outdated
-  // issue form does not hold back the form site.
-  issueForms?: boolean;
-}
-
-// Lints the definitions in `inputDir`: `site.yaml`, `forms/*.yaml`, and
-// `data/*.yaml`, the layout the site generator reads. Throws only when a file
-// cannot be read.
-export function lintDefinitions(
+// Lints the definitions in `inputDir`: `site.yaml`, `forms/*.yaml`,
+// `data/*.yaml`, and `checks/*.mjs`, the layout the site generator reads.
+// Loading the custom checks runs their top-level code (docs/custom-checks.md).
+// Throws only when a file cannot be read.
+export async function lintDefinitions(
   inputDir: string,
   options: LintOptions = {},
+): Promise<LintResult> {
+  const loaded = await loadChecks(inputDir);
+  await (options.settle ?? ticks)();
+  return lintLoaded(inputDir, loaded, options);
+}
+
+// Lints the definitions with the custom checks already loaded.
+export function lintLoaded(
+  inputDir: string,
+  loaded: LoadedChecks,
+  options: Pick<LintOptions, "issueForms"> = {},
 ): LintResult {
   const findings: Finding[] = [];
-  const result: LintResult = { findings, forms: new Map() };
+  const result: LintResult = { findings, forms: new Map(), checks: new Map() };
 
   const data = lintReferenceData(inputDir);
   const lookup = new Map(
@@ -259,6 +283,8 @@ export function lintDefinitions(
   );
   // Reference data names that some form definition refers to.
   const referenced = new Set<string>();
+  // Check names that some form definition's `check` validators name.
+  const usedChecks = new Set<string>();
 
   const formsDir = join(inputDir, FORMS_DIR);
   const formFiles = yamlFiles(formsDir);
@@ -284,6 +310,16 @@ export function lintDefinitions(
     const check = checkFormDefinition(source.value, lookup);
     source.add(check.reporter.issues);
     for (const name of check.references) referenced.add(name);
+    for (const use of check.checks) {
+      usedChecks.add(use.name);
+      if (!loaded.checks.has(use.name)) {
+        source.addIssue({
+          rule: "missing-check",
+          path: use.path,
+          message: `no file ${use.name}.mjs in ${loaded.dir}`,
+        });
+      }
+    }
     if (check.formId === undefined) {
       unknownFormId = true;
       continue;
@@ -378,6 +414,53 @@ export function lintDefinitions(
     }
   }
 
+  const checkFindings: Finding[] = [];
+  for (const file of loaded.invalidFiles) {
+    checkFindings.push(
+      finding(
+        file,
+        "invalid-check-file",
+        "every file of the checks directory is a custom check named <check name>.mjs, where the check name is lowercase ASCII letters and digits in groups joined by single hyphens",
+      ),
+    );
+  }
+  for (const [name, check] of loaded.checks) {
+    for (const failure of check.failures) {
+      checkFindings.push(
+        finding(check.file, "check-load-failure", `custom check: ${failure}`),
+      );
+    }
+    if (check.notAFunction) {
+      checkFindings.push(
+        finding(
+          check.file,
+          "check-not-a-function",
+          "the default export of a custom check must be a function",
+        ),
+      );
+    }
+    if (formsChecked && !usedChecks.has(name)) {
+      checkFindings.push(
+        finding(
+          check.file,
+          "unused-check",
+          `no form definition uses the custom check "${name}"`,
+        ),
+      );
+    }
+    if (isUsable(check))
+      result.checks.set(name, { file: check.file, run: check.run });
+  }
+  for (const description of loaded.unattributed) {
+    checkFindings.push(
+      finding(
+        loaded.dir,
+        "check-load-failure",
+        `an error was raised after the custom checks were loaded, from no check that can be named: ${description}`,
+      ),
+    );
+  }
+
   // Reference data files without an error, for resolution.
   const usable = new Map<string, ReferenceData>();
   for (const [name, { source }] of data.files) {
@@ -390,6 +473,9 @@ export function lintDefinitions(
         source &&
       [...referencesOf(source.value as FormDefinition)].every((name) =>
         usable.has(name),
+      ) &&
+      checksOf(source.value as FormDefinition).every((name) =>
+        result.checks.has(name),
       );
     if (usableForm) {
       const definition = source.value as FormDefinition;
@@ -401,6 +487,7 @@ export function lintDefinitions(
     findings.push(...source.findings);
   }
   for (const source of data.sources) findings.push(...source.findings);
+  findings.push(...checkFindings);
   if (options.issueForms) {
     const allRead = formsChecked && result.forms.size === declared.size;
     const differences = compareIssueForms(

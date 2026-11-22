@@ -4,7 +4,7 @@ What a custom check ([SPEC section 4](../SPEC.md#4-terminology)) is, where its f
 
 The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described in RFC 2119. Terms are used as defined in [SPEC section 4](../SPEC.md#4-terminology). Field types, properties, and validators are named as in [form-definition.md](form-definition.md), at the form library version pinned there (`survey-core` 3.2.7).
 
-**Status.** This format is defined and not implemented. Until it is, the linter reports a `check` validator as `unsupported-validator-type` ([lint-rules.md](lint-rules.md)), so no form that uses one can be deployed or checked.
+The linter's identifiers for the findings below are in [lint-rules.md](lint-rules.md#custom-check-files). A case file of the fixture tests expects a `check` violation with its check name ([fixture-tests.md](fixture-tests.md#expected-violation)).
 
 ## What it is
 
@@ -16,7 +16,7 @@ A custom check decides one thing: whether the values it is given satisfy its rul
 
 Each custom check is one file in the `checks` directory of the repository's definitions directory, `rich-issue-forms/` at the root of the repository ([decision 31](decisions.md#31-layout-of-a-repository-and-how-the-vendored-files-are-packaged-and-released)): `rich-issue-forms/checks/`, next to `forms/` and `data/` ([reference-data.md](reference-data.md#files)). Its name is its *check name* followed by `.mjs`.
 
-A check name MUST match `^[a-z0-9]+(-[a-z0-9]+)*$`, the pattern of a form ID ([site-definition.md](site-definition.md#identifiers)). Every `.mjs` file in the `checks` directory is a custom check.
+A check name MUST match `^[a-z0-9]+(-[a-z0-9]+)*$`, the pattern of a form ID ([site-definition.md](site-definition.md#identifiers)). Every regular file in the `checks` directory whose name ends with `.mjs` is a custom check; a directory in it is not read.
 
 Custom checks are the repository's own files, like the form definitions: they are not vendored files, and updating the vendored files does not modify them ([SPEC 6.6](../SPEC.md#66-agent-skill)).
 
@@ -82,7 +82,7 @@ In the issue check, the values come from the issue, so they can be what the form
 
 - A value that breaks `value-type` is not given to the library. The field's own `check` validators are not evaluated, as its `required`, `regex`, and `expression` rules are not; a check on another field that lists it in `fields` receives `null` for it.
 - A `text` or `comment` value that breaks `not-normalized` is received normalized.
-- A `checkbox` array is received with the elements that are choices of the field, in the order of the choice list, each once. An element that is not a choice (`not-a-choice`) is left out, and a repeated one (`repeated-choice`) appears once; those rules report them.
+- A `checkbox` array is received with the elements that are choices of the field (its declared choices, or the rows of its reference data, hidden and disabled ones included), in the order of the choice list, each once. An element that is not a choice (`not-a-choice`) is left out, and a repeated one (`repeated-choice`) appears once; those rules report them.
 
 `values` and every array in it are frozen; the check MUST NOT try to change them.
 
@@ -117,7 +117,7 @@ The same file runs in both places. Neither place changes it or wraps it.
 A `check` validator is one of the field's validators, so the form library runs it with the others, with the settings the form site fixes ([decision 21](decisions.md#21-the-form-site-not-the-definition-sets-when-rules-are-evaluated)):
 
 - when the field's value changes;
-- when the value of a field in `fields` changes, if the field the validator is on has a value or shows an error. The form library does this itself for an `expression` validator that refers to another field; for a `check` validator, whose dependencies the library cannot see, the form site does it;
+- when the value of a field in `fields` changes, or that field becomes included or not included (by its own or its page's visibility, which changes its value to `null`), if the field the validator is on has a value or shows an error. The form library does this itself for an `expression` validator that refers to another field; for a `check` validator, whose dependencies the library cannot see, the form site does it;
 - on completion, on every visible page, after the text values are normalized ([decision 27](decisions.md#27-on-completion-the-form-site-evaluates-rules-on-the-normalized-text-values)); completion is blocked while it fails.
 
 Like the field's other validators, it does not run while the field is hidden or read-only, nor when the field fails `isRequired` or `requiredIf`. The field's validators run in the order of `validators`.
@@ -125,7 +125,7 @@ Like the field's other validators, it does not run while the field is hidden or 
 ### Running in the issue check
 
 - **Loading.** The issue check imports every custom check from the `checks` directory of the working tree, by its file URL, before it evaluates anything. It refuses every import from a custom check module. An `import` declaration then makes loading fail, and such a check is a load failure; an `import()` whose failure the module handles does not. It needs no network access and no browser.
-- **Running.** It evaluates the given values with the form library, as for every other rule ([form-definition.md](form-definition.md#validators-regex-and-expression)); a `check` validator runs in the same evaluation, with the values defined above. The issue check's draft mode and its check of an issue body run checks alike.
+- **Running.** It evaluates the given values with the form library, as for every other rule ([form-definition.md](form-definition.md#validators-regex-and-expression)); a `check` validator runs in the same evaluation, with the values defined above. The issue check's draft mode and its check of an issue body run checks alike. What a check writes with `console` goes to standard error, so that standard output holds only the result.
 - **Load failure.** A check that cannot be loaded, or whose default export is not a function, makes the result `could-not-run` ([issue-check.md](issue-check.md)). The linter reports it first, so the issue check, which refuses definitions with a lint error, does not reach it.
 - **Work left behind.** A check can start work that ends after it returns: a promise, such as an `import()` in the function, that is rejected later, or a timer that throws. The issue check MUST print its result exactly once, when Node.js has nothing left to run (its `beforeExit` event), and MUST make the result `could-not-run` if a rejection was left unhandled or an exception was thrown outside a call to a check, so that the printed result and the exit status always agree. Without this, Node.js ends the process with exit status 1 after the result is printed (observed with the prototype for an unhandled rejection: `pass` printed, exit status 1; not tried for a timer). A timer that keeps being renewed keeps the command from ending, as a check that never returns does.
 
@@ -136,6 +136,7 @@ Like the field's other validators, it does not run while the field is hidden or 
 | Throws | The field shows the form site's own message that it could not be checked, in English or Japanese ([decision 29](decisions.md#29-the-site-generator-receives-the-repository-the-form-opens-the-new-issue-page-in-a-new-tab)); completion is blocked while it shows; the error is logged | `could-not-run`, exit status 2; the message names the check and the field |
 | Returns anything other than `true` or `false`, including a promise and `undefined` | As for a throw | As for a throw |
 | Never returns | Nothing in the form site stops it; the page stops responding | Nothing in the command stops it, and the command does not end. Whatever runs the command, such as a workflow job with a time limit, has to stop it; it then gives no result |
+| Ends the process with `process.exit`, when loaded or called | Not applicable | `could-not-run`, exit status 2, printed as the process ends; the linter ends with exit status 2 and the site generator with 1, whatever status the check passed |
 
 Neither case is a pass. A check that throws for some input is a defect of the check, so the issue check reports that it could not decide rather than a violation.
 
@@ -146,8 +147,8 @@ The linter loads every custom check, in Node.js, the way the issue check does; l
 - A `check` validator without `check` or `text`, a `check` that is not a check name, and a `check` that names no file in the `checks` directory.
 - A `fields` that is not a sequence of strings, names a name that is not a field of the form, names the field the validator is on, or names a field twice.
 - A file in the `checks` directory whose name is not a check name followed by `.mjs`.
-- A custom check that cannot be loaded: a syntax error, an error thrown by its top-level code, or an import that makes loading fail, which includes every `import` declaration, also of a URL, which a browser would load.
-- A custom check whose top-level code leaves a rejection unhandled or throws later (for example an `import()` that is neither awaited nor handled), observed once nothing is left to run. It is a load failure, as above, not a crash of the linter.
+- A custom check that cannot be loaded: a syntax error, an error thrown by its top-level code, a top-level `await` that never settles, or an import that makes loading fail, which includes every `import` declaration, also of a URL, which a browser would load.
+- A custom check whose top-level code leaves a rejection unhandled or throws later (for example an `import()` that is neither awaited nor handled), observed once nothing is left to run. It is a load failure, as above, not a crash of the linter; it is reported in the file it came from, or in the `checks` directory when that cannot be named.
 - A custom check whose default export is not a function.
 
 The linter SHOULD report a custom check that no form uses.
@@ -157,7 +158,7 @@ The linter does not call the function, so it reports nothing about what the func
 ## What the format does not guarantee
 
 - **A custom check is repository code that runs with the requester's page.** In the form site it runs in the requester's browser, in the page of the form, with the same access as the form site's own code: it can read and change the page and send requests. The format does not isolate it. Reviewing a change to a custom check is the repository's responsibility, as for any code it publishes.
-- **It also runs in Node.js wherever definitions are linted**: in the issue check's process, in the linter, and in the site generator, which lints the definitions it reads. Loading runs the module's top-level code there, and the issue check also calls the function. It runs with whatever that process can reach: the working tree, the environment, and the network if the machine has it. In a workflow it runs with that job's permissions, including the job that runs the site generator for a deploy. Linting definitions from an untrusted source, such as a pull request from a fork, runs that source's code.
+- **It also runs in Node.js wherever definitions are linted**: in the issue check's process, in the linter, and in the site generator, which lints the definitions it reads. Loading runs the module's top-level code there, and the issue check also calls the function. It runs with whatever that process can reach: the working tree, the environment, and the network if the machine has it. In a workflow it runs with that job's permissions, including the job that runs the site generator for a deploy. Linting definitions from an untrusted source, such as a pull request from a fork, runs that source's code. Such code can also end or deceive the command that runs it: the guards above (a result printed once, `process.exit` ending as `could-not-run`, the issue check workflow refusing an exit status 0 or 3 without the matching result as the last line of standard output) stop a defect from reading as a pass, but code that ends the process without its exit handlers (`process.reallyExit`, a signal), replaces `process.stdout.write` or `process.exitCode`, or prints a forged result line before ending can still make the command, or a workflow that reads it, report what that code chooses. An issue author cannot do this; only the code in the repository can.
 - **It is public.** It is served by the form site; unless the form site is published privately, every custom check that a form uses MUST be treated as public ([SPEC 8](../SPEC.md#8-trust-and-visibility)).
 - **Determinism is a rule for authors.** The function MUST return the same result for the same arguments, in every browser and in Node.js: it MUST NOT read the clock (`Date`), random numbers (`Math.random`, `crypto`), the network, storage, the page, or anything else outside its arguments, and MUST NOT depend on the time zone or the default locale (`toLocaleString`, `Intl` without an explicit locale, `localeCompare` without one). The only part of this that anything enforces is the absence of `import` declarations, and of an `import()` whose failure makes loading fail: the issue check and the linter refuse such a check. A check that reads the clock or a global, calls `fetch`, or uses an `import()` whose failure it handles, or one in the function, loads and runs, and can give the form site and the issue check different results; in the form site, such an `import()` or `fetch` can request any URL.
 - **The values in the issue check are untrusted.** In the issue check, `value` and `values` come from an issue that anyone may have written ([SPEC 8](../SPEC.md#8-trust-and-visibility)). They are strings, arrays of strings, and `null`, and nothing else. A check MUST treat them as data: it MUST NOT evaluate them (`eval`, `Function`, a regular expression built from a value). A regular expression whose matching time grows steeply with the input lets an issue body hold the issue check until whatever runs it stops it; a `regex` validator of a form definition has the same exposure.

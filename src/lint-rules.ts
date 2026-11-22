@@ -57,6 +57,15 @@ export const rules = {
   "issue-form-blank-text": "error",
   "duplicate-issue-form-name": "error",
   "issue-form-reserved-option": "error",
+  "check-own-field": "error",
+  "duplicate-check-field": "error",
+  "missing-check": "error",
+
+  // Custom check files
+  "invalid-check-file": "error",
+  "check-load-failure": "error",
+  "check-not-a-function": "error",
+  "unused-check": "warning",
 
   // Emitted issue forms (the linter's command only)
   "issue-form-missing": "error",

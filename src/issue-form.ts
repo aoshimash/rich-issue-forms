@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { stringify } from "yaml";
 import type { FormDefinition } from "./form";
 import { fieldsOf, issueTitleWithoutValues } from "./issue-body";
-import { formatFinding, lintDefinitions } from "./lint";
+import { formatFinding, type LintOptions, lintDefinitions } from "./lint";
 import { defaultText } from "./lint-values";
 import { DefinitionError } from "./site-definition";
 
@@ -242,8 +242,12 @@ export interface EmitResult {
 // Writes the issue form of every form that opts in, and removes the files the
 // emitter wrote for forms that no longer do. Nothing is written if a
 // definition has an error or a file the emitter did not write is in the way.
-export function emitIssueForms(inputDir: string): EmitResult {
-  const { findings, forms } = lintDefinitions(inputDir);
+export async function emitIssueForms(
+  inputDir: string,
+  options: Pick<LintOptions, "settle"> = {},
+): Promise<EmitResult> {
+  // Linting loads the custom checks, which an issue form does not use.
+  const { findings, forms } = await lintDefinitions(inputDir, options);
   const errors = findings.filter((finding) => finding.severity === "error");
   if (errors.length > 0) {
     throw new DefinitionError(errors.map(formatFinding).join("\n"));
