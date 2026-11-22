@@ -57,3 +57,44 @@ In the values below, `·` stands for one space and `⏎` for Enter.
 In the Textarea, the web UI's editor inserted `- ` after Enter on the `- list item` line; it was deleted with two Backspaces before typing the next line, so the value has no such line.
 
 [bodies/markdown-and-html.html](bodies/markdown-and-html.html) is the `body_html` of the `markdown-and-html` issue, read with the same request and `Accept: application/vnd.github.full+json`.
+
+## Fixed text that identifies the form
+
+Captured on 2026-11-22 in the same private test repository (owned by a personal account), to find what an issue form can put into the created issue without requester action. GitHub documentation read on the same day: "Syntax for issue forms" (top-level keys `name`, `description`, `body`, `assignees`, `labels`, `title`, `type`, `projects`) and "Syntax for GitHub's form schema" (element attributes). The schema has no hidden or read-only element; `value` (`input`, `textarea`) and `default` (`dropdown`) are the only pre-set values. `projects` requires the person opening the issue to have write permission for the project, so it was not tried.
+
+Method: the issue forms in [form-id/](form-id/) were committed to `.github/ISSUE_TEMPLATE/`. Each issue was created in Chrome through GitHub's web UI (`/issues/new?template=<file>`) and submitted with the Create button, by the repository owner. Before submitting, `window.fetch` was wrapped in the page to record the request the Create button sends; its JSON body is in the `.request.json` file. The issue was then read with `GET /repos/{owner}/{repo}/issues/{number}`: the `body` string is in the `.md` file, unchanged; the title, labels, assignees, and issue type, and the names of all members of the response, are in the `.metadata.json` file. The `.md` file is identical to the `body` of the recorded request.
+
+| Issue form | Files | What the requester did |
+| --- | --- | --- |
+| [form-id-candidates.yml](form-id/form-id-candidates.yml) | [untouched.md](form-id/untouched.md), [.request.json](form-id/untouched.request.json), [.metadata.json](form-id/untouched.metadata.json), [.timeline.json](form-id/untouched.timeline.json) | Typed `untouched` after the title prefix. Nothing else |
+| [form-id-candidates.yml](form-id/form-id-candidates.yml) | [values-removed.md](form-id/values-removed.md), [.request.json](form-id/values-removed.request.json) | Replaced the whole title with `prefix and values removed`; selected all text in the `input`, the `textarea`, and the `textarea` with `render`, and deleted it; opened the `dropdown` and clicked its selected option |
+| [issue-type.yml](form-id/issue-type.yml) | [issue-type.md](form-id/issue-type.md), [.request.json](form-id/issue-type.request.json), [.metadata.json](form-id/issue-type.metadata.json) | Typed `issue type` after the title prefix |
+
+`.timeline.json` is `GET /repos/{owner}/{repo}/issues/{number}/timeline`, reduced to each event's `event`, label name, and assignee login.
+
+Observed:
+
+- **`markdown`**: its text is not in the body.
+- **Top-level `title`**: pre-filled in the title field; the requester can replace it entirely.
+- **`input`, `textarea`, `textarea` with `render`, each with `value`**: pre-filled; the value is in the body unless the requester edits it. Deleted, the section reads `_No response_` (`input`, `textarea`) or an empty fenced block (`textarea` with `render`).
+- **`dropdown` with one option and `default: 0`**: shown with the option selected. Its menu lists only that option, and clicking it leaves it selected; the form offers no way to clear it. The option is in the body in both issues.
+- **`checkboxes` with one option, not checked**: the body has `- [ ] <label>` whether or not the requester checks it; checking changes only `[ ]` to `[x]`. The option label is in the body in both issues.
+- **Top-level `labels` and `assignees`**: applied to the issue (`labeled` and `assigned` events). Shown, with edit buttons, in the new-issue page's sidebar to the repository owner. Whether they are applied for a requester without triage permission was not tried (one account).
+- **Top-level `type`**: applied (`type.name` `Bug`). The repository, owned by a personal account, offers the issue types `Task`, `Bug`, and `Feature` (GraphQL `Repository.issueTypes`, read the same day).
+- **Which template created the issue**: the recorded request sends the template's `name` as `issueTemplate`. Nothing in the issue read back names the template: not the REST response's members, not its timeline events, and not GraphQL `Issue`, whose field names are in [graphql-issue-and-create-input.json](form-id/graphql-issue-and-create-input.json) (introspection, read the same day; `CreateIssueInput.issueTemplate` is described there as assigning labels and assignees from the template). [graphql-issue-template.json](form-id/graphql-issue-template.json) has the fields of `IssueTemplate` and the template-related field names of `Repository`.
+
+After creation, the author and anyone with write access can edit the body in the web editor (see the `<details>` test above) and change any of these values.
+
+## `template` combined with `title` and `body`
+
+Checked on 2026-11-22 in the same repository, in Chrome, by opening each URL below (`/issues/new` of the test repository) and reading the values of the new-issue page's title field and form fields from the page.
+
+| Query | What the new-issue page showed |
+| --- | --- |
+| `?template=form-id-candidates.yml&body=Body+from+query` | The issue form, with its pre-filled values. `Body from query` appeared nowhere on the page |
+| `?template=form-id-candidates.yml&title=Title+from+query` | The issue form, with `Title from query` in the title field instead of the form's `[sample-form] ` |
+| `?template=form-id-candidates.yml&title=Title+from+query&body=Body+from+query` | As the previous row; `Body from query` appeared nowhere |
+| `?template=form-id-candidates.yml&form-id-input=other-form&form-id-textarea=other-form&form-id-code=other-form` | The issue form, with `other-form` in the three text fields instead of their `value` |
+| `?body=Body+from+query` | The blank issue form ("Blank issue"), with `Body from query` in the description |
+
+A Markdown issue template (not an issue form) was not tried.

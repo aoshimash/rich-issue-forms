@@ -22,10 +22,12 @@ Before checking, the command lints the definitions. If the linter reports any er
 
 The input is the issue body as GitHub stores it. The body is data: it is parsed, never evaluated ([SPEC 8](../SPEC.md#8-trust-and-visibility)). The body is read as [SPEC 6.3](../SPEC.md#63-issue-body-format), "Reading a body", defines.
 
-**How the form is identified.** The form is the one whose `formId` equals the data block's `form` member. Today this is the only way the issue check identifies a form:
+**How the form is identified.** The form is the one whose `formId` equals the data block's `form` member. In a body without a data block (an issue created from an emitted issue form, or written by hand), it is the one whose `formId` equals the value of the form ID section, the `### Form ID` section that ends such a body ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Form ID section").
 
-- A body without a data block (an issue created from an emitted issue form, or written by hand) is `unidentified-form` with the reason `no-data-block`, whatever its sections say. How such an issue carries its form ID is an open question ([SPEC section 12](../SPEC.md#12-open-questions)); until it is answered, every such body stays unidentified, and its sections are not read.
-- A data block whose `form` no form definition declares is `unidentified-form` with the reason `unknown-form`.
+- A body without a data block and without a form ID section is `unidentified-form` with the reason `no-data-block`, whatever its other sections say.
+- A data block whose `form`, or a form ID section whose value, no form definition declares is `unidentified-form` with the reason `unknown-form`; `form` is that `form` member or value.
+
+**Not implemented yet:** the command does not read the form ID section. It reports every body without a data block as `unidentified-form` with the reason `no-data-block`, and does not read its sections.
 - A malformed data block is not read, so its `form` member does not identify a form: the result is `fail`, with `form` `null`.
 
 With the form identified, the result lists, in this order: the disagreements between the two parts, the violations of the form's rules, and the violations of its fixed values. The rules are evaluated on the normalized text values; a `text` or `comment` value in the data block that is not normalized is itself a violation (`not-normalized`).

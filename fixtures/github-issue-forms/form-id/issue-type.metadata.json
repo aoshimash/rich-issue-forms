@@ -1,0 +1,15 @@
+{
+  "title": "[sample-form] issue type",
+  "labels": [],
+  "assignees": [],
+  "type": {
+    "id": 162668704,
+    "node_id": "IT_kwDOAtYdo84JsiCg",
+    "name": "Bug",
+    "description": "An unexpected problem or behavior",
+    "color": "red",
+    "created_at": "2026-08-20T21:41:15Z",
+    "updated_at": "2026-08-20T21:41:15Z",
+    "is_enabled": true
+  }
+}
