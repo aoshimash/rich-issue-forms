@@ -234,3 +234,36 @@ Byte counts are of the text after `encodeURIComponent`, which is what the prefil
 - **Disagreement is detected by writing the human-readable part from the data block with the current form definition.** One rule instead of a Markdown parser for each kind. Consequence: changing a label or choice label makes older issues disagree when they are checked again; the issue check runs when an issue is opened or edited (SPEC 6.4), so only issues edited after the change are affected.
 
 **Revisit if** GitHub changes the issue form layout or the rendering of `<details>` (both captured on 2026-11-22), a capture shows GitHub writing multiple choices in selection order or escaping values, or a consumer needs to tell body formats apart.
+
+## 24. Supported field types and features
+
+Agreed by the maintainer on 2026-11-22.
+
+A form definition may use four field types (`text`, `comment`, `dropdown`, `checkbox`) and the features listed in [form-definition.md](form-definition.md); anything else is unsupported. The form site clears a selected choice when it becomes disabled. A `checkbox` value is written as a multiple choice (SPEC 6.3: the chosen labels joined by `, `), so a choice label may contain neither `, ` nor be `None`, and field labels are distinct within a form.
+
+**Why.**
+
+- *Start from SPEC 6.1.* Decision 9 requires a subset because the issue body, the issue check, and the issue template output are defined per type and feature. Each feature in the list serves a "MUST support" item of SPEC 6.1; the coverage table in form-definition.md shows which. A feature no item needs is left out, because every supported feature costs a body representation, an issue check rule, and an issue template mapping, and because adding one later breaks nothing while removing one breaks existing forms.
+- *Four field types.* They yield the four kinds of value that GitHub issue forms also produce (single-line text, multi-line text, single choice, multiple choice), so each has a layout captured from GitHub (SPEC 10) and an issue form element for the issue template output (SPEC 6.5). Every SPEC 6.1 item can be met with them. `dropdown` alone meets type-ahead filtering, which is on by default.
+- *Left out although a form author is likely to reach for it* (occurrences of a form that needed it: not measured; no form other than the sample exists):
+  - `radiogroup`, `boolean`: a single choice that `dropdown` already yields; a second type would need the same body, check, and template rules again.
+  - `text` with `inputType: number` and other input types: no SPEC item needs a typed value. A number is written as text checked by `regex`, and its JSON value is a string. Revisit if a consumer needs numbers in the data block.
+  - `showNoneItem`: a choice with `isExclusive` expresses the same exclusion, also for choices other than "None", and keeps the value and label in the definition instead of a built-in item.
+  - `defaultValue`, `readOnly`: `defaultValueExpression` with a literal and `enableIf: "false"` express them, so one property per feature.
+  - Functions other than `iif`: none is needed by an SPEC item. Functions that read the current date (`today`, `currentDate`, `age`, and others) would give the issue check, run later, a different result than the form site.
+  - `maxLength`, `min`, `max`, and validators other than `regex` and `expression`: those two express every rule the others express.
+- *`checkbox` as a comma-separated multiple choice, not a task list.* SPEC 6.3 offers both kinds (multiple choice, boolean set). A multiple choice writes only what was chosen, which is shorter in the prefilled URL and reads as an answer; a task list writes every choice. A label containing `, ` would make the list ambiguous, and `None` is what an empty single choice renders as, so the linter reports both. Field labels must be distinct because, without a data block, a reader finds each field by its heading (SPEC 6.3); SPEC 6.3 does not require it.
+- *Clearing a choice when it becomes disabled.* SPEC 6.4 requires the issue check to reject a disabled choice. The library keeps a selected choice when it becomes disabled, so without this setting an issue created through the form site could fail the check (the sample form did: select "Public endpoint" for staging, then switch to development). The library has the setting (`clearDisabledChoices`) but does not read it from a definition, so the form site sets it, as decision 21 does for when rules are evaluated.
+- *A read-only field has no rule the issue check can enforce.* The constraint is that the requester cannot edit the field while it is read-only. The library keeps a value entered before the field became read-only, so the final values do not show whether the constraint was respected. The library also skips every rule of a read-only field, so the form site accepts whatever value it holds; the issue check does the same, because rejecting it would fail issues the form site created. Clearing the value when the field becomes read-only was not chosen: it would discard input the requester can no longer re-enter.
+- *`clearInvisibleValues` is fixed by the form site.* The issue check rejects a value for a hidden field; the library removes such values on completion by default, but a definition can change that setting, so the form site sets it.
+- *Losses beyond SPEC 6.5's list.* The issue template output also drops `defaultValueExpression` and the exclusion of an `isExclusive` choice, which SPEC 6.5 does not name; form-definition.md requires the skill's notice of the loss to include them.
+
+**Verified** on 2026-11-22 by running `survey-core` 3.2.7 without a browser on Node.js 26.13.1, against small definitions. `src/supported-subset.test.ts` asserts each result, so a library upgrade that changes one fails CI:
+
+- Enforced on given values by `validate()`: `isRequired` (an empty array and text of only white space fail), `requiredIf`, the `regex` validator (an empty value passes), the `expression` validator (evaluated on an empty value too). None of these is applied to a hidden field, a field on a hidden page, or a read-only field.
+- Not rejected by `validate()`: a line break in a `text` value, a value outside the choices, a hidden choice, a disabled choice, an exclusive choice with another choice, a value for a hidden field or a field on a hidden page.
+- `setData()` reports a value outside the choices and a hidden choice (`invalidChoiceValue`), and an array for a `dropdown` (`invalidValueType`). It does not report a disabled choice, an exclusive choice with another choice, a repeated choice, a string for a `checkbox`, or a number for a `text` or a `comment`. When the value that hides a choice is assigned in the same call, it removes the selected choice without reporting it, unless `reportExpressionResultMismatches` is set.
+- When a selected choice becomes hidden, the library clears it. When it becomes disabled, the library keeps it unless `clearDisabledChoices` is set; a choice set by `defaultValueExpression` stays even with it set. On completion, values of hidden fields are removed. A value entered before a field became read-only stays.
+- Assigning values does not fill a missing value from `defaultValueExpression`.
+
+**Revisit if** a form needs a type or feature outside the list, or a library upgrade changes a result above.

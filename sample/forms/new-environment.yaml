@@ -33,7 +33,7 @@ pages:
               default: Use 3 to 30 lowercase letters, digits, or hyphens, starting with a letter.
               ja: 英小文字・数字・ハイフンで 3〜30 文字、先頭は英字にしてください。
 
-      - type: radiogroup
+      - type: dropdown
         name: stage
         title:
           default: Stage
@@ -71,14 +71,13 @@ pages:
               default: Use 3 to 63 lowercase letters, digits, or hyphens, starting with a letter.
               ja: 英小文字・数字・ハイフンで 3〜63 文字、先頭は英字にしてください。
 
-      # Type-ahead filtering over a choice list.
+      # Type-ahead filtering over a choice list, on by default for a dropdown.
       - type: dropdown
         name: region
         title:
           default: Region
           ja: リージョン
         isRequired: true
-        searchEnabled: true
         choices:
           - value: north
             text:
@@ -148,10 +147,6 @@ pages:
           default: Choose every service the environment needs.
           ja: 環境に必要なサービスをすべて選んでください。
         isRequired: true
-        showNoneItem: true
-        noneText:
-          default: None
-          ja: なし
         choices:
           - value: database
             text:
@@ -170,6 +165,11 @@ pages:
               default: Public endpoint
               ja: 公開エンドポイント
             enableIf: "{stage} != 'development'"
+          - value: none
+            text:
+              default: None
+              ja: なし
+            isExclusive: true
 
       # A field that exists only when a condition holds.
       - type: dropdown
@@ -197,14 +197,19 @@ pages:
       # empty value is left to `isRequired`, so the rule does not report it.
       - type: text
         name: instances
-        inputType: number
         title:
           default: Number of instances
           ja: インスタンス数
+        description:
+          default: From 1 to 10.
+          ja: 1〜10。
         isRequired: true
-        min: 1
-        max: 10
         validators:
+          - type: regex
+            regex: "^([1-9]|10)$"
+            text:
+              default: Enter a number from 1 to 10.
+              ja: 1〜10 の数を入力してください。
           - type: expression
             expression: "{instances} empty or {stage} != 'production' or {instances} >= 2"
             text:
