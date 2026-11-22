@@ -254,8 +254,8 @@ Every value appears in both parts, so each character entered costs its percent-e
 | Browser | URL fits: page opens with title and body | Clipboard write and opening the page in one action | Pasted body equals the written body | Copy control with the Clipboard API refused |
 | --- | --- | --- | --- | --- |
 | Chrome 157, macOS | Yes; an issue created from it has a body equal to `writeIssue`'s output (read back through the REST API), and a 7,935-byte URL opened with its 5,655-character body | Both happen: the page opens with the title only and the form site reports the body as copied | Yes, an issue created from the pasted body (Japanese text, LF, `"`, `&`, `<`, `%`, `+`, `#`, trailing spaces normalized) equals `writeIssue`'s output, read back through the REST API | Yes: with `navigator.clipboard.writeText` replaced by one that rejects, the form site reports that the body could not be copied, the copy control copies the selected body (`document.execCommand("copy")`), and pasting it gives the whole body |
-| Safari | Unverified | Unverified | Unverified | Unverified |
-| Firefox | Unverified | Unverified | Unverified | Unverified |
+| Safari, macOS (v1 acceptance, maintainer's report) | Yes | Yes: the page opened with the title only and pasting gave a body | Not compared byte for byte | Not tried |
+| Firefox, macOS (v1 acceptance, maintainer's report) | Yes | Yes: the page opened with the title only and pasting gave a body | Not compared byte for byte | Not tried |
 
 **Deployed site, verified** on 2026-11-22 in Chrome 157 on macOS, signed in, on this repository's form site at `https://aoshimash.github.io/rich-issue-forms/`, deployed from the merge of the change that added completion. The sample form opens this repository's own new-issue page, so no issue was created; each check stopped at the prefilled page.
 
@@ -264,7 +264,9 @@ Every value appears in both parts, so each character entered costs its percent-e
 
 **Verified in the v1 acceptance** on 2026-11-23 in Chrome 157 on macOS ([acceptance/v1.md](acceptance/v1.md#71-create-an-issue)): issues created from this repository's deployed form site on both paths (#78, URL fits; #79, a 12,388-byte URL handed over through the clipboard and pasted) and read back through the REST API are byte-identical to `writeIssue`'s output for the values entered.
 
-**Unverified:** the completion rows above for Safari and Firefox, and in Chrome a clipboard write that the browser itself refuses (the refusal was simulated); the limit for a repository whose owner and name have a different length.
+The Safari and Firefox rows are the maintainer's report of a manual check of this repository's deployed form site on 2026-11-23 ([acceptance/v1.md](acceptance/v1.md#deferred-checks)); the browser versions were not recorded. Browsers other than Chrome are not checked further (decision 42).
+
+**Unverified:** in Chrome, a clipboard write that the browser itself refuses (the refusal was simulated); the limit for a repository whose owner and name have a different length.
 
 **Revisit if** a browser fails below 8,192 bytes (the threshold becomes the lowest limit measured), a major browser does not allow the clipboard write on completion, or GitHub changes the limit.
 
@@ -396,7 +398,7 @@ The sample input was then changed and a site generated from it locally, not kept
 
 Interaction times are the longest Event Timing duration of each step, which the browser rounds to 8 ms. "Form shown" excludes network time, since the server is local and `form-site.js` (3.2 MB) was cached. Up to 10,000 rows, every step stays near 0.1 s. At 50,000 rows, choosing a region and typing into the list take about 0.2 s, and the page is about 5 MB before compression.
 
-**Unverified:** load time over a real network for pages this large; browsers other than Chrome, and slower devices; whether GitHub Pages compresses the page; whether a GitHub issue form accepts a `dropdown` with that many options for the issue template output.
+**Unverified:** load time over a real network for pages this large; slower devices (browsers other than Chrome are out of scope, decision 42); whether GitHub Pages compresses the page; whether a GitHub issue form accepts a `dropdown` with that many options for the issue template output.
 
 **Revisit if** a form needs a choice that belongs to several values of another field (an attribute holding a list), reference data has to be filtered by something other than another field's value, or a form site page with a form's reference data becomes too slow to load.
 
@@ -511,7 +513,7 @@ A custom check is a file `rich-issue-forms/checks/<check-name>.mjs`, next to `fo
 
 - *This repository's deployed site.* After pull request #69 was merged, the deploy run on the merge commit `602117a` published the form site. In Chrome 157, https://aoshimash.github.io/rich-issue-forms/forms/new-environment/ imported `_assets/checks/network-range.js` from the repository's sub-path. The ten sets of stage and network range of the local check gave the same result in the page as `check-issue.js --draft` built from that commit gave on Node.js 26.13.1: four passed and six failed the check, the failures each `{"type":"violation","field":"networkRange","rule":"check","check":"network-range"}`. Switching the stage from `production` to `staging` removed the error on `10.20.0.0/24` and switching back showed it again. With `10.20.0.0/24` and the stage `production`, completion was blocked; with `  10.20.0.0/22  `, the form completed. The body it wrote was byte-identical to the one the local build wrote and passed `check-issue.js`, and the same body with `/24` in both parts failed with the `check` violation. The new-issue page was not opened: `window.open` was replaced to capture its URL.
 
-**Unverified:** Safari and Firefox.
+Safari and Firefox are not checked (decision 42).
 
 **Revisit if** a form needs a rule that depends on reference data inside a check, a check has to run asynchronously, or a check that did not return is observed.
 
@@ -938,3 +940,16 @@ A field that depends on another field of its page, through `choicesVisibleIf`, a
 - *Evaluating the condition* for empty and non-empty values of each dependency to decide whether it waits. More conditions would pass, but the linter would depend on evaluating definitions, which no other check does, and the result would depend on the values tried.
 
 **Revisit if** a form needs a field that depends on a required field to be shown early, an author is found suppressing the warning by restructuring forms against their intent, or a library upgrade changes a pinned result.
+
+## 42. Behavior in a browser is verified in Chrome only
+
+Agreed by the maintainer on 2026-11-23.
+
+Checks of the form site in a real browser (completion, the clipboard handover, the visual design, display locale, the local preview) are made in Chrome on macOS. Other browsers are not part of verification: a check is not repeated in them, and their absence is not listed as Unverified. Results already recorded for Safari and Firefox (decision 22) stay as they are.
+
+**Why.**
+
+- *Checks in other browsers need the maintainer.* The agents that do the verification drive Chrome; Safari and Firefox were checked only by the maintainer by hand, once for the URL limit (decision 22) and once in the v1 acceptance ([acceptance/v1.md](acceptance/v1.md)). Every check made in them agreed with Chrome: the same 8,191-byte limit, and completion on both paths with the design intact (2 manual checks, 0 differences found).
+- *The form site uses no browser-specific feature beyond what Chrome already exercises.* It is static HTML, CSS, and the form library, with `window.open`, the Clipboard API, and `document.execCommand("copy")` as a fallback (decision 22).
+
+**Revisit if** a requester reports a problem in another browser, or the form site starts to depend on a browser feature that is not available in every current browser.
