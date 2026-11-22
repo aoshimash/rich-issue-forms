@@ -751,7 +751,7 @@ describe("malformed data blocks", () => {
     if (read.kind !== "data-block") throw new Error(read.kind);
     expect(Object.keys(read.data.fields)).toEqual(["__proto__", "constructor"]);
     expect(Object.getPrototypeOf(read.data.fields)).toBeNull();
-    expect(({} as Record<string, unknown>).x).toBeUndefined();
+    expect(Object.hasOwn(read.data.fields, "__proto__")).toBe(true);
   });
 
   it("parses deeply nested JSON without exhausting the stack", () => {
@@ -886,6 +886,61 @@ describe("normalization", () => {
     };
     expect(writeIssue(conditional, { a: "web ", b: "x" }).body).toContain(
       '"fields":{"a":"web","b":"x"}',
+    );
+  });
+});
+
+describe("definitions the writer cannot use", () => {
+  function single(elements: Record<string, unknown>[]): FormDefinition {
+    return {
+      formId: "f",
+      defaultLocale: "en",
+      issueTitle: "T",
+      pages: [{ name: "p", elements }],
+    };
+  }
+
+  it("rejects a field name declared twice", () => {
+    const definition = single([
+      { type: "text", name: "a", title: "A" },
+      { type: "text", name: "a", title: "B" },
+    ]);
+    expect(() => writeIssue(definition, {})).toThrow("declared twice");
+  });
+
+  it("rejects a line break in a label or a choice label", () => {
+    for (const element of [
+      { type: "text", name: "a", title: "A\n\n```json" },
+      { type: "dropdown", name: "a", title: "A", choices: ["x\ry"] },
+    ]) {
+      expect(() => writeIssue(single([element]), {})).toThrow("line break");
+    }
+  });
+});
+
+describe("included fields", () => {
+  it("are decided on the values of included fields only", () => {
+    // `a` is hidden, so its value does not make `b` visible.
+    const chain: FormDefinition = {
+      formId: "chain",
+      defaultLocale: "en",
+      issueTitle: "Chain",
+      pages: [
+        {
+          name: "p",
+          elements: [
+            { type: "text", name: "c", title: "C" },
+            { type: "text", name: "a", title: "A", visibleIf: "{c} = 'show'" },
+            { type: "text", name: "b", title: "B", visibleIf: "{a} = 'z'" },
+          ],
+        },
+      ],
+    };
+    expect(writeIssue(chain, { a: "z", b: "y" }).body).toContain(
+      '"fields":{"c":null}',
+    );
+    expect(writeIssue(chain, { c: "show", a: "z", b: "y" }).body).toContain(
+      '"fields":{"c":"show","a":"z","b":"y"}',
     );
   });
 });

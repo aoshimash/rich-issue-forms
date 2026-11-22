@@ -74,12 +74,17 @@ function fieldsOf(definition: FormDefinition): Field[] {
           });
         }
       }
-      fields.push({
-        name,
-        type,
-        label: defaultText(element.title, name),
-        choices,
-      });
+      if (fields.some((field) => field.name === name)) {
+        throw new Error(`field "${name}": declared twice`);
+      }
+      const label = defaultText(element.title, name);
+      for (const text of [label, ...choices.map((choice) => choice.label)]) {
+        // A line break would end the heading line or split a rendered value.
+        if (/[\n\r]/.test(text)) {
+          throw new Error(`field "${name}": a line break in a label`);
+        }
+      }
+      fields.push({ name, type, label, choices });
     }
   }
   return fields;
@@ -246,27 +251,44 @@ export function writeIssue(
 }
 
 // The names of the included fields: the field's visibility condition and its
-// page's are true under the values. The library evaluates the conditions.
+// page's are true under the values of the included fields (SPEC 6.3: "when
+// the form is completed"; on completion the library removes the values of
+// hidden fields, and conditions see what remains). The library evaluates the
+// conditions; the values of fields found hidden are removed and the
+// conditions evaluated again until the set of included fields stops
+// changing.
+//
 // Assigning data to a new model fills a field that has no value from its
 // `defaultValueExpression`; assigning the same data again removes that value
-// (observed with survey-core 3.2.7; src/evaluate.ts relies on the same), so
-// the conditions see exactly the given values.
+// (observed with survey-core 3.2.7; the issue check's evaluation relies on
+// the same), so the conditions see exactly the given values.
 function includedFields(
   definition: FormDefinition,
   values: ReadonlyMap<string, DataValue>,
 ): Set<string> {
-  const form = createForm(definition);
-  const data: Record<string, unknown> = Object.create(null);
-  for (const [name, value] of values) {
-    if (value !== null) data[name] = value;
+  let included = new Set(values.keys());
+  for (let round = 0; round <= values.size; round++) {
+    const form = createForm(definition);
+    const data: Record<string, unknown> = Object.create(null);
+    for (const [name, value] of values) {
+      if (value !== null && included.has(name)) data[name] = value;
+    }
+    form.data = data;
+    form.data = data;
+    const visible = new Set(
+      (form.getAllQuestions() as Question[])
+        .filter((question) => question.isVisible && question.isParentVisible)
+        .map((question) => question.name),
+    );
+    if (
+      visible.size === included.size &&
+      [...visible].every((name) => included.has(name))
+    ) {
+      return visible;
+    }
+    included = visible;
   }
-  form.data = data;
-  form.data = data;
-  return new Set(
-    (form.getAllQuestions() as Question[])
-      .filter((question) => question.isVisible && question.isParentVisible)
-      .map((question) => question.name),
-  );
+  throw new Error("the visibility conditions do not settle on the values");
 }
 
 function body(definition: FormDefinition, written: [Field, DataValue][]) {
@@ -383,7 +405,7 @@ export interface DataBlock {
 }
 
 // What SPEC 6.3 allows as a member of `fields`. It is not checked against the
-// definition here; src/evaluate.ts does that.
+// definition here; the issue check's evaluation does that.
 export type FieldValue = null | string | number | (string | number)[];
 
 // Why a data block is malformed. A data block for which any of these is
@@ -542,7 +564,7 @@ export type Disagreement =
   // A member of `fields` whose value the writer cannot render for its field
   // (the wrong type, a choice the field does not have, a repeated choice, a
   // line break in a `text`), so the parts cannot be compared. The issue check
-  // reports the value itself as a violation (src/evaluate.ts).
+  // reports the value itself as a violation.
   | { reason: "unrenderable-value"; field: string };
 
 // Detects disagreement between the two parts (SPEC 6.3 and 6.4) by writing the
@@ -599,7 +621,8 @@ export type Section =
 export interface Sections {
   // The sections found, in the order of the fields.
   sections: Section[];
-  // The non-empty values read, by field name, for src/evaluate.ts. An empty
+  // The non-empty values read, by field name, for the issue check's
+  // evaluation. An empty
   // section is left out: SPEC 6.3 reads an empty section of a field that is
   // not an included field as absent, and for an included field an absent
   // value and `null` are evaluated alike.

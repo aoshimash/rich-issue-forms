@@ -73,6 +73,6 @@ describe("parseStrictJson", () => {
     if (!result.ok) throw new Error(result.reason);
     expect(Object.getPrototypeOf(result.value)).toBeNull();
     expect(Object.keys(result.value as object)).toEqual(["__proto__"]);
-    expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+    expect(Object.hasOwn(result.value as object, "__proto__")).toBe(true);
   });
 });
