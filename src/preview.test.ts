@@ -173,6 +173,10 @@ describe("startPreview", () => {
     expect(await rawGet(url, "/../../etc/passwd")).toBe(404);
     expect(await rawGet(url, "/%2e%2e/%2e%2e/etc/passwd")).toBe(404);
     expect(await rawGet(url, "/.//forms")).toBe(404);
+    // Paths the file system refuses do not stop the preview.
+    expect(await rawGet(url, "/%00")).toBe(500);
+    expect(await rawGet(url, `/${"a".repeat(300)}`)).toBe(500);
+    expect((await fetch(url)).status).toBe(200);
     const port = new URL(url).port;
     expect(await rawGet(url, "/", { Host: `localhost:${port}` })).toBe(200);
     expect(await rawGet(url, "/", { Host: `attacker.example:${port}` })).toBe(

@@ -181,7 +181,17 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
   }
 
   const server = createServer((request, response) => {
-    handle(request, response);
+    // A request the file system refuses, such as a path with a NUL character
+    // or a segment too long for a file name, must not stop the preview.
+    try {
+      handle(request, response);
+    } catch (caught) {
+      log(
+        `Could not answer ${request.url}: ${caught instanceof Error ? caught.message : caught}`,
+      );
+      if (response.headersSent) response.destroy();
+      else response.writeHead(500).end();
+    }
   });
 
   // Only requests addressed to the preview itself are answered, so a page
@@ -279,6 +289,11 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
   }
   const bound = (server.address() as AddressInfo).port;
   hosts = new Set([`127.0.0.1:${bound}`, `localhost:${bound}`]);
+  // A browser leaves the default port out of `Host`.
+  if (bound === 80) {
+    hosts.add("127.0.0.1");
+    hosts.add("localhost");
+  }
 
   return {
     url: `http://127.0.0.1:${bound}/`,
