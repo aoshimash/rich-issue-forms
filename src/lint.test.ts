@@ -191,8 +191,11 @@ function lint(definitions: Definitions): Finding[] {
   rmSync(issueFormDir, { recursive: true, force: true });
   if (definitions.issueForms !== undefined) {
     mkdirSync(issueFormDir, { recursive: true });
-    for (const [name, content] of Object.entries(definitions.issueForms))
-      writeFileSync(join(issueFormDir, name), content);
+    for (const [name, content] of Object.entries(definitions.issueForms)) {
+      // A name ending in "/" is a directory.
+      if (name.endsWith("/")) mkdirSync(join(issueFormDir, name));
+      else writeFileSync(join(issueFormDir, name), content);
+    }
   }
   return lintDefinitions(inputDir, { issueForms: true }).findings.map(
     (finding) => ({ ...finding, file: relative(inputDir, finding.file) }),
@@ -359,6 +362,16 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
     "(root)",
     (d) => {
       delete form(d).issueTitle;
+    },
+  ],
+  [
+    "a form that emits an issue form without a title",
+    "missing-key",
+    FORM,
+    "(root)",
+    (d) => {
+      form(d).emitIssueForm = true;
+      delete form(d).title;
     },
   ],
   [
@@ -1338,6 +1351,26 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
     (d) => {
       form(d).emitIssueForm = true;
       d.data["regions.yaml"].choices[1] = { value: "none" };
+    },
+  ],
+  [
+    "a blank reference data row label, in a form that emits an issue form",
+    "issue-form-blank-text",
+    FORM,
+    `${FIELD(3)}.referenceData`,
+    (d) => {
+      form(d).emitIssueForm = true;
+      d.data["regions.yaml"].choices[1] = { value: "south", text: "  " };
+    },
+  ],
+  [
+    "a directory at the emitted issue form's path",
+    "issue-form-not-emitted",
+    FORM,
+    "emitIssueForm",
+    (d) => {
+      form(d).emitIssueForm = true;
+      d.issueForms = { "rich-issue-forms-f.yml/": "" };
     },
   ],
   [

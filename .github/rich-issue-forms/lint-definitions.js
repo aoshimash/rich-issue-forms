@@ -90210,12 +90210,12 @@ function fieldsOf(definition) {
 				if (typeof value !== "string") throw new Error(`field "${name}": a choice value is not a string`);
 				choices.push({
 					value,
-					label: text === void 0 ? value : defaultText$2(text, name)
+					label: text === void 0 ? value : defaultText$1(text, name)
 				});
 			}
 		}
 		if (fields.some((field) => field.name === name)) throw new Error(`field "${name}": declared twice`);
-		const label = defaultText$2(element.title, name);
+		const label = defaultText$1(element.title, name);
 		for (const text of [label, ...choices.map((choice) => choice.label)]) if (/[\n\r]/.test(text)) throw new Error(`field "${name}": a line break in a label`);
 		fields.push({
 			name,
@@ -90226,7 +90226,7 @@ function fieldsOf(definition) {
 	}
 	return fields;
 }
-function defaultText$2(text, field) {
+function defaultText$1(text, field) {
 	if (typeof text === "string") return text;
 	const value = text?.default;
 	if (typeof value === "string") return value;
@@ -90284,6 +90284,71 @@ function isLocaleCode(value) {
 		return false;
 	}
 }
+// src/lint-values.ts
+function isRecord(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function has(value, key) {
+	return Object.hasOwn(value, key);
+}
+function describe(value) {
+	if (value === null) return "null";
+	if (Array.isArray(value)) return "a sequence";
+	if (typeof value === "object") return "a mapping";
+	return `a ${typeof value}`;
+}
+function expectRecord(value, path, reporter) {
+	if (isRecord(value)) return true;
+	reporter.report("invalid-type", path, `expected a mapping, found ${describe(value)}`);
+	return false;
+}
+function expectKey(value, key, path, reporter) {
+	if (has(value, key)) return true;
+	reporter.report("missing-key", path, `missing required key "${key}"`);
+	return false;
+}
+function expectSequence(value, path, reporter) {
+	if (!Array.isArray(value)) {
+		reporter.report("invalid-type", path, `expected a sequence, found ${describe(value)}`);
+		return;
+	}
+	if (value.length === 0) {
+		reporter.report("empty-sequence", path, "expected a non-empty sequence");
+		return;
+	}
+	return value;
+}
+function expectString(value, path, reporter) {
+	if (typeof value === "string") return true;
+	reporter.report("invalid-type", path, `expected a string, found ${describe(value)}${value === null || typeof value === "boolean" || typeof value === "number" ? "; quote the value" : ""}`);
+	return false;
+}
+function checkIdentifier(value, path, what, reporter) {
+	if (typeof value === "string" && IDENTIFIER.test(value)) return true;
+	reporter.report("invalid-identifier", path, typeof value === "string" ? `${what} "${value}" must be lowercase ASCII letters and digits in groups joined by single hyphens` : `${what} must be a string, found ${describe(value)}; quote the value`);
+	return false;
+}
+function checkLocale(value, path, reporter) {
+	if (isLocaleCode(value)) return true;
+	reporter.report("invalid-locale", path, typeof value === "string" ? `"${value}" is not a locale code` : `expected a locale code, found ${describe(value)}`);
+	return false;
+}
+function checkLocalizable(value, path, reporter) {
+	if (typeof value === "string") return;
+	if (!isRecord(value)) {
+		reporter.report("invalid-type", path, `expected a string or a mapping from locale code to text, found ${describe(value)}`);
+		return;
+	}
+	if (!has(value, "default")) reporter.report("localizable-missing-default", path, "a localizable string written as a mapping must have the \"default\" key");
+	for (const [key, text] of Object.entries(value)) {
+		if (key !== "default" && !isLocaleCode(key)) reporter.report("invalid-locale", [...path, key], `"${key}" is not a locale code`, "key");
+		expectString(text, [...path, key], reporter);
+	}
+}
+function defaultText(value) {
+	if (typeof value === "string") return value;
+	if (isRecord(value) && typeof value.default === "string") return value.default;
+}
 // src/issue-form.ts
 var ISSUE_FORM_DIR = join(".github", "ISSUE_TEMPLATE");
 var ISSUE_FORM_PREFIX = "rich-issue-forms-";
@@ -90301,19 +90366,12 @@ function issueFormDir(inputDir) {
 function isEmittedFile(content) {
 	return content.startsWith(`${MARKER}\n`);
 }
-function defaultText$1(value) {
-	if (typeof value === "string") return value;
-	if (typeof value === "object" && value !== null && "default" in value) {
-		const text = value.default;
-		if (typeof text === "string") return text;
-	}
-}
 function nonBlank(text) {
 	return text !== void 0 && text.trim() !== "";
 }
 function writeIssueForm(definition) {
-	const name = defaultText$1(definition.title);
-	const description = defaultText$1(definition.description);
+	const name = defaultText(definition.title);
+	const description = defaultText(definition.description);
 	if (!nonBlank(name) || !nonBlank(description)) throw new Error("a form that emits an issue form needs a title and a description");
 	const elements = definition.pages.flatMap((page) => page.elements.map((element) => ({
 		element,
@@ -90323,7 +90381,7 @@ function writeIssueForm(definition) {
 		const { element, required } = elements[index];
 		if (!ELEMENT_ID.test(field.name) || field.name === "form-id") throw new Error(`field "${field.name}": not usable as an element id`);
 		const attributes = { label: field.label };
-		const help = defaultText$1(element.description);
+		const help = defaultText(element.description);
 		if (nonBlank(help)) attributes.description = help;
 		if (field.type === "checkbox") attributes.multiple = true;
 		if (field.type === "dropdown" || field.type === "checkbox") attributes.options = field.choices.map((choice) => choice.label);
@@ -90380,7 +90438,7 @@ function compareIssueForms(inputDir, emitted, orphans) {
 			});
 			continue;
 		}
-		const content = readFileSync(file, "utf8");
+		const content = statSync(file).isFile() ? readFileSync(file, "utf8") : "";
 		if (!isEmittedFile(content)) differences.push({
 			kind: "not-emitted",
 			file,
@@ -90490,71 +90548,6 @@ var Reporter = class {
 		});
 	}
 };
-// src/lint-values.ts
-function isRecord(value) {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function has(value, key) {
-	return Object.hasOwn(value, key);
-}
-function describe(value) {
-	if (value === null) return "null";
-	if (Array.isArray(value)) return "a sequence";
-	if (typeof value === "object") return "a mapping";
-	return `a ${typeof value}`;
-}
-function expectRecord(value, path, reporter) {
-	if (isRecord(value)) return true;
-	reporter.report("invalid-type", path, `expected a mapping, found ${describe(value)}`);
-	return false;
-}
-function expectKey(value, key, path, reporter) {
-	if (has(value, key)) return true;
-	reporter.report("missing-key", path, `missing required key "${key}"`);
-	return false;
-}
-function expectSequence(value, path, reporter) {
-	if (!Array.isArray(value)) {
-		reporter.report("invalid-type", path, `expected a sequence, found ${describe(value)}`);
-		return;
-	}
-	if (value.length === 0) {
-		reporter.report("empty-sequence", path, "expected a non-empty sequence");
-		return;
-	}
-	return value;
-}
-function expectString(value, path, reporter) {
-	if (typeof value === "string") return true;
-	reporter.report("invalid-type", path, `expected a string, found ${describe(value)}${value === null || typeof value === "boolean" || typeof value === "number" ? "; quote the value" : ""}`);
-	return false;
-}
-function checkIdentifier(value, path, what, reporter) {
-	if (typeof value === "string" && IDENTIFIER.test(value)) return true;
-	reporter.report("invalid-identifier", path, typeof value === "string" ? `${what} "${value}" must be lowercase ASCII letters and digits in groups joined by single hyphens` : `${what} must be a string, found ${describe(value)}; quote the value`);
-	return false;
-}
-function checkLocale(value, path, reporter) {
-	if (isLocaleCode(value)) return true;
-	reporter.report("invalid-locale", path, typeof value === "string" ? `"${value}" is not a locale code` : `expected a locale code, found ${describe(value)}`);
-	return false;
-}
-function checkLocalizable(value, path, reporter) {
-	if (typeof value === "string") return;
-	if (!isRecord(value)) {
-		reporter.report("invalid-type", path, `expected a string or a mapping from locale code to text, found ${describe(value)}`);
-		return;
-	}
-	if (!has(value, "default")) reporter.report("localizable-missing-default", path, "a localizable string written as a mapping must have the \"default\" key");
-	for (const [key, text] of Object.entries(value)) {
-		if (key !== "default" && !isLocaleCode(key)) reporter.report("invalid-locale", [...path, key], `"${key}" is not a locale code`, "key");
-		expectString(text, [...path, key], reporter);
-	}
-}
-function defaultText(value) {
-	if (typeof value === "string") return value;
-	if (isRecord(value) && typeof value.default === "string") return value.default;
-}
 // src/lint-form.ts
 var FIELD_PROPERTIES = [
 	"type",
@@ -91384,14 +91377,14 @@ function lintDefinitions(inputDir, options = {}) {
 		if (!source.hasErrors && declared.get(source.value.formId)?.source === source && [...referencesOf(source.value)].every((name) => usable.has(name))) {
 			const definition = source.value;
 			const resolved = resolveReferenceData(definition, usable);
-			if (definition.emitIssueForm === true) checkReservedOptions(definition, resolved, source);
+			if (definition.emitIssueForm === true) checkIssueFormOptions(definition, resolved, source);
 			if (!source.hasErrors) result.forms.set(definition.formId, resolved);
 		}
 		findings.push(...source.findings);
 	}
 	for (const source of data.sources) findings.push(...source.findings);
 	if (options.issueForms) {
-		const allRead = formsChecked && [...result.forms.keys()].length === declared.size;
+		const allRead = formsChecked && result.forms.size === declared.size;
 		const differences = compareIssueForms(inputDir, emittedIssueForms(result.forms), allRead);
 		for (const difference of differences) findings.push(issueFormFinding(difference, declared));
 	}
@@ -91420,7 +91413,7 @@ function issueFormFinding({ kind, file, formId }, declared) {
 		message: messages[kind]
 	});
 }
-function checkReservedOptions(definition, resolved, source) {
+function checkIssueFormOptions(definition, resolved, source) {
 	const reserved = (text) => typeof text === "string" && text.toLowerCase() === "none";
 	if (reserved(definition.formId)) source.addIssue({
 		rule: "issue-form-reserved-option",
@@ -91441,7 +91434,9 @@ function checkReservedOptions(definition, resolved, source) {
 			if (!Array.isArray(choices)) return;
 			choices.forEach((choice, c) => {
 				const label = typeof choice === "string" ? choice : defaultText(choice.text) ?? choice.value;
-				if (!reserved(label)) return;
+				const blank = typeof label === "string" && label.trim() === "";
+				if (blank && typeof field.referenceData !== "string") return;
+				if (!blank && !reserved(label)) return;
 				const at = typeof field.referenceData === "string" ? [...path, "referenceData"] : typeof choice === "string" || choice.text === void 0 ? [
 					...path,
 					"choices",
@@ -91452,7 +91447,11 @@ function checkReservedOptions(definition, resolved, source) {
 					c,
 					"text"
 				];
-				source.addIssue({
+				source.addIssue(blank ? {
+					rule: "issue-form-blank-text",
+					path: at,
+					message: `a row of the reference data has a label that is empty or only white space in the default locale, which an issue form does not accept as an option`
+				} : {
 					rule: "issue-form-reserved-option",
 					path: at,
 					message: `the choice label "${String(label)}" becomes an option of the issue form, and GitHub does not accept "None" in any case as an option`

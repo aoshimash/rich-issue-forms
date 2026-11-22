@@ -84,7 +84,7 @@ A form with `emitIssueForm: true` additionally:
 
 - MUST have `title` and `description`, neither empty nor only white space in the default locale;
 - MUST have field names that consist only of ASCII letters, digits, `-`, and `_`, and no field named `form-id`;
-- MUST NOT have a field label or choice label that is empty or only white space in the default locale;
+- MUST NOT have a field label, choice label, or row label of referenced reference data that is empty or only white space in the default locale;
 - MUST NOT have a choice label, or a form ID, that is `none` in any letter case;
 - MUST NOT have the same `title` in the default locale as another form that emits an issue form, and SHOULD NOT have the same name as an issue template the repository wrote itself.
 

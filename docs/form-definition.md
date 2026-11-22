@@ -226,7 +226,7 @@ A choice's label in the default locale:
 - MUST NOT be `None`, which is the human-readable part of an empty single choice.
 - MUST NOT contain a line break (LF or CR), which would split the rendered value.
 
-In a form with `emitIssueForm: true`, a choice's label in the default locale, including a row label of reference data, becomes an option of the emitted issue form, and MUST NOT be `none` in any letter case or, in the form definition, empty or only white space. GitHub refuses an issue form with such an option (observed on 2026-11-22: "options must not include the reserved word, 'None'" for `none`, with and without `default`).
+In a form with `emitIssueForm: true`, a choice's label in the default locale, including a row label of reference data, becomes an option of the emitted issue form, and MUST NOT be `none` in any letter case, empty, or only white space. GitHub refuses an issue form with such an option (observed on 2026-11-22: "options must not include the reserved word, 'None'" for `none`, with and without `default`).
 
 A choice `value` MUST be a string (YAML reads an unquoted `1` or `true` as another type).
 

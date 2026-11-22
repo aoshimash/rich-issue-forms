@@ -90215,12 +90215,12 @@ function fieldsOf(definition) {
 				if (typeof value !== "string") throw new Error(`field "${name}": a choice value is not a string`);
 				choices.push({
 					value,
-					label: text === void 0 ? value : defaultText$3(text, name)
+					label: text === void 0 ? value : defaultText$2(text, name)
 				});
 			}
 		}
 		if (fields.some((field) => field.name === name)) throw new Error(`field "${name}": declared twice`);
-		const label = defaultText$3(element.title, name);
+		const label = defaultText$2(element.title, name);
 		for (const text of [label, ...choices.map((choice) => choice.label)]) if (/[\n\r]/.test(text)) throw new Error(`field "${name}": a line break in a label`);
 		fields.push({
 			name,
@@ -90231,7 +90231,7 @@ function fieldsOf(definition) {
 	}
 	return fields;
 }
-function defaultText$3(text, field) {
+function defaultText$2(text, field) {
 	if (typeof text === "string") return text;
 	const value = text?.default;
 	if (typeof value === "string") return value;
@@ -90444,7 +90444,7 @@ function checkLocalizable(value, path, reporter) {
 		expectString(text, [...path, key], reporter);
 	}
 }
-function defaultText$2(value) {
+function defaultText$1(value) {
 	if (typeof value === "string") return value;
 	if (isRecord(value) && typeof value.default === "string") return value.default;
 }
@@ -90566,7 +90566,7 @@ var FormChecker = class {
 			if (this.emitsIssueForm && !expectKey(value, key, [], reporter)) continue;
 			if (!has(value, key)) continue;
 			checkLocalizable(value[key], [key], reporter);
-			this.checkIssueFormText(defaultText$2(value[key]), [key], `the form's ${key}`);
+			this.checkIssueFormText(defaultText$1(value[key]), [key], `the form's ${key}`);
 		}
 		if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
 		if (expectKey(value, "pages", [], reporter)) expectSequence(value.pages, ["pages"], reporter)?.forEach((page, index) => {
@@ -90642,7 +90642,7 @@ var FormChecker = class {
 		checkProperties(value, type, path, reporter);
 		if (expectKey(value, "title", path, reporter)) {
 			checkLocalizable(value.title, [...path, "title"], reporter);
-			const label = defaultText$2(value.title);
+			const label = defaultText$1(value.title);
 			if (label !== void 0) {
 				checkLabelLineBreak(label, [...path, "title"], "field", reporter);
 				if (label === "Form ID") reporter.report("reserved-field-label", [...path, "title"], `"${FORM_ID_LABEL}" is the heading of the form ID section of an issue created from an emitted issue form`);
@@ -90722,7 +90722,7 @@ var FormChecker = class {
 				if (expectKey(choice, "value", itemPath, reporter) && expectString(choice.value, [...itemPath, "value"], reporter)) choiceValue = choice.value;
 				if (has(choice, "text")) {
 					checkLocalizable(choice.text, [...itemPath, "text"], reporter);
-					label = defaultText$2(choice.text);
+					label = defaultText$1(choice.text);
 					labelPath = [...itemPath, "text"];
 				} else label = choiceValue;
 				for (const key of ["visibleIf", "enableIf"]) if (has(choice, key)) this.queueExpression(choice[key], [...itemPath, key]);
@@ -90896,7 +90896,7 @@ function checkReferenceDataFile(value) {
 		let labelPath = [...path, "value"];
 		if (has(row, "text")) {
 			checkLocalizable(row.text, [...path, "text"], reporter);
-			label = defaultText$2(row.text);
+			label = defaultText$1(row.text);
 			labelPath = [...path, "text"];
 		}
 		if (label !== void 0) checkChoiceLabel(label, labelPath, labels, "file", reporter);
@@ -91228,7 +91228,7 @@ function lintDefinitions(inputDir, options = {}) {
 	for (const { source } of declared.values()) {
 		const definition = source.value;
 		if (definition.emitIssueForm !== true) continue;
-		const name = defaultText$2(definition.title);
+		const name = defaultText$1(definition.title);
 		if (name === void 0) continue;
 		const first = issueFormNames.get(name);
 		if (first !== void 0) source.addIssue({
@@ -91277,14 +91277,14 @@ function lintDefinitions(inputDir, options = {}) {
 		if (!source.hasErrors && declared.get(source.value.formId)?.source === source && [...referencesOf(source.value)].every((name) => usable.has(name))) {
 			const definition = source.value;
 			const resolved = resolveReferenceData(definition, usable);
-			if (definition.emitIssueForm === true) checkReservedOptions(definition, resolved, source);
+			if (definition.emitIssueForm === true) checkIssueFormOptions(definition, resolved, source);
 			if (!source.hasErrors) result.forms.set(definition.formId, resolved);
 		}
 		findings.push(...source.findings);
 	}
 	for (const source of data.sources) findings.push(...source.findings);
 	if (options.issueForms) {
-		const allRead = formsChecked && [...result.forms.keys()].length === declared.size;
+		const allRead = formsChecked && result.forms.size === declared.size;
 		const differences = compareIssueForms(inputDir, emittedIssueForms(result.forms), allRead);
 		for (const difference of differences) findings.push(issueFormFinding(difference, declared));
 	}
@@ -91313,7 +91313,7 @@ function issueFormFinding({ kind, file, formId }, declared) {
 		message: messages[kind]
 	});
 }
-function checkReservedOptions(definition, resolved, source) {
+function checkIssueFormOptions(definition, resolved, source) {
 	const reserved = (text) => typeof text === "string" && text.toLowerCase() === "none";
 	if (reserved(definition.formId)) source.addIssue({
 		rule: "issue-form-reserved-option",
@@ -91333,8 +91333,10 @@ function checkReservedOptions(definition, resolved, source) {
 			const choices = resolvedPages[p]?.elements[f]?.choices;
 			if (!Array.isArray(choices)) return;
 			choices.forEach((choice, c) => {
-				const label = typeof choice === "string" ? choice : defaultText$2(choice.text) ?? choice.value;
-				if (!reserved(label)) return;
+				const label = typeof choice === "string" ? choice : defaultText$1(choice.text) ?? choice.value;
+				const blank = typeof label === "string" && label.trim() === "";
+				if (blank && typeof field.referenceData !== "string") return;
+				if (!blank && !reserved(label)) return;
 				const at = typeof field.referenceData === "string" ? [...path, "referenceData"] : typeof choice === "string" || choice.text === void 0 ? [
 					...path,
 					"choices",
@@ -91345,7 +91347,11 @@ function checkReservedOptions(definition, resolved, source) {
 					c,
 					"text"
 				];
-				source.addIssue({
+				source.addIssue(blank ? {
+					rule: "issue-form-blank-text",
+					path: at,
+					message: `a row of the reference data has a label that is empty or only white space in the default locale, which an issue form does not accept as an option`
+				} : {
 					rule: "issue-form-reserved-option",
 					path: at,
 					message: `the choice label "${String(label)}" becomes an option of the issue form, and GitHub does not accept "None" in any case as an option`
@@ -91379,13 +91385,6 @@ function issueFormDir(inputDir) {
 }
 function isEmittedFile(content) {
 	return content.startsWith(`${MARKER}\n`);
-}
-function defaultText$1(value) {
-	if (typeof value === "string") return value;
-	if (typeof value === "object" && value !== null && "default" in value) {
-		const text = value.default;
-		if (typeof text === "string") return text;
-	}
 }
 function nonBlank(text) {
 	return text !== void 0 && text.trim() !== "";
@@ -91459,7 +91458,7 @@ function compareIssueForms(inputDir, emitted, orphans) {
 			});
 			continue;
 		}
-		const content = readFileSync(file, "utf8");
+		const content = statSync(file).isFile() ? readFileSync(file, "utf8") : "";
 		if (!isEmittedFile(content)) differences.push({
 			kind: "not-emitted",
 			file,

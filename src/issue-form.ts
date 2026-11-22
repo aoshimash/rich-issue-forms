@@ -17,6 +17,7 @@ import { stringify } from "yaml";
 import type { FormDefinition } from "./form";
 import { fieldsOf, issueTitleWithoutValues } from "./issue-body";
 import { formatFinding, lintDefinitions } from "./lint";
+import { defaultText } from "./lint-values";
 import { DefinitionError } from "./site-definition";
 
 // Where GitHub reads issue forms, relative to the repository root ("Syntax for
@@ -57,16 +58,6 @@ export function issueFormDir(inputDir: string): string {
 
 export function isEmittedFile(content: string): boolean {
   return content.startsWith(`${MARKER}\n`);
-}
-
-// The default-locale text of a localizable string, or undefined.
-function defaultText(value: unknown): string | undefined {
-  if (typeof value === "string") return value;
-  if (typeof value === "object" && value !== null && "default" in value) {
-    const text = (value as { default: unknown }).default;
-    if (typeof text === "string") return text;
-  }
-  return undefined;
 }
 
 // A text GitHub accepts: not empty and not only white space ("Common
@@ -199,7 +190,7 @@ export function compareIssueForms(
       differences.push({ kind: "missing", file, formId });
       continue;
     }
-    const content = readFileSync(file, "utf8");
+    const content = statSync(file).isFile() ? readFileSync(file, "utf8") : "";
     if (!isEmittedFile(content)) {
       differences.push({ kind: "not-emitted", file, formId });
     } else if (content !== text) {

@@ -92,7 +92,7 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | `issue-title-unbounded` | warning | A reference in `issueTitle` to a `text` field that has no `regex` validator | [Issue title](form-definition.md#issue-title), Length |
 | `reserved-field-label` | error | A field whose label in the default locale is `Form ID` | [Field types](form-definition.md#field-types), [SPEC 6.3](../SPEC.md#63-issue-body-format) Form ID section |
 | `issue-form-field-id` | error | In a form with `emitIssueForm: true`, a field `name` that contains a character other than ASCII letters, digits, `-`, and `_`, or that is `form-id` | [Field types](form-definition.md#field-types) |
-| `issue-form-blank-text` | error | In a form with `emitIssueForm: true`, a `title`, `description`, field label, or choice label whose text in the default locale is empty or only white space | [Form](form-definition.md#form), [Field types](form-definition.md#field-types) |
+| `issue-form-blank-text` | error | In a form with `emitIssueForm: true`, a `title`, `description`, field label, choice label, or row label of the reference data a field refers to, whose text in the default locale is empty or only white space. A row is reported at the field's `referenceData` | [Form](form-definition.md#form), [Field types](form-definition.md#field-types) |
 | `issue-form-reserved-option` | error | In a form with `emitIssueForm: true`, a choice label or row label in the default locale, or the form ID, that is `none` in any letter case | [Choices](form-definition.md#choices), [Form](form-definition.md#form) |
 | `duplicate-issue-form-name` | error | Two forms with `emitIssueForm: true` whose `title` in the default locale is the same. Reported at the second, in file name order | [Form](form-definition.md#form) |
 
@@ -104,7 +104,7 @@ Reported by the linter's command only, and only for a form definition without er
 | --- | --- | --- | --- |
 | `issue-form-missing` | error | A form with `emitIssueForm: true` whose emitted file does not exist. Reported at `emitIssueForm` | [Keeping it in step](issue-template-output.md#keeping-it-in-step) |
 | `issue-form-outdated` | error | An emitted file whose content differs from what its form definition emits now. Reported at `emitIssueForm` | [Keeping it in step](issue-template-output.md#keeping-it-in-step) |
-| `issue-form-not-emitted` | error | A file at the path of a form's emitted file that does not start with the marker, which the emitter will not overwrite. Reported at `emitIssueForm` | [Which files are emitted](issue-template-output.md#which-files-are-emitted) |
+| `issue-form-not-emitted` | error | A file at the path of a form's emitted file that does not start with the marker, or a directory there, which the emitter will not overwrite. Reported at `emitIssueForm` | [Which files are emitted](issue-template-output.md#which-files-are-emitted) |
 | `issue-form-orphaned` | error | An emitted file for which no form has `emitIssueForm: true`. Reported in that file. Not reported while a form definition has an error | [Keeping it in step](issue-template-output.md#keeping-it-in-step) |
 
 ### Reference data files
@@ -131,5 +131,4 @@ Rules stated in the format references that the linter does not check:
 | Every rule of [custom-checks.md](custom-checks.md): the `check` validator's properties, the files in the `checks` directory, loading each check, and the recommendation to report a check that no form uses | Custom checks are not implemented. A `check` validator is reported as `unsupported-validator-type`, and the `checks` directory is not read |
 | An emitted issue form's `name` is distinct from the names of the repository's other issue templates ("Syntax for issue forms") | The linter compares the emitted issue forms with each other (`duplicate-issue-form-name`); it does not read templates the repository wrote itself |
 | An emitted field label does not contain a word GitHub forbids in the label of an `input` or `textarea` ("Common validation errors when creating issue forms", such as "password") | GitHub does not publish the list |
-| A row label of a reference data file is not empty or only white space, for a form that emits an issue form | A reference data file is checked on its own, without knowing which forms emit an issue form; only the form ID and `none` are checked across them (`issue-form-reserved-option`) |
 | A repository has exactly one site definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) | The linter reads one input directory; a definition elsewhere in the repository is not visible to it |

@@ -7,7 +7,7 @@ import { isMap, isScalar, isSeq, LineCounter, type Node } from "yaml";
 import type { FormDefinition } from "./form";
 import {
   compareIssueForms,
-  EMIT_COMMAND as EMIT_COMMAND_TEXT,
+  EMIT_COMMAND,
   emittedIssueForms,
   type IssueFormDifference,
 } from "./issue-form";
@@ -395,15 +395,14 @@ export function lintDefinitions(
       const definition = source.value as FormDefinition;
       const resolved = resolveReferenceData(definition, usable);
       if (definition.emitIssueForm === true)
-        checkReservedOptions(definition, resolved, source);
+        checkIssueFormOptions(definition, resolved, source);
       if (!source.hasErrors) result.forms.set(definition.formId, resolved);
     }
     findings.push(...source.findings);
   }
   for (const source of data.sources) findings.push(...source.findings);
   if (options.issueForms) {
-    const allRead =
-      formsChecked && [...result.forms.keys()].length === declared.size;
+    const allRead = formsChecked && result.forms.size === declared.size;
     const differences = compareIssueForms(
       inputDir,
       emittedIssueForms(result.forms),
@@ -430,7 +429,7 @@ function issueFormFinding(
   declared: ReadonlyMap<string, { source: SourceFile }>,
 ): Finding {
   const rule = DIFFERENCE_RULES[kind];
-  const command = `run: ${EMIT_COMMAND_TEXT}`;
+  const command = `run: ${EMIT_COMMAND}`;
   const messages = {
     missing: `the form emits an issue form, and ${file} does not exist; ${command}`,
     outdated: `${file} is not the issue form this definition emits; ${command}`,
@@ -446,12 +445,12 @@ function issueFormFinding(
   });
 }
 
-// GitHub rejects an issue form with a `dropdown` option that is "None" in any
-// case (observed on 2026-11-22: "none" was refused, with and without
+// GitHub rejects an issue form with a `dropdown` option that is empty, only
+// white space, or "None" in any case (observed on 2026-11-22: "none" was refused, with and without
 // `default`), so a choice label or a form ID that is one cannot be emitted.
 // Checked on the resolved definition, so that the rows of reference data are
 // checked too; a row is reported at the field's `referenceData`.
-function checkReservedOptions(
+function checkIssueFormOptions(
   definition: FormDefinition,
   resolved: FormDefinition,
   source: SourceFile,
@@ -480,7 +479,10 @@ function checkReservedOptions(
             ? choice
             : (defaultText((choice as { text?: unknown }).text) ??
               (choice as { value?: unknown }).value);
-        if (!reserved(label)) return;
+        const blank = typeof label === "string" && label.trim() === "";
+        // A choice of the form definition is checked by lint-form.ts.
+        if (blank && typeof field.referenceData !== "string") return;
+        if (!blank && !reserved(label)) return;
         const at =
           typeof field.referenceData === "string"
             ? [...path, "referenceData"]
@@ -488,11 +490,19 @@ function checkReservedOptions(
                 (choice as { text?: unknown }).text === undefined
               ? [...path, "choices", c]
               : [...path, "choices", c, "text"];
-        source.addIssue({
-          rule: "issue-form-reserved-option",
-          path: at,
-          message: `the choice label "${String(label)}" becomes an option of the issue form, and GitHub does not accept "None" in any case as an option`,
-        });
+        source.addIssue(
+          blank
+            ? {
+                rule: "issue-form-blank-text",
+                path: at,
+                message: `a row of the reference data has a label that is empty or only white space in the default locale, which an issue form does not accept as an option`,
+              }
+            : {
+                rule: "issue-form-reserved-option",
+                path: at,
+                message: `the choice label "${String(label)}" becomes an option of the issue form, and GitHub does not accept "None" in any case as an option`,
+              },
+        );
       });
     });
   });
