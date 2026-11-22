@@ -1,0 +1,56 @@
+name: Every element
+description: Covers every element type of GitHub's form schema, for capturing issue bodies.
+title: "Capture: "
+body:
+  - type: markdown
+    attributes:
+      value: "This markdown element is displayed but not submitted."
+  - type: input
+    id: single-line
+    attributes:
+      label: Input
+      description: A single-line text field.
+  - type: textarea
+    id: multi-line
+    attributes:
+      label: Textarea
+      description: A multi-line text field.
+  - type: textarea
+    id: multi-line-rendered
+    attributes:
+      label: Textarea with render
+      description: A multi-line text field formatted into a code block.
+      render: shell
+  - type: dropdown
+    id: single-choice
+    attributes:
+      label: Dropdown
+      description: A dropdown menu with one selection.
+      options:
+        - Alpha
+        - Beta
+        - Gamma
+  - type: dropdown
+    id: multiple-choice
+    attributes:
+      label: Dropdown with multiple
+      description: A dropdown menu with several selections.
+      multiple: true
+      options:
+        - Red
+        - Green
+        - Blue
+  - type: checkboxes
+    id: boxes
+    attributes:
+      label: Checkboxes
+      description: A set of checkboxes.
+      options:
+        - label: First box
+        - label: Second box
+        - label: Third box
+  - type: upload
+    id: files
+    attributes:
+      label: Upload
+      description: A file upload field.
