@@ -23,7 +23,7 @@ Fields are evaluated in the state the given values produce: visibility, read-onl
 | `not-included` | has a value, or a `null` member, but is not an included field under the given values: it is hidden, or on a hidden page. No other rule of the field is evaluated | [`visibleIf`](form-definition.md#visibleif-on-a-field-or-a-page) |
 | `value-type` | has a value that is not a JSON string (`text`, `comment`, `dropdown`) or not a JSON array of strings (`checkbox`). The value takes no part in evaluating the form's conditions, and the field's `required`, `regex`, and `expression` rules are not evaluated | [Field types](form-definition.md#field-types) |
 | `line-break` | is a `text` field whose value contains LF or CR | [`text`](form-definition.md#text) |
-| `not-a-choice` | is a `dropdown` or `checkbox` whose value, or an element of it, is not the `value` of one of the field's choices | [`dropdown`](form-definition.md#dropdown), [`checkbox`](form-definition.md#checkbox) |
+| `not-a-choice` | is a `dropdown` or `checkbox` whose value, or an element of it, is not the `value` of one of the field's choices. For a field with `referenceData`, the choices are the rows of its file ([reference-data.md](reference-data.md)) | [`dropdown`](form-definition.md#dropdown), [`checkbox`](form-definition.md#checkbox) |
 | `hidden-choice` | has as its value, or an element of it, a choice that is hidden under the given values | [Choice `visibleIf`, `choicesVisibleIf`](form-definition.md#choice-visibleif-and-choicesvisibleif) |
 | `disabled-choice` | has as its value, or an element of it, a choice that is disabled under the given values | [Choice `enableIf`](form-definition.md#choice-enableif) |
 | `repeated-choice` | is a `checkbox` whose value holds the same element more than once | [`checkbox`](form-definition.md#checkbox) |
@@ -41,5 +41,4 @@ The rules from `not-a-choice` to `exclusive-choice`, `line-break`, and `value-ty
 
 ## Not covered by this list
 
-- **Reference data.** A field with `referenceData` takes its choices from the reference data file ([reference-data.md](reference-data.md)); the choice rules above apply to them once the issue check loads reference data.
 - **Custom checks.** A failing custom check is the rule `check`, after `expression` in the order above, with the check's name ([custom-checks.md](custom-checks.md#violations-and-messages)). It is reported once per field and check name, not once per field and rule, so one field can have several `check` violations. It is added to the table when custom checks are implemented.

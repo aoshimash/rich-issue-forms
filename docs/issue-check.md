@@ -11,7 +11,7 @@ node check-issue.js <definitions-dir> [<body-file>]
 node check-issue.js --draft <form-id> <definitions-dir> [<values-file>]
 ```
 
-- `<definitions-dir>` holds the site definition as `site.yaml` and the form definitions as `forms/*.yaml`, the layout the site generator and the linter read ([lint-rules.md](lint-rules.md)).
+- `<definitions-dir>` holds the site definition as `site.yaml`, the form definitions as `forms/*.yaml`, and the reference data files as `data/*.yaml`, the layout the site generator and the linter read ([lint-rules.md](lint-rules.md)). A field with `referenceData` is checked against the rows of its file as read from this directory when the command runs ([reference-data.md](reference-data.md#how-the-form-site-and-the-issue-check-obtain-the-data)).
 - Without `<body-file>` or `<values-file>`, or with `-`, the input is read from standard input, as UTF-8.
 - The command needs no network access and changes nothing: it reads its input and prints its result.
 
@@ -111,5 +111,5 @@ An identifier, of a result, a finding type, a reason, or a rule, MUST NOT change
 
 ## Not covered
 
-- **Custom checks** ([custom-checks.md](custom-checks.md)) and **reference data** are not implemented. A form definition that uses either does not lint clean, so the command does not run on it. Once custom checks are implemented, a violation of one has the rule `check` and a `check` member naming it, and a check that throws, does not return a boolean, or leaves an unhandled rejection or exception makes the result `could-not-run` ([custom-checks.md](custom-checks.md#running-in-the-issue-check)).
+- **Custom checks** ([custom-checks.md](custom-checks.md)) are not implemented. A form definition that uses one does not lint clean, so the command does not run on it. Once custom checks are implemented, a violation of one has the rule `check` and a `check` member naming it, and a check that throws, does not return a boolean, or leaves an unhandled rejection or exception makes the result `could-not-run` ([custom-checks.md](custom-checks.md#running-in-the-issue-check)).
 - **The GitHub Actions workflow** that runs the issue check when an issue is opened or edited is not part of the command.

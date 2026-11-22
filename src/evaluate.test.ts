@@ -1,16 +1,10 @@
-import { readFileSync } from "node:fs";
 import type { QuestionCheckboxModel } from "survey-core";
 import { describe, expect, it } from "vitest";
 import { evaluate, rules } from "./evaluate";
 import { createForm, type FormDefinition } from "./form";
-import { parseYaml } from "./yaml";
+import { sampleDefinition } from "./sample-definition";
 
-const sample = parseYaml(
-  readFileSync(
-    new URL("../sample/forms/new-environment.yaml", import.meta.url),
-    "utf8",
-  ),
-) as FormDefinition;
+const sample = sampleDefinition();
 
 function definition(...pages: unknown[][]): FormDefinition {
   return {
@@ -26,7 +20,7 @@ const staging = {
   stage: "staging",
   environmentName: "web-staging",
   region: "east",
-  zone: "east-1",
+  zone: "zone-4",
   services: ["database", "public-endpoint"],
   databaseSize: "small",
   instances: "1",
@@ -119,7 +113,7 @@ describe("applied only in the UI", () => {
 
   it("hidden choice: hidden by a value given in the same set", () => {
     expect(
-      evaluate(sample, { ...staging, region: "west", zone: "east-1" }),
+      evaluate(sample, { ...staging, region: "west", zone: "zone-4" }),
     ).toEqual([
       { field: "zone", rule: "hidden-choice" },
       { field: "zone", rule: "required" },
@@ -273,7 +267,7 @@ describe("applied only in the UI", () => {
       { field: "__proto__", rule: "unknown-field" },
       { field: "constructor", rule: "unknown-field" },
     ]);
-    expect(evaluate(sample, { ...staging, " zone": "east-1" })).toEqual([
+    expect(evaluate(sample, { ...staging, " zone": "zone-6" })).toEqual([
       { field: " zone", rule: "unknown-field" },
     ]);
   });
@@ -426,7 +420,7 @@ describe("values the form site produces for the sample form", () => {
     const values = completed((form) => {
       fill(form, staging);
       form.setValue("region", "west");
-      form.setValue("zone", "west-1");
+      form.setValue("zone", "zone-6");
     });
     expect(evaluate(sample, values)).toEqual([]);
   });

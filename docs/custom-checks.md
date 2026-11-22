@@ -14,11 +14,11 @@ A custom check decides one thing: whether the values it is given satisfy its rul
 
 ## Files
 
-Each custom check is one file in the `checks` directory next to the `forms` directory that holds the form definitions, as the `data` directory of reference data is ([reference-data.md](reference-data.md#files)). Its name is its *check name* followed by `.mjs`.
+Each custom check is one file in the `checks` directory of the repository's definitions directory, `rich-issue-forms/` at the root of the repository ([decision 31](decisions.md#31-layout-of-a-repository-and-how-the-vendored-files-are-packaged-and-released)): `rich-issue-forms/checks/`, next to `forms/` and `data/` ([reference-data.md](reference-data.md#files)). Its name is its *check name* followed by `.mjs`.
 
 A check name MUST match `^[a-z0-9]+(-[a-z0-9]+)*$`, the pattern of a form ID ([site-definition.md](site-definition.md#identifiers)). Every `.mjs` file in the `checks` directory is a custom check.
 
-Custom checks are the repository's own files, like the form definitions: they are not vendored files, and updating the vendored files does not modify them ([SPEC 6.6](../SPEC.md#66-agent-skill)). Where the directory that holds `forms`, `data`, and `checks` is in a repository is part of the adopting repository's layout, which this format does not define.
+Custom checks are the repository's own files, like the form definitions: they are not vendored files, and updating the vendored files does not modify them ([SPEC 6.6](../SPEC.md#66-agent-skill)).
 
 ### The module
 
@@ -46,7 +46,7 @@ A form definition applies a custom check to a field with a validator of type `ch
 | Property | Required | Value |
 | --- | --- | --- |
 | `type` | Yes | `check` |
-| `check` | Yes | A check name: the file `checks/<check>.mjs` |
+| `check` | Yes | A check name: the file `rich-issue-forms/checks/<check>.mjs` |
 | `fields` | No | A sequence of the `name`s of the other fields whose values the check reads. Each MUST be the `name` of a field of the form, other than the field the validator is on, at most once |
 | `text` | Yes | [Localizable string](form-definition.md#localizable-strings). The error message shown when the check fails |
 
@@ -167,7 +167,7 @@ The linter does not call the function, so it reports nothing about what the func
 
 A rule that the supported expressions cannot express: a network range is a private IPv4 CIDR block (in `10.0.0.0/8`, `172.16.0.0/12`, or `192.168.0.0/16`) with no bit set after the prefix, the prefix is from `/16` to `/28`, and a production environment needs `/22` or larger. The expression language has comparison, logical, arithmetic, and string operators and `iif` (form-definition.md, Expressions); none of them splits a string into numbers, so the address bits cannot be computed. A `regex` validator can check the shape of `10.20.0.0/22` but not that the bits after the prefix are zero.
 
-`checks/network-range.mjs`:
+`rich-issue-forms/checks/network-range.mjs`:
 
 ```js
 // The network range is a private IPv4 CIDR block (10.0.0.0/8, 172.16.0.0/12,

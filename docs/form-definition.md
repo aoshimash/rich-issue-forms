@@ -357,7 +357,7 @@ Everything not listed above is unsupported. Common ones a form author may reach 
 | `text` with `inputType` (`number`, `date`, `email`, …) | `text` with a `regex` validator. The value is a string |
 | `maxLength`, `min`, `max`, `minLength` | `regex` or `expression` validator |
 | `panel` | Fields directly on a page |
-| `paneldynamic`, `matrixdynamic` | Not available: repeating groups are an open question ([SPEC 12](../SPEC.md#12-open-questions)) |
+| `paneldynamic`, `matrixdynamic` | Not available: repeating groups are not part of v1 ([SPEC 11](../SPEC.md#11-scope-by-version)) |
 | `file` | Not available: file attachments are a non-goal ([SPEC 9](../SPEC.md#9-non-goals)) |
 | `html`, `image`, `expression` (field type) | `description` for help text |
 | `showNoneItem`, `showSelectAllItem`, `showOtherItem`, `showCommentArea` | A choice with `isExclusive` for "None"; a separate `text` field for "Other" |

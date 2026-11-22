@@ -2,10 +2,14 @@
 // input directory and reports every finding, with its file and location
 // (SPEC 6.2, 6.6). docs/lint-rules.md lists the findings.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { isMap, isScalar, isSeq, LineCounter, type Node } from "yaml";
 import type { FormDefinition } from "./form";
 import { checkFormDefinition } from "./lint-form";
+import {
+  checkReferenceDataFile,
+  type ReferenceDataInfo,
+} from "./lint-reference-data";
 import {
   formatPath,
   type Issue,
@@ -15,7 +19,12 @@ import {
   type Severity,
 } from "./lint-rules";
 import { checkSiteDefinition } from "./lint-site";
-import type { SiteDefinition } from "./site-definition";
+import {
+  DATA_DIR,
+  type ReferenceData,
+  resolveReferenceData,
+} from "./reference-data";
+import { IDENTIFIER, type SiteDefinition } from "./site-definition";
 import { parseYamlDocument } from "./yaml";
 
 export const SITE_FILE = "site.yaml";
@@ -38,7 +47,9 @@ export interface LintResult {
   findings: Finding[];
   // Set when the site definition has no error.
   site?: SiteDefinition;
-  // Every form definition without an error, by form ID, in file name order.
+  // Every form definition without an error, by form ID, in file name order,
+  // with its reference data resolved into choices (src/reference-data.ts).
+  // A form that refers to a reference data file with an error is left out.
   forms: Map<string, FormDefinition>;
 }
 
@@ -162,21 +173,72 @@ function finding(file: string, rule: RuleId, message: string): Finding {
   };
 }
 
-// Lints the definitions in `inputDir`: `site.yaml` and `forms/*.yaml`, the
-// layout the site generator reads. Throws only when a file cannot be read.
+// The `.yaml` files of a directory, by name, in name order.
+function yamlFiles(dir: string): string[] {
+  return existsSync(dir)
+    ? readdirSync(dir)
+        .filter(
+          (name) =>
+            name.endsWith(".yaml") && statSync(join(dir, name)).isFile(),
+        )
+        .sort()
+    : [];
+}
+
+interface DataFile {
+  source: SourceFile;
+  info: ReferenceDataInfo;
+}
+
+// Reads and checks the reference data files of `data/`, by reference data
+// name. A file whose name is not a valid reference data name is reported and
+// left out, since no field can name it.
+function lintReferenceData(inputDir: string): {
+  files: Map<string, DataFile>;
+  sources: SourceFile[];
+} {
+  const dataDir = join(inputDir, DATA_DIR);
+  const files = new Map<string, DataFile>();
+  const sources: SourceFile[] = [];
+  for (const name of yamlFiles(dataDir)) {
+    const source = new SourceFile(join(dataDir, name));
+    sources.push(source);
+    const dataName = basename(name, ".yaml");
+    if (!IDENTIFIER.test(dataName)) {
+      source.addIssue({
+        rule: "invalid-identifier",
+        path: [],
+        message: `reference data name "${dataName}" (the file name without .yaml) must be lowercase ASCII letters and digits in groups joined by single hyphens`,
+      });
+      continue;
+    }
+    const info: ReferenceDataInfo = {};
+    if (source.parsed) {
+      const check = checkReferenceDataFile(source.value);
+      source.add(check.reporter.issues);
+      Object.assign(info, check.info);
+    }
+    files.set(dataName, { source, info });
+  }
+  return { files, sources };
+}
+
+// Lints the definitions in `inputDir`: `site.yaml`, `forms/*.yaml`, and
+// `data/*.yaml`, the layout the site generator reads. Throws only when a file
+// cannot be read.
 export function lintDefinitions(inputDir: string): LintResult {
   const findings: Finding[] = [];
   const result: LintResult = { findings, forms: new Map() };
 
+  const data = lintReferenceData(inputDir);
+  const lookup = new Map(
+    [...data.files].map(([name, file]) => [name, file.info]),
+  );
+  // Reference data names that some form definition refers to.
+  const referenced = new Set<string>();
+
   const formsDir = join(inputDir, FORMS_DIR);
-  const formFiles = existsSync(formsDir)
-    ? readdirSync(formsDir)
-        .filter(
-          (name) =>
-            name.endsWith(".yaml") && statSync(join(formsDir, name)).isFile(),
-        )
-        .sort()
-    : [];
+  const formFiles = yamlFiles(formsDir);
 
   // form ID -> the file that declares it first and where.
   const declared = new Map<string, { source: SourceFile; formId: string }>();
@@ -185,15 +247,20 @@ export function lintDefinitions(inputDir: string): LintResult {
   // not valid YAML or its formId is not valid. A choice targeting that form
   // would otherwise be reported as targeting no form.
   let unknownFormId = false;
+  // Whether some form definition is not valid YAML, so that what it refers
+  // to is not known.
+  let unreadableForm = false;
   for (const name of formFiles) {
     const source = new SourceFile(join(formsDir, name));
     formSources.push(source);
     if (!source.parsed) {
       unknownFormId = true;
+      unreadableForm = true;
       continue;
     }
-    const check = checkFormDefinition(source.value);
+    const check = checkFormDefinition(source.value, lookup);
     source.add(check.reporter.issues);
+    for (const name of check.references) referenced.add(name);
     if (check.formId === undefined) {
       unknownFormId = true;
       continue;
@@ -254,14 +321,52 @@ export function lintDefinitions(inputDir: string): LintResult {
       });
     }
   }
+  // A form definition that is not valid YAML, or that has an error, may refer
+  // to a file from a part that was not checked.
+  const formsChecked =
+    !unreadableForm && formSources.every((source) => !source.hasErrors);
+  for (const [name, { source }] of data.files) {
+    if (formsChecked && !referenced.has(name)) {
+      source.addIssue({
+        rule: "unreferenced-reference-data",
+        path: [],
+        message: `no form definition refers to the reference data "${name}"`,
+      });
+    }
+  }
+
+  // Reference data files without an error, for resolution.
+  const usable = new Map<string, ReferenceData>();
+  for (const [name, { source }] of data.files) {
+    if (!source.hasErrors) usable.set(name, source.value as ReferenceData);
+  }
   for (const source of formSources) {
     findings.push(...source.findings);
     if (source.hasErrors) continue;
     const definition = source.value as FormDefinition;
-    if (declared.get(definition.formId)?.source === source)
-      result.forms.set(definition.formId, definition);
+    if (declared.get(definition.formId)?.source !== source) continue;
+    if (![...referencesOf(definition)].every((name) => usable.has(name)))
+      continue;
+    result.forms.set(
+      definition.formId,
+      resolveReferenceData(definition, usable),
+    );
   }
+  for (const source of data.sources) findings.push(...source.findings);
   return result;
+}
+
+// The reference data names the fields of a form definition without errors
+// refer to.
+function referencesOf(definition: FormDefinition): Set<string> {
+  const names = new Set<string>();
+  for (const page of definition.pages as { elements: unknown[] }[]) {
+    for (const field of page.elements as Record<string, unknown>[]) {
+      if (typeof field.referenceData === "string")
+        names.add(field.referenceData);
+    }
+  }
+  return names;
 }
 
 export function formatFinding(finding: Finding): string {
