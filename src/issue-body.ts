@@ -270,8 +270,8 @@ export function writeIssue(
 //
 // Assigning data to a new model fills a field that has no value from its
 // `defaultValueExpression`; assigning the same data again removes that value
-// (observed with survey-core 3.2.7; the issue check's evaluation relies on
-// the same), so the conditions see exactly the given values.
+// (observed with survey-core 3.2.7; src/evaluate.ts relies on the same), so
+// the conditions see exactly the given values.
 function completion(
   definition: FormDefinition,
   names: string[],
@@ -414,7 +414,7 @@ export interface DataBlock {
 }
 
 // What SPEC 6.3 allows as a member of `fields`. It is not checked against the
-// definition here; the issue check's evaluation does that.
+// definition here; src/evaluate.ts does that.
 export type FieldValue = null | string | number | (string | number)[];
 
 // Why a data block is malformed. A data block for which any of these is
