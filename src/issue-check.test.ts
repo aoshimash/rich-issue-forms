@@ -15,13 +15,9 @@ import type { FormDefinition } from "./form";
 import { readBody, writeIssue } from "./issue-body";
 import { checkBody, checkDraft, type Finding } from "./issue-check";
 import { exitStatus, runIssueCheck } from "./issue-check-command";
-import { parseYaml } from "./yaml";
+import { sampleDefinition, sampleDir } from "./sample-definition";
 
-const sampleDir = new URL("../sample/", import.meta.url).pathname;
-
-const sample = parseYaml(
-  readFileSync(join(sampleDir, "forms/new-environment.yaml"), "utf8"),
-) as FormDefinition;
+const sample = sampleDefinition();
 const { fixedValues: _, ...sampleWithoutFixedValues } = sample;
 
 const forms = new Map([["new-environment", sample]]);
@@ -39,7 +35,7 @@ const filled = {
   stage: "production",
   environmentName: "web-production",
   region: "east",
-  zone: "east-1",
+  zone: "zone-4",
   services: ["public-endpoint", "database", "queue", "cache"],
   databaseSize: "medium",
   instances: "3",
@@ -176,11 +172,86 @@ describe("a rule violation in the data block", () => {
   });
 });
 
+describe("choices from reference data", () => {
+  let work: string;
+  beforeEach(() => {
+    work = mkdtempSync(join(tmpdir(), "issue-check-data-"));
+    return () => rmSync(work, { recursive: true, force: true });
+  });
+
+  // every-field-filled with another zone, written consistently in both parts.
+  const withZone = (label: string, value: string) =>
+    withJson(
+      fixture("every-field-filled").replace(
+        "### Zone\n\nZone 4",
+        `### Zone\n\n${label}`,
+      ),
+      (json) => json.replace('"zone":"zone-4"', `"zone":"${value}"`),
+    );
+
+  it("passes a row that the dependent-choice condition leaves visible", () => {
+    expect(checkBody(forms, withZone("Zone 5", "zone-5")).result).toBe("pass");
+  });
+
+  it("rejects a row hidden by the dependent-choice condition", () => {
+    // zone-1 is a row of zones.yaml whose region is north, not east. A hidden
+    // choice is no value, so the required field is reported empty as well.
+    expect(checkBody(forms, withZone("Zone 1", "zone-1"))).toEqual({
+      result: "fail",
+      form: "new-environment",
+      findings: [
+        violation("zone", "hidden-choice"),
+        violation("zone", "required"),
+      ],
+    });
+  });
+
+  it("rejects a value that is not a row", () => {
+    const body = withJson(fixture("every-field-filled"), (json) =>
+      json.replace('"zone":"zone-4"', '"zone":"east-1"'),
+    );
+    expect(checkBody(forms, body)).toMatchObject({
+      result: "fail",
+      findings: expect.arrayContaining([violation("zone", "not-a-choice")]),
+    });
+  });
+
+  it("reads the rows from the definitions directory it is given", () => {
+    const dir = join(work, "definitions");
+    cpSync(sampleDir, dir, { recursive: true });
+    const file = join(dir, "data/zones.yaml");
+    writeFileSync(
+      file,
+      readFileSync(file, "utf8").replace("region: north", "region: east"),
+    );
+    // zone-1 is now a row of the east region.
+    const run = runIssueCheck(["--draft", "new-environment", dir], () =>
+      JSON.stringify({ ...filled, zone: "zone-1" }),
+    );
+    expect(run.status).toBe(0);
+  });
+
+  it("rejects, in draft mode, a value that is not a row and a hidden row", () => {
+    const check = (zone: string) =>
+      runIssueCheck(["--draft", "new-environment", sampleDir], () =>
+        JSON.stringify({ ...filled, zone }),
+      ).output;
+    expect(check("zone-9")).toMatchObject({
+      result: "fail",
+      findings: expect.arrayContaining([violation("zone", "not-a-choice")]),
+    });
+    expect(check("zone-6")).toMatchObject({
+      result: "fail",
+      findings: expect.arrayContaining([violation("zone", "hidden-choice")]),
+    });
+  });
+});
+
 describe("disagreement between the two parts", () => {
   it("reports an edited human-readable part", () => {
     const body = fixture("every-field-filled").replace(
-      "### Zone\n\nEast 1",
-      "### Zone\n\nEast 2",
+      "### Zone\n\nZone 4",
+      "### Zone\n\nZone 5",
     );
     expect(checkBody(forms, body)).toEqual({
       result: "fail",

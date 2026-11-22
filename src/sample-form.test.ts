@@ -1,5 +1,3 @@
-// Evaluates the sample form's rules against sample input, without a browser.
-import { readFileSync } from "node:fs";
 import {
   Model,
   type QuestionCheckboxModel,
@@ -7,15 +5,10 @@ import {
   surveyLocalization,
 } from "survey-core";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createForm, type FormDefinition } from "./form";
-import { parseYaml } from "./yaml";
+import { createForm } from "./form";
+import { sampleDefinition } from "./sample-definition";
 
-const definition = parseYaml(
-  readFileSync(
-    new URL("../sample/forms/new-environment.yaml", import.meta.url),
-    "utf8",
-  ),
-) as FormDefinition;
+const definition = sampleDefinition();
 
 let form: Model;
 
@@ -45,7 +38,7 @@ const validProduction = {
   stage: "production",
   environmentName: "web-production",
   region: "east",
-  zone: "east-1",
+  zone: "zone-4",
   services: ["database", "public-endpoint"],
   databaseSize: "small",
   instances: "3",
@@ -100,9 +93,9 @@ describe("sample form", () => {
 
   it("filters the zones by the selected region", () => {
     form.setValue("region", "east");
-    expect(choiceValues("zone")).toEqual(["east-1", "east-2"]);
+    expect(choiceValues("zone")).toEqual(["zone-4", "zone-5"]);
     form.setValue("region", "west");
-    expect(choiceValues("zone")).toEqual(["west-1"]);
+    expect(choiceValues("zone")).toEqual(["zone-6"]);
   });
 
   it("disables the public endpoint for a development environment", () => {

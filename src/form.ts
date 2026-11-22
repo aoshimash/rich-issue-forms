@@ -58,6 +58,7 @@ for (const name of ["formId", "defaultLocale", "issueTitle", "fixedValues"]) {
 // rule broken on an earlier page would not stop it.
 export function createForm(definition: FormDefinition): Model {
   surveyLocalization.defaultLocale = definition.defaultLocale;
+  registerAttributes(definition);
   const model = new Model(definition);
   model.checkErrorsMode = "onValueChanged";
   model.textUpdateMode = "onTyping";
@@ -76,6 +77,35 @@ export function createForm(definition: FormDefinition): Model {
     if (!sender.validate(true, true, undefined, true)) options.allow = false;
   });
   return model;
+}
+
+// The attribute names that registerAttributes has added to the library's
+// choice class in this process. The linter does not count them as the
+// library's own properties (docs/reference-data.md, Attributes).
+export const registeredAttributes = new Set<string>();
+
+// The library drops a choice key that is not a registered choice property, so
+// the attributes of reference data rows (docs/reference-data.md) are
+// registered before the form is built, as decision 26 describes. A key that is
+// already a property of the library's richest choice class (`checkboxitem`)
+// is the library's own and is left alone. In a resolved definition only rows
+// have other keys: the linter rejects them in a form definition's `choices`.
+function registerAttributes(definition: FormDefinition): void {
+  const pages = Array.isArray(definition.pages) ? definition.pages : [];
+  for (const page of pages as { elements?: unknown }[]) {
+    const elements = Array.isArray(page?.elements) ? page.elements : [];
+    for (const field of elements as { choices?: unknown }[]) {
+      if (!Array.isArray(field?.choices)) continue;
+      for (const choice of field.choices as unknown[]) {
+        if (typeof choice !== "object" || choice === null) continue;
+        for (const key of Object.keys(choice)) {
+          if (Serializer.findProperty("checkboxitem", key)) continue;
+          Serializer.addProperty("itemvalue", { name: key });
+          registeredAttributes.add(key);
+        }
+      }
+    }
+  }
 }
 
 // SPEC 6.3: CR LF and CR become LF, then white space at either end is

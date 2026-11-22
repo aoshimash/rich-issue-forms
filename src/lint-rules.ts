@@ -39,7 +39,9 @@ export const rules = {
   "duplicate-field-label": "error",
   "label-line-break": "error",
   "choices-or-reference-data": "error",
-  "reference-data-not-implemented": "error",
+  "missing-reference-data": "error",
+  "reference-data-locale": "error",
+  "unknown-attribute": "error",
   "duplicate-choice-value": "error",
   "duplicate-choice-label": "error",
   "choice-label-separator": "error",
@@ -50,6 +52,11 @@ export const rules = {
   "issue-title-reference": "error",
   "issue-title-empty": "error",
   "issue-title-unbounded": "warning",
+
+  // Reference data files
+  "invalid-attribute-name": "error",
+  "inconsistent-attributes": "error",
+  "unreferenced-reference-data": "warning",
 } as const;
 
 export type RuleId = keyof typeof rules;

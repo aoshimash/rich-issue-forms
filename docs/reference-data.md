@@ -44,8 +44,8 @@ A row MUST NOT have the other choice properties of a form definition (`visibleIf
 **Attributes.**
 
 - An attribute name MUST match `^[a-z][A-Za-z0-9]*$`.
-- An attribute name MUST NOT be the name of a property or member that the form library's choice object already has. Examples: `id`, `title`, `visible`, `data`, `owner`. The linter checks a name against the form library itself, not against this list.
-- Every row of a file MUST have the same attribute names.
+- An attribute name MUST NOT be the name of a property or member that the form library's choice object (`checkboxitem`, the choice class with the most of them) already has. Examples: `id`, `title`, `visible`, `data`, `owner`. The linter checks a name against the form library itself, not against this list.
+- Every row of a file MUST have the same attribute names as the first row of the file.
 - A `value` and every attribute value MUST be a string. YAML reads an unquoted `1`, `true`, or `null` as another type, so quote such a value.
 
 ## A field that takes its choices from reference data
@@ -71,6 +71,7 @@ choicesVisibleIf: "{region} = {$item.region}"
 `{$item.<attribute>}` is the form library's syntax for a property of the choice being tested ("Element Properties" in its [conditional logic documentation](https://github.com/surveyjs/survey-library/blob/v3.2.7/docs/design-survey-conditional-logic.md#element-properties), tag `v3.2.7`, read 2026-11-22). It reads the attribute of the row being tested, as `{item}` reads its `value`.
 
 - `{$item.<attribute>}` MAY be used only in the `choicesVisibleIf` of a field that has `referenceData`, and only with an attribute of that file.
+- `{$item.value}` and `{$item.text}` are not attributes; use `{item}` for the value.
 - The field it compares with MAY itself take its choices from reference data, so dependent choices can form a chain (for example country, region, zone).
 - While the other field is empty, the condition is false for every row and the list is empty. A `visibleIf` or `enableIf` on the dependent field, such as `"{region} notempty"`, makes this visible to the requester.
 - When a change of the other field hides the selected choice, the form library clears it ([decision 24](decisions.md#24-supported-field-types-and-features)).
@@ -107,7 +108,7 @@ The linter MUST report:
 - A `value` or attribute value that is not a string, and two rows with the same `value`.
 - Two rows with the same label in the default locale, and a label in the default locale that contains `, ` or is `None`.
 - A `text` written as a mapping without the `default` key.
-- An attribute name that does not match the pattern or is a property or member of the form library's choice object, and a row whose attribute names differ from those of another row of the same file.
+- An attribute name that does not match the pattern or is a property or member of the form library's choice object, reported once per attribute name and file, and a row whose attribute names differ from those of the first row of the same file that is a mapping.
 
 The linter SHOULD report a reference data file that no form refers to.
 
