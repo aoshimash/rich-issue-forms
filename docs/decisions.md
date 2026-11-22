@@ -829,7 +829,7 @@ Agreed by the maintainer on 2026-11-22.
 
 ## 39. The skill carries a byte-identical copy of the format references, and authoring runs the vendored commands
 
-Proposed (issue #65); not yet agreed by the maintainer.
+Agreed by the maintainer on 2026-11-23.
 
 The skill directory has `references/`, a copy of the format references of the release: every Markdown file directly in `docs/` except this file. `npm run copy-release` writes it with the assets, `npm run check-release` reports a copy that differs, is missing, or is not a format reference, and CI runs `check-release` when a pull request changes the skill's assets or references. The authoring instructions in `SKILL.md` point to the references and do not restate them. Every mechanical step of authoring is a command of the vendored files (the linter; the issue check's `--cases`, `--parity`, and `--draft`; the site generator's `--issue-forms` and `--preview`); the bundled script gains no command.
 
