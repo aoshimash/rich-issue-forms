@@ -5,6 +5,7 @@ import type {
   QuestionSelectBase,
   SurveyValidator,
 } from "survey-core";
+import { CheckValidator } from "./custom-check";
 import { createForm, type FormDefinition } from "./form";
 
 // The rules a violation can name. docs/issue-check-rules.md says what each
@@ -23,6 +24,7 @@ export const rules = [
   "required",
   "regex",
   "expression",
+  "check",
 ] as const;
 
 export type Rule = (typeof rules)[number];
@@ -30,6 +32,8 @@ export type Rule = (typeof rules)[number];
 export interface Violation {
   field: string;
   rule: Rule;
+  // For the rule `check`: the check name (docs/custom-checks.md).
+  check?: string;
 }
 
 // Evaluates a set of field values against a form definition, without a
@@ -44,8 +48,10 @@ export interface Violation {
 //
 // Violations come in the order in which the definition declares the fields,
 // then unknown field names in the order of `values`, each field and rule at
-// most once. Throws, rather than passing the values, when the definition uses
-// a validator outside the supported subset.
+// most once; the rule `check` once per field and check name. Throws, rather
+// than passing the values, when the definition uses a validator outside the
+// supported subset, or a custom check throws, returns something other than
+// true or false, or is not loaded (src/custom-check.ts).
 export function evaluate(
   definition: FormDefinition,
   values: Readonly<Record<string, unknown>>,
@@ -107,6 +113,9 @@ export function evaluate(
 
 class Violations {
   private readonly byField = new Map<string, Set<Rule>>();
+  // The failing check names of each field, in the order of the first
+  // validator of the field that names each.
+  private readonly checksByField = new Map<string, string[]>();
 
   add(field: string, rule: Rule) {
     let set = this.byField.get(field);
@@ -115,6 +124,12 @@ class Violations {
       this.byField.set(field, set);
     }
     set.add(rule);
+  }
+
+  addChecks(field: string, names: string[]) {
+    if (names.length === 0) return;
+    this.add(field, "check");
+    this.checksByField.set(field, names);
   }
 
   // Declared fields first, in declaration order; unknown names keep the order
@@ -130,7 +145,15 @@ class Violations {
       if (set === undefined) return [];
       return rules
         .filter((rule) => set.has(rule))
-        .map((rule) => ({ field, rule }));
+        .flatMap((rule): Violation[] =>
+          rule === "check"
+            ? (this.checksByField.get(field) ?? []).map((check) => ({
+                field,
+                rule,
+                check,
+              }))
+            : [{ field, rule }],
+        );
     });
   }
 }
@@ -265,9 +288,23 @@ function checkRules(question: Question, found: Violations) {
       `field "${question.name}": the library reported ${errors.length} error(s) that its validators do not account for`,
     );
   }
+  const validators = question.getValidators();
+  const checks = new Set<string>();
   for (const validator of failing) {
-    found.add(question.name, ruleOf(validator));
+    const rule = ruleOf(validator);
+    if (rule === "check") checks.add((validator as CheckValidator).check);
+    else found.add(question.name, rule);
   }
+  // In the order of the first validator that names each check, failing or not.
+  const first = (name: string) =>
+    validators.findIndex(
+      (validator) =>
+        validator instanceof CheckValidator && validator.check === name,
+    );
+  found.addChecks(
+    question.name,
+    [...checks].sort((a, b) => first(a) - first(b)),
+  );
 }
 
 function fails(question: Question, validator: SurveyValidator): boolean {
@@ -284,5 +321,6 @@ function ruleOf(validator: SurveyValidator): Rule {
   const type = validator.getType();
   if (type === "regexvalidator") return "regex";
   if (type === "expressionvalidator") return "expression";
+  if (type === "checkvalidator") return "check";
   throw new Error(`unsupported validator "${type}"`);
 }

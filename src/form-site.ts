@@ -7,6 +7,12 @@ import "survey-core/i18n";
 import "./form-site.css";
 import { renderSurvey } from "survey-js-ui";
 import { writeOnCompletion } from "./completion";
+import {
+  type CheckFunction,
+  registerCheck,
+  revalidateDependents,
+  setFaultPolicy,
+} from "./custom-check";
 import { createForm } from "./form";
 import { localize, pickLocale } from "./locale";
 import { type MessageKey, message } from "./messages";
@@ -260,6 +266,7 @@ function outcomePanel(
 
 function renderForm(root: HTMLElement, data: FormData): void {
   const model = createForm(data.definition);
+  revalidateDependents(model);
   // The form site shows its own panel instead of the library's completed page.
   model.showCompletedPage = false;
   const defaultLocale = data.definition.defaultLocale;
@@ -277,6 +284,13 @@ function renderForm(root: HTMLElement, data: FormData): void {
         : [outcomePanel(outcome, current, drawOutcome)]),
     );
   };
+  // A custom check that throws or returns something other than true or false
+  // shows the form site's own message on the field, which blocks completion,
+  // and the error is logged (docs/custom-checks.md).
+  setFaultPolicy((fault) => {
+    console.error(fault);
+    return message("checkFault", current);
+  });
   const apply = (locale: string) => {
     current = locale;
     model.locale = locale;
@@ -333,10 +347,57 @@ function renderForm(root: HTMLElement, data: FormData): void {
   renderSurvey(model, container);
 }
 
+// Imports every custom check the form uses before the form is built. A
+// relative specifier given to import() resolves against this module, not the
+// page, so each URL is resolved against the page first.
+async function loadChecks(checks: FormData["checks"]): Promise<void> {
+  for (const { name, url } of checks) {
+    const module = (await import(
+      /* @vite-ignore */ new URL(url, document.baseURI).href
+    )) as { default?: unknown };
+    if (typeof module.default !== "function") {
+      throw new Error(
+        `the default export of the custom check "${name}" is not a function`,
+      );
+    }
+    registerCheck(name, module.default as CheckFunction);
+  }
+}
+
+// A form is never shown without one of its rules: if a check cannot be
+// loaded, the page says so instead, with the error.
+function renderLoadFailure(
+  root: HTMLElement,
+  data: FormData,
+  error: unknown,
+): void {
+  console.error(error);
+  const locale = displayLocale(
+    [data.definition.defaultLocale, "en", "ja"],
+    data.definition.defaultLocale,
+  );
+  setDocumentLocale(locale);
+  const panel = element("section", "rif-outcome rif-outcome-failed");
+  panel.setAttribute("role", "alert");
+  panel.append(
+    element("p", "rif-outcome-text", message("loadFailed", locale)),
+    element(
+      "pre",
+      "rif-outcome-detail",
+      error instanceof Error ? error.message : String(error),
+    ),
+  );
+  root.replaceChildren(panel);
+}
+
 const root = document.getElementById("form-site");
 const source = document.getElementById("form-site-data");
 if (root !== null && source?.textContent) {
   const data = JSON.parse(source.textContent) as PageData;
   if (data.kind === "navigation") renderNavigation(root, data);
-  else renderForm(root, data);
+  else
+    loadChecks(data.checks).then(
+      () => renderForm(root, data),
+      (error: unknown) => renderLoadFailure(root, data, error),
+    );
 }

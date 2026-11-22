@@ -62,6 +62,8 @@ const expectableRules: ReadonlySet<string> = new Set(rules);
 const FILE_MEMBERS = ["form", "cases"] as const;
 const CASE_MEMBERS = ["name", "values", "expect"] as const;
 const VIOLATION_MEMBERS = ["field", "rule"] as const;
+// A `check` violation also names its check (docs/custom-checks.md).
+const CHECK_VIOLATION_MEMBERS = ["field", "rule", "check"] as const;
 
 interface Case {
   name: string;
@@ -263,11 +265,13 @@ function readExpectation(
       valid = false;
       continue;
     }
-    if (!members(item, path, VIOLATION_MEMBERS, report)) {
+    const allowed =
+      item.rule === "check" ? CHECK_VIOLATION_MEMBERS : VIOLATION_MEMBERS;
+    if (!members(item, path, allowed, report)) {
       valid = false;
       continue;
     }
-    const { field, rule } = item;
+    const { field, rule, check } = item;
     if (typeof field !== "string") {
       report([...path, "field"], "wrong-type", "`field` is a field name");
       valid = false;
@@ -305,18 +309,29 @@ function readExpectation(
       valid = false;
       continue;
     }
-    const key = JSON.stringify([field, rule]);
+    if (rule === "check" && typeof check !== "string") {
+      report([...path, "check"], "wrong-type", "`check` is a check name");
+      valid = false;
+      continue;
+    }
+    const key = JSON.stringify([field, rule, check]);
     if (seen.has(key)) {
       report(
         path,
         "duplicate-violation",
-        `${field} and ${rule} are listed twice`,
+        rule === "check"
+          ? `${field}, ${rule}, and ${check} are listed twice`
+          : `${field} and ${rule} are listed twice`,
       );
       valid = false;
       continue;
     }
     seen.add(key);
-    found.push({ type: "violation", field, rule: rule as Rule });
+    found.push(
+      rule === "check"
+        ? { type: "violation", field, rule, check: check as string }
+        : { type: "violation", field, rule: rule as Rule },
+    );
   }
   return valid ? found : undefined;
 }

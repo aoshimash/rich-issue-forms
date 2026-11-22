@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createForm } from "./form";
 import { sampleDefinition } from "./sample-definition";
 
-const definition = sampleDefinition();
+const definition = await sampleDefinition();
 
 let form: Model;
 
@@ -42,6 +42,7 @@ const validProduction = {
   services: ["database", "public-endpoint"],
   databaseSize: "small",
   instances: "3",
+  networkRange: "10.20.0.0/22",
   approver: "approver-1",
   justification: "Customer traffic.",
 };

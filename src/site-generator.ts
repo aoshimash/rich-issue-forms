@@ -1,6 +1,13 @@
-import { cpSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
-import { formatFinding, lintDefinitions } from "./lint";
+import { checksOf } from "./custom-check";
+import { formatFinding, type LintOptions, lintDefinitions } from "./lint";
 import { type LocalizableString, localesOf, localize } from "./locale";
 import { parseRepository } from "./new-issue";
 import type { NavigationData, PageData } from "./page-data";
@@ -15,10 +22,13 @@ import {
 export const ASSETS_DIR = "_assets";
 export const RUNTIME_SCRIPT = "form-site.js";
 export const RUNTIME_STYLES = "form-site.css";
+// Where each custom check a form uses is published, as `<check>.js`.
+export const CHECKS_ASSETS_DIR = "checks";
 
 export interface GenerateOptions {
   // Holds `site.yaml` (the site definition), `forms/*.yaml` (form
-  // definitions), and `data/*.yaml` (reference data files).
+  // definitions), `data/*.yaml` (reference data files), and `checks/*.mjs`
+  // (custom checks).
   inputDir: string;
   // Must not exist yet, or be empty.
   outDir: string;
@@ -27,6 +37,8 @@ export interface GenerateOptions {
   // `<owner>/<name>`: the repository whose new-issue page the forms open
   // (decision 29).
   repository: string;
+  // Passed to the linter (src/lint.ts).
+  settle?: LintOptions["settle"];
 }
 
 function escapeHtml(text: string): string {
@@ -85,17 +97,21 @@ function collectStrings(page: NavigationPage, into: LocalizableString[]): void {
 }
 
 // Writes the complete form site: every navigation page and every form as the
-// directory index of its URL path (decision 19), and the runtime files.
-export function generateSite({
+// directory index of its URL path (decision 19), the runtime files, and each
+// custom check a form uses, copied byte for byte (docs/custom-checks.md).
+export async function generateSite({
   inputDir,
   outDir,
   runtimeDir,
   repository: repositoryText,
-}: GenerateOptions): void {
+  settle,
+}: GenerateOptions): Promise<void> {
   const repository = parseRepository(repositoryText);
   // The definitions are checked by the linter, the one implementation of
   // their rules. Any error stops generation; warnings do not.
-  const { findings, site, forms } = lintDefinitions(inputDir);
+  const { findings, site, forms, checks } = await lintDefinitions(inputDir, {
+    settle,
+  });
   const errors = findings.filter((finding) => finding.severity === "error");
   if (errors.length > 0 || site === undefined) {
     throw new DefinitionError(errors.map(formatFinding).join("\n"));
@@ -138,12 +154,25 @@ export function generateSite({
     pages.push({ path, html: pageHtml(root, site.defaultLocale, title, data) });
   }
 
+  // Check name -> the file it is copied from. A check no form uses is not
+  // published.
+  const published = new Map<string, string>();
   for (const [formId, definition] of forms) {
+    const used = checksOf(definition).map((name) => {
+      const check = checks.get(name);
+      // The linter leaves out a form whose check cannot be used.
+      if (check === undefined) throw new Error(`unreachable: check "${name}"`);
+      published.set(name, check.file);
+      return {
+        name,
+        url: `../../${ASSETS_DIR}/${CHECKS_ASSETS_DIR}/${name}.js`,
+      };
+    });
     const html = pageHtml(
       "../../",
       definition.defaultLocale,
       defaultText(definition.title) ?? formId,
-      { kind: "form", definition, repository },
+      { kind: "form", definition, repository, checks: used },
     );
     pages.push({ path: ["forms", formId], html });
   }
@@ -159,5 +188,12 @@ export function generateSite({
   }
   for (const file of [RUNTIME_SCRIPT, RUNTIME_STYLES]) {
     cpSync(join(runtimeDir, file), join(outDir, ASSETS_DIR, file));
+  }
+  if (published.size > 0) {
+    const dir = join(outDir, ASSETS_DIR, CHECKS_ASSETS_DIR);
+    mkdirSync(dir, { recursive: true });
+    for (const [name, file] of published) {
+      copyFileSync(file, join(dir, `${name}.js`));
+    }
   }
 }
