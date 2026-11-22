@@ -10,7 +10,7 @@ The site definition is one YAML file. Its root is a mapping with these keys:
 
 | Key | Required | Value |
 | --- | --- | --- |
-| `defaultLocale` | Yes | The locale code of the text under the `default` key of every localizable string in the file (see [Translations](#translations)). When the display locale is this locale, the form site shows the `default` text; the locale switcher names the `default` text with it. It applies to navigation pages only and is distinct from the default locale of [SPEC section 4](../SPEC.md#4-terminology), which each form declares |
+| `defaultLocale` | Yes | The locale code of the text under the `default` key of every localizable string in the file (see [Translations](#translations)). When the display locale is this locale, the form site shows the `default` text; the locale switcher names the `default` text with it. It is the default locale ([SPEC section 4](../SPEC.md#4-terminology)) of the navigation pages; each form declares its own |
 | `top` | Yes | The top page, a [navigation page](#navigation-page) without `id` |
 
 ### Navigation page
