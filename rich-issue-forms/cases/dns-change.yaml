@@ -1,0 +1,105 @@
+# Fixture tests for the DNS record change sample (docs/fixture-tests.md).
+# Quote every value: an unquoted number is a YAML number, not text.
+form: dns-change
+
+cases:
+  # Passing inputs: one for each branch of the form's conditional logic.
+
+  - name: add an A record
+    values:
+      action: "add"
+      hostname: "api.example.com"
+      recordType: "A"
+      newValue: "192.0.2.10"
+      ttl: "3600"
+    expect: pass
+
+  - name: change an AAAA record with a shortened address
+    values:
+      action: "change"
+      hostname: "api.example.com"
+      recordType: "AAAA"
+      currentValue: "2001:db8::1"
+      newValue: "2001:db8::2"
+      ttl: "300"
+    expect: pass
+
+  - name: add a CNAME record
+    values:
+      action: "add"
+      hostname: "www.example.com"
+      recordType: "CNAME"
+      newValue: "example.github.io"
+      ttl: "3600"
+    expect: pass
+
+  - name: delete a TXT record asks for the impact and the confirmation
+    values:
+      action: "delete"
+      hostname: "example.com"
+      recordType: "TXT"
+      currentValue: "v=spf1 -all"
+      impact: "メール送信の SPF 判定。送信元は移行済み。"
+      confirmation: ["checked"]
+    expect: pass
+
+  # Failing inputs: one for each kind of rule the form uses.
+
+  - name: an A record with an IPv6 address fails the custom check
+    values:
+      action: "add"
+      hostname: "api.example.com"
+      recordType: "A"
+      newValue: "2001:db8::1"
+      ttl: "3600"
+    expect:
+      - field: newValue
+        rule: check
+        check: dns-record-value
+
+  - name: a TTL below 60 seconds
+    values:
+      action: "change"
+      hostname: "api.example.com"
+      recordType: "A"
+      currentValue: "192.0.2.10"
+      newValue: "192.0.2.11"
+      ttl: "30"
+    expect:
+      - field: ttl
+        rule: expression
+
+  - name: a deletion without the confirmation
+    values:
+      action: "delete"
+      hostname: "example.com"
+      recordType: "TXT"
+      currentValue: "v=spf1 -all"
+      impact: "なし"
+    expect:
+      - field: confirmation
+        rule: required
+
+  - name: a new value is not taken for a deletion
+    values:
+      action: "delete"
+      hostname: "example.com"
+      recordType: "A"
+      currentValue: "192.0.2.10"
+      newValue: "192.0.2.11"
+      impact: "なし"
+      confirmation: ["checked"]
+    expect:
+      - field: newValue
+        rule: not-included
+
+  - name: a host name with an upper-case letter
+    values:
+      action: "add"
+      hostname: "API.example.com"
+      recordType: "A"
+      newValue: "192.0.2.10"
+      ttl: "3600"
+    expect:
+      - field: hostname
+        rule: regex

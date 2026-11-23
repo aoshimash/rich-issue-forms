@@ -1,0 +1,149 @@
+# Sample form definition: an access request. It shows choices from reference
+# data with type-ahead filtering (systems filtered by team), a choice hidden by
+# another answer (permanent access only for read access), a reason required
+# only for admin access, and a rule over two fields (the approver is not the
+# requester). The format is described in docs/form-definition.md.
+formId: access-request
+defaultLocale: en
+
+issueTitle: "Access: {requester} to {system} ({level})"
+
+fixedValues:
+  - name: queue
+    value: access
+
+title:
+  default: Request access to a system
+  ja: システムへのアクセス申請
+description:
+  default: Choose the system, the access you need, and who approves it.
+  ja: システム、必要な権限、承認者を選んでください。
+
+pages:
+  - name: access
+    title:
+      default: Access
+      ja: アクセス
+    elements:
+      - type: text
+        name: requester
+        title:
+          default: Your GitHub username
+          ja: あなたの GitHub ユーザー名
+        isRequired: true
+        validators:
+          - type: regex
+            regex: "^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$"
+            text:
+              default: Enter a GitHub username.
+              ja: GitHub ユーザー名を入力してください。
+
+      # The choices are the rows of rich-issue-forms/data/teams.yaml.
+      - type: dropdown
+        name: team
+        title:
+          default: Team that owns the system
+          ja: システムを所有するチーム
+        isRequired: true
+        referenceData: teams
+
+      # Dependent choices with type-ahead filtering: the rows of
+      # rich-issue-forms/data/systems.yaml whose `team` is the selected team.
+      - type: dropdown
+        name: system
+        title:
+          default: System
+          ja: システム
+        description:
+          default: Type to filter the list.
+          ja: 入力すると候補を絞り込めます。
+        isRequired: true
+        visibleIf: "{team} notempty"
+        referenceData: systems
+        choicesVisibleIf: "{team} = {$item.team}"
+
+      - type: dropdown
+        name: level
+        title:
+          default: Access level
+          ja: 権限
+        isRequired: true
+        choices:
+          - value: read
+            text:
+              default: Read
+              ja: 読み取り
+          - value: write
+            text:
+              default: Write
+              ja: 書き込み
+          - value: admin
+            text:
+              default: Admin
+              ja: 管理者
+
+      # "Permanent" is offered only for read access.
+      - type: dropdown
+        name: duration
+        title:
+          default: For how long?
+          ja: 期間
+        isRequired: true
+        visibleIf: "{level} notempty"
+        choices:
+          - value: 1d
+            text:
+              default: 1 day
+              ja: 1 日
+          - value: 7d
+            text:
+              default: 7 days
+              ja: 7 日
+          - value: 30d
+            text:
+              default: 30 days
+              ja: 30 日
+          - value: permanent
+            text:
+              default: Permanent
+              ja: 無期限
+            visibleIf: "{level} = 'read'"
+
+      # Required only for admin access.
+      - type: comment
+        name: reason
+        title:
+          default: Why do you need it?
+          ja: 必要な理由
+        description:
+          default: Required for admin access.
+          ja: 管理者権限では必須です。
+        visibleIf: "{level} notempty"
+        requiredIf: "{level} = 'admin'"
+
+  - name: approval
+    title:
+      default: Approval
+      ja: 承認
+    elements:
+      # A rule over two fields: you cannot approve your own request.
+      - type: text
+        name: approver
+        title:
+          default: Approver's GitHub username
+          ja: 承認者の GitHub ユーザー名
+        description:
+          default: Someone on the owning team, other than you.
+          ja: 所有チームのメンバーで、あなた以外の人。
+        isRequired: true
+        validators:
+          - type: regex
+            regex: "^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$"
+            text:
+              default: Enter a GitHub username.
+              ja: GitHub ユーザー名を入力してください。
+          - type: expression
+            expression: "{approver} empty or {approver} != {requester}"
+            text:
+              default: The approver must be someone other than you.
+              ja: 承認者には自分以外を指定してください。

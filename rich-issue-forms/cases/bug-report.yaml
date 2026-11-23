@@ -1,0 +1,130 @@
+# Fixture tests for the bug report sample (docs/fixture-tests.md).
+# Quote every value: an unquoted number is a YAML number, not text.
+form: bug-report
+
+cases:
+  # Passing inputs: one for each branch of the form's conditional logic.
+
+  - name: a web bug that can be reproduced asks for the browser and the steps
+    values:
+      summary: "Export button does nothing"
+      product: "web"
+      browser: "Firefox"
+      platforms: ["windows", "linux"]
+      version: "2.14.0"
+      reproducible: "always"
+      steps: "1. Open a report.\n2. Click Export."
+      expected: "A CSV file is downloaded. Nothing happens."
+      workaround: "no"
+      severity: "critical"
+    expect: pass
+
+  - name: a bug seen once needs no steps
+    values:
+      summary: "App closed while syncing"
+      product: "mobile"
+      platforms: ["all"]
+      version: "3.0.1"
+      reproducible: "once"
+      expected: "Sync finishes. The app closed."
+      logs: "FATAL sync: connection reset"
+      workaround: "yes"
+      severity: "low"
+    expect: pass
+
+  - name: an API bug asks for neither browser nor platforms
+    values:
+      summary: "GET /orders returns 500"
+      product: "api"
+      version: "1.8.0"
+      reproducible: "sometimes"
+      steps: "curl https://api.example.com/orders"
+      expected: "200 with the orders. 500 about once in ten calls."
+      workaround: "yes"
+      severity: "high"
+    expect: pass
+
+  # Failing inputs: one for each kind of rule the form uses.
+
+  - name: steps are required when the bug can be reproduced
+    values:
+      summary: "Export button does nothing"
+      product: "api"
+      version: "2.14.0"
+      reproducible: "sometimes"
+      expected: "A CSV file. Nothing."
+      workaround: "no"
+      severity: "high"
+    expect:
+      - field: steps
+        rule: required
+
+  - name: critical is disabled while a workaround exists
+    values:
+      summary: "Export button does nothing"
+      product: "api"
+      version: "2.14.0"
+      reproducible: "once"
+      expected: "A CSV file. Nothing."
+      workaround: "yes"
+      severity: "critical"
+    expect:
+      - field: severity
+        rule: disabled-choice
+
+  - name: every platform excludes the others
+    values:
+      summary: "App closed while syncing"
+      product: "mobile"
+      platforms: ["ios", "all"]
+      version: "3.0.1"
+      reproducible: "once"
+      expected: "Sync finishes. The app closed."
+      workaround: "yes"
+      severity: "low"
+    expect:
+      - field: platforms
+        rule: exclusive-choice
+
+  - name: a desktop platform is hidden for the mobile app
+    values:
+      summary: "App closed while syncing"
+      product: "mobile"
+      platforms: ["macos"]
+      version: "3.0.1"
+      reproducible: "once"
+      expected: "Sync finishes. The app closed."
+      workaround: "yes"
+      severity: "low"
+    expect:
+      - field: platforms
+        rule: hidden-choice
+      - field: platforms
+        rule: required
+
+  - name: the browser is not asked for the API
+    values:
+      summary: "GET /orders returns 500"
+      product: "api"
+      browser: "Chrome"
+      version: "1.8.0"
+      reproducible: "once"
+      expected: "200. 500."
+      workaround: "yes"
+      severity: "high"
+    expect:
+      - field: browser
+        rule: not-included
+
+  - name: a version that is not three numbers
+    values:
+      summary: "GET /orders returns 500"
+      product: "api"
+      version: "v1.8"
+      reproducible: "once"
+      expected: "200. 500."
+      workaround: "yes"
+      severity: "high"
+    expect:
+      - field: version
+        rule: regex

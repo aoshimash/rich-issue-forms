@@ -1,0 +1,219 @@
+# Sample form definition: a bug report. It shows what a GitHub issue form
+# cannot do with the same fields: steps to reproduce required only when the
+# bug can be reproduced, a browser asked only for the web app, a platform
+# choice that excludes the others, and a severity that cannot be "critical"
+# when a workaround exists. The format is described in docs/form-definition.md.
+formId: bug-report
+defaultLocale: en
+
+issueTitle: "Bug: {summary}"
+
+fixedValues:
+  - name: queue
+    value: support
+
+title:
+  default: Report a bug
+  ja: バグの報告
+description:
+  default: Tell us what went wrong and how to see it happen.
+  ja: 何が起きたか、どうすれば再現できるかを教えてください。
+
+pages:
+  - name: problem
+    title:
+      default: The problem
+      ja: 問題
+    elements:
+      - type: text
+        name: summary
+        title:
+          default: Summary
+          ja: 概要
+        description:
+          default: One line, 5 to 80 characters. It becomes the issue title.
+          ja: 1 行で 5〜80 文字。issue のタイトルになります。
+        isRequired: true
+        validators:
+          - type: regex
+            regex: "^.{5,80}$"
+            text:
+              default: Write the summary in 5 to 80 characters.
+              ja: 概要は 5〜80 文字で書いてください。
+
+      - type: dropdown
+        name: product
+        title:
+          default: Where did it happen?
+          ja: どこで起きましたか
+        isRequired: true
+        choices:
+          - value: web
+            text:
+              default: Web app
+              ja: Web アプリ
+          - value: mobile
+            text:
+              default: Mobile app
+              ja: モバイルアプリ
+          - value: api
+            text:
+              default: API
+              ja: API
+
+      # Asked only for the web app.
+      - type: dropdown
+        name: browser
+        title:
+          default: Browser
+          ja: ブラウザ
+        isRequired: true
+        visibleIf: "{product} = 'web'"
+        choices:
+          - Chrome
+          - Edge
+          - Firefox
+          - Safari
+
+      # "Every platform" excludes every other choice. The mobile platforms
+      # are offered only for the mobile app.
+      - type: checkbox
+        name: platforms
+        title:
+          default: Platforms
+          ja: プラットフォーム
+        description:
+          default: Choose every platform where you saw it.
+          ja: 発生したプラットフォームをすべて選んでください。
+        isRequired: true
+        visibleIf: "{product} notempty and ({product} != 'api')"
+        choices:
+          - value: windows
+            text: Windows
+            visibleIf: "{product} = 'web'"
+          - value: macos
+            text: macOS
+            visibleIf: "{product} = 'web'"
+          - value: linux
+            text: Linux
+            visibleIf: "{product} = 'web'"
+          - value: ios
+            text: iOS
+            visibleIf: "{product} = 'mobile'"
+          - value: android
+            text: Android
+            visibleIf: "{product} = 'mobile'"
+          - value: all
+            text:
+              default: Every platform
+              ja: すべてのプラットフォーム
+            isExclusive: true
+
+      - type: text
+        name: version
+        title:
+          default: Version
+          ja: バージョン
+        description:
+          default: As shown in the app's About page, such as 2.14.0.
+          ja: アプリの「バージョン情報」に表示される番号（例：2.14.0）。
+        isRequired: true
+        validators:
+          - type: regex
+            regex: "^\\d+\\.\\d+\\.\\d+$"
+            text:
+              default: Enter the version as three numbers, such as 2.14.0.
+              ja: 2.14.0 のように 3 つの数字で入力してください。
+
+  - name: details
+    title:
+      default: Details
+      ja: 詳細
+    elements:
+      - type: dropdown
+        name: reproducible
+        title:
+          default: Can you make it happen again?
+          ja: 再現できますか
+        isRequired: true
+        choices:
+          - value: always
+            text:
+              default: Every time
+              ja: 毎回
+          - value: sometimes
+            text:
+              default: Sometimes
+              ja: ときどき
+          - value: once
+            text:
+              default: It happened once
+              ja: 一度だけ
+
+      # Required only when the bug can be reproduced.
+      - type: comment
+        name: steps
+        title:
+          default: Steps to reproduce
+          ja: 再現手順
+        description:
+          default: Required when you can make it happen again.
+          ja: 再現できる場合は必須です。
+        visibleIf: "{reproducible} notempty"
+        requiredIf: "{reproducible} != 'once'"
+
+      - type: comment
+        name: expected
+        title:
+          default: What did you expect, and what happened instead?
+          ja: 期待した動作と、実際に起きたこと
+        isRequired: true
+
+      - type: comment
+        name: logs
+        title:
+          default: Logs or error messages
+          ja: ログやエラーメッセージ
+        description:
+          default: Optional. Paste them as they are; long logs are fine.
+          ja: 任意。そのまま貼り付けてください。長くても構いません。
+
+      - type: dropdown
+        name: workaround
+        title:
+          default: Is there a workaround?
+          ja: 回避策はありますか
+        isRequired: true
+        choices:
+          - value: "yes"
+            text:
+              default: "Yes"
+              ja: ある
+          - value: "no"
+            text:
+              default: "No"
+              ja: ない
+
+      # "Critical" means nobody can work around it, so it is disabled while a
+      # workaround exists.
+      - type: dropdown
+        name: severity
+        title:
+          default: Severity
+          ja: 重大度
+        isRequired: true
+        visibleIf: "{workaround} notempty"
+        choices:
+          - value: low
+            text:
+              default: Low
+              ja: 低
+          - value: high
+            text:
+              default: High
+              ja: 高
+          - value: critical
+            text:
+              default: Critical (no workaround)
+              ja: 致命的（回避策なし）
+            enableIf: "{workaround} = 'no'"

@@ -29,6 +29,13 @@ top:
               ja: 新しい環境
             form: new-environment
           - label:
+              default: A DNS record change
+              ja: DNS レコードの変更
+            description:
+              default: This form's default language is Japanese.
+              ja: このフォームの既定の言語は日本語です。
+            form: dns-change
+          - label:
               default: Environments
               ja: 環境
             description:
@@ -50,3 +57,17 @@ top:
                     default: Uses the same form as "A new environment".
                     ja: 「新しい環境」と同じフォームを使います。
                   form: new-environment
+    - label:
+        default: Report a bug
+        ja: バグの報告
+      description:
+        default: Something does not work as it should
+        ja: 正しく動かないものがある
+      form: bug-report
+    - label:
+        default: Access
+        ja: アクセス
+      description:
+        default: Access to a system owned by another team
+        ja: 他のチームが所有するシステムへのアクセス
+      form: access-request

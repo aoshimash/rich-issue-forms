@@ -171,6 +171,7 @@ describe("generateSite", () => {
     );
     const outDir = await generate(inputDir);
     expect(readdirSync(join(outDir, "_assets/checks"))).toEqual([
+      "dns-record-value.js",
       "network-range.js",
     ]);
   });
@@ -179,14 +180,16 @@ describe("generateSite", () => {
     const inputDir = join(work, "input");
     cpSync(sampleDir, inputDir, { recursive: true });
     rmSync(join(inputDir, "checks"), { recursive: true });
-    const form = join(inputDir, "forms/new-environment.yaml");
-    writeFileSync(
-      form,
-      readFileSync(form, "utf8").replace(
-        /\n {8}validators:\n {10}- type: check\n(?: {12}.*\n)+(?: {14}.*\n)*/,
-        "\n",
-      ),
-    );
+    for (const name of ["new-environment", "dns-change"]) {
+      const form = join(inputDir, `forms/${name}.yaml`);
+      writeFileSync(
+        form,
+        readFileSync(form, "utf8").replace(
+          /\n {8}validators:\n {10}- type: check\n(?: {12}.*\n)+(?: {14}.*\n)*/,
+          "\n",
+        ),
+      );
+    }
     const outDir = await generate(inputDir);
     expect(existsSync(join(outDir, "_assets/checks"))).toBe(false);
     expect(

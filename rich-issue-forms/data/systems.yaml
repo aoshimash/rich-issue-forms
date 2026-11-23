@@ -1,0 +1,48 @@
+# Sample reference data (docs/reference-data.md). Each row has the attribute
+# `team`, the value of a row of teams.yaml; the `system` field of the access
+# request form lists the rows whose `team` is the selected team, with
+# type-ahead filtering.
+defaultLocale: en
+choices:
+  - value: kubernetes-prod
+    team: platform
+  - value: kubernetes-staging
+    team: platform
+  - value: terraform-state
+    team: platform
+  - value: ci-runners
+    team: platform
+  - value: artifact-registry
+    team: platform
+  - value: billing-api
+    team: payments
+  - value: invoice-worker
+    team: payments
+  - value: payments-db
+    team: payments
+  - value: fraud-rules
+    team: payments
+  - value: search-api
+    team: search
+  - value: indexer
+    team: search
+  - value: search-cluster
+    team: search
+  - value: query-logs
+    team: search
+  - value: warehouse
+    team: data
+  - value: etl-scheduler
+    team: data
+  - value: bi-dashboards
+    team: data
+  - value: event-stream
+    team: data
+  - value: data-lake
+    team: data
+  - value: sso
+    team: identity
+  - value: user-directory
+    team: identity
+  - value: audit-log
+    team: identity

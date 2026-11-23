@@ -1,0 +1,24 @@
+# Sample reference data (docs/reference-data.md). The `team` field of the
+# access request form takes its choices from these rows.
+defaultLocale: en
+choices:
+  - value: platform
+    text:
+      default: Platform
+      ja: プラットフォーム
+  - value: payments
+    text:
+      default: Payments
+      ja: 決済
+  - value: search
+    text:
+      default: Search
+      ja: 検索
+  - value: data
+    text:
+      default: Data
+      ja: データ
+  - value: identity
+    text:
+      default: Identity
+      ja: 認証基盤
