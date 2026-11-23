@@ -295,10 +295,15 @@ class FormChecker {
             );
           }
           names.add(name);
+          checkDataName(name, [...path, "name"], "fixed value", reporter);
         }
       }
-      if (expectKey(item, "value", path, reporter))
-        expectString(item.value, [...path, "value"], reporter);
+      if (
+        expectKey(item, "value", path, reporter) &&
+        expectString(item.value, [...path, "value"], reporter)
+      ) {
+        checkDataValue(item.value, [...path, "value"], "fixed value", reporter);
+      }
     });
   }
 
@@ -376,16 +381,12 @@ class FormChecker {
       this.checkName(value.name, [...path, "name"])
     ) {
       info.name = value.name;
-      if (
-        this.emitsIssueForm &&
-        (!ELEMENT_ID.test(value.name) || value.name === FORM_ID_ELEMENT_ID)
-      ) {
+      checkDataName(value.name, [...path, "name"], "field", reporter);
+      if (this.emitsIssueForm && value.name === FORM_ID_ELEMENT_ID) {
         reporter.report(
           "issue-form-field-id",
           [...path, "name"],
-          value.name === FORM_ID_ELEMENT_ID
-            ? `the name "${FORM_ID_ELEMENT_ID}" is the id of the issue form's Form ID element`
-            : `the name "${value.name}" is the field's id in the emitted issue form, which may contain only ASCII letters, digits, "-", and "_"`,
+          `the name "${FORM_ID_ELEMENT_ID}" is the id of the issue form's Form ID element`,
         );
       }
       if (this.fields.has(value.name)) {
@@ -757,6 +758,12 @@ class FormChecker {
         return;
       }
       if (choiceValue !== undefined) {
+        checkDataValue(
+          choiceValue,
+          typeof choice === "string" ? itemPath : [...itemPath, "value"],
+          "choice",
+          reporter,
+        );
         if (values.has(choiceValue)) {
           reporter.report(
             "duplicate-choice-value",
@@ -1137,6 +1144,45 @@ function checkLabelLineBreak(
       `the ${of} label in the default locale contains a line break (LF or CR)`,
     );
   }
+}
+
+// Names written into the data block as keys: a field's name and a fixed
+// value's name (docs/form-definition.md, decision 43). The characters are those
+// of an issue form element's id, so that a form can emit an issue form without
+// renaming a field.
+export function checkDataName(
+  name: string,
+  path: Path,
+  what: "field" | "fixed value",
+  reporter: Reporter,
+): void {
+  if (ELEMENT_ID.test(name)) return;
+  reporter.report(
+    "invalid-name",
+    path,
+    `the ${what} name "${name}" is a key of the data block, which may contain only ASCII letters, digits, "-", and "_"`,
+  );
+}
+
+const PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
+
+// Values a definition writes into the data block: a choice value, the value of
+// a row of reference data, and a fixed value (docs/form-definition.md,
+// decision 43).
+export function checkDataValue(
+  value: string,
+  path: Path,
+  what: "choice" | "row" | "fixed value",
+  reporter: Reporter,
+): void {
+  if (PRINTABLE_ASCII.test(value)) return;
+  reporter.report(
+    "non-ascii-value",
+    path,
+    what === "fixed value"
+      ? `the fixed value "${value}" is written into the data block, which allows only printable ASCII characters (U+0020 to U+007E) in it`
+      : `the ${what} value "${value}" is written into the data block, which allows only printable ASCII characters (U+0020 to U+007E) in it; keep the text as the ${what}'s "text" and choose an ASCII "value"`,
+  );
 }
 
 // The label rules of a choice (docs/form-definition.md, Choices), among the

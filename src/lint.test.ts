@@ -1369,13 +1369,66 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
     },
   ],
   [
-    "a field name that is not an issue form element id, in a form that emits one",
-    "issue-form-field-id",
+    "a field name with a character other than ASCII letters, digits, - and _",
+    "invalid-name",
     FORM,
     "pages[1].elements[0].name",
     (d) => {
-      form(d).emitIssueForm = true;
       field(d, 0, 1).name = "more notes";
+    },
+  ],
+  [
+    "a field name in another script",
+    "invalid-name",
+    FORM,
+    "pages[1].elements[0].name",
+    (d) => {
+      field(d, 0, 1).name = "備考";
+    },
+  ],
+  [
+    "a fixed value name with a character other than ASCII letters, digits, - and _",
+    "invalid-name",
+    FORM,
+    "fixedValues[0].name",
+    (d) => {
+      form(d).fixedValues[0].name = "キュー";
+    },
+  ],
+  [
+    "a choice written as a string in another script",
+    "non-ascii-value",
+    FORM,
+    `${FIELD(1)}.choices[0]`,
+    (d) => {
+      field(d, 1).choices[0] = "本番";
+    },
+  ],
+  [
+    "a choice value in another script, with text",
+    "non-ascii-value",
+    FORM,
+    `${FIELD(2)}.choices[2].value`,
+    (d) => {
+      field(d, 2).choices[2] = { value: "なし", text: "None of these" };
+    },
+  ],
+  [
+    "a fixed value in another script",
+    "non-ascii-value",
+    FORM,
+    "fixedValues[0].value",
+    (d) => {
+      form(d).fixedValues[0].value = "インフラ";
+    },
+  ],
+  [
+    "a row value in another script",
+    "non-ascii-value",
+    DATA,
+    `${ROW(1)}.value`,
+    (d) => {
+      row(d, 1).value = "北";
     },
   ],
   [
@@ -1604,6 +1657,17 @@ describe("lintDefinitions", () => {
     expect(findings).toEqual([
       expect.objectContaining({ file, path, severity: rules[rule] }),
     ]);
+  });
+
+  it("accepts a label in another script with an ASCII value", async () => {
+    const d = valid();
+    field(d, 1).choices[0] = { value: "production", text: { default: "本番" } };
+    row(d, 1).text = { default: "北" };
+    expect(
+      (await lintWithChecks(d)).filter((f) =>
+        ["invalid-name", "non-ascii-value"].includes(f.rule),
+      ),
+    ).toEqual([]);
   });
 
   it("has a case for every finding", () => {
