@@ -113,6 +113,7 @@ If the prefilled URL would exceed the usable length, the site MUST still let the
 
 - Each form MUST be defined by exactly one form definition. The form site, the issue check, and the issue template output MUST all be derived from it.
 - A form definition declares: the form ID, fields, pages, rules, translations, help text, the default locale, fixed values, the issue title, and whether the form emits a GitHub issue form (6.5).
+- The names and values that a form definition and its reference data write into the data block (6.3) MUST consist only of ASCII characters: field names, the names and values of fixed values, and choice values. The data block then has the same keys and values whatever the default locale. Values the requester enters are written as entered.
 - Custom checks and reference data are the only inputs to a form that live outside its form definition.
 - Reference data MUST be files in the repository. The form site MUST NOT call any API to obtain reference data at input time.
 - The supported field types and features MUST be enumerated. A linter MUST report any use of an unsupported field type or feature in a form definition.

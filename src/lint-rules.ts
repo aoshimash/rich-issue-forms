@@ -46,6 +46,8 @@ export const rules = {
   "duplicate-choice-label": "error",
   "choice-label-separator": "error",
   "choice-label-none": "error",
+  "invalid-name": "error",
+  "non-ascii-value": "error",
   "duplicate-fixed-value": "error",
   "issue-title-line-break": "error",
   "issue-title-brace": "error",

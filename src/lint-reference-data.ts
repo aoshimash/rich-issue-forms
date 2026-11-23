@@ -2,7 +2,7 @@
 // of a field that refers to one are in lint-form.ts.
 import { Serializer } from "survey-core";
 import { registeredAttributes } from "./form";
-import { checkChoiceLabel } from "./lint-form";
+import { checkChoiceLabel, checkDataValue } from "./lint-form";
 import { type Path, Reporter } from "./lint-rules";
 import {
   checkLocale,
@@ -87,6 +87,7 @@ export function checkReferenceDataFile(value: unknown): ReferenceDataCheck {
       expectString(row.value, [...path, "value"], reporter)
     ) {
       rowValue = row.value;
+      checkDataValue(rowValue, [...path, "value"], "row", reporter);
       if (values.has(rowValue)) {
         reporter.report(
           "duplicate-choice-value",

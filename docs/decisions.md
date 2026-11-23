@@ -960,3 +960,32 @@ Checks of the form site in a real browser (completion, the clipboard handover, t
 - *The form site uses no browser-specific feature beyond what Chrome already exercises.* It is static HTML, CSS, and the form library, with `window.open`, the Clipboard API, and `document.execCommand("copy")` as a fallback (decision 22).
 
 **Revisit if** a requester reports a problem in another browser, or the form site starts to depend on a browser feature that is not available in every current browser.
+
+## 43. Data block names and declared values are ASCII, in every form
+
+Agreed by the maintainer on 2026-11-23.
+
+Field names and fixed value names consist only of ASCII letters, digits, `-`, and `_`. Choice values, row values of reference data, and fixed values consist only of printable ASCII characters (U+0020 to U+007E). Both are lint errors (`invalid-name`, `non-ascii-value`), in every form, not only in forms with `emitIssueForm: true`. SPEC 6.2 states the requirement; [form-definition.md](form-definition.md) and [reference-data.md](reference-data.md) state the rules.
+
+**Why.**
+
+- *The data block is read by tools, including AI agents, across repositories.* SPEC 6.3 already makes its keys and choice values independent of the display locale, but not of the default locale: a form author writing in Japanese could declare `name: 環境名` or a choice `- 本番`, whose value is also its label. A consumer would then need to know each form's language to read its data block, which is the per-repository variation that AGENTS.md rules out for the issue format.
+- *ASCII, not English.* A linter can decide whether a string is ASCII; it cannot decide whether it is English. ASCII rules out the case that occurs in practice, a name or value written in the form's own script, and leaves the choice of words to the form author.
+- *Names: GitHub's `id` characters.* The rule already applied to forms with `emitIssueForm: true` (decision 35). Applying it to every form means turning the option on later never requires renaming a field, which would change the data block's keys.
+- *Values: printable ASCII.* Choice values are not identifiers and need characters such as `.`, `/`, and spaces (the sample has none, but a network range or a path as a value is plausible). Control characters are excluded; a line break in a value written as a string would also break its label (`label-line-break`).
+- *Fixed values are included.* They are written into the data block like choice values, and the form author writes them, so the same rule applies.
+- *Values the requester enters are not covered.* Free text is the requester's own; no rule in a definition can decide its language.
+- *An error, not a warning.* The rule is part of the issue format, which SPEC states with MUST; a warning would let repositories with non-ASCII keys remain, and the site generator would still deploy them. It is introduced before 1.0.0, so that the incompatible change happens before the first stable release.
+- *`issue-form-field-id` keeps only `form-id`.* Its character condition is now `invalid-name` in every form; reporting both for one name would say the same thing twice.
+
+*Occurrences:* none in this repository's sample definitions and tests (checked on 2026-11-23); not measured elsewhere. Repositories set up from `v0.2.0` with non-ASCII names or values will get errors after updating, and the site generator will stop until they are fixed.
+
+*Cost to a form author:* a label in another script needs a `text` with an ASCII `value`, two more lines per choice than a choice written as a string.
+
+*Considered:*
+
+- *A warning.* Rejected above.
+- *Only names, not values.* Choice values are what a consumer compares, so they matter as much as keys.
+- *Names restricted further,* for example to `^[A-Za-z][A-Za-z0-9]*$` so that every key is a JavaScript identifier. Would rename existing fields with `-` or `_`, for no consumer that needed it (not measured).
+
+**Revisit if** a consumer needs non-ASCII values, or a repository needs a name with a character GitHub's `id` does not allow.
