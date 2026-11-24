@@ -1,0 +1,155 @@
+# Sample form definition whose default locale is Japanese: a DNS record
+# change. Labels and the human-readable part of the issue are in Japanese;
+# field names and choice values stay ASCII, so the data block reads the same
+# as in any other form (decision 43). It also shows a custom check whose rule
+# depends on another field (rich-issue-forms/checks/dns-record-value.mjs), a
+# computed default value, and a page shown only when a record is deleted.
+# The format is described in docs/form-definition.md.
+formId: dns-change
+defaultLocale: ja
+
+issueTitle: "DNS {action}: {hostname} ({recordType})"
+
+fixedValues:
+  - name: queue
+    value: dns
+
+title:
+  default: DNS レコードの変更依頼
+  en: Request a DNS record change
+description:
+  default: 追加・変更・削除するレコードを入力してください。
+  en: Enter the record to add, change, or delete.
+
+pages:
+  - name: record
+    title:
+      default: レコード
+      en: Record
+    elements:
+      - type: dropdown
+        name: action
+        title:
+          default: 操作
+          en: Action
+        isRequired: true
+        choices:
+          - value: add
+            text:
+              default: 追加
+              en: Add
+          - value: change
+            text:
+              default: 変更
+              en: Change
+          - value: delete
+            text:
+              default: 削除
+              en: Delete
+
+      - type: text
+        name: hostname
+        title:
+          default: ホスト名
+          en: Host name
+        description:
+          default: "例: api.example.com"
+          en: "For example, api.example.com"
+        isRequired: true
+        validators:
+          - type: regex
+            regex: "^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"
+            text:
+              default: 英小文字・数字・ハイフンのラベルをドットでつないだホスト名を入力してください。
+              en: Enter a host name of lowercase labels joined by dots.
+
+      - type: dropdown
+        name: recordType
+        title:
+          default: レコードの種類
+          en: Record type
+        isRequired: true
+        choices:
+          - A
+          - AAAA
+          - CNAME
+          - TXT
+
+      # Shown for a change or a deletion.
+      - type: text
+        name: currentValue
+        title:
+          default: 現在の値
+          en: Current value
+        isRequired: true
+        visibleIf: "{action} anyof ['change', 'delete']"
+
+      # A custom check: what a valid value is depends on the record type.
+      - type: text
+        name: newValue
+        title:
+          default: 新しい値
+          en: New value
+        description:
+          default: "A は IPv4 アドレス、AAAA は IPv6 アドレス、CNAME はホスト名、TXT は 255 文字以内の文字列。"
+          en: "An IPv4 address for A, an IPv6 address for AAAA, a host name for CNAME, and up to 255 characters for TXT."
+        isRequired: true
+        visibleIf: "{recordType} notempty and ({action} anyof ['add', 'change'])"
+        validators:
+          - type: check
+            check: dns-record-value
+            fields: [recordType]
+            text:
+              default: レコードの種類に合った値を入力してください。
+              en: Enter a value that fits the record type.
+
+      # A computed default value that the requester can change: a short TTL
+      # while a record changes, a longer one for a new record.
+      - type: text
+        name: ttl
+        title:
+          default: TTL（秒）
+          en: TTL (seconds)
+        description:
+          default: 操作に応じて自動で入力されます。60〜86400 で変更できます。
+          en: Filled in from the action. You can change it, from 60 to 86400.
+        isRequired: true
+        visibleIf: "{action} anyof ['add', 'change']"
+        defaultValueExpression: "iif({action} = 'change', '300', '3600')"
+        validators:
+          - type: regex
+            regex: "^\\d{2,5}$"
+            text:
+              default: 秒数を数字で入力してください。
+              en: Enter a number of seconds.
+          - type: expression
+            expression: "{ttl} empty or ({ttl} >= 60 and {ttl} <= 86400)"
+            text:
+              default: TTL は 60〜86400 秒にしてください。
+              en: The TTL must be from 60 to 86400 seconds.
+
+  # Shown only when a record is deleted.
+  - name: deletion
+    visibleIf: "{action} = 'delete'"
+    title:
+      default: 削除の確認
+      en: Confirm the deletion
+    elements:
+      - type: comment
+        name: impact
+        title:
+          default: このレコードを使っているもの
+          en: What uses this record
+        isRequired: true
+
+      - type: checkbox
+        name: confirmation
+        title:
+          default: 確認
+          en: Confirmation
+        isRequired: true
+        choices:
+          - value: checked
+            text:
+              default: 利用者に削除を周知した
+              en: I have told the people who use it

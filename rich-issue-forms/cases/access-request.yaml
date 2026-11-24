@@ -1,0 +1,93 @@
+# Fixture tests for the access request sample (docs/fixture-tests.md).
+# Quote every value: an unquoted number is a YAML number, not text.
+form: access-request
+
+cases:
+  # Passing inputs: one for each branch of the form's conditional logic.
+
+  - name: permanent read access needs no reason
+    values:
+      requester: "octocat"
+      team: "data"
+      system: "warehouse"
+      level: "read"
+      duration: "permanent"
+      approver: "hubot"
+    expect: pass
+
+  - name: admin access with a reason
+    values:
+      requester: "octocat"
+      team: "platform"
+      system: "kubernetes-prod"
+      level: "admin"
+      duration: "1d"
+      reason: "Rotate the cluster certificates during the maintenance window."
+      approver: "hubot"
+    expect: pass
+
+  # Failing inputs: one for each kind of rule the form uses.
+
+  - name: admin access needs a reason
+    values:
+      requester: "octocat"
+      team: "platform"
+      system: "kubernetes-prod"
+      level: "admin"
+      duration: "7d"
+      approver: "hubot"
+    expect:
+      - field: reason
+        rule: required
+
+  - name: permanent is hidden for write access
+    values:
+      requester: "octocat"
+      team: "payments"
+      system: "billing-api"
+      level: "write"
+      duration: "permanent"
+      approver: "hubot"
+    expect:
+      - field: duration
+        rule: hidden-choice
+      - field: duration
+        rule: required
+
+  - name: a system of another team is hidden
+    values:
+      requester: "octocat"
+      team: "search"
+      system: "billing-api"
+      level: "read"
+      duration: "30d"
+      approver: "hubot"
+    expect:
+      - field: system
+        rule: hidden-choice
+      - field: system
+        rule: required
+
+  - name: you cannot approve your own request
+    values:
+      requester: "octocat"
+      team: "identity"
+      system: "sso"
+      level: "read"
+      duration: "30d"
+      approver: "octocat"
+    expect:
+      - field: approver
+        rule: expression
+
+  - name: a username with a character GitHub does not allow
+    values:
+      requester: "octo_cat"
+      team: "identity"
+      system: "sso"
+      level: "read"
+      duration: "30d"
+      approver: "hubot"
+    expect:
+      - field: requester
+        rule: regex

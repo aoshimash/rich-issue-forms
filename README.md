@@ -4,6 +4,8 @@ Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue For
 
 > **Status: v1 feature-complete, not yet released as 1.0.0.** Every feature of [SPEC.md](SPEC.md) section 6 is implemented, and every flow of its section 7 passed the v1 acceptance ([docs/acceptance/v1.md](docs/acceptance/v1.md)). The latest release, `v0.2.0`, does not include the visual design of the form site. What has not been tried is listed in the acceptance record and in [SPEC.md](SPEC.md#12-open-questions).
 
+![A form that checks the project name while it is typed, fills in the environment name from the project and the stage, filters the regions as you type, and lists only the zones of the chosen region](docs/images/demo.gif)
+
 ## What it is
 
 - A static form site, published with GitHub Pages from your repository.
@@ -12,9 +14,42 @@ Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue For
 - An optional issue check tells whether an issue violates its form's rules, as a command or as a workflow that runs when an issue is opened or edited and shows the result in the run's summary ([docs/issue-check.md](docs/issue-check.md#the-issue-check-workflow)).
 - Each form is one definition file.
 
+## What a form can do
+
+Each sample form below is deployed at <https://aoshimash.github.io/rich-issue-forms/>, and its definition is in [rich-issue-forms/forms/](rich-issue-forms/forms).
+
+| Sample | What it shows |
+| --- | --- |
+| [Request a new environment](rich-issue-forms/forms/new-environment.yaml) | Validation while typing, a value filled in from other fields, choices filtered by another field, a choice that excludes the others, a page shown only for production, a rule written in JavaScript |
+| [Report a bug](rich-issue-forms/forms/bug-report.yaml) | Steps required only when the bug can be reproduced, a browser asked only for the web app, a severity that cannot be "Critical" while a workaround exists |
+| [Request access to a system](rich-issue-forms/forms/access-request.yaml) | Choices from data files with type-ahead filtering, "Permanent" offered only for read access, an approver who must not be the requester |
+| [DNS record change](rich-issue-forms/forms/dns-change.yaml) | A form written in Japanese with English translations, a value checked against the chosen record type, a confirmation page shown only for a deletion |
+
+The requester starts from navigation pages that lead to the right form:
+
+<img src="docs/images/navigation.png" alt="The top page of the sample form site, with the choices Infrastructure, Report a bug, and Access" width="600">
+
+Choices can come from data files in the repository, filtered by another answer. Here only the systems of the chosen team are listed:
+
+<img src="docs/images/reference-data.png" alt="The access request form: with the team Data chosen, the System list shows only warehouse, etl-scheduler, event-stream, and data-lake" width="600">
+
+A rule that the expressions cannot express is written as a small JavaScript file, and runs while the requester types. The requester can switch the form's language; here, the Japanese form rejects an IPv6 address for an A record:
+
+<img src="docs/images/custom-check-ja.png" alt="The DNS record change form in Japanese, with an error under the new value 2001:db8::1 for the record type A" width="600">
+
 ## Install the skill
 
-rich-issue-forms is distributed as an Agent Skill: the directory [`skills/rich-issue-forms/`](skills/rich-issue-forms) of a release tag. Copy it, unchanged, to where your coding agent loads skills. For Claude Code, that is `~/.claude/skills/` for every project on your machine:
+rich-issue-forms is distributed as an Agent Skill: the directory [`skills/rich-issue-forms/`](skills/rich-issue-forms) of a release. With [GitHub CLI](https://cli.github.com/), install the latest release for Claude Code, for every project on your machine (`~/.claude/skills/`):
+
+```sh
+gh skill install aoshimash/rich-issue-forms rich-issue-forms --agent claude-code --scope user
+```
+
+- **Other agents:** change `--agent` (for example `codex`, `cursor`, `github-copilot`); `gh skill install --help` lists them. Use `--scope project` to install into the current repository only.
+- **Update:** `gh skill update rich-issue-forms`, then ask the agent to update rich-issue-forms in each repository (below).
+- **A specific release:** add `--pin v<version>`. `gh skill update` skips a pinned skill.
+
+`gh skill` is a preview feature of GitHub CLI. Without it, copy the directory from a release tag, unchanged:
 
 ```sh
 git clone --depth 1 --branch v0.2.0 https://github.com/aoshimash/rich-issue-forms.git /tmp/rich-issue-forms
@@ -22,7 +57,7 @@ mkdir -p ~/.claude/skills
 cp -R /tmp/rich-issue-forms/skills/rich-issue-forms ~/.claude/skills/
 ```
 
-Claude Code also loads skills from a repository's `.claude/skills/` (kept out of git); setup and update were verified from both directories, and authoring from `~/.claude/skills/`. To install a newer release later, replace the directory with the one from the newer tag.
+Claude Code also loads skills from a repository's `.claude/skills/` (kept out of git); setup and update were verified from both directories, and authoring from `~/.claude/skills/`.
 
 You need Node.js and git where the agent runs. Nothing is installed in your repository from a package registry, and after setup it has no runtime dependency on this project.
 
