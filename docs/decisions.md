@@ -1008,6 +1008,7 @@ The README's install command is `gh skill install aoshimash/rich-issue-forms ric
 - `--agent claude-code --scope user` installed the skill into `~/.claude/skills/rich-issue-forms/` (run with `HOME` set to a scratch directory).
 - The installed directory had the same 22 files as `skills/rich-issue-forms/`; every file except `SKILL.md` was identical (`diff -r`). In `SKILL.md`, GitHub CLI rewrote the frontmatter in a different key order and added a `metadata` map with the source repository, ref, path, and tree SHA. The skill's script reads only `assets/` (decision 36), so the vendored files it places are unchanged.
 - Claude Code (CLI, `claude -p`) listed a skill installed this way into a repository's `.claude/skills/`, with the rewritten frontmatter.
+- After the GitHub Release `v0.2.0` was published on 2026-11-25, the same command resolved to the tag: the installed `SKILL.md` recorded `github-ref: refs/tags/v0.2.0`.
 
 **Unverified:** setup, update, and authoring run from a skill installed with `gh skill` (the files they use are identical to those of a copied directory, which is verified in decisions 31 and 36); `--agent` values other than `claude-code`; installation from a public repository by a user without access to this one (the repository is private at the time of writing).
 
