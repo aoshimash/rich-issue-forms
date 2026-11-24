@@ -2,7 +2,7 @@
 
 Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue Forms cannot express: validation while typing, branching, completion, multiple pages, and multiple languages.
 
-> **Status: v1 feature-complete, not yet released as 1.0.0.** Every feature of [SPEC.md](SPEC.md) section 6 is implemented, and every flow of its section 7 passed the v1 acceptance ([docs/acceptance/v1.md](docs/acceptance/v1.md)). The latest release, `v0.2.0`, does not include the visual design of the form site. What has not been tried is listed in the acceptance record and in [SPEC.md](SPEC.md#12-open-questions).
+> **Status: 1.0.0.** Every feature of [SPEC.md](SPEC.md) section 6 is implemented, and every flow of its section 7 passed the v1 acceptance ([docs/acceptance/v1.md](docs/acceptance/v1.md)). What has not been tried is listed in the acceptance record and in [SPEC.md](SPEC.md#12-open-questions).
 
 ![A form that checks the project name while it is typed, fills in the environment name from the project and the stage, filters the regions as you type, and lists only the zones of the chosen region](docs/images/demo.gif)
 
@@ -52,7 +52,7 @@ gh skill install aoshimash/rich-issue-forms rich-issue-forms --agent claude-code
 `gh skill` is a preview feature of GitHub CLI. Without it, copy the directory from a release tag, unchanged:
 
 ```sh
-git clone --depth 1 --branch v0.2.0 https://github.com/aoshimash/rich-issue-forms.git /tmp/rich-issue-forms
+git clone --depth 1 --branch v1.0.0 https://github.com/aoshimash/rich-issue-forms.git /tmp/rich-issue-forms
 mkdir -p ~/.claude/skills
 cp -R /tmp/rich-issue-forms/skills/rich-issue-forms ~/.claude/skills/
 ```

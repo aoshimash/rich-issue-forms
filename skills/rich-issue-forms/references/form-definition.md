@@ -105,8 +105,8 @@ With the definition above, `environmentName` = `web-production` gives `New envir
 
 | Property | Required | Value |
 | --- | --- | --- |
-| `name` | Yes | A non-empty string, unique among the form's fixed values. It MAY be the name of a field: fixed values and fields are separate members of the data block |
-| `value` | Yes | A string |
+| `name` | Yes | A non-empty string of ASCII letters, digits, `-`, and `_`, unique among the form's fixed values. It MAY be the name of a field: fixed values and fields are separate members of the data block |
+| `value` | Yes | A string of printable ASCII characters (U+0020 to U+007E) |
 
 ```yaml
 fixedValues:
@@ -144,14 +144,14 @@ Every field has these properties, plus those of its type:
 | Property | Required | Value |
 | --- | --- | --- |
 | `type` | Yes | `text`, `comment`, `dropdown`, or `checkbox` |
-| `name` | Yes | A non-empty string: the field's name, unique within the form. It is the field's key in the data block ([SPEC 6.3](../SPEC.md#63-issue-body-format)) and how expressions refer to it (`{name}`) |
+| `name` | Yes | A non-empty string of ASCII letters, digits, `-`, and `_`: the field's name, unique within the form. It is the field's key in the data block ([SPEC 6.3](../SPEC.md#63-issue-body-format)) and how expressions refer to it (`{name}`) |
 | `title` | Yes | [Localizable string](#localizable-strings). The field's label |
 
 and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf`, `enableIf`, and `defaultValueExpression`, described under [Features](#features).
 
 The issue body format ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Kinds of value") defines, for each kind of value, how it is normalized, how it is rendered in the human-readable part (empty or not), and how it is written in the data block, where an empty value is `null`. Below, each type states which of those kinds it yields, the JSON type of a non-empty value, and the GitHub issue form element whose layout it shares, citing the captured body in [`fixtures/github-issue-forms/bodies/`](../fixtures/github-issue-forms/bodies/) that shows it. No supported type yields the kinds *code* or *boolean set*.
 
-In a form with `emitIssueForm: true`, a field's `name` is its element's `id` in the emitted issue form, so it MUST consist only of ASCII letters, digits, `-`, and `_`, as GitHub requires of an `id` ("Syntax for GitHub's form schema", read 2026-11-22), and MUST NOT be `form-id`, the `id` of the `Form ID` element. A field label in the default locale MUST NOT then be empty or only white space.
+A field's `name` MUST consist only of ASCII letters, digits, `-`, and `_`, in every form. These are the characters GitHub allows in an `id` ("Syntax for GitHub's form schema", read 2026-11-22). In a form with `emitIssueForm: true`, a field's `name` is its element's `id` in the emitted issue form, and MUST NOT be `form-id`, the `id` of the `Form ID` element. A field label in the default locale MUST NOT then be empty or only white space.
 
 The labels of a form's fields in the default locale MUST be distinct, so that a heading in the human-readable part identifies one field. A field's label in the default locale MUST NOT contain a line break (LF or CR), which would end its heading line. A field's label in the default locale MUST NOT be `Form ID`, which is the heading of the form ID section ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Form ID section").
 
@@ -213,7 +213,7 @@ A choice of a `dropdown` or a `checkbox` is either a string, which is both its v
 
 | Property | Required | Value |
 | --- | --- | --- |
-| `value` | Yes | A string. Unique within the field |
+| `value` | Yes | A string of printable ASCII characters (U+0020 to U+007E). Unique within the field |
 | `text` | No | [Localizable string](#localizable-strings). The choice's label. If absent, the label is `value` |
 | `visibleIf` | No | See [choice `visibleIf`](#choice-visibleif-and-choicesvisibleif) |
 | `enableIf` | No | See [choice `enableIf`](#choice-enableif) |
@@ -228,7 +228,14 @@ A choice's label in the default locale:
 
 In a form with `emitIssueForm: true`, a choice's label in the default locale, including a row label of reference data, becomes an option of the emitted issue form, and MUST NOT be `none` in any letter case, empty, or only white space. GitHub refuses an issue form with such an option (observed on 2026-11-22: "options must not include the reserved word, 'None'" for `none`, with and without `default`).
 
-A choice `value` MUST be a string (YAML reads an unquoted `1` or `true` as another type).
+A choice `value` MUST be a string (YAML reads an unquoted `1` or `true` as another type). It MUST consist only of printable ASCII characters (U+0020 to U+007E), because it is written into the data block whatever the display locale. A label in another script goes in `text`; a choice written as a string, which is both value and label, is therefore in ASCII too:
+
+```yaml
+choices:
+  - value: production
+    text:
+      default: 本番
+```
 
 ## Features
 

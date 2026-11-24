@@ -29,7 +29,7 @@ A row is a mapping. It is a choice in the form library's format, as in a field's
 
 | Key | Required | Value |
 | --- | --- | --- |
-| `value` | Yes | A string. Unique within the file. It is the choice's value, written into the data block ([SPEC 6.3](../SPEC.md#63-issue-body-format)) |
+| `value` | Yes | A string of printable ASCII characters (U+0020 to U+007E), as for a choice ([form-definition.md](form-definition.md#choices)). Unique within the file. It is the choice's value, written into the data block ([SPEC 6.3](../SPEC.md#63-issue-body-format)) |
 | `text` | No | [Localizable string](form-definition.md#localizable-strings). The choice's label. If absent, the label is `value` |
 | Any other key | No | An *attribute*: a string that [dependent choices](#dependent-choices) can filter on |
 
