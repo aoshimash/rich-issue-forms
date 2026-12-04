@@ -1,0 +1,147 @@
+# Write and change forms
+
+This guide is for the form author: the person who adds or changes a form in a repository where rich-issue-forms is set up ([Set up rich-issue-forms in a repository](set-up.md)). It explains how a form gets made with the agent, which files hold what, what a form can do, and how to change a form without breaking existing issues and links.
+
+What each file may contain is defined in the format references in [docs/](..). This guide does not repeat them; it tells you which one to open.
+
+## Ask the agent for a form
+
+Describe the request the form is for, in a paragraph, and ask the agent to add the form. For a change, describe the change. A useful description says who files the request, what the people reading the issue need from it, and what depends on what ("ask for the browser only for the web app").
+
+The agent then:
+
+1. asks, in one message, about what your description leaves open, with a proposed answer for each item;
+2. tells you what a form cannot express, and what to use instead;
+3. warns you before adding reference data or a custom check, because the form site publishes them;
+4. starts a local preview and gives you its URL, so you can watch the form while it is written;
+5. writes the form definition, adds the form to the navigation, and writes test cases;
+6. runs the linter, the test cases, and, for a form offered on GitHub's new-issue page, the parity test;
+7. lists scenarios to try in the preview, and shows the issue title and body that one of them creates.
+
+Completing a form in the preview opens your repository's real new-issue page. Nothing is created unless you submit the issue there.
+
+When you are satisfied, commit and push to the default branch. The deploy workflow publishes the form site.
+
+## The files you edit
+
+Everything a repository's forms are made of is under `rich-issue-forms/`. You can edit these files by hand as well as through the agent.
+
+| File | What it holds | Format |
+| --- | --- | --- |
+| `rich-issue-forms/site.yaml` | The navigation pages: the top page, the pages under it, and the choices that lead to forms | [site-definition.md](../site-definition.md) |
+| `rich-issue-forms/forms/<form-id>.yaml` | One form: its fields, pages, rules, issue title, and fixed values | [form-definition.md](../form-definition.md) |
+| `rich-issue-forms/data/<name>.yaml` | Reference data: choice lists that several forms can share | [reference-data.md](../reference-data.md) |
+| `rich-issue-forms/checks/<check-name>.mjs` | Custom checks: rules written in JavaScript | [custom-checks.md](../custom-checks.md) |
+| `rich-issue-forms/cases/<form-id>.yaml` | Test cases: sample inputs and the result each should have | [fixture-tests.md](../fixture-tests.md) |
+
+The sample forms of this repository, in [rich-issue-forms/](../../rich-issue-forms), are complete examples of each, and are deployed at <https://aoshimash.github.io/rich-issue-forms/>.
+
+A form definition starts with the form's ID, its default locale, and what the issue gets besides the fields. From the bug report sample:
+
+```yaml
+formId: bug-report
+defaultLocale: en
+
+issueTitle: "Bug: {summary}"
+
+fixedValues:
+  - name: queue
+    value: support
+```
+
+The form ID is also the form's URL path, `forms/bug-report/`. The issue title is written from the field `summary`. The fixed value `queue` is written into every issue from this form, for automation that routes on it ([Issue title](../form-definition.md#issue-title), [Fixed values](../form-definition.md#fixed-values)).
+
+## What a form can do
+
+Each row names a sample that shows the feature, and the section of the format reference that defines it.
+
+| You want | Sample | Defined in |
+| --- | --- | --- |
+| A value checked while it is typed | [bug-report](../../rich-issue-forms/forms/bug-report.yaml): the summary's length | [`validators`](../form-definition.md#validators-regex-and-expression) |
+| A field or a page shown only under a condition | [bug-report](../../rich-issue-forms/forms/bug-report.yaml): the browser, for the web app | [`visibleIf`](../form-definition.md#visibleif-on-a-field-or-a-page) |
+| A field required only under a condition | [bug-report](../../rich-issue-forms/forms/bug-report.yaml): the steps, when the bug can be reproduced | [`requiredIf`](../form-definition.md#isrequired-and-requiredif) |
+| A choice that cannot be selected under a condition | [bug-report](../../rich-issue-forms/forms/bug-report.yaml): "Critical" while a workaround exists | [Choice `enableIf`](../form-definition.md#choice-enableif) |
+| A choice that excludes the others | [bug-report](../../rich-issue-forms/forms/bug-report.yaml): "Every platform" | [Choice `isExclusive`](../form-definition.md#choice-isexclusive) |
+| A value filled in from other fields | [new-environment](../../rich-issue-forms/forms/new-environment.yaml): the environment name | [`defaultValueExpression`](../form-definition.md#defaultvalueexpression) |
+| Choices from a data file, filtered by another field | [access-request](../../rich-issue-forms/forms/access-request.yaml): the systems of the chosen team | [Reference data](../reference-data.md#a-field-that-takes-its-choices-from-reference-data), [dependent choices](../reference-data.md#dependent-choices) |
+| Several pages | [new-environment](../../rich-issue-forms/forms/new-environment.yaml): a page shown only for production | [Pages](../form-definition.md#pages) |
+| Translations, and a default language other than English | [dns-change](../../rich-issue-forms/forms/dns-change.yaml) | [Localizable strings](../form-definition.md#localizable-strings), [site translations](../site-definition.md#translations) |
+| A rule the expressions cannot express | [new-environment](../../rich-issue-forms/forms/new-environment.yaml) with [network-range.mjs](../../rich-issue-forms/checks/network-range.mjs) | [custom-checks.md](../custom-checks.md) |
+
+For example, the bug report asks for the browser only when the product is the web app:
+
+```yaml
+- type: dropdown
+  name: browser
+  title:
+    default: Browser
+    ja: ブラウザ
+  isRequired: true
+  visibleIf: "{product} = 'web'"
+```
+
+and offers "Critical" only when there is no workaround:
+
+```yaml
+- value: critical
+  text:
+    default: Critical (no workaround)
+    ja: 致命的（回避策なし）
+  enableIf: "{workaround} = 'no'"
+```
+
+The form library that renders the forms (SurveyJS) supports much more than this. A form definition may use only what [form-definition.md](../form-definition.md) lists, and the linter rejects anything else. What is deliberately left out, and what to use instead, is in [Not supported](../form-definition.md#not-supported).
+
+## Check a form
+
+Three commands check the forms. The agent runs them; you can run them yourself from the repository root.
+
+| Check | Command | Output described in |
+| --- | --- | --- |
+| Lint the definitions | `node .github/rich-issue-forms/lint-definitions.js rich-issue-forms` | [lint-rules.md](../lint-rules.md) |
+| Run the test cases | `node .github/rich-issue-forms/check-issue.js --cases rich-issue-forms rich-issue-forms/cases` | [Fixture test mode](../issue-check.md#fixture-test-mode) |
+| Compare with the GitHub issue form | `node .github/rich-issue-forms/check-issue.js --parity rich-issue-forms rich-issue-forms/cases` | [parity-test.md](../parity-test.md) |
+
+The site generator, which the deploy workflow runs, applies the same checks and stops on any error, so a form site whose definitions have errors is not published ([Running the linter](../lint-rules.md#running-the-linter)).
+
+A test case gives a form's fields values and says whether the form should accept them, or which rules they should break. From the bug report's cases:
+
+```yaml
+- name: steps are required when the bug can be reproduced
+  values:
+    summary: "Export button does nothing"
+    product: "api"
+    version: "2.14.0"
+    reproducible: "sometimes"
+    expected: "A CSV file. Nothing."
+    workaround: "no"
+    severity: "high"
+  expect:
+    - field: steps
+      rule: required
+```
+
+To see the issue that a set of values creates, without a browser, use the issue check's [draft mode](../issue-check.md#draft-mode).
+
+## Preview a form yourself
+
+```sh
+node .github/rich-issue-forms/generate-site.js --preview rich-issue-forms
+```
+
+This serves the form site at the URL it prints, and reloads the open page whenever a file under `rich-issue-forms/` is saved. While a definition has an error, the page shows the linter's findings instead. Add `--port <port>` to choose the port, and `<owner>/<name>` as the last argument to send the forms to another repository's new-issue page. Press Ctrl+C to stop.
+
+## Change a form without breaking issues and links
+
+Some changes affect what already exists:
+
+- **Renaming** a field's `name` or label, or a choice's `value` or label, changes how existing issues are read: the issue check then reports violations in issues created before the change ([The current form definition is used](../issue-check.md#checking-an-issue-body)).
+- **Changing a form ID** or a navigation page's `id` changes its URL, and breaks every link to it. Changing labels, descriptions, translations, or the order of choices does not ([URLs](../site-definition.md#urls)).
+
+The agent tells you which of these a change does before writing it.
+
+## Offer a form on GitHub's new-issue page
+
+A form can also be emitted as a GitHub issue form, so that the same request can be filed from GitHub's new-issue page. It is off by default. The emitted issue form drops much of what makes the form useful: pages, conditions, translations, and every rule except "required". Read [What an emitted issue form drops](../issue-template-output.md#what-an-emitted-issue-form-drops) before turning it on ([issue-template-output.md](../issue-template-output.md)).
+
+The emitted file is written by a command, committed with the form definition, and has to be written again after every change to the form. The linter reports an emitted file that is out of date.

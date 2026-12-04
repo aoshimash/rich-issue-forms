@@ -37,45 +37,23 @@ A rule that the expressions cannot express is written as a small JavaScript file
 
 <img src="docs/images/custom-check-ja.png" alt="The DNS record change form in Japanese, with an error under the new value 2001:db8::1 for the record type A" width="600">
 
-## Install the skill
+## Get started
 
-rich-issue-forms is distributed as an Agent Skill: the directory [`skills/rich-issue-forms/`](skills/rich-issue-forms) of a release. With [GitHub CLI](https://cli.github.com/), install the latest release for Claude Code, for every project on your machine (`~/.claude/skills/`):
+Install the skill, then ask your coding agent to set up rich-issue-forms in your repository (in Claude Code, `/rich-issue-forms set up`):
 
 ```sh
 gh skill install aoshimash/rich-issue-forms rich-issue-forms --agent claude-code --scope user
 ```
 
-- **Other agents:** change `--agent` (for example `codex`, `cursor`, `github-copilot`); `gh skill install --help` lists them. Use `--scope project` to install into the current repository only.
-- **Update:** `gh skill update rich-issue-forms`, then ask the agent to update rich-issue-forms in each repository (below).
-- **A specific release:** add `--pin v<version>`. `gh skill update` skips a pinned skill.
+Form definitions and reference data are published with the Pages site. Unless your organization publishes Pages privately (GitHub Enterprise Cloud), assume the site is publicly readable, and keep internal information out of it.
 
-`gh skill` is a preview feature of GitHub CLI. Without it, copy the directory from a release tag, unchanged:
+The guides explain the rest:
 
-```sh
-git clone --depth 1 --branch v1.0.0 https://github.com/aoshimash/rich-issue-forms.git /tmp/rich-issue-forms
-mkdir -p ~/.claude/skills
-cp -R /tmp/rich-issue-forms/skills/rich-issue-forms ~/.claude/skills/
-```
-
-Claude Code also loads skills from a repository's `.claude/skills/` (kept out of git); setup and update were verified from both directories, and authoring from `~/.claude/skills/`.
-
-You need Node.js and git where the agent runs. Nothing is installed in your repository from a package registry, and after setup it has no runtime dependency on this project.
-
-## Use the skill
-
-In your repository, ask the agent to set up rich-issue-forms (in Claude Code, `/rich-issue-forms set up`).
-
-- **Setup** copies the prebuilt files into `.github/rich-issue-forms/` and `.github/workflows/`, records their version in `.github/rich-issue-forms/version.json`, and creates `rich-issue-forms/site.yaml` with an example form. It warns you about what the Pages site makes public, asks whether to install the issue check workflow, and tells you what to change in **Settings → Pages**: it never changes repository settings, commits, or pushes on its own.
-- **Update**: ask the agent to update rich-issue-forms after installing a newer skill. It replaces the files under `.github/rich-issue-forms/` and the `rich-issue-forms-*` workflows, writes the emitted issue forms in `.github/ISSUE_TEMPLATE/` again, never changes anything under `rich-issue-forms/`, and asks before overwriting a vendored file that was changed in your repository.
-- **Add or change a form**: describe the form you need, in a paragraph, and ask the agent to add it (or describe the change to an existing one). The agent asks what your request leaves open in one round of questions, tells you what cannot be expressed and what to use instead, warns you before adding data or code that the Pages site publishes, and, before turning on the GitHub issue form, lists what that issue form drops. It starts a local preview and gives you its URL, writes the form definition, adds the form to the navigation, writes test cases for it, and runs the linter, the cases, and the parity test. Completing a form in the preview opens your repository's real new-issue page; nothing is created unless you submit it there. Commit and push to publish the form.
-
-The skill carries the format references of its release in `references/`, which the agent reads while writing definitions; they are the files in [docs/](docs) of the same tag.
+- [Set up rich-issue-forms in a repository](docs/guide/set-up.md): for the maintainer. Installing the skill for other agents or without `gh skill`, publishing the form site, and updating.
+- [Write and change forms](docs/guide/write-forms.md): for the form author. Asking the agent for a form, the files a form is made of, what a form can do, and changing a form safely.
+- [Read and check issues](docs/guide/read-issues.md): for whoever reads the issues. The issue body, reading it in automation, and the issue check.
 
 Verified with Claude Code on macOS. Other agent products and other operating systems have not been tried ([decision 36](docs/decisions.md#36-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form), [decision 39](docs/decisions.md#39-the-skill-carries-a-byte-identical-copy-of-the-format-references-and-authoring-runs-the-vendored-commands)).
-
-## Before you adopt
-
-Form definitions and reference data are published with the Pages site. Unless your organization publishes Pages privately (GitHub Enterprise Cloud), assume the site is publicly readable, and keep internal information out of it.
 
 ## Try the sample
 
@@ -119,6 +97,8 @@ A release is a pull request that sets `version` in `package.json`, runs `npm run
 
 ## Documents
 
+- [docs/guide/](docs/guide): how to set up, write forms, and read issues
+- The format references in [docs/](docs), such as [docs/form-definition.md](docs/form-definition.md): what each file may contain, and what each command reports. The skill carries a copy of them from its release
 - [SPEC.md](SPEC.md): what the project provides, for whom, and where it stops
 - [docs/decisions.md](docs/decisions.md): technology choices and their reasons
 - [AGENTS.md](AGENTS.md): rules for agents and contributors working in this repository
