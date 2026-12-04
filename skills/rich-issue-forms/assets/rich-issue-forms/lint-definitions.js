@@ -90619,6 +90619,8 @@ var rules = {
 	"duplicate-choice-label": "error",
 	"choice-label-separator": "error",
 	"choice-label-none": "error",
+	"invalid-name": "error",
+	"non-ascii-value": "error",
 	"duplicate-fixed-value": "error",
 	"issue-title-line-break": "error",
 	"issue-title-brace": "error",
@@ -90829,9 +90831,10 @@ var FormChecker = class {
 				else {
 					if (names.has(name)) reporter.report("duplicate-fixed-value", [...path, "name"], `another fixed value is named "${name}"`);
 					names.add(name);
+					checkDataName(name, [...path, "name"], "fixed value", reporter);
 				}
 			}
-			if (expectKey(item, "value", path, reporter)) expectString(item.value, [...path, "value"], reporter);
+			if (expectKey(item, "value", path, reporter) && expectString(item.value, [...path, "value"], reporter)) checkDataValue(item.value, [...path, "value"], "fixed value", reporter);
 		});
 	}
 	checkPage(value, path) {
@@ -90874,7 +90877,8 @@ var FormChecker = class {
 		};
 		if (expectKey(value, "name", path, reporter) && this.checkName(value.name, [...path, "name"])) {
 			info.name = value.name;
-			if (this.emitsIssueForm && (!ELEMENT_ID.test(value.name) || value.name === "form-id")) reporter.report("issue-form-field-id", [...path, "name"], value.name === "form-id" ? `the name "${FORM_ID_ELEMENT_ID}" is the id of the issue form's Form ID element` : `the name "${value.name}" is the field's id in the emitted issue form, which may contain only ASCII letters, digits, "-", and "_"`);
+			checkDataName(value.name, [...path, "name"], "field", reporter);
+			if (this.emitsIssueForm && value.name === "form-id") reporter.report("issue-form-field-id", [...path, "name"], `the name "${FORM_ID_ELEMENT_ID}" is the id of the issue form's Form ID element`);
 			if (this.fields.has(value.name)) reporter.report("duplicate-field-name", [...path, "name"], `another field is named "${value.name}"`);
 			else this.fields.set(value.name, info);
 		}
@@ -91044,6 +91048,7 @@ var FormChecker = class {
 				return;
 			}
 			if (choiceValue !== void 0) {
+				checkDataValue(choiceValue, typeof choice === "string" ? itemPath : [...itemPath, "value"], "choice", reporter);
 				if (values.has(choiceValue)) reporter.report("duplicate-choice-value", typeof choice === "string" ? itemPath : [...itemPath, "value"], `another choice of this field has the value "${choiceValue}"`);
 				values.add(choiceValue);
 			}
@@ -91227,6 +91232,15 @@ function describeDependencies(dependencies) {
 function checkLabelLineBreak(label, path, of, reporter) {
 	if (/[\n\r]/.test(label)) reporter.report("label-line-break", path, `the ${of} label in the default locale contains a line break (LF or CR)`);
 }
+function checkDataName(name, path, what, reporter) {
+	if (ELEMENT_ID.test(name)) return;
+	reporter.report("invalid-name", path, `the ${what} name "${name}" is a key of the data block, which may contain only ASCII letters, digits, "-", and "_"`);
+}
+var PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
+function checkDataValue(value, path, what, reporter) {
+	if (PRINTABLE_ASCII.test(value)) return;
+	reporter.report("non-ascii-value", path, what === "fixed value" ? `the fixed value "${value}" is written into the data block, which allows only printable ASCII characters (U+0020 to U+007E) in it` : `the ${what} value "${value}" is written into the data block, which allows only printable ASCII characters (U+0020 to U+007E) in it; keep the text as the ${what}'s "text" and choose an ASCII "value"`);
+}
 function checkChoiceLabel(label, path, labels, among, reporter) {
 	if (labels.has(label)) reporter.report("duplicate-choice-label", path, `another ${among === "field" ? "choice of this field" : "row of this file"} has the label "${label}" in the default locale`);
 	labels.add(label);
@@ -91274,6 +91288,7 @@ function checkReferenceDataFile(value) {
 		let rowValue;
 		if (expectKey(row, "value", path, reporter) && expectString(row.value, [...path, "value"], reporter)) {
 			rowValue = row.value;
+			checkDataValue(rowValue, [...path, "value"], "row", reporter);
 			if (values.has(rowValue)) reporter.report("duplicate-choice-value", [...path, "value"], `another row of this file has the value "${rowValue}"`);
 			values.add(rowValue);
 		}
