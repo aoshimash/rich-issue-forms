@@ -29,6 +29,7 @@ A form definition MUST use only the properties listed in this document, at the p
 | [`pages`](#pages) | Form structure | No |
 | [Localizable strings](#localizable-strings) | Text properties | No |
 | [Expressions](#expressions) | Language of every condition and expression | No |
+| [`schema`, `patternText`](json-schema.md) | Survey property; field property (`text`, `comment`) | As for the rules it adds: see [json-schema.md](json-schema.md) |
 
 "Applied only in the UI" means that the form library, given the values without a browser, does not reject a value that breaks the constraint. Each such entry states how the issue check enforces it ([SPEC 6.4](../SPEC.md#64-issue-check), client-only constraints). The results come from running the library without a browser; [`src/supported-subset.test.ts`](../src/supported-subset.test.ts) keeps them true across library upgrades.
 
@@ -64,6 +65,7 @@ The root of a form definition is the form library's survey object with these pro
 | `issueTitle` | Yes | The [issue title](#issue-title) ([decision 25](decisions.md#25-a-form-definition-declares-the-issue-title-and-fixed-values-as-two-added-survey-properties)) |
 | `fixedValues` | No | A non-empty sequence of [fixed values](#fixed-values) ([decision 25](decisions.md#25-a-form-definition-declares-the-issue-title-and-fixed-values-as-two-added-survey-properties)) |
 | `emitIssueForm` | No | `true` or `false`; absent is `false`. Whether the form emits a GitHub issue form ([issue-template-output.md](issue-template-output.md), [decision 35](decisions.md#35-an-emitted-issue-form-is-a-committed-file-written-by-a-command-and-checked-by-the-linter)) |
+| `schema` | No | A JSON Schema name: the form's fields are also checked against the rules of `schemas/<schema>.json` ([json-schema.md](json-schema.md)) |
 | `pages` | Yes | A non-empty sequence of [pages](#pages) |
 
 **Issue template output.** `title` and `description` in the default locale become the issue form's `name` and `description`, which GitHub requires ("Syntax for issue forms", read 2026-11-22). For a form with `emitIssueForm: true`, neither may be empty or only white space, and the form ID MUST NOT be `none` in any letter case, because it is the only option of the `Form ID` element and GitHub refuses that option ([issue-template-output.md](issue-template-output.md#restrictions)). `emitIssueForm` itself is not part of the issue form.
@@ -147,7 +149,7 @@ Every field has these properties, plus those of its type:
 | `name` | Yes | A non-empty string of ASCII letters, digits, `-`, and `_`: the field's name, unique within the form. It is the field's key in the data block ([SPEC 6.3](../SPEC.md#63-issue-body-format)) and how expressions refer to it (`{name}`) |
 | `title` | Yes | [Localizable string](#localizable-strings). The field's label |
 
-and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf`, `enableIf`, and `defaultValueExpression`, described under [Features](#features).
+and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf`, `enableIf`, and `defaultValueExpression`, described under [Features](#features). A `text` or `comment` field MAY also have `patternText`, the message for a rule of the form's JSON Schema ([json-schema.md](json-schema.md#messages)).
 
 The issue body format ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Kinds of value") defines, for each kind of value, how it is normalized, how it is rendered in the human-readable part (empty or not), and how it is written in the data block, where an empty value is `null`. Below, each type states which of those kinds it yields, the JSON type of a non-empty value, and the GitHub issue form element whose layout it shares, citing the captured body in [`fixtures/github-issue-forms/bodies/`](../fixtures/github-issue-forms/bodies/) that shows it. No supported type yields the kinds *code* or *boolean set*.
 
@@ -421,7 +423,7 @@ Everything not listed above is unsupported. Common ones a form author may reach 
 | `tagbox` | `checkbox` |
 | `rating`, `ranking`, `imagepicker`, `matrix`, `multipletext`, `signaturepad`, `slider` | Not available |
 | `text` with `inputType` (`number`, `date`, `email`, …) | `text` with a `regex` validator. The value is a string |
-| `maxLength`, `min`, `max`, `minLength` | `regex` or `expression` validator |
+| `maxLength`, `min`, `max`, `minLength` | `regex` or `expression` validator; `minLength` and `maxLength` in the form's JSON Schema ([json-schema.md](json-schema.md)) |
 | `panel` | Fields directly on a page |
 | `paneldynamic`, `matrixdynamic` | Not available: repeating groups are not part of v1 ([SPEC 11](../SPEC.md#11-scope-by-version)) |
 | `file` | Not available: file attachments are a non-goal ([SPEC 9](../SPEC.md#9-non-goals)) |
@@ -440,3 +442,4 @@ Everything not listed above is unsupported. Common ones a form author may reach 
 
 - **Reference data as an allow list.** [SPEC section 4](../SPEC.md#4-terminology) defines reference data as supplying choice lists and allow lists. Choice lists are defined in [reference-data.md](reference-data.md); checking a value against reference data as an allow list is not defined yet.
 - **Custom checks.** The `check` validator, and the files it names, are defined in [custom-checks.md](custom-checks.md).
+- **JSON Schema.** `schema`, `patternText`, and the rules a JSON Schema file adds to a form are defined in [json-schema.md](json-schema.md).
