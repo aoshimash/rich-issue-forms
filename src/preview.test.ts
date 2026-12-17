@@ -128,6 +128,8 @@ describe("isDefinitionChange", () => {
     join("data", "regions.yaml"),
     "checks",
     join("checks", "network-range.mjs"),
+    "schemas",
+    join("schemas", "request.json"),
   ])("counts %s", (path) => {
     expect(isDefinitionChange(path)).toBe(true);
   });
@@ -137,6 +139,7 @@ describe("isDefinitionChange", () => {
     "site.yaml~",
     "formsx",
     "checksx",
+    "schemasx",
     join(".git", "index"),
   ])("ignores %s", (path) => {
     expect(isDefinitionChange(path)).toBe(false);

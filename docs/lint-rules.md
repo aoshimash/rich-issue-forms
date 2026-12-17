@@ -1,6 +1,6 @@
 # Linter: finding identifiers
 
-The findings the linter ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions), [SPEC 6.6](../SPEC.md#66-agent-skill) Verification (a)) reports, and the documented rules it does not check. Readers: form authors and the skill, who read the linter's output, and whoever implements or changes the linter. The rules themselves are defined in [site-definition.md](site-definition.md), [form-definition.md](form-definition.md), [reference-data.md](reference-data.md), and [custom-checks.md](custom-checks.md); this document names them.
+The findings the linter ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions), [SPEC 6.6](../SPEC.md#66-agent-skill) Verification (a)) reports, and the documented rules it does not check. Readers: form authors and the skill, who read the linter's output, and whoever implements or changes the linter. The rules themselves are defined in [site-definition.md](site-definition.md), [form-definition.md](form-definition.md), [reference-data.md](reference-data.md), [custom-checks.md](custom-checks.md), and [json-schema.md](json-schema.md); this document names them.
 
 The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described in RFC 2119. Terms are used as defined in [SPEC section 4](../SPEC.md#4-terminology).
 
@@ -10,13 +10,13 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 node lint-definitions.js <input-dir>
 ```
 
-`<input-dir>` holds the site definition as `site.yaml`, the form definitions as `forms/*.yaml`, the reference data files as `data/*.yaml`, and the custom checks as `checks/*.mjs`, the layout the site generator reads. The `data` and `checks` directories MAY be absent. The linter reads every file, loads every custom check in Node.js, which runs its top-level code ([custom-checks.md](custom-checks.md#what-the-linter-reports)), and reports every finding of the run, one per line, once Node.js has nothing left to run:
+`<input-dir>` holds the site definition as `site.yaml`, the form definitions as `forms/*.yaml`, the reference data files as `data/*.yaml`, the custom checks as `checks/*.mjs`, and the JSON Schema files as `schemas/*.json`, the layout the site generator reads. The `data`, `checks`, and `schemas` directories MAY be absent. The linter reads every file, loads every custom check in Node.js, which runs its top-level code ([custom-checks.md](custom-checks.md#what-the-linter-reports)), and reports every finding of the run, one per line, once Node.js has nothing left to run:
 
 ```text
 <file>:<line>:<column>: <severity> <identifier>: <message> (at <path>)
 ```
 
-- `<line>` and `<column>` are 1-based and point at the offending key or value. For a missing key, they point at the mapping that lacks it. A finding that has no place in a file (`missing-site-definition`, and every finding in a custom check file) has neither.
+- `<line>` and `<column>` are 1-based and point at the offending key or value. For a missing key, they point at the mapping that lacks it. A finding that has no place in a file (`missing-site-definition`, and every finding in a custom check file or a JSON Schema file) has neither.
 - `<path>` is where the value is within the document, such as `pages[0].elements[1].type`; `(root)` is the document itself.
 - `<severity>` is `error` for a rule stated with MUST and `warning` for a rule stated with SHOULD.
 
@@ -44,7 +44,7 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | `empty-sequence` | error | `choices`, `pages`, `elements`, or `fixedValues` that is an empty sequence, including the `choices` of a reference data file | The format references |
 | `localizable-missing-default` | error | A localizable string written as a mapping without the `default` key | [Translations](site-definition.md#translations), [Localizable strings](form-definition.md#localizable-strings) |
 | `invalid-locale` | error | A `defaultLocale`, or a key of a localizable-string mapping other than `default`, that is not a well-formed locale code | [Translations](site-definition.md#translations) |
-| `invalid-identifier` | error | A navigation page identifier, form ID, reference data name, or the `check` of a `check` validator that does not match the pattern or is not a string. For a reference data file, the name is its file name without `.yaml`; the finding is at the file's root, and no field can refer to the file | [Identifiers](site-definition.md#identifiers), [Files](reference-data.md#files) |
+| `invalid-identifier` | error | A navigation page identifier, form ID, reference data name, JSON Schema name (`schema`), or the `check` of a `check` validator that does not match the pattern or is not a string. For a reference data file, the name is its file name without `.yaml`; the finding is at the file's root, and no field can refer to the file | [Identifiers](site-definition.md#identifiers), [Files](reference-data.md#files) |
 
 ### Site definition
 
@@ -102,6 +102,12 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | `missing-check` | error | The `check` of a `check` validator that names no file `<check>.mjs` in the `checks` directory | [The `check` validator](custom-checks.md#the-check-validator) |
 | `dependent-field-not-hidden` | warning | A field that depends on a field of its page with `isRequired: true`, whose `visibleIf` is absent or is not a condition the linter accepts as waiting for that field. One finding per field, at its `visibleIf` or, without one, at the field; the message names each dependency with the properties that refer to it, and suggests a `visibleIf` | [Dependent fields](form-definition.md#dependent-fields) |
 | `dependency-on-later-page` | warning | A field that depends on a field with `isRequired: true` on a later page. One finding per field, at the field; the message names each such dependency | [Dependent fields](form-definition.md#dependent-fields) |
+| `missing-schema` | error | A `schema` that names no file `<schema>.json` in the `schemas` directory | [Files](json-schema.md#files) |
+| `schema-property-without-field` | error | A property of the form's JSON Schema, or a name in its `required`, that is the `name` of no field and of no fixed value of the form. Reported at `schema` | [How the rules combine](json-schema.md#how-the-rules-combine) |
+| `field-not-in-schema` | error | A field that is not a property of a JSON Schema with `additionalProperties: false`. Reported at the field's `name` | [How the rules combine](json-schema.md#how-the-rules-combine) |
+| `schema-field-mismatch` | error | A property whose `type`, `items`, or keywords do not fit the field's type: `type` without `string` (`text`, `comment`, `dropdown`) or `array` (`checkbox`), `items` on a field that is not a `checkbox`, `enum`, `pattern`, `minLength`, or `maxLength` directly on a `checkbox`'s property, `enum` on a `text` or `comment` field. Reported at the field's `type`. For a fixed value: a property without `string` in `type`, or with `items`, reported at its `value` | [Supported keywords](json-schema.md#supported-keywords) |
+| `schema-loosened` | error | A form rule that loosens a rule of the JSON Schema: `isRequired: false` or `requiredIf` on a field the schema requires; a choice, or a row of the field's reference data, that breaks the property's `enum`, `pattern`, `minLength`, or `maxLength` (through `items` for a `checkbox`); a fixed value that breaks them. Reported at the property, choice `value`, `referenceData`, or fixed value `value` | [How the rules combine](json-schema.md#how-the-rules-combine) |
+| `pattern-text-without-pattern` | error | A `patternText` on a field whose property in the JSON Schema has no `pattern`, or that the schema has no property for | [Messages](json-schema.md#messages) |
 
 A `check` validator without `check` or `text` is `missing-key`; a `fields` that is not a sequence, or an element of it that is not a string, is `invalid-type`.
 
@@ -115,6 +121,15 @@ Each finding below is reported in the file of the `checks` directory, without a 
 | `check-load-failure` | error | A custom check that cannot be loaded: a syntax error, an error thrown by its top-level code, a top-level `await` that never settles, or an import that makes loading fail, which every `import` declaration does, also of a URL. Also a rejection its top-level code leaves unhandled, or an exception thrown later (for example by a timer), observed once nothing is left to run; it is reported in the file it came from, or in the `checks` directory when its source cannot be named. The message is the error's first line | [The module](custom-checks.md#the-module), [What the linter reports](custom-checks.md#what-the-linter-reports) |
 | `check-not-a-function` | error | A custom check whose default export is not a function, including one without a default export | [The module](custom-checks.md#the-module) |
 | `unused-check` | warning | A custom check that no form definition uses. Not reported while a form definition has an error, since the field that uses the check may not have been checked | [What the linter reports](custom-checks.md#what-the-linter-reports) |
+
+### JSON Schema files
+
+Each finding below is reported in the JSON Schema file, without a line and column, at the path of the value within the JSON document, such as `properties.name.format`. A form definition that names a schema with one of these errors is not checked against or published. `invalid-type` and `invalid-regex` also apply to a JSON Schema file: a keyword whose value has the wrong JSON type, and a `pattern` that is not a valid regular expression in Unicode mode.
+
+| Identifier | Severity | Reported for | Defined in |
+| --- | --- | --- | --- |
+| `invalid-json` | error | A file that is not valid JSON, or has the same member name twice in one object. The file is not checked further | [Files](json-schema.md#files) |
+| `unsupported-schema-keyword` | error | A keyword outside the supported subset or at a place where it is not supported, a `$schema` that is not a supported dialect, a `type` other than those supported, a value in `enum` that is not a string or `null`, `additionalProperties` that is not `true` or `false`, and a property that is not an object | [Supported keywords](json-schema.md#supported-keywords) |
 
 ### Emitted issue forms
 

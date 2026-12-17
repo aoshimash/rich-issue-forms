@@ -14,6 +14,7 @@ import {
 // Registers the `check` validator class, whose properties are checked below.
 import "./custom-check";
 import { ELEMENT_ID, FORM_ID_ELEMENT_ID, FORM_ID_LABEL } from "./issue-form";
+import { boundedNames, requiredNames, type SchemaInfo } from "./json-schema";
 import type { ReferenceDataInfo } from "./lint-reference-data";
 import { type Path, Reporter } from "./lint-rules";
 import {
@@ -43,6 +44,9 @@ const FIELD_PROPERTIES = [
   "enableIf",
   "defaultValueExpression",
 ] as const;
+// `patternText`: the message for the `pattern` of the field's property in the
+// form's JSON Schema (docs/json-schema.md).
+const TEXT_FIELD_PROPERTIES = [...FIELD_PROPERTIES, "patternText"] as const;
 const CHOICE_FIELD_PROPERTIES = [
   ...FIELD_PROPERTIES,
   "choices",
@@ -62,11 +66,12 @@ export const SUPPORTED_PROPERTIES = {
     "issueTitle",
     "fixedValues",
     "emitIssueForm",
+    "schema",
     "pages",
   ],
   page: ["name", "title", "visibleIf", "elements"],
-  text: FIELD_PROPERTIES,
-  comment: FIELD_PROPERTIES,
+  text: TEXT_FIELD_PROPERTIES,
+  comment: TEXT_FIELD_PROPERTIES,
   dropdown: CHOICE_FIELD_PROPERTIES,
   checkbox: CHOICE_FIELD_PROPERTIES,
   choiceitem: ["value", "text", "visibleIf", "enableIf"],
@@ -180,6 +185,8 @@ export interface FormCheck {
   references: Set<string>;
   // The check names its `check` validators name, with a valid name.
   checks: CheckUse[];
+  // The JSON Schema name in `schema`, if valid (docs/json-schema.md).
+  schema?: string;
 }
 
 // The reference data files of the input directory, by reference data name.
@@ -192,7 +199,11 @@ class FormChecker {
   private readonly checkFields: PendingCheckFields[] = [];
   private defaultLocale: string | undefined;
 
-  constructor(private readonly referenceData: ReferenceDataLookup) {}
+  constructor(
+    private readonly referenceData: ReferenceDataLookup,
+    private readonly schemaRequired: ReadonlySet<string>,
+    private readonly schemaBounded: ReadonlySet<string>,
+  ) {}
 
   private readonly fields = new Map<string, FieldInfo>();
   private readonly expressions: PendingExpression[] = [];
@@ -248,6 +259,12 @@ class FormChecker {
       );
     }
     if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
+    if (
+      has(value, "schema") &&
+      checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter)
+    ) {
+      result.schema = value.schema;
+    }
     if (expectKey(value, "pages", [], reporter)) {
       const pages = expectSequence(value.pages, ["pages"], reporter);
       pages?.forEach((page, index) => {
@@ -372,9 +389,13 @@ class FormChecker {
     const info: FieldInfo = {
       name: "",
       type: typeof value.type === "string" ? value.type : undefined,
-      hasRegexValidator: false,
+      hasRegexValidator:
+        typeof value.name === "string" && this.schemaBounded.has(value.name),
       page: this.page,
-      required: value.isRequired === true,
+      // A field the JSON Schema requires is required (docs/json-schema.md).
+      required:
+        value.isRequired === true ||
+        (typeof value.name === "string" && this.schemaRequired.has(value.name)),
     };
     if (
       expectKey(value, "name", path, reporter) &&
@@ -431,6 +452,8 @@ class FormChecker {
     }
     if (has(value, "description"))
       checkLocalizable(value.description, [...path, "description"], reporter);
+    if (has(value, "patternText"))
+      checkLocalizable(value.patternText, [...path, "patternText"], reporter);
     if (has(value, "isRequired") && typeof value.isRequired !== "boolean") {
       reporter.report(
         "invalid-type",
@@ -447,7 +470,7 @@ class FormChecker {
       if (has(value, key)) this.queueExpression(value[key], [...path, key]);
     }
     if (has(value, "validators"))
-      info.hasRegexValidator = this.checkValidators(
+      info.hasRegexValidator ||= this.checkValidators(
         value.validators,
         [...path, "validators"],
         typeof value.name === "string" && value.name !== ""
@@ -965,7 +988,7 @@ class FormChecker {
       reporter.report(
         "issue-title-unbounded",
         path,
-        `{${name}} refers to a text field without a regex validator; one should bound the length of its value`,
+        `{${name}} refers to a text field without a regex validator, or a pattern or maxLength in the form's JSON Schema; one should bound the length of its value`,
       );
     }
   }
@@ -1220,9 +1243,18 @@ export function checkChoiceLabel(
 }
 
 // Checks one parsed form definition against the reference data files.
+// `schema` is the form's JSON Schema, when the definition names one without
+// errors: a field it requires counts as required, and one whose length it
+// bounds as bounded (docs/json-schema.md). The definition is checked against
+// it in lint.ts, once its reference data is resolved.
 export function checkFormDefinition(
   value: unknown,
   referenceData: ReferenceDataLookup,
+  schema?: SchemaInfo,
 ): FormCheck {
-  return new FormChecker(referenceData).check(value);
+  return new FormChecker(
+    referenceData,
+    requiredNames(schema),
+    boundedNames(schema),
+  ).check(value);
 }

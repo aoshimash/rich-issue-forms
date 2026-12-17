@@ -7,6 +7,7 @@ import type {
 } from "survey-core";
 import { CheckValidator } from "./custom-check";
 import { createForm, type FormDefinition } from "./form";
+import { SchemaValidator } from "./schema-validator";
 
 // The rules a violation can name. docs/issue-check-rules.md says what each
 // one means; issue consumers read these identifiers, so they do not change.
@@ -25,6 +26,8 @@ export const rules = [
   "regex",
   "expression",
   "check",
+  "pattern",
+  "length",
 ] as const;
 
 export type Rule = (typeof rules)[number];
@@ -322,5 +325,6 @@ function ruleOf(validator: SurveyValidator): Rule {
   if (type === "regexvalidator") return "regex";
   if (type === "expressionvalidator") return "expression";
   if (type === "checkvalidator") return "check";
+  if (validator instanceof SchemaValidator) return validator.rule;
   throw new Error(`unsupported validator "${type}"`);
 }

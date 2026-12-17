@@ -41,6 +41,8 @@ interface Definitions {
   forms: Record<string, Definition>;
   // Reference data files, by file name in `data/`.
   data: Record<string, Definition>;
+  // The JSON Schema `schemas/request.json` (useSchema).
+  schema?: Definition;
   // Files written as given, replacing the above.
   text: Record<string, string>;
   // Files of the repository's .github/ISSUE_TEMPLATE/, by name (decision 35).
@@ -220,6 +222,8 @@ function write(definitions: Definitions): string {
     files[`forms/${name}`] = stringify(form);
   for (const [name, file] of Object.entries(definitions.data))
     files[`data/${name}`] = stringify(file);
+  if (definitions.schema !== undefined)
+    files[SCHEMA] = JSON.stringify(definitions.schema);
   Object.assign(files, definitions.text);
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(inputDir, name)), { recursive: true });
@@ -263,10 +267,30 @@ const zones = (d: Definitions): Definition => d.data["zones.yaml"];
 const row = (d: Definitions, index: number): Definition =>
   zones(d).choices[index];
 
+// Makes the valid form name the JSON Schema `schemas/request.json`, which
+// describes its fields without a finding, and returns the schema to change.
+function useSchema(d: Definitions): Definition {
+  form(d).schema = "request";
+  d.schema = {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    type: "object",
+    properties: {
+      name: { type: "string", pattern: "^[a-z]+$", maxLength: 30 },
+      pick: { type: ["string", "null"], enum: ["a", "b", null] },
+      many: { type: "array", items: { enum: ["x", "y", "none"] } },
+      region: { enum: ["north", "south"] },
+      queue: { type: "string" },
+    },
+    required: ["name"],
+  };
+  return d.schema;
+}
+
 const SITE = "site.yaml";
 const FORM = "forms/f.yaml";
 const FIELD = (index: number) => `pages[0].elements[${index}]`;
 const DATA = "data/zones.yaml";
+const SCHEMA = "schemas/request.json";
 const ROW = (index: number) => `choices[${index}]`;
 
 // Each case: the finding it must produce, in which file and at which path,
@@ -1130,6 +1154,85 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
     },
   ],
 
+  // JSON Schema files (docs/json-schema.md)
+  [
+    "a schema file that is not valid JSON",
+    "invalid-json",
+    SCHEMA,
+    "(root)",
+    (d) => {
+      useSchema(d);
+      d.text[SCHEMA] = "{";
+    },
+  ],
+  [
+    "a keyword outside the supported subset",
+    "unsupported-schema-keyword",
+    SCHEMA,
+    "properties.name.format",
+    (d) => {
+      useSchema(d).properties.name.format = "email";
+    },
+  ],
+  [
+    "a schema without a file",
+    "missing-schema",
+    FORM,
+    "schema",
+    (d) => {
+      useSchema(d);
+      form(d).schema = "other";
+    },
+  ],
+  [
+    "a schema property without a field",
+    "schema-property-without-field",
+    FORM,
+    "schema",
+    (d) => {
+      useSchema(d).properties.extra = { type: "string" };
+    },
+  ],
+  [
+    "a field that a closed schema does not describe",
+    "field-not-in-schema",
+    FORM,
+    "pages[1].elements[0].name",
+    (d) => {
+      const schema = useSchema(d);
+      schema.additionalProperties = false;
+      schema.properties.zones = { type: "array" };
+    },
+  ],
+  [
+    "enum on a text field",
+    "schema-field-mismatch",
+    FORM,
+    `${FIELD(0)}.type`,
+    (d) => {
+      useSchema(d).properties.name.enum = ["a"];
+    },
+  ],
+  [
+    "a choice that the schema's enum does not allow",
+    "schema-loosened",
+    FORM,
+    `${FIELD(1)}.choices[1].value`,
+    (d) => {
+      useSchema(d).properties.pick.enum = ["a"];
+    },
+  ],
+  [
+    "patternText for a property without a pattern",
+    "pattern-text-without-pattern",
+    FORM,
+    `${FIELD(0)}.patternText`,
+    (d) => {
+      delete useSchema(d).properties.name.pattern;
+      field(d, 0).patternText = "Lowercase letters";
+    },
+  ],
+
   // Reference data files
   [
     "a reference data file name that is not a reference data name",
@@ -1966,7 +2069,13 @@ describe("reference data", () => {
 describe("supported properties", () => {
   // The project's own properties (decisions 20, 25, 26): the library has
   // none of them, and `formId` and the others are registered by ./form.
+  // Properties of the format that the library never receives: the linter
+  // resolves or merges them first (src/reference-data.ts,
+  // src/json-schema.ts).
   const ADDED: Record<string, string[]> = {
+    survey: ["schema"],
+    text: ["patternText"],
+    comment: ["patternText"],
     dropdown: ["referenceData"],
     checkbox: ["referenceData"],
   };

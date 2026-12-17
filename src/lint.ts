@@ -12,6 +12,13 @@ import {
   emittedIssueForms,
   type IssueFormDifference,
 } from "./issue-form";
+import {
+  checkFormAgainstSchema,
+  checkSchema,
+  mergeSchema,
+  SCHEMAS_DIR,
+  type SchemaInfo,
+} from "./json-schema";
 import { checkFormDefinition } from "./lint-form";
 import {
   checkReferenceDataFile,
@@ -26,7 +33,7 @@ import {
   type Severity,
 } from "./lint-rules";
 import { checkSiteDefinition } from "./lint-site";
-import { defaultText } from "./lint-values";
+import { defaultText, isRecord } from "./lint-values";
 import { isUsable, type LoadedChecks, loadChecks, ticks } from "./load-checks";
 import {
   DATA_DIR,
@@ -34,6 +41,7 @@ import {
   resolveReferenceData,
 } from "./reference-data";
 import { IDENTIFIER, type SiteDefinition } from "./site-definition";
+import { parseStrictJson } from "./strict-json";
 import { parseYamlDocument } from "./yaml";
 
 export const SITE_FILE = "site.yaml";
@@ -217,6 +225,51 @@ function yamlFiles(dir: string): string[] {
     : [];
 }
 
+// A JSON Schema file (docs/json-schema.md) that a form definition names. JSON
+// has no source positions here: its findings carry the path only.
+interface SchemaFile {
+  file: string;
+  exists: boolean;
+  findings: Finding[];
+  // Set when the file has no error.
+  info?: SchemaInfo;
+}
+
+function readSchema(inputDir: string, name: string): SchemaFile {
+  const file = join(inputDir, SCHEMAS_DIR, `${name}.json`);
+  if (!existsSync(file) || !statSync(file).isFile())
+    return { file, exists: false, findings: [] };
+  const parsed = parseStrictJson(readFileSync(file, "utf8"));
+  if (!parsed.ok) {
+    return {
+      file,
+      exists: true,
+      findings: [
+        finding(
+          file,
+          "invalid-json",
+          parsed.reason === "duplicate-member"
+            ? `the member "${parsed.name}" appears twice in one object`
+            : "the file is not valid JSON",
+        ),
+      ],
+    };
+  }
+  const check = checkSchema(parsed.value);
+  return {
+    file,
+    exists: true,
+    findings: check.reporter.issues.map(({ rule, path, message }) => ({
+      file,
+      path: formatPath(path),
+      rule,
+      severity: rules[rule],
+      message,
+    })),
+    ...(check.info && { info: check.info }),
+  };
+}
+
 interface DataFile {
   source: SourceFile;
   info: ReferenceDataInfo;
@@ -289,6 +342,19 @@ export function lintLoaded(
   const formsDir = join(inputDir, FORMS_DIR);
   const formFiles = yamlFiles(formsDir);
 
+  // JSON Schema files by name, each read once however many forms name it.
+  const schemas = new Map<string, SchemaFile>();
+  const schemaOf = (value: unknown): SchemaFile | undefined => {
+    if (!isRecord(value) || typeof value.schema !== "string") return undefined;
+    if (!IDENTIFIER.test(value.schema)) return undefined;
+    let schema = schemas.get(value.schema);
+    if (schema === undefined) {
+      schema = readSchema(inputDir, value.schema);
+      schemas.set(value.schema, schema);
+    }
+    return schema;
+  };
+
   // form ID -> the file that declares it first and where.
   const declared = new Map<string, { source: SourceFile; formId: string }>();
   const formSources: SourceFile[] = [];
@@ -307,8 +373,16 @@ export function lintLoaded(
       unreadableForm = true;
       continue;
     }
-    const check = checkFormDefinition(source.value, lookup);
+    const schema = schemaOf(source.value);
+    const check = checkFormDefinition(source.value, lookup, schema?.info);
     source.add(check.reporter.issues);
+    if (schema !== undefined && !schema.exists) {
+      source.addIssue({
+        rule: "missing-schema",
+        path: ["schema"],
+        message: `no file ${schema.file}`,
+      });
+    }
     for (const name of check.references) referenced.add(name);
     for (const use of check.checks) {
       usedChecks.add(use.name);
@@ -477,16 +551,26 @@ export function lintLoaded(
       checksOf(source.value as FormDefinition).every((name) =>
         result.checks.has(name),
       );
-    if (usableForm) {
+    // A form whose JSON Schema has an error is left out, like one whose
+    // reference data has.
+    const schema = schemaOf(source.value);
+    if (usableForm && (schema === undefined || schema.info !== undefined)) {
       const definition = source.value as FormDefinition;
       const resolved = resolveReferenceData(definition, usable);
       if (definition.emitIssueForm === true)
         checkIssueFormOptions(definition, resolved, source);
-      if (!source.hasErrors) result.forms.set(definition.formId, resolved);
+      if (schema?.info !== undefined)
+        source.add(checkFormAgainstSchema(definition, resolved, schema.info));
+      if (!source.hasErrors)
+        result.forms.set(
+          definition.formId,
+          mergeSchema(resolved, schema?.info),
+        );
     }
     findings.push(...source.findings);
   }
   for (const source of data.sources) findings.push(...source.findings);
+  for (const schema of schemas.values()) findings.push(...schema.findings);
   findings.push(...checkFindings);
   if (options.issueForms) {
     const allRead = formsChecked && result.forms.size === declared.size;

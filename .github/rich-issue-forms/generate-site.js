@@ -46617,11 +46617,11 @@ var RowsDynamicDataSource = class extends LocalDynamicDataSource {
 		const item = this.itemAt(index);
 		if (!item) return void 0;
 		const value = this.getValue();
-		return isObject(value) ? value[item.value] : void 0;
+		return isObject$1(value) ? value[item.value] : void 0;
 	}
 	readRecordInAnswer(value, index) {
 		const item = index > -1 ? this.itemAt(index) : void 0;
-		return !!item && isObject(value) ? value[item.value] : void 0;
+		return !!item && isObject$1(value) ? value[item.value] : void 0;
 	}
 	createEmptyAnswer() {
 		return {};
@@ -46672,7 +46672,7 @@ var RowsDynamicDataSource = class extends LocalDynamicDataSource {
 	}
 	composeRecords() {
 		const value = this.getValue();
-		const isValueObject = isObject(value);
+		const isValueObject = isObject$1(value);
 		return this.items.map((item) => isValueObject ? value[item.value] : void 0);
 	}
 	writeRecords(records) {
@@ -46688,7 +46688,7 @@ var RowsDynamicDataSource = class extends LocalDynamicDataSource {
 		if (changed.length === 0) return;
 		const items = this.items;
 		const value = this.getValue();
-		const newValue = isObject(value) ? Object.assign({}, value) : {};
+		const newValue = isObject$1(value) ? Object.assign({}, value) : {};
 		changed.forEach((index) => {
 			const key = items[index].value;
 			if (isRecordEmpty(records[index])) delete newValue[key];
@@ -46697,7 +46697,7 @@ var RowsDynamicDataSource = class extends LocalDynamicDataSource {
 		this.storeValue(newValue, changed);
 	}
 };
-function isObject(value) {
+function isObject$1(value) {
 	return value !== null && typeof value === "object";
 }
 function createRowsChange(oldKeys, newKeys) {
@@ -90289,6 +90289,610 @@ function checksOf(definition) {
 	}
 	return [...names];
 }
+// src/lint-rules.ts
+var rules = {
+	"yaml-syntax": "error",
+	"invalid-type": "error",
+	"missing-key": "error",
+	"empty-sequence": "error",
+	"localizable-missing-default": "error",
+	"invalid-locale": "error",
+	"invalid-identifier": "error",
+	"missing-site-definition": "error",
+	"unknown-key": "error",
+	"top-page-id": "error",
+	"choice-target": "error",
+	"duplicate-page-id": "error",
+	"reserved-page-id": "error",
+	"missing-form": "error",
+	"untargeted-form": "warning",
+	"duplicate-form-id": "error",
+	"unsupported-property": "error",
+	"unsupported-field-type": "error",
+	"unsupported-validator-type": "error",
+	"unsupported-function": "error",
+	"expression-syntax": "error",
+	"unknown-reference": "error",
+	"misplaced-item-reference": "error",
+	"invalid-regex": "error",
+	"duplicate-page-name": "error",
+	"duplicate-field-name": "error",
+	"duplicate-field-label": "error",
+	"label-line-break": "error",
+	"choices-or-reference-data": "error",
+	"missing-reference-data": "error",
+	"reference-data-locale": "error",
+	"unknown-attribute": "error",
+	"duplicate-choice-value": "error",
+	"duplicate-choice-label": "error",
+	"choice-label-separator": "error",
+	"choice-label-none": "error",
+	"invalid-name": "error",
+	"non-ascii-value": "error",
+	"duplicate-fixed-value": "error",
+	"issue-title-line-break": "error",
+	"issue-title-brace": "error",
+	"issue-title-reference": "error",
+	"issue-title-empty": "error",
+	"issue-title-unbounded": "warning",
+	"reserved-field-label": "error",
+	"issue-form-field-id": "error",
+	"issue-form-blank-text": "error",
+	"duplicate-issue-form-name": "error",
+	"issue-form-reserved-option": "error",
+	"check-own-field": "error",
+	"duplicate-check-field": "error",
+	"missing-check": "error",
+	"dependent-field-not-hidden": "warning",
+	"dependency-on-later-page": "warning",
+	"missing-schema": "error",
+	"schema-property-without-field": "error",
+	"field-not-in-schema": "error",
+	"schema-field-mismatch": "error",
+	"schema-loosened": "error",
+	"pattern-text-without-pattern": "error",
+	"invalid-check-file": "error",
+	"check-load-failure": "error",
+	"check-not-a-function": "error",
+	"unused-check": "warning",
+	"issue-form-missing": "error",
+	"issue-form-outdated": "error",
+	"issue-form-not-emitted": "error",
+	"issue-form-orphaned": "error",
+	"invalid-json": "error",
+	"unsupported-schema-keyword": "error",
+	"invalid-attribute-name": "error",
+	"inconsistent-attributes": "error",
+	"unreferenced-reference-data": "warning"
+};
+function formatPath(path) {
+	let text = "";
+	for (const segment of path) if (typeof segment === "number") text += `[${segment}]`;
+	else {
+		const key = segment === "" ? "\"\"" : segment;
+		text += text === "" ? key : `.${key}`;
+	}
+	return text === "" ? "(root)" : text;
+}
+var Reporter = class {
+	issues = [];
+	report(rule, path, message, on) {
+		this.issues.push(on === void 0 ? {
+			rule,
+			path,
+			message
+		} : {
+			rule,
+			path,
+			message,
+			on
+		});
+	}
+};
+// src/json-schema.ts
+var SCHEMAS_DIR = "schemas";
+var DIALECTS = [
+	"https://json-schema.org/draft/2020-12/schema",
+	"https://json-schema.org/draft/2019-09/schema",
+	"http://json-schema.org/draft-07/schema#",
+	"http://json-schema.org/draft-06/schema#",
+	"http://json-schema.org/draft-04/schema#"
+];
+var ANNOTATIONS = [
+	"$comment",
+	"title",
+	"description",
+	"examples"
+];
+var ROOT_KEYWORDS = [
+	...ANNOTATIONS,
+	"$schema",
+	"$id",
+	"type",
+	"properties",
+	"required",
+	"additionalProperties"
+];
+var STRING_KEYWORDS = [
+	"enum",
+	"pattern",
+	"minLength",
+	"maxLength"
+];
+var PROPERTY_KEYWORDS = [
+	...ANNOTATIONS,
+	"type",
+	...STRING_KEYWORDS,
+	"items"
+];
+var ITEMS_KEYWORDS = [
+	...ANNOTATIONS,
+	"type",
+	...STRING_KEYWORDS
+];
+function describeJson(value) {
+	if (value === null) return "null";
+	if (Array.isArray(value)) return "an array";
+	if (typeof value === "object") return "an object";
+	return `a ${typeof value}`;
+}
+var isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function compilePattern(pattern) {
+	return new RegExp(pattern, "u");
+}
+function lengthOf(value) {
+	let length = 0;
+	for (const _ of value) length++;
+	return length;
+}
+function checkSchema(value) {
+	const reporter = new Reporter();
+	if (!isObject(value)) {
+		reporter.report("invalid-type", [], `expected an object, found ${describeJson(value)}`);
+		return { reporter };
+	}
+	checkKeywords(value, ROOT_KEYWORDS, [], "the root", reporter);
+	checkAnnotations(value, [], reporter);
+	if (Object.hasOwn(value, "$schema")) {
+		const dialect = value.$schema;
+		if (!DIALECTS.includes(dialect)) reporter.report("unsupported-schema-keyword", ["$schema"], `${typeof dialect === "string" ? `"${dialect}"` : describeJson(dialect)} is not a supported dialect; supported: ${DIALECTS.join(", ")}`);
+	}
+	if (Object.hasOwn(value, "$id") && typeof value.$id !== "string") reporter.report("invalid-type", ["$id"], `expected a string, found ${describeJson(value.$id)}`);
+	if (Object.hasOwn(value, "type") && value.type !== "object") reporter.report("unsupported-schema-keyword", ["type"], `the root must describe an object, the data block's fields member; found type ${JSON.stringify(value.type)}`);
+	let closed = false;
+	if (Object.hasOwn(value, "additionalProperties")) {
+		if (typeof value.additionalProperties === "boolean") closed = !value.additionalProperties;
+		else reporter.report("unsupported-schema-keyword", ["additionalProperties"], `only true or false is supported, found ${describeJson(value.additionalProperties)}`);
+	}
+	const properties = /* @__PURE__ */ new Map();
+	if (Object.hasOwn(value, "properties")) {
+		if (isObject(value.properties)) for (const [name, property] of Object.entries(value.properties)) {
+			const rules = checkProperty(property, ["properties", name], reporter);
+			if (rules !== void 0) properties.set(name, rules);
+		}
+		else reporter.report("invalid-type", ["properties"], `expected an object, found ${describeJson(value.properties)}`);
+	}
+	const required = [];
+	if (Object.hasOwn(value, "required")) {
+		if (Array.isArray(value.required)) value.required.forEach((name, index) => {
+			if (typeof name !== "string") reporter.report("invalid-type", ["required", index], `expected a string, found ${describeJson(name)}`);
+			else if (!required.includes(name)) required.push(name);
+		});
+		else reporter.report("invalid-type", ["required"], `expected an array, found ${describeJson(value.required)}`);
+	}
+	if (reporter.issues.length > 0) return { reporter };
+	return {
+		reporter,
+		info: {
+			properties,
+			required,
+			closed
+		}
+	};
+}
+function checkKeywords(value, allowed, path, where, reporter) {
+	for (const key of Object.keys(value)) {
+		if (allowed.includes(key)) continue;
+		reporter.report("unsupported-schema-keyword", [...path, key], `"${key}" is not supported in ${where}; supported: ${allowed.join(", ")}`, "key");
+	}
+}
+function checkAnnotations(value, path, reporter) {
+	for (const key of [
+		"$comment",
+		"title",
+		"description"
+	]) if (Object.hasOwn(value, key) && typeof value[key] !== "string") reporter.report("invalid-type", [...path, key], `expected a string, found ${describeJson(value[key])}`);
+	if (Object.hasOwn(value, "examples") && !Array.isArray(value.examples)) reporter.report("invalid-type", [...path, "examples"], `expected an array, found ${describeJson(value.examples)}`);
+}
+var TYPE_NAMES = [
+	"string",
+	"array",
+	"null"
+];
+function checkTypes(value, path, reporter) {
+	const names = Array.isArray(value) ? value : [value];
+	const types = /* @__PURE__ */ new Set();
+	for (const name of names) if (typeof name === "string" && TYPE_NAMES.includes(name)) types.add(name);
+	else {
+		reporter.report("unsupported-schema-keyword", path, `type ${JSON.stringify(name)} is not supported; a field's value is a string, an array of strings, or null when empty`);
+		return;
+	}
+	return types;
+}
+function checkStringRules(value, path, reporter) {
+	const rules = {};
+	if (Object.hasOwn(value, "enum")) {
+		const values = value.enum;
+		if (Array.isArray(values) && values.length > 0) {
+			const strings = [];
+			values.forEach((item, index) => {
+				if (typeof item === "string") strings.push(item);
+				else if (item !== null) reporter.report("unsupported-schema-keyword", [
+					...path,
+					"enum",
+					index
+				], `only strings and null are supported in enum, found ${describeJson(item)}`);
+			});
+			rules.enum = strings;
+		} else reporter.report("invalid-type", [...path, "enum"], `expected a non-empty array, found ${describeJson(values)}`);
+	}
+	if (Object.hasOwn(value, "pattern")) {
+		const pattern = value.pattern;
+		if (typeof pattern !== "string") reporter.report("invalid-type", [...path, "pattern"], `expected a string, found ${describeJson(pattern)}`);
+		else try {
+			compilePattern(pattern);
+			rules.pattern = pattern;
+		} catch (error) {
+			reporter.report("invalid-regex", [...path, "pattern"], `not a valid regular expression in Unicode mode: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	}
+	for (const key of ["minLength", "maxLength"]) {
+		if (!Object.hasOwn(value, key)) continue;
+		const length = value[key];
+		if (typeof length === "number" && Number.isSafeInteger(length) && length >= 0) rules[key] = length;
+		else reporter.report("invalid-type", [...path, key], `expected a non-negative integer, found ${typeof length === "number" ? length : describeJson(length)}`);
+	}
+	return rules;
+}
+function checkProperty(value, path, reporter) {
+	if (!isObject(value)) {
+		reporter.report("unsupported-schema-keyword", path, `a property must be described by an object with the supported keywords, found ${describeJson(value)}`);
+		return;
+	}
+	checkKeywords(value, PROPERTY_KEYWORDS, path, "a property", reporter);
+	checkAnnotations(value, path, reporter);
+	const rules = checkStringRules(value, path, reporter);
+	if (Object.hasOwn(value, "type")) {
+		const types = checkTypes(value.type, [...path, "type"], reporter);
+		if (types !== void 0) rules.types = types;
+	}
+	if (Object.hasOwn(value, "items")) {
+		const items = value.items;
+		const itemsPath = [...path, "items"];
+		if (!isObject(items)) reporter.report("unsupported-schema-keyword", itemsPath, `items must be an object with the supported keywords, found ${describeJson(items)}`);
+		else {
+			checkKeywords(items, ITEMS_KEYWORDS, itemsPath, "items", reporter);
+			checkAnnotations(items, itemsPath, reporter);
+			const itemRules = checkStringRules(items, itemsPath, reporter);
+			if (Object.hasOwn(items, "type")) {
+				const types = checkTypes(items.type, [...itemsPath, "type"], reporter);
+				if (types !== void 0) {
+					if (types.has("array")) reporter.report("unsupported-schema-keyword", [...itemsPath, "type"], "an element of a field's value is a string");
+					itemRules.types = types;
+				}
+			}
+			rules.items = itemRules;
+		}
+	}
+	return rules;
+}
+function brokenRule(value, rules) {
+	if (rules.enum !== void 0 && !rules.enum.includes(value)) return "enum";
+	if (rules.pattern !== void 0 && !compilePattern(rules.pattern).test(value)) return "pattern";
+	const length = lengthOf(value);
+	if (rules.minLength !== void 0 && length < rules.minLength) return "minLength";
+	if (rules.maxLength !== void 0 && length > rules.maxLength) return "maxLength";
+}
+function hasStringRule(rules) {
+	return STRING_KEYWORDS.some((key) => rules[key] !== void 0);
+}
+function fieldsOf$1(definition) {
+	const fields = [];
+	definition.pages.forEach((page, p) => {
+		page.elements.forEach((field, f) => {
+			fields.push({
+				field,
+				path: [
+					"pages",
+					p,
+					"elements",
+					f
+				]
+			});
+		});
+	});
+	return fields;
+}
+function requiredNames(schema) {
+	return new Set(schema?.required ?? []);
+}
+function boundedNames(schema) {
+	const names = /* @__PURE__ */ new Set();
+	for (const [name, rules] of schema?.properties ?? []) if (rules.maxLength !== void 0 || rules.pattern !== void 0) names.add(name);
+	return names;
+}
+var describeRule = {
+	enum: (rules) => `is not in enum ${JSON.stringify(rules.enum)}`,
+	pattern: (rules) => `does not match the pattern ${JSON.stringify(rules.pattern)}`,
+	minLength: (rules) => `is shorter than minLength ${rules.minLength}`,
+	maxLength: (rules) => `is longer than maxLength ${rules.maxLength}`
+};
+function checkFormAgainstSchema(definition, resolved, schema) {
+	const reporter = new Reporter();
+	const resolvedFields = fieldsOf$1(resolved);
+	const byName = /* @__PURE__ */ new Map();
+	const fixedValues = new Map((definition.fixedValues ?? []).map((fixed, index) => [fixed.name, {
+		value: fixed.value,
+		path: [
+			"fixedValues",
+			index,
+			"value"
+		]
+	}]));
+	fieldsOf$1(definition).forEach(({ field, path }, index) => {
+		const name = field.name;
+		byName.set(name, field);
+		const type = field.type;
+		const rules = schema.properties.get(name);
+		if (rules === void 0) {
+			if (schema.closed) reporter.report("field-not-in-schema", [...path, "name"], `the schema has no property "${name}" and does not allow additional properties`);
+			if (Object.hasOwn(field, "patternText")) reporter.report("pattern-text-without-pattern", [...path, "patternText"], `the schema has no property "${name}", so there is no pattern for this text`, "key");
+		} else checkFieldRules(field, type, rules, path, resolvedFields[index]?.field, reporter);
+		if (schema.required.includes(name)) {
+			if (field.isRequired === false) reporter.report("schema-loosened", [...path, "isRequired"], `the schema requires "${name}"; isRequired: false cannot make it optional`);
+			if (Object.hasOwn(field, "requiredIf")) reporter.report("schema-loosened", [...path, "requiredIf"], `the schema requires "${name}" always; requiredIf would make it optional`, "key");
+		}
+	});
+	const named = /* @__PURE__ */ new Set([...schema.properties.keys(), ...schema.required]);
+	for (const name of named) {
+		if (byName.has(name)) continue;
+		const fixed = fixedValues.get(name);
+		if (fixed === void 0) {
+			reporter.report("schema-property-without-field", ["schema"], `the schema has the property "${name}", and the form has no field or fixed value of that name`);
+			continue;
+		}
+		const rules = schema.properties.get(name);
+		if (rules === void 0) continue;
+		if (rules.types !== void 0 && !rules.types.has("string")) {
+			reporter.report("schema-field-mismatch", fixed.path, `the schema's property "${name}" is not a string, and a fixed value is`);
+			continue;
+		}
+		if (rules.items !== void 0) {
+			reporter.report("schema-field-mismatch", fixed.path, `the schema's property "${name}" has items, and a fixed value is a string`);
+			continue;
+		}
+		const broken = brokenRule(fixed.value, rules);
+		if (broken !== void 0) reporter.report("schema-loosened", fixed.path, `the fixed value "${fixed.value}" ${describeRule[broken](rules)} of the schema's property "${name}"`);
+	}
+	return reporter.issues;
+}
+function checkFieldRules(field, type, rules, path, resolved, reporter) {
+	const name = field.name;
+	const mismatch = (message) => reporter.report("schema-field-mismatch", [...path, "type"], message);
+	const array = type === "checkbox";
+	if (rules.types !== void 0 && !rules.types.has(array ? "array" : "string")) {
+		mismatch(`a ${type} field's value is ${array ? "an array of strings" : "a string"}, and the schema's property "${name}" does not allow ${array ? "an array" : "a string"}`);
+		return;
+	}
+	if (array) {
+		if (hasStringRule(rules)) {
+			mismatch(`a checkbox field's value is an array; put enum, pattern, minLength, and maxLength of the schema's property "${name}" under items`);
+			return;
+		}
+		if (rules.items?.types !== void 0 && !rules.items.types.has("string")) {
+			mismatch(`the elements of a checkbox field's value are strings, and the items of the schema's property "${name}" are not`);
+			return;
+		}
+	} else if (rules.items !== void 0) {
+		mismatch(`a ${type} field's value is a string, and the schema's property "${name}" has items, which apply to an array`);
+		return;
+	}
+	if ((type === "text" || type === "comment") && rules.enum !== void 0) {
+		mismatch(`the schema's property "${name}" has enum; use a dropdown field with those values as choices`);
+		return;
+	}
+	if (Object.hasOwn(field, "patternText") && rules.pattern === void 0) reporter.report("pattern-text-without-pattern", [...path, "patternText"], `the schema's property "${name}" has no pattern`, "key");
+	if (type !== "dropdown" && type !== "checkbox") return;
+	const choiceRules = array ? rules.items ?? {} : rules;
+	const choices = Array.isArray(resolved?.choices) ? resolved.choices : [];
+	const fromData = typeof field.referenceData === "string";
+	choices.forEach((choice, index) => {
+		const value = typeof choice === "string" ? choice : choice.value;
+		const broken = brokenRule(value, choiceRules);
+		if (broken === void 0) return;
+		const at = fromData ? [...path, "referenceData"] : typeof choice === "string" ? [
+			...path,
+			"choices",
+			index
+		] : [
+			...path,
+			"choices",
+			index,
+			"value"
+		];
+		reporter.report("schema-loosened", at, `the choice "${value}"${fromData ? " of the reference data" : ""} ${describeRule[broken](choiceRules)} of the schema's property "${name}"${array ? " items" : ""}`);
+	});
+}
+function mergeSchema(resolved, schema) {
+	if (schema === void 0) return resolved;
+	const merged = structuredClone(resolved);
+	delete merged.schema;
+	for (const { field } of fieldsOf$1(merged)) {
+		const name = field.name;
+		const patternText = field.patternText;
+		delete field.patternText;
+		if (schema.required.includes(name)) field.isRequired = true;
+		const rules = schema.properties.get(name);
+		if (rules === void 0) continue;
+		if (field.type !== "text" && field.type !== "comment") continue;
+		const added = [];
+		if (rules.pattern !== void 0) added.push({
+			type: "schema",
+			pattern: rules.pattern,
+			...patternText !== void 0 && { text: patternText }
+		});
+		if (rules.minLength !== void 0 || rules.maxLength !== void 0) added.push({
+			type: "schema",
+			...rules.minLength !== void 0 && { minLength: rules.minLength },
+			...rules.maxLength !== void 0 && { maxLength: rules.maxLength }
+		});
+		if (added.length > 0) field.validators = [...Array.isArray(field.validators) ? field.validators : [], ...added];
+	}
+	return merged;
+}
+// src/locale.ts
+function baseLanguage(locale) {
+	const index = locale.indexOf("-");
+	return index > 0 ? locale.slice(0, index) : locale;
+}
+function localize(text, locale, defaultLocale) {
+	if (typeof text === "string" || locale === defaultLocale) return typeof text === "string" ? text : text.default;
+	return text[locale] ?? text[baseLanguage(locale)] ?? text.default;
+}
+function localesOf(text, defaultLocale) {
+	if (typeof text === "string") return [defaultLocale];
+	return Object.keys(text).map((key) => key === "default" ? defaultLocale : key);
+}
+// src/messages.ts
+var MESSAGES = {
+	opened: {
+		default: "The new-issue page opens in a new tab. Review the issue there and create it.",
+		ja: "Issue の作成ページが新しいタブで開きます。内容を確認して Issue を作成してください。"
+	},
+	tooLong: {
+		default: "The issue body is too long to fill in automatically. The new-issue page opens in a new tab: paste the body below into its body field.",
+		ja: "Issue の本文が長いため、自動では入力できません。Issue の作成ページが新しいタブで開きます。下の本文を本文欄に貼り付けてください。"
+	},
+	titleTooLong: {
+		default: "The title is too long to fill in automatically as well: copy it into the title field of the new-issue page.",
+		ja: "タイトルも長いため、自動では入力できません。Issue の作成ページのタイトル欄にコピーしてください。"
+	},
+	copied: {
+		default: "The body is on your clipboard.",
+		ja: "本文をクリップボードにコピーしました。"
+	},
+	notCopied: {
+		default: "The body could not be put on your clipboard. Select it below and copy it.",
+		ja: "本文をクリップボードにコピーできませんでした。下の本文を選択してコピーしてください。"
+	},
+	openPage: {
+		default: "Open the new-issue page",
+		ja: "Issue の作成ページを開く"
+	},
+	copy: {
+		default: "Copy the body",
+		ja: "本文をコピー"
+	},
+	body: {
+		default: "Issue body",
+		ja: "Issue の本文"
+	},
+	title: {
+		default: "Issue title",
+		ja: "Issue のタイトル"
+	},
+	copyTitle: {
+		default: "Copy the title",
+		ja: "タイトルをコピー"
+	},
+	unencodable: {
+		default: "Your input contains a character that cannot be sent, such as a broken emoji. Remove characters that do not display correctly, then complete the form again.",
+		ja: "送信できない文字（崩れた絵文字など）が入力に含まれています。正しく表示されない文字を削除してから、もう一度完了してください。"
+	},
+	failed: {
+		default: "The issue could not be written. This is a fault of the form site, not of your input. Please report it with the message below.",
+		ja: "Issue を作成できませんでした。入力内容ではなくフォームサイトの不具合です。下のメッセージを添えて報告してください。"
+	},
+	checkFault: {
+		default: "This field could not be checked. This is a fault of the form, not of your input. Please report it to the form's maintainers.",
+		ja: "この項目を検証できませんでした。入力内容ではなくフォームの不具合です。フォームの管理者に報告してください。"
+	},
+	loadFailed: {
+		default: "This form could not be loaded. This is a fault of the form site. Please report it with the message below.",
+		ja: "フォームを読み込めませんでした。フォームサイトの不具合です。下のメッセージを添えて報告してください。"
+	},
+	schemaPattern: {
+		default: "The value is not in the expected format.",
+		ja: "入力の形式が正しくありません。"
+	},
+	schemaLength: {
+		default: "Enter {min} to {max} characters.",
+		ja: "{min}〜{max} 文字で入力してください。"
+	},
+	schemaMinLength: {
+		default: "Enter at least {min} characters.",
+		ja: "{min} 文字以上で入力してください。"
+	},
+	schemaMaxLength: {
+		default: "Enter at most {max} characters.",
+		ja: "{max} 文字以内で入力してください。"
+	}
+};
+function message(key, locale) {
+	return localize(MESSAGES[key], locale, "en");
+}
+// src/schema-validator.ts
+var SchemaValidator = class extends SurveyValidator {
+	getType() {
+		return "schemavalidator";
+	}
+	get pattern() {
+		return this.getPropertyValue("pattern");
+	}
+	set pattern(pattern) {
+		this.setPropertyValue("pattern", pattern);
+	}
+	get minLength() {
+		return this.getPropertyValue("minLength");
+	}
+	set minLength(length) {
+		this.setPropertyValue("minLength", length);
+	}
+	get maxLength() {
+		return this.getPropertyValue("maxLength");
+	}
+	set maxLength(length) {
+		this.setPropertyValue("maxLength", length);
+	}
+	get rule() {
+		return this.pattern === void 0 ? "length" : "pattern";
+	}
+	validate(value, name) {
+		if (typeof value !== "string" || value === "") return null;
+		const pattern = this.pattern;
+		let passes;
+		if (pattern !== void 0) passes = compilePattern(pattern).test(value);
+		else {
+			const length = lengthOf(value);
+			passes = (this.minLength === void 0 || length >= this.minLength) && (this.maxLength === void 0 || length <= this.maxLength);
+		}
+		if (passes) return null;
+		return new ValidatorResult(value, new CustomError(this.getErrorText(name ?? ""), this.errorOwner));
+	}
+	getDefaultErrorText() {
+		const locale = this.getLocale() || surveyLocalization.defaultLocale;
+		if (this.pattern !== void 0) return message("schemaPattern", locale);
+		const { minLength, maxLength } = this;
+		if (minLength !== void 0 && maxLength !== void 0) return message("schemaLength", locale).replace("{min}", String(minLength)).replace("{max}", String(maxLength));
+		if (minLength !== void 0) return message("schemaMinLength", locale).replace("{min}", String(minLength));
+		return message("schemaMaxLength", locale).replace("{max}", String(maxLength));
+	}
+};
+if (!Serializer.findClass("schemavalidator")) Serializer.addClass("schemavalidator", [
+	{ name: "pattern" },
+	{ name: "minLength:number" },
+	{ name: "maxLength:number" }
+], () => new SchemaValidator(), "surveyvalidator");
 // src/form.ts
 for (const name of [
 	"formId",
@@ -90304,6 +90908,188 @@ var registeredAttributes = /* @__PURE__ */ new Set();
 function normalizeText(value) {
 	return value.replace(/\r\n?/g, "\n").trim();
 }
+// src/strict-json.ts
+var Invalid = class extends Error {};
+var Duplicate = class extends Error {
+	member;
+	constructor(member) {
+		super(`duplicate member "${member}"`);
+		this.member = member;
+	}
+};
+function parseStrictJson(text) {
+	try {
+		return {
+			ok: true,
+			value: new Parser(text).parse()
+		};
+	} catch (error) {
+		if (error instanceof Duplicate) return {
+			ok: false,
+			reason: "duplicate-member",
+			name: error.member
+		};
+		if (error instanceof Invalid) return {
+			ok: false,
+			reason: "invalid-json"
+		};
+		throw error;
+	}
+}
+var Parser = class {
+	text;
+	index = 0;
+	constructor(text) {
+		this.text = text;
+	}
+	parse() {
+		const stack = [];
+		let result;
+		for (;;) {
+			this.skipWhiteSpace();
+			let value;
+			const char = this.text[this.index];
+			if (char === "{") {
+				this.index++;
+				const frame = {
+					kind: "object",
+					value: Object.create(null),
+					seen: /* @__PURE__ */ new Set(),
+					name: ""
+				};
+				this.skipWhiteSpace();
+				if (this.text[this.index] === "}") {
+					this.index++;
+					value = frame.value;
+				} else {
+					frame.name = this.memberName(frame);
+					stack.push(frame);
+					continue;
+				}
+			} else if (char === "[") {
+				this.index++;
+				this.skipWhiteSpace();
+				if (this.text[this.index] === "]") {
+					this.index++;
+					value = [];
+				} else {
+					stack.push({
+						kind: "array",
+						value: []
+					});
+					continue;
+				}
+			} else value = this.scalar();
+			for (;;) {
+				const frame = stack[stack.length - 1];
+				if (frame === void 0) {
+					result = value;
+					break;
+				}
+				if (frame.kind === "array") frame.value.push(value);
+				else frame.value[frame.name] = value;
+				this.skipWhiteSpace();
+				const next = this.text[this.index++];
+				if (next === ",") {
+					if (frame.kind === "object") {
+						this.skipWhiteSpace();
+						frame.name = this.memberName(frame);
+					}
+					break;
+				}
+				if (frame.kind === "array" && next === "]" || frame.kind === "object" && next === "}") {
+					stack.pop();
+					value = frame.value;
+					continue;
+				}
+				throw new Invalid();
+			}
+			if (result !== void 0) break;
+		}
+		this.skipWhiteSpace();
+		if (this.index !== this.text.length) throw new Invalid();
+		return result;
+	}
+	memberName(frame) {
+		if (this.text[this.index] !== "\"") throw new Invalid();
+		const name = this.string();
+		if (frame.seen.has(name)) throw new Duplicate(name);
+		frame.seen.add(name);
+		this.skipWhiteSpace();
+		if (this.text[this.index++] !== ":") throw new Invalid();
+		return name;
+	}
+	scalar() {
+		const text = this.text;
+		if (text[this.index] === "\"") return this.string();
+		for (const [literal, value] of LITERALS) if (text.startsWith(literal, this.index)) {
+			this.index += literal.length;
+			return value;
+		}
+		NUMBER.lastIndex = this.index;
+		const match = NUMBER.exec(text);
+		if (match === null) throw new Invalid();
+		this.index += match[0].length;
+		return Number(match[0]);
+	}
+	string() {
+		const text = this.text;
+		this.index++;
+		let result = "";
+		let start = this.index;
+		for (;;) {
+			const code = text.charCodeAt(this.index);
+			if (Number.isNaN(code) || code < 32) throw new Invalid();
+			if (code === 34) {
+				result += text.slice(start, this.index);
+				this.index++;
+				return result;
+			}
+			if (code !== 92) {
+				this.index++;
+				continue;
+			}
+			result += text.slice(start, this.index);
+			const escaped = text[this.index + 1];
+			if (escaped === "u") {
+				const hex = text.slice(this.index + 2, this.index + 6);
+				if (!/^[0-9A-Fa-f]{4}$/.test(hex)) throw new Invalid();
+				result += String.fromCharCode(Number.parseInt(hex, 16));
+				this.index += 6;
+			} else {
+				const unescaped = escaped === void 0 ? void 0 : ESCAPES.get(escaped);
+				if (unescaped === void 0) throw new Invalid();
+				result += unescaped;
+				this.index += 2;
+			}
+			start = this.index;
+		}
+	}
+	skipWhiteSpace() {
+		const text = this.text;
+		for (;;) {
+			const char = text[this.index];
+			if (char !== " " && char !== "	" && char !== "\n" && char !== "\r") return;
+			this.index++;
+		}
+	}
+};
+var LITERALS = [
+	["true", true],
+	["false", false],
+	["null", null]
+];
+var NUMBER = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y;
+var ESCAPES = /* @__PURE__ */ new Map([
+	["\"", "\""],
+	["\\", "\\"],
+	["/", "/"],
+	["b", "\b"],
+	["f", "\f"],
+	["n", "\n"],
+	["r", "\r"],
+	["t", "	"]
+]);
 // src/issue-body.ts
 function fieldsOf(definition) {
 	const pages = definition.pages;
@@ -90392,98 +91178,6 @@ function issueTitle(definition, fields, written) {
 	}
 	return title.trim();
 }
-// src/lint-rules.ts
-var rules = {
-	"yaml-syntax": "error",
-	"invalid-type": "error",
-	"missing-key": "error",
-	"empty-sequence": "error",
-	"localizable-missing-default": "error",
-	"invalid-locale": "error",
-	"invalid-identifier": "error",
-	"missing-site-definition": "error",
-	"unknown-key": "error",
-	"top-page-id": "error",
-	"choice-target": "error",
-	"duplicate-page-id": "error",
-	"reserved-page-id": "error",
-	"missing-form": "error",
-	"untargeted-form": "warning",
-	"duplicate-form-id": "error",
-	"unsupported-property": "error",
-	"unsupported-field-type": "error",
-	"unsupported-validator-type": "error",
-	"unsupported-function": "error",
-	"expression-syntax": "error",
-	"unknown-reference": "error",
-	"misplaced-item-reference": "error",
-	"invalid-regex": "error",
-	"duplicate-page-name": "error",
-	"duplicate-field-name": "error",
-	"duplicate-field-label": "error",
-	"label-line-break": "error",
-	"choices-or-reference-data": "error",
-	"missing-reference-data": "error",
-	"reference-data-locale": "error",
-	"unknown-attribute": "error",
-	"duplicate-choice-value": "error",
-	"duplicate-choice-label": "error",
-	"choice-label-separator": "error",
-	"choice-label-none": "error",
-	"invalid-name": "error",
-	"non-ascii-value": "error",
-	"duplicate-fixed-value": "error",
-	"issue-title-line-break": "error",
-	"issue-title-brace": "error",
-	"issue-title-reference": "error",
-	"issue-title-empty": "error",
-	"issue-title-unbounded": "warning",
-	"reserved-field-label": "error",
-	"issue-form-field-id": "error",
-	"issue-form-blank-text": "error",
-	"duplicate-issue-form-name": "error",
-	"issue-form-reserved-option": "error",
-	"check-own-field": "error",
-	"duplicate-check-field": "error",
-	"missing-check": "error",
-	"dependent-field-not-hidden": "warning",
-	"dependency-on-later-page": "warning",
-	"invalid-check-file": "error",
-	"check-load-failure": "error",
-	"check-not-a-function": "error",
-	"unused-check": "warning",
-	"issue-form-missing": "error",
-	"issue-form-outdated": "error",
-	"issue-form-not-emitted": "error",
-	"issue-form-orphaned": "error",
-	"invalid-attribute-name": "error",
-	"inconsistent-attributes": "error",
-	"unreferenced-reference-data": "warning"
-};
-function formatPath(path) {
-	let text = "";
-	for (const segment of path) if (typeof segment === "number") text += `[${segment}]`;
-	else {
-		const key = segment === "" ? "\"\"" : segment;
-		text += text === "" ? key : `.${key}`;
-	}
-	return text === "" ? "(root)" : text;
-}
-var Reporter = class {
-	issues = [];
-	report(rule, path, message, on) {
-		this.issues.push(on === void 0 ? {
-			rule,
-			path,
-			message
-		} : {
-			rule,
-			path,
-			message,
-			on
-		});
-	}
-};
 // src/site-definition.ts
 var IDENTIFIER = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 var DefinitionError = class extends Error {};
@@ -90586,6 +91280,7 @@ var FIELD_PROPERTIES = [
 	"enableIf",
 	"defaultValueExpression"
 ];
+var TEXT_FIELD_PROPERTIES = [...FIELD_PROPERTIES, "patternText"];
 var CHOICE_FIELD_PROPERTIES = [
 	...FIELD_PROPERTIES,
 	"choices",
@@ -90601,6 +91296,7 @@ var SUPPORTED_PROPERTIES = {
 		"issueTitle",
 		"fixedValues",
 		"emitIssueForm",
+		"schema",
 		"pages"
 	],
 	page: [
@@ -90609,8 +91305,8 @@ var SUPPORTED_PROPERTIES = {
 		"visibleIf",
 		"elements"
 	],
-	text: FIELD_PROPERTIES,
-	comment: FIELD_PROPERTIES,
+	text: TEXT_FIELD_PROPERTIES,
+	comment: TEXT_FIELD_PROPERTIES,
 	dropdown: CHOICE_FIELD_PROPERTIES,
 	checkbox: CHOICE_FIELD_PROPERTIES,
 	choiceitem: [
@@ -90669,13 +91365,17 @@ function checkProperties(value, place, path, reporter) {
 }
 var FormChecker = class {
 	referenceData;
+	schemaRequired;
+	schemaBounded;
 	reporter = new Reporter();
 	references = /* @__PURE__ */ new Set();
 	checks = [];
 	checkFields = [];
 	defaultLocale;
-	constructor(referenceData) {
+	constructor(referenceData, schemaRequired, schemaBounded) {
 		this.referenceData = referenceData;
+		this.schemaRequired = schemaRequired;
+		this.schemaBounded = schemaBounded;
 	}
 	fields = /* @__PURE__ */ new Map();
 	expressions = [];
@@ -90706,6 +91406,7 @@ var FormChecker = class {
 			this.checkIssueFormText(defaultText$1(value[key]), [key], `the form's ${key}`);
 		}
 		if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
+		if (has(value, "schema") && checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter)) result.schema = value.schema;
 		if (expectKey(value, "pages", [], reporter)) expectSequence(value.pages, ["pages"], reporter)?.forEach((page, index) => {
 			this.page = index;
 			this.checkPage(page, ["pages", index]);
@@ -90771,9 +91472,9 @@ var FormChecker = class {
 		const info = {
 			name: "",
 			type: typeof value.type === "string" ? value.type : void 0,
-			hasRegexValidator: false,
+			hasRegexValidator: typeof value.name === "string" && this.schemaBounded.has(value.name),
 			page: this.page,
-			required: value.isRequired === true
+			required: value.isRequired === true || typeof value.name === "string" && this.schemaRequired.has(value.name)
 		};
 		if (expectKey(value, "name", path, reporter) && this.checkName(value.name, [...path, "name"])) {
 			info.name = value.name;
@@ -90796,6 +91497,7 @@ var FormChecker = class {
 			}
 		}
 		if (has(value, "description")) checkLocalizable(value.description, [...path, "description"], reporter);
+		if (has(value, "patternText")) checkLocalizable(value.patternText, [...path, "patternText"], reporter);
 		if (has(value, "isRequired") && typeof value.isRequired !== "boolean") reporter.report("invalid-type", [...path, "isRequired"], `expected true or false, found ${describe(value.isRequired)}`);
 		for (const key of [
 			"requiredIf",
@@ -90803,7 +91505,7 @@ var FormChecker = class {
 			"enableIf",
 			"defaultValueExpression"
 		]) if (has(value, key)) this.queueExpression(value[key], [...path, key]);
-		if (has(value, "validators")) info.hasRegexValidator = this.checkValidators(value.validators, [...path, "validators"], typeof value.name === "string" && value.name !== "" ? value.name : void 0);
+		if (has(value, "validators")) info.hasRegexValidator ||= this.checkValidators(value.validators, [...path, "validators"], typeof value.name === "string" && value.name !== "" ? value.name : void 0);
 		if (type === "dropdown" || type === "checkbox") this.checkChoiceField(value, type, path);
 		if (info.name !== "" && this.fields.get(info.name) === info) {
 			const sources = dependencySources(value);
@@ -91041,7 +91743,7 @@ var FormChecker = class {
 			reporter.report("issue-title-reference", path, `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, and checkbox fields`);
 			return;
 		}
-		if (field.type === "text" && !field.hasRegexValidator) reporter.report("issue-title-unbounded", path, `{${name}} refers to a text field without a regex validator; one should bound the length of its value`);
+		if (field.type === "text" && !field.hasRegexValidator) reporter.report("issue-title-unbounded", path, `{${name}} refers to a text field without a regex validator, or a pattern or maxLength in the form's JSON Schema; one should bound the length of its value`);
 	}
 	checkReferenceData(value, path) {
 		const reporter = this.reporter;
@@ -91148,8 +91850,8 @@ function checkChoiceLabel(label, path, labels, among, reporter) {
 	if (label.includes(", ")) reporter.report("choice-label-separator", path, `the label "${label}" contains ", ", which separates the labels of a multiple choice`);
 	if (label === "None") reporter.report("choice-label-none", path, "a choice label must not be \"None\", which is how an empty single choice is written");
 }
-function checkFormDefinition(value, referenceData) {
-	return new FormChecker(referenceData).check(value);
+function checkFormDefinition(value, referenceData, schema) {
+	return new FormChecker(referenceData, requiredNames(schema), boundedNames(schema)).check(value);
 }
 // src/lint-reference-data.ts
 var ROOT_KEYS = ["defaultLocale", "choices"];
@@ -91590,6 +92292,33 @@ function finding(file, rule, message) {
 function yamlFiles(dir) {
 	return existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".yaml") && statSync(join(dir, name)).isFile()).sort() : [];
 }
+function readSchema(inputDir, name) {
+	const file = join(inputDir, SCHEMAS_DIR, `${name}.json`);
+	if (!existsSync(file) || !statSync(file).isFile()) return {
+		file,
+		exists: false,
+		findings: []
+	};
+	const parsed = parseStrictJson(readFileSync(file, "utf8"));
+	if (!parsed.ok) return {
+		file,
+		exists: true,
+		findings: [finding(file, "invalid-json", parsed.reason === "duplicate-member" ? `the member "${parsed.name}" appears twice in one object` : "the file is not valid JSON")]
+	};
+	const check = checkSchema(parsed.value);
+	return {
+		file,
+		exists: true,
+		findings: check.reporter.issues.map(({ rule, path, message }) => ({
+			file,
+			path: formatPath(path),
+			rule,
+			severity: rules[rule],
+			message
+		})),
+		...check.info && { info: check.info }
+	};
+}
 function lintReferenceData(inputDir) {
 	const dataDir = join(inputDir, DATA_DIR$1);
 	const files = /* @__PURE__ */ new Map();
@@ -91640,6 +92369,17 @@ function lintLoaded(inputDir, loaded, options = {}) {
 	const usedChecks = /* @__PURE__ */ new Set();
 	const formsDir = join(inputDir, FORMS_DIR);
 	const formFiles = yamlFiles(formsDir);
+	const schemas = /* @__PURE__ */ new Map();
+	const schemaOf = (value) => {
+		if (!isRecord(value) || typeof value.schema !== "string") return void 0;
+		if (!IDENTIFIER.test(value.schema)) return void 0;
+		let schema = schemas.get(value.schema);
+		if (schema === void 0) {
+			schema = readSchema(inputDir, value.schema);
+			schemas.set(value.schema, schema);
+		}
+		return schema;
+	};
 	const declared = /* @__PURE__ */ new Map();
 	const formSources = [];
 	let unknownFormId = false;
@@ -91652,8 +92392,14 @@ function lintLoaded(inputDir, loaded, options = {}) {
 			unreadableForm = true;
 			continue;
 		}
-		const check = checkFormDefinition(source.value, lookup);
+		const schema = schemaOf(source.value);
+		const check = checkFormDefinition(source.value, lookup, schema?.info);
 		source.add(check.reporter.issues);
+		if (schema !== void 0 && !schema.exists) source.addIssue({
+			rule: "missing-schema",
+			path: ["schema"],
+			message: `no file ${schema.file}`
+		});
 		for (const name of check.references) referenced.add(name);
 		for (const use of check.checks) {
 			usedChecks.add(use.name);
@@ -91740,15 +92486,19 @@ function lintLoaded(inputDir, loaded, options = {}) {
 	const usable = /* @__PURE__ */ new Map();
 	for (const [name, { source }] of data.files) if (!source.hasErrors) usable.set(name, source.value);
 	for (const source of formSources) {
-		if (!source.hasErrors && declared.get(source.value.formId)?.source === source && [...referencesOf(source.value)].every((name) => usable.has(name)) && checksOf(source.value).every((name) => result.checks.has(name))) {
+		const usableForm = !source.hasErrors && declared.get(source.value.formId)?.source === source && [...referencesOf(source.value)].every((name) => usable.has(name)) && checksOf(source.value).every((name) => result.checks.has(name));
+		const schema = schemaOf(source.value);
+		if (usableForm && (schema === void 0 || schema.info !== void 0)) {
 			const definition = source.value;
 			const resolved = resolveReferenceData(definition, usable);
 			if (definition.emitIssueForm === true) checkIssueFormOptions(definition, resolved, source);
-			if (!source.hasErrors) result.forms.set(definition.formId, resolved);
+			if (schema?.info !== void 0) source.add(checkFormAgainstSchema(definition, resolved, schema.info));
+			if (!source.hasErrors) result.forms.set(definition.formId, mergeSchema(resolved, schema?.info));
 		}
 		findings.push(...source.findings);
 	}
 	for (const source of data.sources) findings.push(...source.findings);
+	for (const schema of schemas.values()) findings.push(...schema.findings);
 	findings.push(...checkFindings);
 	if (options.issueForms) {
 		const allRead = formsChecked && result.forms.size === declared.size;
@@ -92005,19 +92755,6 @@ function repositoryFromRemote(url) {
 	if (match?.[1] === void 0) throw new RepositoryError("the remote is not a github.com repository");
 	return parseRepository(match[1]);
 }
-// src/locale.ts
-function baseLanguage(locale) {
-	const index = locale.indexOf("-");
-	return index > 0 ? locale.slice(0, index) : locale;
-}
-function localize(text, locale, defaultLocale) {
-	if (typeof text === "string" || locale === defaultLocale) return typeof text === "string" ? text : text.default;
-	return text[locale] ?? text[baseLanguage(locale)] ?? text.default;
-}
-function localesOf(text, defaultLocale) {
-	if (typeof text === "string") return [defaultLocale];
-	return Object.keys(text).map((key) => key === "default" ? defaultLocale : key);
-}
 // src/site-generator.ts
 var ASSETS_DIR = "_assets";
 var RUNTIME_SCRIPT = "form-site.js";
@@ -92150,7 +92887,7 @@ var CONTENT_TYPES = {
 function isDefinitionChange(relativePath) {
 	if (relativePath === null) return true;
 	const path = relativePath.split(sep).join("/");
-	return path === "site.yaml" || path === "forms" || path.startsWith(`forms/`) || path === DATA_DIR || path.startsWith(`${DATA_DIR}/`) || path === "checks" || path.startsWith(`checks/`);
+	return path === "site.yaml" || path === "forms" || path.startsWith(`forms/`) || path === DATA_DIR || path.startsWith(`${DATA_DIR}/`) || path === "checks" || path.startsWith(`checks/`) || path === "schemas" || path.startsWith(`schemas/`);
 }
 function escapeHtml(text) {
 	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;");

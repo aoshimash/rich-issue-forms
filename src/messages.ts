@@ -1,4 +1,5 @@
-// The form site's own texts shown after completion. A form's display locale
+// The form site's own texts: those shown after completion, and the messages
+// of JSON Schema rules that have no text of the form's (docs/json-schema.md). A form's display locale
 // comes from its definition, so a locale without texts here falls back by
 // base language, then to English.
 import { type LocalizableString, localize } from "./locale";
@@ -67,6 +68,22 @@ const MESSAGES = {
     default:
       "This form could not be loaded. This is a fault of the form site. Please report it with the message below.",
     ja: "フォームを読み込めませんでした。フォームサイトの不具合です。下のメッセージを添えて報告してください。",
+  },
+  schemaPattern: {
+    default: "The value is not in the expected format.",
+    ja: "入力の形式が正しくありません。",
+  },
+  schemaLength: {
+    default: "Enter {min} to {max} characters.",
+    ja: "{min}〜{max} 文字で入力してください。",
+  },
+  schemaMinLength: {
+    default: "Enter at least {min} characters.",
+    ja: "{min} 文字以上で入力してください。",
+  },
+  schemaMaxLength: {
+    default: "Enter at most {max} characters.",
+    ja: "{max} 文字以内で入力してください。",
   },
 } satisfies Record<string, LocalizableString>;
 
