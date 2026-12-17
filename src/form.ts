@@ -4,8 +4,9 @@ import {
   Serializer,
   surveyLocalization,
 } from "survey-core";
-// Registers the `check` validator class with the library.
+// Registers the `check` and `schema` validator classes with the library.
 import "./custom-check";
+import "./schema-validator";
 
 // A form definition is the form library's survey JSON with five properties
 // added: `formId`, `defaultLocale`, `issueTitle`, `fixedValues`, and

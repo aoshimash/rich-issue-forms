@@ -64,6 +64,12 @@ export const rules = {
   "missing-check": "error",
   "dependent-field-not-hidden": "warning",
   "dependency-on-later-page": "warning",
+  "missing-schema": "error",
+  "schema-property-without-field": "error",
+  "field-not-in-schema": "error",
+  "schema-field-mismatch": "error",
+  "schema-loosened": "error",
+  "pattern-text-without-pattern": "error",
 
   // Custom check files
   "invalid-check-file": "error",
@@ -76,6 +82,10 @@ export const rules = {
   "issue-form-outdated": "error",
   "issue-form-not-emitted": "error",
   "issue-form-orphaned": "error",
+
+  // JSON Schema files
+  "invalid-json": "error",
+  "unsupported-schema-keyword": "error",
 
   // Reference data files
   "invalid-attribute-name": "error",

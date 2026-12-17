@@ -19,6 +19,7 @@ import {
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
+import { SCHEMAS_DIR } from "./json-schema";
 import { FORMS_DIR, SITE_FILE } from "./lint";
 import { CHECKS_DIR, onObservedError } from "./load-checks";
 import { parseRepository } from "./new-issue";
@@ -80,7 +81,9 @@ export function isDefinitionChange(relativePath: string | null): boolean {
     path === DATA_DIR ||
     path.startsWith(`${DATA_DIR}/`) ||
     path === CHECKS_DIR ||
-    path.startsWith(`${CHECKS_DIR}/`)
+    path.startsWith(`${CHECKS_DIR}/`) ||
+    path === SCHEMAS_DIR ||
+    path.startsWith(`${SCHEMAS_DIR}/`)
   );
 }
 

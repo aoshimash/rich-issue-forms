@@ -81,6 +81,7 @@ Follow this when the user, the form author, asks for a new form or a change to t
 | The site definition (navigation pages) | `references/site-definition.md` |
 | Reference data, dependent choices over it | `references/reference-data.md` |
 | A custom check | `references/custom-checks.md` |
+| A JSON Schema whose rules the form's fields also follow | `references/json-schema.md` |
 | Case files, and the rules a violation names | `references/fixture-tests.md`, `references/issue-check-rules.md` |
 | The linter's output | `references/lint-rules.md` |
 | Issue template output, the list of what it drops, and the parity test | `references/issue-template-output.md`, `references/parity-test.md` |
@@ -90,7 +91,7 @@ The form library (SurveyJS) supports far more than these references allow. Write
 
 ### Files and commands
 
-The repository's own files, which you write: `rich-issue-forms/site.yaml` (the site definition), `rich-issue-forms/forms/<form-id>.yaml` (one per form), `rich-issue-forms/data/<name>.yaml` (reference data), `rich-issue-forms/checks/<check-name>.mjs` (custom checks), and `rich-issue-forms/cases/<form-id>.yaml` (case files). Do not write anywhere else; the emitted issue forms in `.github/ISSUE_TEMPLATE/` are written only by `EMIT`.
+The repository's own files, which you write: `rich-issue-forms/site.yaml` (the site definition), `rich-issue-forms/forms/<form-id>.yaml` (one per form), `rich-issue-forms/data/<name>.yaml` (reference data), `rich-issue-forms/checks/<check-name>.mjs` (custom checks), `rich-issue-forms/schemas/<name>.json` (JSON Schemas that forms name), and `rich-issue-forms/cases/<form-id>.yaml` (case files). Do not write anywhere else; the emitted issue forms in `.github/ISSUE_TEMPLATE/` are written only by `EMIT`.
 
 | Name | Command | Passes when |
 | --- | --- | --- |

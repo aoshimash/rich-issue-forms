@@ -1019,3 +1019,31 @@ The README's install command is `gh skill install aoshimash/rich-issue-forms ric
 - *Pinning the README command to the current tag.* Correct without a GitHub Release, but `gh skill update` skips a pinned skill, so every user would reinstall for each release.
 
 **Revisit if** `gh skill` leaves preview with incompatible changes, or rewrites files other than `SKILL.md`.
+
+## 45. A form definition MAY name a JSON Schema whose rules apply in addition to its own
+
+Proposed on 2026-12-17 (issue #87 of this repository); pending the maintainer's agreement.
+
+A form definition names a JSON Schema file in the input directory's `schemas` directory by name (`schema: <name>`, the file `schemas/<name>.json`). The linter reads a small subset of keywords, reports every other one, and checks the form against the schema; the form definitions it returns have the schema's rules merged into their fields, which the form site and the issue check then apply like any other rule. [json-schema.md](json-schema.md) is the format reference.
+
+**Why.**
+
+- *One source for a rule that two tools check.* A form's values are often checked again against a JSON Schema for the data they become. Restating the schema's `required`, `pattern`, and `enum` as form rules lets the two drift: a form that accepts what the schema rejects, or the other way round. Reading the schema removes the restatement. *Occurrences:* not measured; the need was stated in issue #87.
+- *In addition to the form, not instead of it.* JSON Schema cannot express pages, conditional logic, choice labels, translations, reference data, cross-field expressions, or custom checks. The form definition stays the single source of truth for the form (SPEC 6.2), and the schema only adds rules.
+- *Both hold; the form cannot loosen.* A value has to satisfy both, so neither tool accepts what the other rejects. A form rule that would loosen a schema rule (a choice outside `enum`, `requiredIf` on a required field) is a lint error rather than a silent override.
+- *A small subset, the rest reported.* `required`, `pattern`, `enum`, `minLength`, and `maxLength` cover the rules issue #87 names and map onto the existing field types. A keyword outside the subset is an error, so that the form never appears to apply a rule it ignores. Annotations carry no rule and are accepted.
+- *Choice fields are checked by the linter, not at run time.* The issue check already rejects a value that is not a choice ([`dropdown`](form-definition.md#dropdown)), so checking each choice (and each reference data row) against `enum`, `pattern`, and the lengths once is enough. A form MAY offer fewer choices than `enum`, which is still both rules holding.
+- *Text rules are a validator of the library's.* `pattern`, `minLength`, and `maxLength` on a `text` or `comment` field become an internal validator class, registered with the form library like the `check` validator (decision 30), so that they run where and when the field's other validators run, are skipped on a hidden or read-only field like every rule, and are reported by the issue check as the rules `pattern` and `length`. The library's own `regex` validator compiles without the `u` flag and counts length in UTF-16 code units; JSON Schema reads a pattern as ECMA-262 in Unicode mode and counts code points, so the library's validators would accept or reject different values from a schema validator.
+- *Hidden fields follow the form.* A required field that the form hides is not an included field, and its rule does not apply, as for `isRequired`. A lint warning for a schema-required field with `visibleIf` was considered and left out: decision 41 asks for `visibleIf` on every field that depends on a required field, so such a warning would fire on forms that follow that rule. The data made from such an issue can fail the schema; its check is the consumer's.
+- *A file in the input directory, by name.* Like reference data and custom checks, the file is named, not given as a path, and lives in the input directory: the vendored deploy workflow runs on changes under `rich-issue-forms/`, and the preview reloads on changes there, so a schema elsewhere in the repository would leave the form site stale. A schema shared with another tool is kept in `rich-issue-forms/schemas/`, and the other tool reads it there.
+- *Messages from the form.* A schema has no localizable message. `patternText` on the field gives one for `pattern`; otherwise the form site shows a generic message of its own, in English with a Japanese translation like its other texts.
+- *Top-level properties only.* The data block's `fields` holds strings, arrays of strings, and `null` (SPEC 6.3); nested objects and arrays of objects have no field to map to (repeating groups are in SPEC 11, Later).
+
+**Considered:**
+
+- *The schema as the form definition* (generating fields from properties). Loses everything JSON Schema cannot express; the issue asks for the opposite.
+- *Mapping `pattern` onto the library's `regex` validator.* Differs from JSON Schema in Unicode mode, above.
+- *A path relative to the form definition* (issue #87's example, `../schemas/request.schema.json`). Allows a file outside the input directory, which neither the deploy workflow nor the preview watches.
+- *`enum` as the source of a choice field's choices.* Would need labels and translations that a schema does not have; the form lists its choices, and the linter checks them.
+
+**Revisit if** a form needs a keyword outside the subset (`const`, `format`, `minItems`), or a schema that cannot live in the input directory.
