@@ -42,6 +42,10 @@ rich-issue-forms provides forms expressive enough to keep the requester's cognit
 | Rule | A validation rule or a piece of conditional logic declared in a form definition |
 | Custom check | Code, outside the form definition, for a rule that the definition's expression language cannot express |
 | Reference data | Data files in the repository that supply choice lists and allow lists to forms |
+| Record field | The field of a form that selects a record. A form that changes a record declares one |
+| Record | The row of reference data that the requester selects in the record field |
+| Current value | The value that the record holds for a field of the form, as the form definition assigns it. Only the fields for which the form definition declares one have a current value |
+| Unchanged field | A field with a current value that holds it, or that is empty because the current value is a choice that cannot be selected, unless only the requested changes prevent the selection |
 | Form site | The static site, served by GitHub Pages, that renders the repository's navigation pages and forms. A repository has one form site |
 | Navigation page | A page of the form site that presents choices. Each choice leads to another navigation page or to a form |
 | Top page | The navigation page at the root of the form site |
@@ -89,6 +93,13 @@ A form MUST support:
 - **Mutually exclusive choices** within a multi-select field.
 - **Choice lists populated from reference data**, with type-ahead filtering, and **dependent choices** (the choice list of one field filtered by the value of another).
 - **Computed default values**: a field's initial value derived from other fields' values. The requester can overwrite it.
+- **Changing a record.** A form definition MAY declare a record field and current values (6.2). In such a form:
+  - When the requester selects a record, every shown field with a current value MUST start at it, or empty if the current value is a choice that cannot be selected. Selecting another record MUST replace the values of these fields and MUST NOT change the values of the other fields.
+  - A hidden field MUST NOT hold a value. When a field with a current value is shown, it starts as above.
+  - When the current value of an empty unchanged field becomes selectable, the field MUST start at it.
+  - While a field with a current value is not an unchanged field, the form site MUST mark it, show its current value, and offer to undo the change if that alters the value of the field. Undoing MUST set the field to its current value, or empty it if the current value cannot be selected. Marking a field MUST NOT move other fields. It MUST show the current value of an unchanged field that is empty because that value cannot be selected.
+  - The rules apply to unchanged fields too.
+  - A form in which every field with a current value is unchanged MUST NOT be completable.
 - **Multi-page forms** with conditional page visibility (skip logic).
 - **Localization.** The display locale is selected from the browser's preferred languages and can be switched manually. If no translation matches, the default locale is used.
 - **Help text** per field.
@@ -112,7 +123,8 @@ If the prefilled URL would exceed the usable length, the site MUST still let the
 **Form definition.**
 
 - Each form MUST be defined by exactly one form definition. The form site, the issue check, and the issue template output MUST all be derived from it.
-- A form definition declares: the form ID, fields, pages, rules, translations, help text, the default locale, fixed values, the issue title, and whether the form emits a GitHub issue form (6.5).
+- A form definition declares: the form ID, fields, pages, rules, translations, help text, the default locale, fixed values, the issue title, whether the form emits a GitHub issue form (6.5), and, for a form that changes a record, the record field and which fields have a current value.
+- A record field MUST be a required field with a single choice whose choice list comes from reference data. A current value MUST come from the same reference data. The linter MUST report a current value that the field cannot hold.
 - The names and values that a form definition and its reference data write into the data block (6.3) MUST consist only of ASCII characters: field names, the names and values of fixed values, and choice values. The data block then has the same keys and values whatever the default locale. Values the requester enters are written as entered.
 - Custom checks, reference data, and the JSON Schema that a form definition MAY name are the only inputs to a form that live outside its form definition. A JSON Schema adds rules for the form's fields: a value MUST satisfy both the form definition's rules and the schema's, and the form site and the issue check MUST apply both. A form definition MUST NOT loosen a rule of its JSON Schema, and the linter MUST report a keyword of the schema that it does not apply. The supported keywords are enumerated in [docs/json-schema.md](docs/json-schema.md).
 - Reference data MUST be files in the repository. The form site MUST NOT call any API to obtain reference data at input time.
@@ -127,7 +139,17 @@ The form ID in the data block is what associates an issue with its form. In a bo
 
 Throughout this section, a line ends with LF (U+000A), the body contains no CR (U+000D), and the body does not end with a line break.
 
-**Included fields.** A field is an *included field* if, when the form is completed, its visibility condition is true and the page it is on has a true visibility condition. The conditions are evaluated on the normalized values (see "Kinds of value"). On completion, the value of every field that is not an included field is removed and the conditions are evaluated again, until no further value is removed; a removed value is not restored when its field's condition becomes true again. A field that is not an included field MUST NOT appear in either part. Included fields appear in both parts in the order in which the form definition declares them, across all pages. Fixed values appear only in the data block.
+**Included fields.** A field is an *included field* if, when the form is completed, its visibility condition is true and the page it is on has a true visibility condition. The conditions are evaluated on the normalized values (see "Kinds of value"). On completion, the value of every field that is not an included field is removed and the conditions are evaluated again, until no further value is removed; a removed value is not restored when its field's condition becomes true again. A field that is not an included field MUST NOT appear in either part. The fields that appear, the *written fields*, are the included fields other than the unchanged fields. In a form without a record field, every included field is a written field. Written fields appear in both parts in the order in which the form definition declares them, across all pages. Fixed values appear only in the data block.
+
+**Fields with a current value.** When a record is selected, both parts state a request for each field with a current value, as follows. This is also how a reader and draft mode (6.4) MUST read them:
+
+| The field | Request |
+| --- | --- |
+| does not appear | No change. This includes a field that the requested values hide |
+| appears with an empty value | To empty the field |
+| appears with another value | To set the field to that value |
+
+A draft MAY give an empty value for a field whose current value cannot be selected. Such a field is a written field.
 
 **Kinds of value.** The value of every included field is of one of the kinds below. Which kind each supported field type yields is defined together with the enumeration of supported field types (6.2). A kind is defined here because a GitHub issue form produces it; no field type is required to yield it.
 
@@ -144,7 +166,7 @@ Before a text, multi-line text, or code value is written, every CR LF sequence a
 
 A value is *empty* if it is a text, multi-line text, or code value that is the empty string after this normalization, a single choice or multiple choice with no choice, or a boolean set with no option checked.
 
-**Human-readable part.** For each included field, one section:
+**Human-readable part.** For each written field, one section:
 
 ~~~~
 ### <label>
@@ -190,7 +212,7 @@ GitHub displays this element collapsed, displays the JSON text as written, and l
 The JSON text is a JSON object with these members, in this order:
 
 1. `form`: the form ID, a string.
-2. `fields`: an object with one member per included field, in the order of the included fields. The member name is the field's name. The member value is `null` if the field's value is empty, and otherwise:
+2. `fields`: an object with one member per written field, in the order of the written fields. The member name is the field's name. The member value is `null` if the field's value is empty, and otherwise:
    - text, multi-line text, code: the normalized value, a string;
    - single choice: the choice's value as declared in the form definition;
    - multiple choice: an array of the chosen choices' values, in the order of the choice list;
@@ -204,7 +226,7 @@ The object MUST have no other members. The JSON text MUST be written as follows,
 
 The JSON text therefore contains no white space outside strings, escapes only `"`, `\`, and control characters, and writes every other character as itself.
 
-**The body.** If there is at least one included field, the body is the human-readable part, one empty line, and the data block. Otherwise it is the data block alone. The separation of the two parts by one empty line is the one GitHub keeps for a `<details>` element after a section (**Verified**, `<details>` test).
+**The body.** If there is at least one written field, the body is the human-readable part, one empty line, and the data block. Otherwise it is the data block alone. The separation of the two parts by one empty line is the one GitHub keeps for a `<details>` element after a section (**Verified**, `<details>` test).
 
 **Form ID section.** An issue created from an emitted issue form (6.5) ends with the *form ID section*, after the sections of the fields:
 
@@ -226,7 +248,7 @@ It is the section GitHub writes for a single-selection `dropdown` whose label is
 - A text, multi-line text, or code value in the data block that is not its normalized value (see "Kinds of value") is a violation. The form's rules are evaluated on its normalized value.
 - In a body without a data block, the form ID section is the part of the body from the last line that is exactly `### Form ID` to the end of the body. Its value is the text after that line, after removing from its start and end the characters that `String.prototype.trim` removes. If that value is a form ID that a form definition declares, it is the body's form ID. A body without a data block that has no such line, or whose form ID section has any other value, has no form ID that a reader can determine. The sections of the fields are read from the human-readable part before the form ID section.
 - In a body with a data block, a reader MUST NOT read a form ID section. A line `### Form ID` in its human-readable part is compared with the written human-readable part like any other text.
-- In a body without a data block, a reader finds the sections by searching, for each field in the order in which the form definition declares the fields, for its heading line `### <label>` after the previous section's heading. A field whose section is not found has an empty value. Text other than white space before the first section that is found belongs to no field; the issue check MUST report it and MUST NOT report a pass for the body.
+- In a body without a data block, a reader finds the sections by searching, for each field in the order in which the form definition declares the fields, for its heading line `### <label>` after the previous section's heading. A field whose section is not found has an empty value, or, if it has a current value, does not appear. Text other than white space before the first section that is found belongs to no field; the issue check MUST report it and MUST NOT report a pass for the body.
 - In a body without a data block, the rendered value of a section is its text between its heading line and the next section's heading line (or the end of the human-readable part), without the line breaks at its start and end. A reader MUST read the rendered value of a multiple choice as the labels of the chosen choices in any order, and MUST read the rendered value of a text or multi-line text after removing from its start and end the characters that `String.prototype.trim` removes; a value that is then the empty string or the empty rendered value MUST be read as empty. The rendered value of a single choice or multiple choice MUST be the empty rendered value, or name only labels of the field's choices, each at most once; any other rendered value is a violation. An issue created from an emitted issue form writes chosen choices in the order of selection and does not remove white space (see above).
 - In a body without a data block, a section for a field that is not an included field, with the empty rendered value, is read as if it were absent. An issue created from an emitted issue form has such sections, because the emitted form has no conditional visibility. With a value that is not empty, such a section is a violation.
 
@@ -239,6 +261,7 @@ An issue created through the form site already satisfies the form's rules, so th
 - **Output.** A pass or fail result, and a list of violations. Each violation identifies the field name and the rule.
 - **Command-line interface.** It MUST be runnable as a command, without a browser.
 - **GitHub Actions workflow.** The skill MAY generate a workflow that runs the issue check when an issue is opened or edited. The maintainer chooses whether the workflow is installed.
+- **Forms that change a record.** For a field with a current value that does not appear in the issue, it MUST evaluate the rules on the current value if the field is then an included field, and on no value otherwise. If the current value is then a choice that cannot be selected, and could not be selected without the requested changes either, it MUST evaluate the rules on an empty value. For such a field it MUST report a violation only if the same values without the requested changes do not have it. If the issue names a record that does not exist, it MUST NOT report violations of the fields with a current value that do not appear in the issue. It MUST report an issue that selects a record, and in which no field with a current value appears, as a violation of the record field. That a value equals the current value MUST NOT be a violation.
 - **Body parts.** It reads whichever parts of the body are present. If both are present and their values differ, that is a violation.
 - **Unidentified form.** If the form ID cannot be determined, it MUST report that as a distinct result and MUST NOT report a pass. A form ID that no form definition declares MUST be reported as an unidentified form. A body without a data block is identified by its form ID section (6.3); a body without a data block and without a form ID section, or whose form ID section names no declared form, MUST be reported as an unidentified form.
 - **Client-only constraints.** It MUST enforce constraints that the form site applies only in the UI. A disabled choice, for example, MUST be rejected as a value.
@@ -246,7 +269,7 @@ An issue created through the form site already satisfies the form's rules, so th
 
 ### 6.5 Issue template output
 
-A form MAY opt in to emitting a GitHub issue form, so that the same request can be created from GitHub's web UI. The default is not to emit.
+A form MAY opt in to emitting a GitHub issue form, so that the same request can be created from GitHub's web UI. The default is not to emit. A form that changes a record MUST NOT opt in.
 
 - The emitted issue form is a lossy projection of the form definition. Pages, conditional logic, conditional requiredness, translations, validation rules other than `required`, and reference-data features are dropped. The skill MUST tell the form author about this loss when the option is enabled.
 - For every field that a GitHub issue form can represent, the same value MUST produce the same section of the human-readable part as the form site does. A field that is not an included field (6.3) has a section only in an issue created from the emitted issue form.
@@ -327,7 +350,7 @@ The skill SHOULD work with more than one agent product. Product-specific capabil
 - A repository has one Pages site. The form site shares it with any other content the repository publishes (6.1).
 - A new-issue URL that exceeds GitHub's server limit returns HTTP 414. GitHub documents no numeric limit (**Verified**).
 - On github.com, the longest new-issue URL that opens the prefilled new-issue page is 8,191 bytes, counted as the full URL after percent-encoding, and a URL of 8,192 bytes or more is rejected with the error page "Your request URL is too long." (**Verified** with one repository on 2026-11-22 in Chrome, Safari, and Firefox; the status code, HTTP 414, was read in Chrome). Because the limit counts the full URL, the room for `title` and `body` is expected to depend on the length of the repository's owner and name (**Unverified**). Measurements are in [docs/decisions.md](docs/decisions.md), decision 22.
-- The issue body carries the value of every included field twice (6.3), which increases the length of the prefilled URL.
+- The issue body carries the value of every written field twice (6.3), which increases the length of the prefilled URL.
 - `markdown` elements in a GitHub issue form are rendered but not submitted (**Verified**), so an emitted issue form cannot add a data block to the body.
 - GitHub does not document the Markdown layout that issue forms produce (heading level, placeholder for an empty value, checkbox layout) (**Verified** that it is undocumented). The layout is captured from real issues and pinned by test fixtures.
 - The layout that GitHub issue forms produce for every element type in GitHub's form schema (`markdown`, `textarea`, `input`, `dropdown`, `checkboxes`, `upload`), with and without a value, was captured on 2026-11-22 (**Verified**: issues created from an issue form through GitHub's web UI in a test repository, bodies read through the REST API). The issue form, the raw bodies, and the method are kept as test fixtures. GitHub may change the layout while issue forms are in public preview.
@@ -337,7 +360,7 @@ The skill SHOULD work with more than one agent product. Product-specific capabil
 - In a new-issue URL whose `template` names an issue form, `body` is ignored, and `title` replaces the form's `title` in the title field. A query parameter named after an element's `id` replaces that element's `value` (**Verified** on 2026-11-22 in Chrome with a test repository). Combining `template` with a Markdown issue template was not tried.
 - GitHub refuses an issue form with a `dropdown` option `none` in lowercase, with or without `default`, with the error "options must not include the reserved word, 'None'", and does not offer it on the new-issue page (**Verified** on 2026-11-22 in a private test repository; the issue form test in [section 13](#13-references)).
 - GitHub issue forms are in public preview and may change (**Verified**).
-- Reference data is as current as the last commit that changed it.
+- Reference data is as current as the last commit that changed it. This includes current values: a form that changes a record shows the values as of that commit, and an issue is checked against those of the commit the issue check runs from.
 
 ## 11. Scope by version
 

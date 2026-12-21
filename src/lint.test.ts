@@ -286,6 +286,42 @@ function useSchema(d: Definitions): Definition {
   return d.schema;
 }
 
+// Makes the valid form change a record: a first page with the record field
+// `account`, and current values for `name`, `pick`, and `notes`, which are
+// then on the pages 1 and 2. Returns the records.
+function useRecord(d: Definitions): Definition[] {
+  const rows = [
+    {
+      value: "a1",
+      text: "Account 1",
+      nameNow: "web",
+      pickNow: "a",
+      notesNow: "One\nTwo",
+    },
+    { value: "a2", nameNow: "", pickNow: "", notesNow: "" },
+    { value: "a3", nameNow: "api", pickNow: " b ", notesNow: "" },
+  ];
+  d.data["accounts.yaml"] = { defaultLocale: "en", choices: rows };
+  form(d).recordField = "account";
+  form(d).pages.unshift({
+    name: "target",
+    elements: [
+      {
+        type: "dropdown",
+        name: "account",
+        title: "Account",
+        isRequired: true,
+        referenceData: "accounts",
+      },
+    ],
+  });
+  field(d, 0, 1).currentValue = "nameNow";
+  field(d, 1, 1).currentValue = "pickNow";
+  delete field(d, 0, 2).defaultValueExpression;
+  field(d, 0, 2).currentValue = "notesNow";
+  return rows;
+}
+
 const SITE = "site.yaml";
 const FORM = "forms/f.yaml";
 const FIELD = (index: number) => `pages[0].elements[${index}]`;
@@ -1003,6 +1039,129 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
     `${FIELD(4)}.choicesVisibleIf`,
     (d) => {
       field(d, 4).choicesVisibleIf = "{region} = {$item.value}";
+    },
+  ],
+  [
+    "a recordField that names no field",
+    "invalid-record-field",
+    FORM,
+    "recordField",
+    (d) => {
+      useRecord(d);
+      form(d).recordField = "accounts";
+    },
+  ],
+  [
+    "a recordField with its own choices",
+    "invalid-record-field",
+    FORM,
+    "recordField",
+    (d) => {
+      useRecord(d);
+      form(d).recordField = "pick";
+    },
+  ],
+  [
+    "a recordField that is a checkbox",
+    "invalid-record-field",
+    FORM,
+    "recordField",
+    (d) => {
+      useRecord(d);
+      field(d, 0).type = "checkbox";
+    },
+  ],
+  [
+    "a recordField that is not required",
+    "invalid-record-field",
+    FORM,
+    "recordField",
+    (d) => {
+      useRecord(d);
+      delete field(d, 0).isRequired;
+    },
+  ],
+  [
+    "a recordField without a currentValue",
+    "unused-record-field",
+    FORM,
+    "recordField",
+    (d) => {
+      useRecord(d);
+      for (const [index, page] of [
+        [0, 1],
+        [1, 1],
+        [0, 2],
+      ] as const) {
+        delete field(d, index, page).currentValue;
+      }
+    },
+  ],
+  [
+    "a recordField in a form that emits an issue form",
+    "issue-form-record-field",
+    FORM,
+    "recordField",
+    (d) => {
+      useRecord(d);
+      form(d).emitIssueForm = true;
+    },
+  ],
+  [
+    "a currentValue without a recordField",
+    "misplaced-current-value",
+    FORM,
+    `${FIELD(0)}.currentValue`,
+    (d) => {
+      field(d, 0).currentValue = "nameNow";
+    },
+  ],
+  [
+    "a currentValue on the record field",
+    "misplaced-current-value",
+    FORM,
+    `${FIELD(0)}.currentValue`,
+    (d) => {
+      useRecord(d);
+      field(d, 0).currentValue = "nameNow";
+    },
+  ],
+  [
+    "a currentValue with a defaultValueExpression",
+    "misplaced-current-value",
+    FORM,
+    "pages[2].elements[0].currentValue",
+    (d) => {
+      useRecord(d);
+      field(d, 0, 2).defaultValueExpression = "'x'";
+    },
+  ],
+  [
+    "a currentValue that is not an attribute of the records",
+    "unknown-attribute",
+    FORM,
+    "pages[1].elements[0].currentValue",
+    (d) => {
+      useRecord(d);
+      field(d, 0, 1).currentValue = "name";
+    },
+  ],
+  [
+    "a current value that is not a choice",
+    "invalid-current-value",
+    FORM,
+    "pages[1].elements[1].currentValue",
+    (d) => {
+      for (const record of useRecord(d)) record.pickNow = "c";
+    },
+  ],
+  [
+    "a current value of a text field with a line break",
+    "invalid-current-value",
+    FORM,
+    "pages[1].elements[0].currentValue",
+    (d) => {
+      for (const record of useRecord(d)) record.nameNow = "One\nTwo";
     },
   ],
   [
@@ -1742,6 +1901,65 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
 describe("lintDefinitions", () => {
   it("reports nothing for valid definitions", () => {
     expect(lint(valid())).toEqual([]);
+  });
+
+  it("reports nothing for a form that changes a record", async () => {
+    const definitions = valid();
+    useRecord(definitions);
+    expect(await lintWithChecks(definitions)).toEqual([]);
+  });
+
+  it("checks current values against choices from reference data", async () => {
+    const definitions = valid();
+    const records = useRecord(definitions);
+    for (const record of records) record.regionNow = "north";
+    field(definitions, 3, 1).currentValue = "regionNow";
+    expect(await lintWithChecks(definitions)).toEqual([]);
+    for (const record of records) record.regionNow = "east";
+    expect(await lintWithChecks(definitions)).toEqual([
+      expect.objectContaining({
+        rule: "invalid-current-value",
+        message:
+          'the row "a1" of "accounts" (and 2 more rows) has the regionNow "east", which is not a choice of "region"',
+      }),
+    ]);
+  });
+
+  it("does not support currentValue on a checkbox", async () => {
+    const definitions = valid();
+    useRecord(definitions);
+    field(definitions, 2, 1).currentValue = "nameNow";
+    expect(
+      (await lintWithChecks(definitions)).map(({ rule, path }) => [rule, path]),
+    ).toEqual([["unsupported-property", "pages[1].elements[2].currentValue"]]);
+  });
+
+  it("warns for a current value on the page of the record field, or before it", () => {
+    const same = valid();
+    useRecord(same);
+    form(same).pages[0].elements.push({
+      type: "text",
+      name: "owner",
+      title: "Owner",
+      currentValue: "nameNow",
+    });
+    expect(lint(same)).toEqual([
+      expect.objectContaining({
+        rule: "dependent-field-not-hidden",
+        path: "pages[0].elements[1]",
+        message: expect.stringContaining(
+          '"owner" depends on "account" (currentValue)',
+        ),
+      }),
+    ]);
+    field(same, 1).visibleIf = "{account} notempty";
+    expect(lint(same)).toEqual([]);
+    const later = valid();
+    useRecord(later);
+    form(later).pages.reverse();
+    expect(lint(later).map(({ rule }) => rule)).toContain(
+      "dependency-on-later-page",
+    );
   });
 
   it("reports nothing for the sample", async () => {

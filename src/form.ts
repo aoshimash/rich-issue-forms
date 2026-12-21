@@ -8,10 +8,11 @@ import {
 import "./custom-check";
 import "./schema-validator";
 
-// A form definition is the form library's survey JSON with five properties
-// added: `formId`, `defaultLocale`, `issueTitle`, `fixedValues`, and
-// `emitIssueForm` (decisions 20, 25, and 35). They are registered with the library so that it reads
-// them as known survey properties instead of reporting them. The library keeps
+// A form definition is the form library's survey JSON with six properties
+// added: `formId`, `defaultLocale`, `issueTitle`, `fixedValues`,
+// `emitIssueForm`, and `recordField` (decisions 20, 25, 35, and 46), and one on
+// a field, `currentValue` (decision 46). They are registered with the library so that it reads
+// them as known properties instead of reporting them. The library keeps
 // their values as written; it does not interpret them.
 export interface FormDefinition {
   formId: string;
@@ -22,6 +23,8 @@ export interface FormDefinition {
   fixedValues?: FixedValue[];
   // Whether the form emits a GitHub issue form (SPEC 6.5). Absent is false.
   emitIssueForm?: boolean;
+  // The field that selects the record the form changes (src/record.ts).
+  recordField?: string;
   [property: string]: unknown;
 }
 
@@ -39,9 +42,16 @@ for (const name of [
   "issueTitle",
   "fixedValues",
   "emitIssueForm",
+  "recordField",
 ]) {
   if (!Serializer.findProperty("survey", name)) {
     Serializer.addProperty("survey", { name, visible: false });
+  }
+}
+
+for (const type of ["text", "comment", "dropdown"]) {
+  if (!Serializer.findProperty(type, "currentValue")) {
+    Serializer.addProperty(type, { name: "currentValue", visible: false });
   }
 }
 

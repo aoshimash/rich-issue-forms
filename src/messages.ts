@@ -69,6 +69,27 @@ const MESSAGES = {
       "This form could not be loaded. This is a fault of the form site. Please report it with the message below.",
     ja: "フォームを読み込めませんでした。フォームサイトの不具合です。下のメッセージを添えて報告してください。",
   },
+  noChange: {
+    default:
+      "The form was not completed, because no value was changed. Change at least one value, then complete the form.",
+    ja: "変更された項目がなかったため、完了しませんでした。1 つ以上の値を変更してから完了してください。",
+  },
+  changedFrom: {
+    default: "Changed from: {value}",
+    ja: "変更前: {value}",
+  },
+  undo: {
+    default: "Undo",
+    ja: "元に戻す",
+  },
+  emptyValue: {
+    default: "(empty)",
+    ja: "（空）",
+  },
+  unavailable: {
+    default: "Current value, which cannot be selected: {value}",
+    ja: "現在の値（選択できません）: {value}",
+  },
   schemaPattern: {
     default: "The value is not in the expected format.",
     ja: "入力の形式が正しくありません。",

@@ -83655,6 +83655,11 @@ var rules$1 = {
 	"field-not-in-schema": "error",
 	"schema-field-mismatch": "error",
 	"schema-loosened": "error",
+	"invalid-record-field": "error",
+	"unused-record-field": "error",
+	"misplaced-current-value": "error",
+	"invalid-current-value": "error",
+	"issue-form-record-field": "error",
 	"pattern-text-without-pattern": "error",
 	"invalid-check-file": "error",
 	"check-load-failure": "error",
@@ -84122,6 +84127,26 @@ var MESSAGES = {
 		default: "This form could not be loaded. This is a fault of the form site. Please report it with the message below.",
 		ja: "フォームを読み込めませんでした。フォームサイトの不具合です。下のメッセージを添えて報告してください。"
 	},
+	noChange: {
+		default: "The form was not completed, because no value was changed. Change at least one value, then complete the form.",
+		ja: "変更された項目がなかったため、完了しませんでした。1 つ以上の値を変更してから完了してください。"
+	},
+	changedFrom: {
+		default: "Changed from: {value}",
+		ja: "変更前: {value}"
+	},
+	undo: {
+		default: "Undo",
+		ja: "元に戻す"
+	},
+	emptyValue: {
+		default: "(empty)",
+		ja: "（空）"
+	},
+	unavailable: {
+		default: "Current value, which cannot be selected: {value}",
+		ja: "現在の値（選択できません）: {value}"
+	},
 	schemaPattern: {
 		default: "The value is not in the expected format.",
 		ja: "入力の形式が正しくありません。"
@@ -84200,9 +84225,18 @@ for (const name of [
 	"defaultLocale",
 	"issueTitle",
 	"fixedValues",
-	"emitIssueForm"
+	"emitIssueForm",
+	"recordField"
 ]) if (!Serializer.findProperty("survey", name)) Serializer.addProperty("survey", {
 	name,
+	visible: false
+});
+for (const type of [
+	"text",
+	"comment",
+	"dropdown"
+]) if (!Serializer.findProperty(type, "currentValue")) Serializer.addProperty(type, {
+	name: "currentValue",
 	visible: false
 });
 function createForm(definition) {
@@ -90897,7 +90931,7 @@ var require_public_api = /* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.parseDocument = parseDocument;
 	exports.stringify = stringify;
 }));
-// src/evaluate.ts
+// src/record.ts
 var import_dist = (/* @__PURE__ */ __commonJSMin(((exports) => {
 	var composer = require_composer();
 	var Document = require_Document();
@@ -90944,6 +90978,125 @@ var import_dist = (/* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.visit = visit.visit;
 	exports.visitAsync = visit.visitAsync;
 })))();
+function elementsOf(definition) {
+	return (Array.isArray(definition.pages) ? definition.pages : []).flatMap((page) => page.elements ?? []);
+}
+function fieldNames(definition) {
+	return elementsOf(definition).map((element) => String(element.name));
+}
+function trackedFields(definition) {
+	const fields = /* @__PURE__ */ new Map();
+	if (definition.recordField === void 0) return fields;
+	for (const { name, currentValue } of elementsOf(definition)) if (typeof name === "string" && typeof currentValue === "string") fields.set(name, currentValue);
+	return fields;
+}
+function currentValuesOf(definition, value) {
+	const { recordField } = definition;
+	if (recordField === void 0) return void 0;
+	const row = (elementsOf(definition).find(({ name }) => name === recordField)?.choices ?? []).find((choice) => typeof choice === "object" && choice !== null && choice.value === value);
+	if (row === void 0) return void 0;
+	const current = /* @__PURE__ */ new Map();
+	for (const [name, attribute] of trackedFields(definition)) current.set(name, comparable(Object.hasOwn(row, attribute) ? row[attribute] : null));
+	return current;
+}
+function currentValuesIn(definition, values) {
+	const { recordField } = definition;
+	if (recordField === void 0 || !Object.hasOwn(values, recordField)) return;
+	return currentValuesOf(definition, values[recordField]);
+}
+function comparable(value) {
+	if (typeof value !== "string") return null;
+	const normalized = normalizeText(value);
+	return normalized === "" ? null : normalized;
+}
+function withCurrentValues(definition, values) {
+	const { state, unavailable } = fill(definition, values);
+	if (unavailable.size > 0) {
+		const held = withoutChanges(definition, values);
+		for (const [name, value] of unavailable) if (held[name] === value) state[name] = value;
+	}
+	return state;
+}
+function withoutChanges(definition, values) {
+	const tracked = trackedFields(definition);
+	const others = Object.create(null);
+	for (const name of Object.keys(values)) if (!tracked.has(name)) others[name] = values[name];
+	return fill(definition, others).state;
+}
+function fill(definition, values) {
+	const state = Object.create(null);
+	for (const name of Object.keys(values)) state[name] = values[name];
+	const unavailable = /* @__PURE__ */ new Map();
+	const current = currentValuesIn(definition, values);
+	if (current === void 0) return {
+		state,
+		unavailable
+	};
+	const questions = createForm(forConditions(definition, values)).getAllQuestions();
+	for (let round = 0; round <= questions.length; round++) {
+		let moved = false;
+		for (const question of questions) {
+			const { name } = question;
+			let value;
+			if (Object.hasOwn(values, name)) value = fieldValue(values[name]);
+			else {
+				delete state[name];
+				unavailable.delete(name);
+				const own = current.get(name) ?? null;
+				if (own !== null && isShown(question)) {
+					if (isSelectable(question, own)) {
+						state[name] = own;
+						value = own;
+					} else unavailable.set(name, own);
+				}
+			}
+			if (sameValue(question.value, value)) continue;
+			question.value = value;
+			moved ||= sameValue(question.value, value);
+		}
+		if (!moved) break;
+	}
+	return {
+		state,
+		unavailable
+	};
+}
+function forConditions(definition, values) {
+	const { recordField } = definition;
+	const pages = definition.pages;
+	return {
+		...definition,
+		pages: pages.map((page) => ({
+			...page,
+			elements: page.elements?.map((element) => {
+				const { defaultValueExpression: _, ...rest } = element;
+				if (element.name !== recordField) return rest;
+				const choices = element.choices;
+				return {
+					...rest,
+					choices: choices.filter(({ value }) => value === values[recordField])
+				};
+			})
+		}))
+	};
+}
+function fieldValue(value) {
+	return typeof value === "string" || Array.isArray(value) && value.every((item) => typeof item === "string") ? value : void 0;
+}
+function sameValue(held, value) {
+	return JSON.stringify(emptied(held)) === JSON.stringify(emptied(value));
+}
+function emptied(value) {
+	return value === void 0 || value === "" || Array.isArray(value) && value.length === 0 ? null : value;
+}
+function isShown(question) {
+	return question.isVisible && question.isParentVisible;
+}
+function isSelectable(question, value) {
+	if (question.getType() !== "dropdown") return true;
+	return question.visibleChoices.some((choice) => choice.value === value && choice.isEnabled);
+}
+// src/evaluate.ts
 var rules = [
 	"unknown-field",
 	"not-included",
@@ -90960,9 +91113,51 @@ var rules = [
 	"expression",
 	"check",
 	"pattern",
-	"length"
+	"length",
+	"no-change"
 ];
 function evaluate(definition, values) {
+	const current = currentValuesIn(definition, values);
+	if (current === void 0) {
+		const violations = evaluateValues(definition, values);
+		const { recordField } = definition;
+		if (recordField === void 0 || typeof values[recordField] !== "string") return violations;
+		const tracked = trackedFields(definition);
+		return violations.filter(({ field }) => !tracked.has(field) || Object.hasOwn(values, field));
+	}
+	const found = evaluateValues(definition, withCurrentValues(definition, values));
+	const unstated = ({ field }) => current.has(field) && !Object.hasOwn(values, field);
+	let reported = found;
+	if (found.some(unstated)) {
+		const before = new Set(evaluateValues(definition, withoutChanges(definition, values)).map(violationKey));
+		reported = found.filter((violation) => !unstated(violation) || !before.has(violationKey(violation)));
+	}
+	if ([...current.keys()].some((name) => Object.hasOwn(values, name))) return reported;
+	return withNoChange(definition, reported);
+}
+function withNoChange(definition, violations) {
+	const field = definition.recordField;
+	const names = fieldNames(definition);
+	const upToField = new Set(names.slice(0, names.indexOf(field) + 1));
+	const before = violations.filter((violation) => upToField.has(violation.field));
+	const after = violations.filter((violation) => !upToField.has(violation.field));
+	return [
+		...before,
+		{
+			field,
+			rule: "no-change"
+		},
+		...after
+	];
+}
+function violationKey({ field, rule, check }) {
+	return JSON.stringify([
+		field,
+		rule,
+		check
+	]);
+}
+function evaluateValues(definition, values) {
 	const form = createForm(definition);
 	const questions = form.getAllQuestions();
 	const byName = new Map(questions.map((question) => [question.name, question]));
@@ -91397,7 +91592,8 @@ function writeSections(definition, values) {
 		text: section(field, value)
 	}));
 }
-function includedValues(definition, fields, values) {
+function includedValues(definition, fields, given) {
+	const values = withCurrentValues(definition, given);
 	const converted = /* @__PURE__ */ new Map();
 	const failures = /* @__PURE__ */ new Map();
 	for (const field of fields) {
@@ -91421,7 +91617,9 @@ function includedValues(definition, fields, values) {
 		if (failure !== void 0) throw failure;
 		written.push([field, converted.get(field.name) ?? null]);
 	}
-	return written;
+	const current = currentValuesIn(definition, given);
+	if (current === void 0) return written;
+	return written.filter(([{ name }, value]) => !current.has(name) || Object.hasOwn(given, name) && comparable(value) !== current.get(name));
 }
 function completion(definition, names, values) {
 	let kept = new Set(names);
@@ -91643,11 +91841,12 @@ function readSections(definition, humanReadablePart) {
 	}
 	const sections = [];
 	const values = Object.create(null);
+	const tracked = trackedFields(definition);
 	headings.forEach(([field, line], index) => {
 		const next = headings[index + 1]?.[1] ?? lines.length;
 		const section = readSection(field, lines.slice(line + 1, next).join("\n"));
 		sections.push(section);
-		if ("value" in section && section.value !== null) values[field.name] = section.value;
+		if ("value" in section && (section.value !== null || tracked.has(field.name))) values[field.name] = section.value;
 	});
 	const leading = lines.slice(0, headings[0]?.[1] ?? lines.length).join("\n");
 	return {
@@ -91749,6 +91948,14 @@ function checkBody(forms, body) {
 		...checkFixed(definition, read.data.fixed)
 	]);
 }
+function evaluateSections(definition, values) {
+	const violations = evaluate(definition, values);
+	const absent = new Set(violations.filter(({ field, rule }) => rule === "not-included" && values[field] === null).map(({ field }) => field));
+	if (absent.size === 0) return violations;
+	const present = Object.create(null);
+	for (const name of Object.keys(values)) if (!absent.has(name)) present[name] = values[name];
+	return evaluate(definition, present);
+}
 function checkSections(forms, humanReadablePart) {
 	const section = readFormIdSection(humanReadablePart);
 	if (section === null) return unidentified(null, "no-data-block");
@@ -91761,7 +91968,7 @@ function checkSections(forms, humanReadablePart) {
 		type: "violation",
 		field: found.name,
 		rule: found.problem
-	}] : []), ...evaluate(definition, read.values).map((violation) => ({
+	}] : []), ...evaluateSections(definition, read.values).map((violation) => ({
 		type: "violation",
 		...violation
 	}))];
@@ -92353,7 +92560,11 @@ var FIELD_PROPERTIES = [
 	"enableIf",
 	"defaultValueExpression"
 ];
-var TEXT_FIELD_PROPERTIES = [...FIELD_PROPERTIES, "patternText"];
+var TEXT_FIELD_PROPERTIES = [
+	...FIELD_PROPERTIES,
+	"currentValue",
+	"patternText"
+];
 var CHOICE_FIELD_PROPERTIES = [
 	...FIELD_PROPERTIES,
 	"choices",
@@ -92369,6 +92580,7 @@ var SUPPORTED_PROPERTIES = {
 		"issueTitle",
 		"fixedValues",
 		"emitIssueForm",
+		"recordField",
 		"schema",
 		"pages"
 	],
@@ -92380,7 +92592,7 @@ var SUPPORTED_PROPERTIES = {
 	],
 	text: TEXT_FIELD_PROPERTIES,
 	comment: TEXT_FIELD_PROPERTIES,
-	dropdown: CHOICE_FIELD_PROPERTIES,
+	dropdown: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
 	checkbox: CHOICE_FIELD_PROPERTIES,
 	choiceitem: [
 		"value",
@@ -92455,6 +92667,8 @@ var FormChecker = class {
 	fieldLabels = /* @__PURE__ */ new Map();
 	pageNames = /* @__PURE__ */ new Set();
 	dependents = [];
+	currentValues = [];
+	recordField;
 	page = 0;
 	emitsIssueForm = false;
 	check(value) {
@@ -92480,6 +92694,7 @@ var FormChecker = class {
 		}
 		if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
 		if (has(value, "schema") && checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter)) result.schema = value.schema;
+		if (has(value, "recordField") && expectString(value.recordField, ["recordField"], reporter)) this.recordField = value.recordField;
 		if (expectKey(value, "pages", [], reporter)) expectSequence(value.pages, ["pages"], reporter)?.forEach((page, index) => {
 			this.page = index;
 			this.checkPage(page, ["pages", index]);
@@ -92487,6 +92702,8 @@ var FormChecker = class {
 		for (const expression of this.expressions) this.checkExpression(expression);
 		for (const pending of this.checkFields) this.checkCheckFields(pending);
 		for (const dependent of this.dependents) this.checkDependent(dependent);
+		if (this.recordField !== void 0) this.checkRecordField(this.recordField);
+		for (const pending of this.currentValues) this.checkCurrentValue(pending);
 		if (expectKey(value, "issueTitle", [], reporter) && expectString(value.issueTitle, ["issueTitle"], reporter)) this.checkIssueTitle(value.issueTitle);
 		return result;
 	}
@@ -92547,7 +92764,9 @@ var FormChecker = class {
 			type: typeof value.type === "string" ? value.type : void 0,
 			hasRegexValidator: typeof value.name === "string" && this.schemaBounded.has(value.name),
 			page: this.page,
-			required: value.isRequired === true || typeof value.name === "string" && this.schemaRequired.has(value.name)
+			required: value.isRequired === true || typeof value.name === "string" && this.schemaRequired.has(value.name),
+			referenceData: typeof value.referenceData === "string" ? value.referenceData : void 0,
+			choiceValues: this.choiceValuesOf(value)
 		};
 		if (expectKey(value, "name", path, reporter) && this.checkName(value.name, [...path, "name"])) {
 			info.name = value.name;
@@ -92582,6 +92801,21 @@ var FormChecker = class {
 		if (type === "dropdown" || type === "checkbox") this.checkChoiceField(value, type, path);
 		if (info.name !== "" && this.fields.get(info.name) === info) {
 			const sources = dependencySources(value);
+			if (has(value, "currentValue") && type !== "checkbox") {
+				const currentPath = [...path, "currentValue"];
+				if (expectString(value.currentValue, currentPath, reporter)) {
+					this.currentValues.push({
+						info,
+						attribute: value.currentValue,
+						path: currentPath
+					});
+					if (has(value, "defaultValueExpression")) reporter.report("misplaced-current-value", currentPath, `"${info.name}" also has defaultValueExpression; a field starts either at its current value or at a default`);
+					if (this.recordField !== void 0) sources.push({
+						via: "currentValue",
+						names: [this.recordField]
+					});
+				}
+			}
 			if (sources.length > 0) this.dependents.push({
 				info,
 				path,
@@ -92589,6 +92823,55 @@ var FormChecker = class {
 				sources
 			});
 		}
+	}
+	choiceValuesOf(field) {
+		const choices = typeof field.referenceData === "string" ? this.referenceData.get(field.referenceData)?.rows : field.choices;
+		if (!Array.isArray(choices)) return void 0;
+		return new Set(choices.map((choice) => isRecord(choice) ? choice.value : choice));
+	}
+	checkRecordField(name) {
+		const reporter = this.reporter;
+		const path = ["recordField"];
+		const field = this.fields.get(name);
+		let problem;
+		if (field === void 0) problem = "is not the name of a field of the form";
+		else if (field.type !== "dropdown" || field.referenceData === void 0) problem = "is not a dropdown with referenceData";
+		else if (!field.required) problem = "does not have isRequired: true";
+		if (problem !== void 0) reporter.report("invalid-record-field", path, `"${name}" ${problem}`);
+		if (this.currentValues.length === 0) reporter.report("unused-record-field", path, "no field has a currentValue, so the form changes no record");
+		if (this.emitsIssueForm) reporter.report("issue-form-record-field", path, "a form with emitIssueForm: true cannot have a recordField; a GitHub issue form cannot show the current values of a record");
+	}
+	checkCurrentValue({ info, attribute, path }) {
+		const reporter = this.reporter;
+		if (this.recordField === void 0) {
+			reporter.report("misplaced-current-value", path, "the form has no recordField, which selects the record that current values come from");
+			return;
+		}
+		if (info.name === this.recordField) {
+			reporter.report("misplaced-current-value", path, `"${info.name}" is the record field, which selects the record and has no current value itself`);
+			return;
+		}
+		const data = this.fields.get(this.recordField)?.referenceData;
+		const file = data === void 0 ? void 0 : this.referenceData.get(data);
+		if (file?.attributes === void 0 || file.rows === void 0) return;
+		if (!file.attributes.has(attribute)) {
+			reporter.report("unknown-attribute", path, `"${attribute}" is not an attribute of the reference data "${data}"`);
+			return;
+		}
+		const invalid = file.rows.flatMap((row) => {
+			const raw = row[attribute];
+			if (typeof raw !== "string") return [];
+			const value = normalizeText(raw);
+			if (value === "") return [];
+			return (info.type === "dropdown" ? info.choiceValues?.has(value) ?? true : info.type !== "text" || !value.includes("\n")) ? [] : [{
+				record: row.value,
+				value
+			}];
+		});
+		const [first] = invalid;
+		if (first === void 0) return;
+		const others = invalid.length === 1 ? "" : ` (and ${invalid.length - 1} more rows)`;
+		reporter.report("invalid-current-value", path, info.type === "dropdown" ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which is not a choice of "${info.name}"` : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${info.name}" cannot hold; use a comment field`);
 	}
 	checkDependent({ info, path, visibleIf, sources }) {
 		const samePage = /* @__PURE__ */ new Map();
@@ -92995,6 +93278,7 @@ function checkReferenceDataFile(value) {
 		else checkSameAttributes(names, expected, path, reporter);
 	});
 	info.attributes = attributes;
+	info.rows = rows.filter(isRecord);
 	return result;
 }
 function checkAttributeName(name, path, checked, reporter) {

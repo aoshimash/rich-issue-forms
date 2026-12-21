@@ -12,6 +12,7 @@ const ADDED = [
   "issueTitle",
   "fixedValues",
   "emitIssueForm",
+  "recordField",
 ];
 
 const definition: FormDefinition = {
@@ -23,6 +24,7 @@ const definition: FormDefinition = {
     { name: "2", value: "second" },
   ],
   emitIssueForm: true,
+  recordField: "account",
   pages: [{ name: "p0", elements: [{ type: "text", name: "name" }] }],
 };
 

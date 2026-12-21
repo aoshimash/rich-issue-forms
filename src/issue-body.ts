@@ -9,6 +9,12 @@
 import type { Question } from "survey-core";
 import { createForm, type FormDefinition, normalizeText } from "./form";
 import {
+  comparable,
+  currentValuesIn,
+  trackedFields,
+  withCurrentValues,
+} from "./record";
+import {
   type JsonObject,
   type JsonValue,
   parseStrictJson,
@@ -210,7 +216,10 @@ export interface WrittenIssue {
 // Fields that are not included fields under the values (SPEC 6.3) are left
 // out, whatever their value, and so are names that are not fields. Inclusion
 // is decided on the normalized values, which are the values the issue check
-// reads from the body. Throws UnwritableValueError for an included field whose
+// reads from the body. In a form that changes a record, a field with a current
+// value is left out unless `values` gives it a value other than that one, or
+// `null` to empty it (docs/form-definition.md, "Record forms"). Throws
+// UnwritableValueError for an included field whose
 // value cannot be written, and Error for a definition the writer cannot use.
 export function writeIssue(
   definition: FormDefinition,
@@ -255,8 +264,9 @@ export function writeSections(
 function includedValues(
   definition: FormDefinition,
   fields: Field[],
-  values: Readonly<Record<string, unknown>>,
+  given: Readonly<Record<string, unknown>>,
 ): [Field, DataValue][] {
+  const values = withCurrentValues(definition, given);
   const converted = new Map<string, DataValue>();
   const failures = new Map<string, UnwritableValueError>();
   for (const field of fields) {
@@ -287,7 +297,13 @@ function includedValues(
     if (failure !== undefined) throw failure;
     written.push([field, converted.get(field.name) ?? null]);
   }
-  return written;
+  const current = currentValuesIn(definition, given);
+  if (current === undefined) return written;
+  return written.filter(
+    ([{ name }, value]) =>
+      !current.has(name) ||
+      (Object.hasOwn(given, name) && comparable(value) !== current.get(name)),
+  );
 }
 
 // What completing the form leaves: the included fields (SPEC 6.3: the
@@ -700,12 +716,12 @@ export type Section =
 export interface Sections {
   // The sections found, in the order of the fields.
   sections: Section[];
-  // The non-empty values read, by field name, for the issue check's
-  // evaluation. An empty
-  // section is left out: SPEC 6.3 reads an empty section of a field that is
-  // not an included field as absent, and for an included field an absent
-  // value and `null` are evaluated alike.
-  values: Record<string, string | string[]>;
+  // The values read, by field name, for the issue check's evaluation. An
+  // empty section is left out: SPEC 6.3 reads an empty section of a field that
+  // is not an included field as absent, and for an included field an absent
+  // value and `null` are evaluated alike. The exception is a field that can
+  // have a current value, for which `null` asks to empty it: it is `null`.
+  values: Record<string, DataValue>;
   // The text before the first section found, or before the end when no
   // section is found; null when it is empty or only white space. It belongs
   // to no field.
@@ -729,13 +745,17 @@ export function readSections(
     from = line + 1;
   }
   const sections: Section[] = [];
-  const values: Record<string, string | string[]> = Object.create(null);
+  const values: Record<string, DataValue> = Object.create(null);
+  const tracked = trackedFields(definition);
   headings.forEach(([field, line], index) => {
     const next = headings[index + 1]?.[1] ?? lines.length;
     const text = lines.slice(line + 1, next).join("\n");
     const section = readSection(field, text);
     sections.push(section);
-    if ("value" in section && section.value !== null) {
+    if (
+      "value" in section &&
+      (section.value !== null || tracked.has(field.name))
+    ) {
       values[field.name] = section.value;
     }
   });
