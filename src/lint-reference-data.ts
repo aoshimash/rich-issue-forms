@@ -14,6 +14,8 @@ import {
   expectSequence,
   expectString,
   has,
+  isRecord,
+  type UnknownRecord,
 } from "./lint-values";
 
 const ROOT_KEYS = ["defaultLocale", "choices"];
@@ -28,6 +30,8 @@ export interface ReferenceDataInfo {
   // Every attribute name of the file's rows; absent when the rows cannot be
   // read, so that a reference to an attribute is not reported against it.
   attributes?: Set<string>;
+  // The rows that are mappings, as written.
+  rows?: UnknownRecord[];
 }
 
 export interface ReferenceDataCheck {
@@ -138,6 +142,7 @@ export function checkReferenceDataFile(value: unknown): ReferenceDataCheck {
     }
   });
   info.attributes = attributes;
+  info.rows = rows.filter(isRecord);
   return result;
 }
 

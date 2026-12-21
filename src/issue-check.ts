@@ -3,7 +3,7 @@
 // and reports. Reading, comparing, and writing a body are src/issue-body.ts;
 // evaluating values is src/evaluate.ts. docs/issue-check.md describes the
 // result that the command prints.
-import { evaluate, type Rule } from "./evaluate";
+import { evaluate, type Rule, type Violation } from "./evaluate";
 import { createForm, type FormDefinition } from "./form";
 import {
   compareParts,
@@ -107,6 +107,29 @@ export function checkBody(
   return outcome(form, findings);
 }
 
+// Evaluates the values read from sections. An empty section of a field that is
+// not an included field is read as absent (SPEC 6.3), which only the evaluation
+// can tell.
+function evaluateSections(
+  definition: FormDefinition,
+  values: Readonly<Record<string, unknown>>,
+): Violation[] {
+  const violations = evaluate(definition, values);
+  const absent = new Set(
+    violations
+      .filter(
+        ({ field, rule }) => rule === "not-included" && values[field] === null,
+      )
+      .map(({ field }) => field),
+  );
+  if (absent.size === 0) return violations;
+  const present: Record<string, unknown> = Object.create(null);
+  for (const name of Object.keys(values)) {
+    if (!absent.has(name)) present[name] = values[name];
+  }
+  return evaluate(definition, present);
+}
+
 // A body without a data block (SPEC 6.3, "Reading a body"): the form is the
 // one its form ID section names, and the values are read from its sections.
 // An empty section is left out, so an empty section of a field that is not an
@@ -133,7 +156,7 @@ function checkSections(
         ? [{ type: "violation", field: found.name, rule: found.problem }]
         : [],
     ),
-    ...evaluate(definition, read.values).map(
+    ...evaluateSections(definition, read.values).map(
       (violation): Finding => ({ type: "violation", ...violation }),
     ),
   ];

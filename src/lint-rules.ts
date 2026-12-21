@@ -69,6 +69,11 @@ export const rules = {
   "field-not-in-schema": "error",
   "schema-field-mismatch": "error",
   "schema-loosened": "error",
+  "invalid-record-field": "error",
+  "unused-record-field": "error",
+  "misplaced-current-value": "error",
+  "invalid-current-value": "error",
+  "issue-form-record-field": "error",
   "pattern-text-without-pattern": "error",
 
   // Custom check files

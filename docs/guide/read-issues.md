@@ -8,8 +8,8 @@ The issue body format is defined in [SPEC 6.3](../../SPEC.md#63-issue-body-forma
 
 A requester completes a form, and GitHub's new-issue page opens with the title and body filled in. The requester creates the issue with their own GitHub account. The body has two parts:
 
-- **The human-readable part**: one `### <label>` section per answered field, in the layout GitHub issue forms produce, in the form's default language. Fields the form did not show are left out.
-- **The data block**: the same input as one line of JSON, in a collapsed `<details>` element titled "Form data". It holds the form ID, the value of each field the form showed, by the field's stable name, and the form's fixed values.
+- **The human-readable part**: one `### <label>` section per answered field, in the layout GitHub issue forms produce, in the form's default language. Fields the form did not show are left out, and so are, in a form that changes a record, the fields that were not changed.
+- **The data block**: the same input as one line of JSON, in a collapsed `<details>` element titled "Form data". It holds the form ID, the value of each field the form showed (in a form that changes a record, of each field that was changed), by the field's stable name, and the form's fixed values.
 
 [every-field-filled.md](../../fixtures/sample-form-bodies/every-field-filled.md) is a complete body created from the new-environment sample form. The other bodies in [fixtures/sample-form-bodies/](../../fixtures/sample-form-bodies) show hidden fields, empty values, and values containing Markdown.
 
@@ -18,6 +18,8 @@ An issue created from a GitHub issue form that a form emits ([Offer a form on Gi
 ## Read an issue in automation
 
 Read the data block, not the human-readable part. Its field names and choice values are those declared in the form definition and do not change with labels or translations. The form ID, in its `form` member, tells which form the issue came from; issue labels are not used for this, and stay free for your own use.
+
+In an issue from a form that changes a record, `fields` holds only the changes. For a field with a current value ([Record forms](../form-definition.md#record-forms)), a missing member means "leave it as it is", `null` means "empty it", and a value means "set it to this". The issue does not hold the previous values.
 
 The body is written by the requester and can be edited after the issue is created, so treat it as untrusted input:
 

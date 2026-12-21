@@ -13,6 +13,7 @@ import {
 } from "survey-core";
 // Registers the `check` validator class, whose properties are checked below.
 import "./custom-check";
+import { normalizeText } from "./form";
 import { ELEMENT_ID, FORM_ID_ELEMENT_ID, FORM_ID_LABEL } from "./issue-form";
 import { boundedNames, requiredNames, type SchemaInfo } from "./json-schema";
 import type { ReferenceDataInfo } from "./lint-reference-data";
@@ -46,7 +47,11 @@ const FIELD_PROPERTIES = [
 ] as const;
 // `patternText`: the message for the `pattern` of the field's property in the
 // form's JSON Schema (docs/json-schema.md).
-const TEXT_FIELD_PROPERTIES = [...FIELD_PROPERTIES, "patternText"] as const;
+const TEXT_FIELD_PROPERTIES = [
+  ...FIELD_PROPERTIES,
+  "currentValue",
+  "patternText",
+] as const;
 const CHOICE_FIELD_PROPERTIES = [
   ...FIELD_PROPERTIES,
   "choices",
@@ -66,13 +71,14 @@ export const SUPPORTED_PROPERTIES = {
     "issueTitle",
     "fixedValues",
     "emitIssueForm",
+    "recordField",
     "schema",
     "pages",
   ],
   page: ["name", "title", "visibleIf", "elements"],
   text: TEXT_FIELD_PROPERTIES,
   comment: TEXT_FIELD_PROPERTIES,
-  dropdown: CHOICE_FIELD_PROPERTIES,
+  dropdown: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
   checkbox: CHOICE_FIELD_PROPERTIES,
   choiceitem: ["value", "text", "visibleIf", "enableIf"],
   checkboxitem: ["value", "text", "visibleIf", "enableIf", "isExclusive"],
@@ -127,6 +133,16 @@ interface FieldInfo {
   page: number;
   // `isRequired: true`.
   required: boolean;
+  referenceData: string | undefined;
+  // The values of its choices; undefined when they cannot be read.
+  choiceValues: ReadonlySet<string> | undefined;
+}
+
+// A field's `currentValue`, checked once the record field is known.
+interface PendingCurrentValue {
+  info: FieldInfo;
+  attribute: string;
+  path: Path;
 }
 
 // What makes a field depend on another (docs/form-definition.md, Dependent
@@ -210,6 +226,8 @@ class FormChecker {
   private readonly fieldLabels = new Map<string, Path>();
   private readonly pageNames = new Set<string>();
   private readonly dependents: PendingDependent[] = [];
+  private readonly currentValues: PendingCurrentValue[] = [];
+  private recordField: string | undefined;
   // The index of the page being checked.
   private page = 0;
   // Whether the form emits an issue form (decision 35).
@@ -265,6 +283,12 @@ class FormChecker {
     ) {
       result.schema = value.schema;
     }
+    if (
+      has(value, "recordField") &&
+      expectString(value.recordField, ["recordField"], reporter)
+    ) {
+      this.recordField = value.recordField;
+    }
     if (expectKey(value, "pages", [], reporter)) {
       const pages = expectSequence(value.pages, ["pages"], reporter);
       pages?.forEach((page, index) => {
@@ -277,6 +301,8 @@ class FormChecker {
     for (const expression of this.expressions) this.checkExpression(expression);
     for (const pending of this.checkFields) this.checkCheckFields(pending);
     for (const dependent of this.dependents) this.checkDependent(dependent);
+    if (this.recordField !== undefined) this.checkRecordField(this.recordField);
+    for (const pending of this.currentValues) this.checkCurrentValue(pending);
     if (
       expectKey(value, "issueTitle", [], reporter) &&
       expectString(value.issueTitle, ["issueTitle"], reporter)
@@ -396,6 +422,11 @@ class FormChecker {
       required:
         value.isRequired === true ||
         (typeof value.name === "string" && this.schemaRequired.has(value.name)),
+      referenceData:
+        typeof value.referenceData === "string"
+          ? value.referenceData
+          : undefined,
+      choiceValues: this.choiceValuesOf(value),
     };
     if (
       expectKey(value, "name", path, reporter) &&
@@ -481,6 +512,26 @@ class FormChecker {
       this.checkChoiceField(value, type, path);
     if (info.name !== "" && this.fields.get(info.name) === info) {
       const sources = dependencySources(value);
+      if (has(value, "currentValue") && type !== "checkbox") {
+        const currentPath = [...path, "currentValue"];
+        if (expectString(value.currentValue, currentPath, reporter)) {
+          this.currentValues.push({
+            info,
+            attribute: value.currentValue,
+            path: currentPath,
+          });
+          if (has(value, "defaultValueExpression")) {
+            reporter.report(
+              "misplaced-current-value",
+              currentPath,
+              `"${info.name}" also has defaultValueExpression; a field starts either at its current value or at a default`,
+            );
+          }
+          if (this.recordField !== undefined) {
+            sources.push({ via: "currentValue", names: [this.recordField] });
+          }
+        }
+      }
       if (sources.length > 0) {
         this.dependents.push({
           info,
@@ -491,6 +542,107 @@ class FormChecker {
         });
       }
     }
+  }
+
+  private choiceValuesOf(
+    field: UnknownRecord,
+  ): ReadonlySet<string> | undefined {
+    const choices =
+      typeof field.referenceData === "string"
+        ? this.referenceData.get(field.referenceData)?.rows
+        : field.choices;
+    if (!Array.isArray(choices)) return undefined;
+    return new Set(
+      choices.map((choice: unknown) =>
+        isRecord(choice) ? choice.value : choice,
+      ) as string[],
+    );
+  }
+
+  // docs/form-definition.md, Record forms.
+  private checkRecordField(name: string): void {
+    const reporter = this.reporter;
+    const path = ["recordField"];
+    const field = this.fields.get(name);
+    let problem: string | undefined;
+    if (field === undefined) {
+      problem = "is not the name of a field of the form";
+    } else if (field.type !== "dropdown" || field.referenceData === undefined) {
+      problem = "is not a dropdown with referenceData";
+    } else if (!field.required) {
+      problem = "does not have isRequired: true";
+    }
+    if (problem !== undefined) {
+      reporter.report("invalid-record-field", path, `"${name}" ${problem}`);
+    }
+    if (this.currentValues.length === 0) {
+      reporter.report(
+        "unused-record-field",
+        path,
+        "no field has a currentValue, so the form changes no record",
+      );
+    }
+    if (this.emitsIssueForm) {
+      reporter.report(
+        "issue-form-record-field",
+        path,
+        "a form with emitIssueForm: true cannot have a recordField; a GitHub issue form cannot show the current values of a record",
+      );
+    }
+  }
+
+  private checkCurrentValue({ info, attribute, path }: PendingCurrentValue) {
+    const reporter = this.reporter;
+    if (this.recordField === undefined) {
+      reporter.report(
+        "misplaced-current-value",
+        path,
+        "the form has no recordField, which selects the record that current values come from",
+      );
+      return;
+    }
+    if (info.name === this.recordField) {
+      reporter.report(
+        "misplaced-current-value",
+        path,
+        `"${info.name}" is the record field, which selects the record and has no current value itself`,
+      );
+      return;
+    }
+    const data = this.fields.get(this.recordField)?.referenceData;
+    const file = data === undefined ? undefined : this.referenceData.get(data);
+    if (file?.attributes === undefined || file.rows === undefined) return;
+    if (!file.attributes.has(attribute)) {
+      reporter.report(
+        "unknown-attribute",
+        path,
+        `"${attribute}" is not an attribute of the reference data "${data}"`,
+      );
+      return;
+    }
+    // Normalized as the form site compares it (SPEC 6.3).
+    const invalid = file.rows.flatMap((row) => {
+      const raw = row[attribute];
+      if (typeof raw !== "string") return [];
+      const value = normalizeText(raw);
+      if (value === "") return [];
+      const valid =
+        info.type === "dropdown"
+          ? (info.choiceValues?.has(value) ?? true)
+          : info.type !== "text" || !value.includes("\n");
+      return valid ? [] : [{ record: row.value, value }];
+    });
+    const [first] = invalid;
+    if (first === undefined) return;
+    const others =
+      invalid.length === 1 ? "" : ` (and ${invalid.length - 1} more rows)`;
+    reporter.report(
+      "invalid-current-value",
+      path,
+      info.type === "dropdown"
+        ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which is not a choice of "${info.name}"`
+        : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${info.name}" cannot hold; use a comment field`,
+    );
   }
 
   // docs/form-definition.md, Dependent fields. Only references to fields of

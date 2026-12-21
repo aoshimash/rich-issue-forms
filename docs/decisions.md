@@ -1047,3 +1047,44 @@ A form definition names a JSON Schema file in the input directory's `schemas` di
 - *`enum` as the source of a choice field's choices.* Would need labels and translations that a schema does not have; the form lists its choices, and the linter checks them.
 
 **Revisit if** a form needs a keyword outside the subset (`const`, `format`, `minItems`), or a schema that cannot live in the input directory.
+
+## 46. A form that changes a record starts at its current values and writes only the changes
+
+Agreed by the maintainer on 2026-12-21 (issue #90 of this repository).
+
+A form definition names the field that selects a record (`recordField`), and each field that shows a value of the record names the attribute it comes from (`currentValue`). The form site fills in the current values, marks what the requester changes, and writes only the changed fields. In the issue, a field with a current value that is absent is a request for no change, `null` a request to empty it, and a value a request to set it. [form-definition.md](form-definition.md#record-forms) is the format reference.
+
+**Why.**
+
+- *Current values in the form.* With a blank form, the requester copies every setting they want to keep. With fixed defaults, a setting that nobody meant to change is overwritten with a valid value, which no rule reports. *Occurrences:* not measured; the need was stated in issue #90, with forms of 20 or more fields.
+- *Only the changes in the issue.* A reader looks for what to do, and a request that repeats an unchanged value would overwrite a change made to the record in the meantime. The issue does not hold previous values, because the record does.
+- *Every field open for editing, changes marked.* Requesters often decide what to change while looking at the values, so the form cannot ask first which fields to change.
+- *Two properties of the project's own.* `defaultValueExpression` with an attribute of the selected row would repeat the record field on every field, keep edits after another record is selected, and make the contents of the issue depend on how an expression is written. `recordField` states once that the form changes a record.
+- *A hidden field holds no value.* The form site sets the library's `clearInvisibleValues` to `onHiddenContainer` for these forms. With the default, the values of hidden fields are removed on completion, which can show or hide other fields after the requester has finished. In a prototype, such a form wrote a request to empty a field that the requester had not touched.
+- *The rules apply to unchanged fields.* The request results in a complete record, which has to satisfy the form's rules. A current value that breaks one has to be corrected first.
+- *The issue check reports only what the request causes.* For a field that the issue leaves out, a violation that the record already has is not reported. Otherwise an issue would fail because of a field it does not mention, and would start to fail when someone else changes the record.
+- *A value equal to the current value is not itself a violation.* After a request has been applied, every requested value equals the current value, and the workflow checks an issue again when it is edited.
+- *A current value that cannot be selected starts the field empty and unchanged.* A retired choice, or one that contradicts the record's other values, would otherwise be cleared by the library and be written as a request to empty the field. Whether it can be selected is decided on the values of the form at that moment, because a field without a current value can decide which choices are offered, such as a service that filters both the records and the zones. The issue states those values, so the issue check decides the same. An empty field is a request to empty it only when the requester's own changes rule out a current value that could be selected without them; the form site and the issue check both compute that from the values, not from the order of the edits. The cost: the requester cannot ask in the form to empty such a field, only select another choice.
+- *No `checkbox`.* A reference data attribute is a string. *Occurrences:* not measured; no form has asked for it.
+- *No issue template output.* An issue form cannot show a record's values, and every empty section of an issue created from one would read as a request to empty the field.
+
+**How it relates to earlier entries.**
+
+- Decision 23 writes an empty value of a shown field as `null` and leaves out only hidden fields. That still holds for a field without a current value. For a field with one, an absent member means no change, and it does not say whether the field was shown.
+- Decision 24's setting for hidden fields differs for these forms only, as above.
+- Decision 27's completion gate also stops a record form without a change.
+- Decision 41 counts a current value as depending on the record field.
+
+**Verified** on 2026-12-21, without a browser, on `survey-core` 3.2.7: for forms with random conditions, rules, records, and edits, every issue that the form site's model writes passes the issue check and states exactly the changed fields ([`src/record-form.test.ts`](../src/record-form.test.ts)). In Node.js, with 24 fields that have a current value, selecting a record took about 25 ms with 300 records and about 380 ms with 10,000. A change of one field took as long as without current values (single runs, one machine).
+
+**Verified** on 2026-12-21 in a browser (Chromium, at 1280 by 800 and at an emulated 375 by 812): in a form with 24 fields that have a current value, marking a field moves no other field, the note and its undo button are visible below the field at both widths, and the created issue passes the issue check. The notice for a choice that cannot be selected, a note next to an error message, a long current value, the message for a form without a change, and switching the display locale were viewed as well.
+
+**Unverified:** reading by a screen reader, and a file of thousands of records in a browser.
+
+**Considered:**
+
+- *Asking first which fields to change*, or *reading an empty field as no change.* The first does not fit how requesters decide; the second leaves no way to empty a field.
+- *Writing previous values next to the new ones.* Lengthens the URL (decision 22) and goes stale; the record holds them.
+- *Restoring a dependent field when the change that emptied it is undone.* The form site would have to remember which change emptied which field; the field's own undo button does the same in one click.
+
+**Revisit if** a form needs a multiple choice with a current value, or issue consumers need the values the requester saw.

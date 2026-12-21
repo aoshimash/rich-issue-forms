@@ -19,6 +19,8 @@ import { baseLanguage, localize, pickLocale } from "./locale";
 import { type MessageKey, message } from "./messages";
 import type { Handover } from "./new-issue";
 import type { FormData, NavigationData, PageData } from "./page-data";
+import { RecordForm } from "./record-form";
+import { drawRecordNotes } from "./record-notes";
 import { formTheme } from "./theme";
 
 const STORAGE_KEY = "rich-issue-forms:locale";
@@ -164,6 +166,7 @@ function writeClipboard(text: string): Promise<boolean> {
 type Outcome =
   | { kind: "written"; handover: Handover; copied?: boolean }
   | { kind: "unencodable" }
+  | { kind: "noChange" }
   | { kind: "failed"; detail: string };
 
 // Copies the text of a selected text control. Selected first, so that the
@@ -223,8 +226,8 @@ function outcomePanel(
   if (outcome.kind !== "written") {
     panel.classList.add("rif-outcome-failed");
     panel.setAttribute("role", "alert");
-    if (outcome.kind === "unencodable") {
-      panel.append(element("p", "rif-outcome-text", text("unencodable")));
+    if (outcome.kind !== "failed") {
+      panel.append(element("p", "rif-outcome-text", text(outcome.kind)));
     } else {
       panel.append(
         element("p", "rif-outcome-text", text("failed")),
@@ -278,6 +281,10 @@ function outcomePanel(
 function renderForm(root: HTMLElement, data: FormData): void {
   const model = createForm(data.definition);
   revalidateDependents(model);
+  const record =
+    data.definition.recordField === undefined
+      ? undefined
+      : new RecordForm(model, data.definition);
   // The form site shows its own panel instead of the library's completed page.
   model.showCompletedPage = false;
   // The page header shows the title and description, as on a navigation
@@ -306,6 +313,10 @@ function renderForm(root: HTMLElement, data: FormData): void {
         : [outcomePanel(outcome, current, drawOutcome)]),
     );
   };
+  const redrawNotes =
+    record === undefined
+      ? undefined
+      : drawRecordNotes(model, record, () => current);
   // A custom check that throws or returns something other than true or false
   // shows the form site's own message on the field, which blocks completion,
   // and the error is logged (docs/custom-checks.md).
@@ -322,6 +333,7 @@ function renderForm(root: HTMLElement, data: FormData): void {
     description.textContent = model.locDescription.renderedHtml;
     description.hidden = description.textContent === "";
     drawOutcome();
+    redrawNotes?.();
   };
   apply(current);
 
@@ -331,7 +343,7 @@ function renderForm(root: HTMLElement, data: FormData): void {
     outcome = undefined;
     drawOutcome();
   });
-  writeOnCompletion(model, data.definition, data.repository, {
+  writeOnCompletion(model, data.definition, data.repository, record, {
     written(handover) {
       const written: Outcome = { kind: "written", handover };
       outcome = written;
@@ -347,6 +359,12 @@ function renderForm(root: HTMLElement, data: FormData): void {
       }
       window.open(handover.url, "_blank", "noopener");
       drawOutcome();
+    },
+    noChange() {
+      outcome = { kind: "noChange" };
+      drawOutcome();
+      // The complete button can be far below the panel.
+      outcomeArea.scrollIntoView({ block: "center" });
     },
     failed(error) {
       if (error instanceof URIError) {

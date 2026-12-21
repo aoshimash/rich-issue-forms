@@ -7,6 +7,13 @@ import type {
 } from "survey-core";
 import { CheckValidator } from "./custom-check";
 import { createForm, type FormDefinition } from "./form";
+import {
+  currentValuesIn,
+  fieldNames,
+  trackedFields,
+  withCurrentValues,
+  withoutChanges,
+} from "./record";
 import { SchemaValidator } from "./schema-validator";
 
 // The rules a violation can name. docs/issue-check-rules.md says what each
@@ -28,6 +35,7 @@ export const rules = [
   "check",
   "pattern",
   "length",
+  "no-change",
 ] as const;
 
 export type Rule = (typeof rules)[number];
@@ -55,7 +63,76 @@ export interface Violation {
 // than passing the values, when the definition uses a validator outside the
 // supported subset, or a custom check throws, returns something other than
 // true or false, or is not loaded (src/custom-check.ts).
+//
+// In a form that changes a record (docs/form-definition.md, "Record forms"),
+// when `values` selects one, an absent member of a field with a current value
+// is not an empty value but the current value. The issue does not state it, so
+// only violations that the requested changes cause are reported for such a
+// field, not those that are there without them (decision 46).
 export function evaluate(
+  definition: FormDefinition,
+  values: Readonly<Record<string, unknown>>,
+): Violation[] {
+  const current = currentValuesIn(definition, values);
+  if (current === undefined) {
+    const violations = evaluateValues(definition, values);
+    const { recordField } = definition;
+    if (recordField === undefined || typeof values[recordField] !== "string") {
+      return violations;
+    }
+    // A record that no longer exists: what the issue does not state about it
+    // is not known.
+    const tracked = trackedFields(definition);
+    return violations.filter(
+      ({ field }) => !tracked.has(field) || Object.hasOwn(values, field),
+    );
+  }
+  const found = evaluateValues(
+    definition,
+    withCurrentValues(definition, values),
+  );
+  const unstated = ({ field }: Violation) =>
+    current.has(field) && !Object.hasOwn(values, field);
+  let reported = found;
+  if (found.some(unstated)) {
+    const before = new Set(
+      evaluateValues(definition, withoutChanges(definition, values)).map(
+        violationKey,
+      ),
+    );
+    reported = found.filter(
+      (violation) =>
+        !unstated(violation) || !before.has(violationKey(violation)),
+    );
+  }
+  if ([...current.keys()].some((name) => Object.hasOwn(values, name))) {
+    return reported;
+  }
+  return withNoChange(definition, reported);
+}
+
+// Adds the violation `no-change` of the record field, in declaration order.
+function withNoChange(
+  definition: FormDefinition,
+  violations: Violation[],
+): Violation[] {
+  const field = definition.recordField as string;
+  const names = fieldNames(definition);
+  const upToField = new Set(names.slice(0, names.indexOf(field) + 1));
+  const before = violations.filter((violation) =>
+    upToField.has(violation.field),
+  );
+  const after = violations.filter(
+    (violation) => !upToField.has(violation.field),
+  );
+  return [...before, { field, rule: "no-change" }, ...after];
+}
+
+function violationKey({ field, rule, check }: Violation): string {
+  return JSON.stringify([field, rule, check]);
+}
+
+function evaluateValues(
   definition: FormDefinition,
   values: Readonly<Record<string, unknown>>,
 ): Violation[] {

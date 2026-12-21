@@ -31,7 +31,7 @@ A row is a mapping. It is a choice in the form library's format, as in a field's
 | --- | --- | --- |
 | `value` | Yes | A string of printable ASCII characters (U+0020 to U+007E), as for a choice ([form-definition.md](form-definition.md#choices)). Unique within the file. It is the choice's value, written into the data block ([SPEC 6.3](../SPEC.md#63-issue-body-format)) |
 | `text` | No | [Localizable string](form-definition.md#localizable-strings). The choice's label. If absent, the label is `value` |
-| Any other key | No | An *attribute*: a string that [dependent choices](#dependent-choices) can filter on |
+| Any other key | No | An *attribute*: a string that [dependent choices](#dependent-choices) can filter on, or the current value of a field ([Record forms](form-definition.md#record-forms)) |
 
 A row MUST NOT have the other choice properties of a form definition (`visibleIf`, `enableIf`, `isExclusive`). Conditions on choices belong to the field ([`choicesVisibleIf`](#dependent-choices)).
 
@@ -72,9 +72,14 @@ choicesVisibleIf: "{region} = {$item.region}"
 
 - `{$item.<attribute>}` MAY be used only in the `choicesVisibleIf` of a field that has `referenceData`, and only with an attribute of that file.
 - `{$item.value}` and `{$item.text}` are not attributes; use `{item}` for the value.
+- `{$item.<attribute>}` reads the row being tested, not the row selected in another field. To show an attribute of the selected row in a field, use `currentValue` ([Record forms](form-definition.md#record-forms)).
 - The field it compares with MAY itself take its choices from reference data, so dependent choices can form a chain (for example country, region, zone).
 - While the other field is empty, the condition is false for every row and the list is empty. A `visibleIf` or `enableIf` on the dependent field, such as `"{region} notempty"`, makes this visible to the requester.
 - When a change of the other field hides the selected choice, the form library clears it ([decision 24](decisions.md#24-supported-field-types-and-features)).
+
+## Current values
+
+In a form that changes a record, the record field's `referenceData` names the file of the records, and an attribute can hold the current value of a field ([Record forms](form-definition.md#record-forms)). An attribute that holds one MAY be the empty string, for an empty field. The same file MAY hold attributes for dependent choices.
 
 ## Type-ahead filtering
 
@@ -110,11 +115,13 @@ The linter MUST report:
 - A `text` written as a mapping without the `default` key.
 - An attribute name that does not match the pattern or is a property or member of the form library's choice object, reported once per attribute name and file, and a row whose attribute names differ from those of the first row of the same file that is a mapping.
 
+For a file that holds current values, the linter MUST also report an attribute that `currentValue` names and the file does not have, and a value that the field cannot hold ([Record forms](form-definition.md#record-forms)).
+
 The linter SHOULD report a reference data file that no form refers to.
 
 ## Size
 
-The data size for which dependent choices and type-ahead filtering are verified, and what is unverified, are recorded in [decision 26](decisions.md#26-reference-data-is-the-form-librarys-own-choice-format-in-yaml-files-resolved-at-deploy-time).
+The data size for which dependent choices and type-ahead filtering are verified, and what is unverified, are recorded in [decision 26](decisions.md#26-reference-data-is-the-form-librarys-own-choice-format-in-yaml-files-resolved-at-deploy-time). For records with current values, every value of every record is in the page of the form; see [decision 46](decisions.md#46-a-form-that-changes-a-record-starts-at-its-current-values-and-writes-only-the-changes).
 
 ## Example
 

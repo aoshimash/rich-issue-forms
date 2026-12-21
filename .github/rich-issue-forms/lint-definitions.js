@@ -90235,6 +90235,11 @@ var rules = {
 	"field-not-in-schema": "error",
 	"schema-field-mismatch": "error",
 	"schema-loosened": "error",
+	"invalid-record-field": "error",
+	"unused-record-field": "error",
+	"misplaced-current-value": "error",
+	"invalid-current-value": "error",
+	"issue-form-record-field": "error",
 	"pattern-text-without-pattern": "error",
 	"invalid-check-file": "error",
 	"check-load-failure": "error",
@@ -90702,6 +90707,26 @@ var MESSAGES = {
 		default: "This form could not be loaded. This is a fault of the form site. Please report it with the message below.",
 		ja: "フォームを読み込めませんでした。フォームサイトの不具合です。下のメッセージを添えて報告してください。"
 	},
+	noChange: {
+		default: "The form was not completed, because no value was changed. Change at least one value, then complete the form.",
+		ja: "変更された項目がなかったため、完了しませんでした。1 つ以上の値を変更してから完了してください。"
+	},
+	changedFrom: {
+		default: "Changed from: {value}",
+		ja: "変更前: {value}"
+	},
+	undo: {
+		default: "Undo",
+		ja: "元に戻す"
+	},
+	emptyValue: {
+		default: "(empty)",
+		ja: "（空）"
+	},
+	unavailable: {
+		default: "Current value, which cannot be selected: {value}",
+		ja: "現在の値（選択できません）: {value}"
+	},
 	schemaPattern: {
 		default: "The value is not in the expected format.",
 		ja: "入力の形式が正しくありません。"
@@ -90780,9 +90805,18 @@ for (const name of [
 	"defaultLocale",
 	"issueTitle",
 	"fixedValues",
-	"emitIssueForm"
+	"emitIssueForm",
+	"recordField"
 ]) if (!Serializer.findProperty("survey", name)) Serializer.addProperty("survey", {
 	name,
+	visible: false
+});
+for (const type of [
+	"text",
+	"comment",
+	"dropdown"
+]) if (!Serializer.findProperty(type, "currentValue")) Serializer.addProperty(type, {
+	name: "currentValue",
 	visible: false
 });
 var registeredAttributes = /* @__PURE__ */ new Set();
@@ -91376,7 +91410,11 @@ var FIELD_PROPERTIES = [
 	"enableIf",
 	"defaultValueExpression"
 ];
-var TEXT_FIELD_PROPERTIES = [...FIELD_PROPERTIES, "patternText"];
+var TEXT_FIELD_PROPERTIES = [
+	...FIELD_PROPERTIES,
+	"currentValue",
+	"patternText"
+];
 var CHOICE_FIELD_PROPERTIES = [
 	...FIELD_PROPERTIES,
 	"choices",
@@ -91392,6 +91430,7 @@ var SUPPORTED_PROPERTIES = {
 		"issueTitle",
 		"fixedValues",
 		"emitIssueForm",
+		"recordField",
 		"schema",
 		"pages"
 	],
@@ -91403,7 +91442,7 @@ var SUPPORTED_PROPERTIES = {
 	],
 	text: TEXT_FIELD_PROPERTIES,
 	comment: TEXT_FIELD_PROPERTIES,
-	dropdown: CHOICE_FIELD_PROPERTIES,
+	dropdown: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
 	checkbox: CHOICE_FIELD_PROPERTIES,
 	choiceitem: [
 		"value",
@@ -91478,6 +91517,8 @@ var FormChecker = class {
 	fieldLabels = /* @__PURE__ */ new Map();
 	pageNames = /* @__PURE__ */ new Set();
 	dependents = [];
+	currentValues = [];
+	recordField;
 	page = 0;
 	emitsIssueForm = false;
 	check(value) {
@@ -91503,6 +91544,7 @@ var FormChecker = class {
 		}
 		if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
 		if (has(value, "schema") && checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter)) result.schema = value.schema;
+		if (has(value, "recordField") && expectString(value.recordField, ["recordField"], reporter)) this.recordField = value.recordField;
 		if (expectKey(value, "pages", [], reporter)) expectSequence(value.pages, ["pages"], reporter)?.forEach((page, index) => {
 			this.page = index;
 			this.checkPage(page, ["pages", index]);
@@ -91510,6 +91552,8 @@ var FormChecker = class {
 		for (const expression of this.expressions) this.checkExpression(expression);
 		for (const pending of this.checkFields) this.checkCheckFields(pending);
 		for (const dependent of this.dependents) this.checkDependent(dependent);
+		if (this.recordField !== void 0) this.checkRecordField(this.recordField);
+		for (const pending of this.currentValues) this.checkCurrentValue(pending);
 		if (expectKey(value, "issueTitle", [], reporter) && expectString(value.issueTitle, ["issueTitle"], reporter)) this.checkIssueTitle(value.issueTitle);
 		return result;
 	}
@@ -91570,7 +91614,9 @@ var FormChecker = class {
 			type: typeof value.type === "string" ? value.type : void 0,
 			hasRegexValidator: typeof value.name === "string" && this.schemaBounded.has(value.name),
 			page: this.page,
-			required: value.isRequired === true || typeof value.name === "string" && this.schemaRequired.has(value.name)
+			required: value.isRequired === true || typeof value.name === "string" && this.schemaRequired.has(value.name),
+			referenceData: typeof value.referenceData === "string" ? value.referenceData : void 0,
+			choiceValues: this.choiceValuesOf(value)
 		};
 		if (expectKey(value, "name", path, reporter) && this.checkName(value.name, [...path, "name"])) {
 			info.name = value.name;
@@ -91605,6 +91651,21 @@ var FormChecker = class {
 		if (type === "dropdown" || type === "checkbox") this.checkChoiceField(value, type, path);
 		if (info.name !== "" && this.fields.get(info.name) === info) {
 			const sources = dependencySources(value);
+			if (has(value, "currentValue") && type !== "checkbox") {
+				const currentPath = [...path, "currentValue"];
+				if (expectString(value.currentValue, currentPath, reporter)) {
+					this.currentValues.push({
+						info,
+						attribute: value.currentValue,
+						path: currentPath
+					});
+					if (has(value, "defaultValueExpression")) reporter.report("misplaced-current-value", currentPath, `"${info.name}" also has defaultValueExpression; a field starts either at its current value or at a default`);
+					if (this.recordField !== void 0) sources.push({
+						via: "currentValue",
+						names: [this.recordField]
+					});
+				}
+			}
 			if (sources.length > 0) this.dependents.push({
 				info,
 				path,
@@ -91612,6 +91673,55 @@ var FormChecker = class {
 				sources
 			});
 		}
+	}
+	choiceValuesOf(field) {
+		const choices = typeof field.referenceData === "string" ? this.referenceData.get(field.referenceData)?.rows : field.choices;
+		if (!Array.isArray(choices)) return void 0;
+		return new Set(choices.map((choice) => isRecord(choice) ? choice.value : choice));
+	}
+	checkRecordField(name) {
+		const reporter = this.reporter;
+		const path = ["recordField"];
+		const field = this.fields.get(name);
+		let problem;
+		if (field === void 0) problem = "is not the name of a field of the form";
+		else if (field.type !== "dropdown" || field.referenceData === void 0) problem = "is not a dropdown with referenceData";
+		else if (!field.required) problem = "does not have isRequired: true";
+		if (problem !== void 0) reporter.report("invalid-record-field", path, `"${name}" ${problem}`);
+		if (this.currentValues.length === 0) reporter.report("unused-record-field", path, "no field has a currentValue, so the form changes no record");
+		if (this.emitsIssueForm) reporter.report("issue-form-record-field", path, "a form with emitIssueForm: true cannot have a recordField; a GitHub issue form cannot show the current values of a record");
+	}
+	checkCurrentValue({ info, attribute, path }) {
+		const reporter = this.reporter;
+		if (this.recordField === void 0) {
+			reporter.report("misplaced-current-value", path, "the form has no recordField, which selects the record that current values come from");
+			return;
+		}
+		if (info.name === this.recordField) {
+			reporter.report("misplaced-current-value", path, `"${info.name}" is the record field, which selects the record and has no current value itself`);
+			return;
+		}
+		const data = this.fields.get(this.recordField)?.referenceData;
+		const file = data === void 0 ? void 0 : this.referenceData.get(data);
+		if (file?.attributes === void 0 || file.rows === void 0) return;
+		if (!file.attributes.has(attribute)) {
+			reporter.report("unknown-attribute", path, `"${attribute}" is not an attribute of the reference data "${data}"`);
+			return;
+		}
+		const invalid = file.rows.flatMap((row) => {
+			const raw = row[attribute];
+			if (typeof raw !== "string") return [];
+			const value = normalizeText(raw);
+			if (value === "") return [];
+			return (info.type === "dropdown" ? info.choiceValues?.has(value) ?? true : info.type !== "text" || !value.includes("\n")) ? [] : [{
+				record: row.value,
+				value
+			}];
+		});
+		const [first] = invalid;
+		if (first === void 0) return;
+		const others = invalid.length === 1 ? "" : ` (and ${invalid.length - 1} more rows)`;
+		reporter.report("invalid-current-value", path, info.type === "dropdown" ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which is not a choice of "${info.name}"` : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${info.name}" cannot hold; use a comment field`);
 	}
 	checkDependent({ info, path, visibleIf, sources }) {
 		const samePage = /* @__PURE__ */ new Map();
@@ -92018,6 +92128,7 @@ function checkReferenceDataFile(value) {
 		else checkSameAttributes(names, expected, path, reporter);
 	});
 	info.attributes = attributes;
+	info.rows = rows.filter(isRecord);
 	return result;
 }
 function checkAttributeName(name, path, checked, reporter) {

@@ -6,6 +6,7 @@ import type { Model } from "survey-core";
 import type { FormDefinition } from "./form";
 import { writeIssue } from "./issue-body";
 import { type Handover, handover, type Repository } from "./new-issue";
+import type { RecordForm } from "./record-form";
 
 export interface CompletionHandlers {
   // Called once the form is complete, while the completion action is still
@@ -16,24 +17,37 @@ export interface CompletionHandlers {
   // is not completed. The values are the form's own, so this is a fault of the
   // form site or of the definition, not of the requester's input.
   failed: (error: unknown) => void;
+  // Called when the form changes a record and the requester has changed none
+  // of its values. The form is not completed.
+  noChange: () => void;
 }
 
 // Adds the issue writing to a model built by createForm. It runs after
 // createForm's own completion handler, which normalizes the text values and
 // blocks completion while an error remains (decisions 21 and 27), and only
-// when that handler allowed completion.
+// when that handler allowed completion. `record` is set for a form that changes
+// a record, and then says which values the issue states.
 export function writeOnCompletion(
   model: Model,
   definition: FormDefinition,
   repository: Repository,
+  record: RecordForm | undefined,
   handlers: CompletionHandlers,
 ): void {
   let written: Handover | undefined;
   model.onCompleting.add((sender, options) => {
     written = undefined;
     if (!options.allow) return;
+    if (record?.isUnchanged) {
+      options.allow = false;
+      handlers.noChange();
+      return;
+    }
     try {
-      written = handover(repository, writeIssue(definition, sender.data));
+      written = handover(
+        repository,
+        writeIssue(definition, record?.requestedValues() ?? sender.data),
+      );
     } catch (error) {
       options.allow = false;
       handlers.failed(error);

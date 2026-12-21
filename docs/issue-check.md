@@ -39,7 +39,7 @@ For a body with a data block and the form identified, the result lists, in this 
 **A body without a data block.** With the form identified, its sections are read from the part before the form ID section, as SPEC 6.3, "Reading a body", defines: for each field in declaration order, the first line `### <label>` (the label in the form's default locale) after the previous section's heading; a text value without white space at either end; `_No response_` for an empty text or multiple choice and `None` for an empty single choice; a multiple choice's labels in any order. The result lists, in this order:
 
 - `unread-text`, if there is text other than white space before the first section, which belongs to no field;
-- the violations of the form's rules, evaluated on the values read. A section with an empty value is left out before the rules are evaluated, so the empty section of a field that is not an included field is not a violation, and a field without a section is evaluated as having an empty value. A section of a field that is not an included field with a value is a violation (`not-included`). A choice section that names a label the field does not have, or names one twice, is a violation (`unknown-label`, `repeated-label`), and the field is then evaluated as having an empty value.
+- the violations of the form's rules, evaluated on the values read. A section with an empty value is left out before the rules are evaluated, so the empty section of a field that is not an included field is not a violation, and a field without a section is evaluated as having an empty value. A section of a field that is not an included field with a value is a violation (`not-included`). A choice section that names a label the field does not have, or names one twice, is a violation (`unknown-label`, `repeated-label`), and the field is then evaluated as having an empty value. In a [record form](form-definition.md#record-forms), the empty section of a field with a current value is a request to empty the field and is evaluated as `null`, unless the field is not an included field; a field without a section is evaluated on its current value, as [issue-check-rules.md](issue-check-rules.md) states.
 
 Further, for a body without a data block:
 
@@ -50,13 +50,14 @@ Further, for a body without a data block:
 
 ### Draft mode
 
-`--draft <form-id>` checks field values for an issue that does not exist yet and writes its title and body. The input is one JSON object with one member per field name, of the same shape as the data block's `fields` member ([SPEC 6.3](../SPEC.md#63-issue-body-format)): a string for `text`, `comment`, and `dropdown`, an array of strings for `checkbox`, `null` or no member for an empty value.
+`--draft <form-id>` checks field values for an issue that does not exist yet and writes its title and body. The input is one JSON object with one member per field name, of the same shape as the data block's `fields` member ([SPEC 6.3](../SPEC.md#63-issue-body-format)): a string for `text`, `comment`, and `dropdown`, an array of strings for `checkbox`, `null` or no member for an empty value (for a field with a current value, see below).
 
 ```json
 {"project":"web","stage":"production","services":["database","cache"]}
 ```
 
 - The string value of each `text` and `comment` field is normalized as SPEC 6.3 defines (line breaks as LF, white space at either end removed), as the form site does on completion. The rules are then evaluated on the values as given: a member for a field that is not an included field under the values is a violation (`not-included`), even when it is `null`, and so is a name the form does not declare (`unknown-field`).
+- In a [record form](form-definition.md#record-forms), a missing member means no change, and `null` asks to empty the field. The members that equal the current value are not written into the body, so a draft whose only such members equal the current values is a `fail` with the violation `no-change`.
 - When the values have no violation, the result is the check of the written body, so a pass in draft mode is the result the issue check gives the issue created with that body.
 - The title and body are written as the form site writes them, byte for byte. They are written whenever the values can be written, also for a `fail`; values that cannot be written (for example, a number for a `text` field) give `issue` `null`.
 - Input that is not one JSON object, or that names a member twice, is `could-not-run`.

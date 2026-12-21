@@ -46,9 +46,10 @@ function complete(
   const form = createForm(definition);
   const written: Handover[] = [];
   const failed: unknown[] = [];
-  writeOnCompletion(form, definition, repository, {
+  writeOnCompletion(form, definition, repository, undefined, {
     written: (handover) => written.push(handover),
     failed: (error) => failed.push(error),
+    noChange: () => {},
   });
   form.data = values;
   form.currentPage = form.visiblePages[form.visiblePages.length - 1];
@@ -160,9 +161,10 @@ describe("completing a form", () => {
   it("writes the new values when a refused attempt is followed by another", () => {
     const form = createForm(sample);
     const written: Handover[] = [];
-    writeOnCompletion(form, sample, repository, {
+    writeOnCompletion(form, sample, repository, undefined, {
       written: (handover) => written.push(handover),
       failed: () => {},
+      noChange: () => {},
     });
     form.data = { ...validProduction, instances: "1" };
     form.currentPage = form.visiblePages[form.visiblePages.length - 1];
