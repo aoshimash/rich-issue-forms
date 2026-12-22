@@ -80341,24 +80341,28 @@ function $C(e) {
 z.platform = "js-ui", z.prototype.render = function(e = null) {
 	this.renderCallback ? this.renderCallback() : JC(this, e);
 }, Jv("3.2.7", "survey-js-ui");
-// src/custom-check.ts
-var ew = /* @__PURE__ */ new Map();
-function tw(e, t) {
-	ew.set(e, t);
+// src/text.ts
+function ew(e) {
+	return e.replace(/\r\n?/g, "\n").trim();
 }
-var nw = class extends Error {
+// src/custom-check.ts
+var tw = /* @__PURE__ */ new Map();
+function nw(e, t) {
+	tw.set(e, t);
+}
+var rw = class extends Error {
 	check;
 	field;
 	constructor(e, t, n, r) {
 		super(`custom check "${e}" on field "${t}" ${n}`, r), this.check = e, this.field = t, this.name = "CheckFault";
 	}
-}, rw = (e) => {
+}, iw = (e) => {
 	throw e;
 };
-function iw(e) {
-	rw = e;
-}
 function aw(e) {
+	iw = e;
+}
+function ow(e) {
 	let t;
 	try {
 		t = e instanceof Error ? e.message : String(e);
@@ -80367,11 +80371,11 @@ function aw(e) {
 	}
 	return JSON.stringify(t);
 }
-function ow(e) {
+function sw(e) {
 	return e.isVisible && e.isParentVisible;
 }
-function sw(e) {
-	if (!ow(e)) return null;
+function cw(e) {
+	if (!sw(e)) return null;
 	let t = e.value, n = e.getType();
 	if (n === "checkbox") {
 		if (!Array.isArray(t)) return null;
@@ -80379,18 +80383,18 @@ function sw(e) {
 		return n.length === 0 ? null : Object.freeze(n);
 	}
 	if (typeof t != "string") return null;
-	let r = n === "text" || n === "comment" ? ww(t) : t;
+	let r = n === "text" || n === "comment" ? ew(t) : t;
 	return r === "" ? null : r;
 }
-function cw(e, t) {
+function lw(e, t) {
 	let n = Object.create(null), r = e.survey;
 	for (let i of [e.name, ...t]) {
 		let t = i === e.name ? e : r?.getQuestionByName(i);
-		n[i] = t == null ? null : sw(t);
+		n[i] = t == null ? null : cw(t);
 	}
 	return Object.freeze(n);
 }
-var lw = class extends Di {
+var uw = class extends Di {
 	getType() {
 		return "checkvalidator";
 	}
@@ -80408,17 +80412,17 @@ var lw = class extends Di {
 		this.setPropertyValue("fields", e);
 	}
 	validate(e, t) {
-		let n = this.errorOwner, r = n?.name ?? t ?? "", i = this.errorOwner, a = ew.get(this.check), o, s;
-		if (a === void 0) s = new nw(this.check, r, "is not loaded");
+		let n = this.errorOwner, r = n?.name ?? t ?? "", i = this.errorOwner, a = tw.get(this.check), o, s;
+		if (a === void 0) s = new rw(this.check, r, "is not loaded");
 		else {
-			let e = cw(n, this.fields);
+			let e = lw(n, this.fields);
 			try {
-				o = a(e[n.name] ?? null, e), typeof o != "boolean" && (s = new nw(this.check, r, `returned ${o === null ? "null" : typeof o}, not true or false`));
+				o = a(e[n.name] ?? null, e), typeof o != "boolean" && (s = new rw(this.check, r, `returned ${o === null ? "null" : typeof o}, not true or false`));
 			} catch (e) {
-				s = new nw(this.check, r, `threw ${aw(e)}`, { cause: e });
+				s = new rw(this.check, r, `threw ${ow(e)}`, { cause: e });
 			}
 		}
-		return s === void 0 ? o === !0 ? null : new Ei(e, new wi(this.getErrorText(r), i)) : new Ei(e, new wi(rw(s), i));
+		return s === void 0 ? o === !0 ? null : new Ei(e, new wi(this.getErrorText(r), i)) : new Ei(e, new wi(iw(s), i));
 	}
 };
 S.findClass("checkvalidator") || S.addClass("checkvalidator", [{
@@ -80427,54 +80431,54 @@ S.findClass("checkvalidator") || S.addClass("checkvalidator", [{
 }, {
 	name: "fields",
 	type: "string[]"
-}], () => new lw(), "surveyvalidator");
-function uw(e) {
+}], () => new uw(), "surveyvalidator");
+function dw(e) {
 	let t = (t) => {
-		for (let n of e.getAllQuestions()) t.includes(n.name) || n.validators.some((e) => e instanceof lw && e.fields.some((e) => t.includes(e))) && (n.isEmpty() && n.errors.length === 0 || n.validate(!0));
+		for (let n of e.getAllQuestions()) t.includes(n.name) || n.validators.some((e) => e instanceof uw && e.fields.some((e) => t.includes(e))) && (n.isEmpty() && n.errors.length === 0 || n.validate(!0));
 	};
 	e.onValueChanged.add((e, n) => t([n.name])), e.onQuestionVisibleChanged.add((e, n) => t([n.name])), e.onPageVisibleChanged.add((e, n) => t(n.page.questions.map((e) => e.name)));
 }
 // src/json-schema.ts
-var dw = [
+var fw = [
 	"$comment",
 	"title",
 	"description",
 	"examples"
 ];
-[...dw];
-var fw = [
+[...fw];
+var pw = [
 	"enum",
 	"pattern",
 	"minLength",
 	"maxLength"
 ];
-[...dw, ...fw], [...dw, ...fw];
-function pw(e) {
+[...fw, ...pw], [...fw, ...pw];
+function mw(e) {
 	return new RegExp(e, "u");
 }
-function mw(e) {
+function hw(e) {
 	let t = 0;
 	for (let n of e) t++;
 	return t;
 }
 // src/locale.ts
-function hw(e) {
+function gw(e) {
 	let t = e.indexOf("-");
 	return t > 0 ? e.slice(0, t) : e;
 }
-function gw(e, t, n) {
-	return typeof e == "string" || t === n ? typeof e == "string" ? e : e.default : e[t] ?? e[hw(t)] ?? e.default;
-}
 function _w(e, t, n) {
+	return typeof e == "string" || t === n ? typeof e == "string" ? e : e.default : e[t] ?? e[gw(t)] ?? e.default;
+}
+function vw(e, t, n) {
 	let r = new Map(t.map((e) => [e.toLowerCase(), e]));
 	for (let t of e) {
-		let e = r.get(t.toLowerCase()) ?? r.get(hw(t).toLowerCase());
+		let e = r.get(t.toLowerCase()) ?? r.get(gw(t).toLowerCase());
 		if (e !== void 0) return e;
 	}
 	return n;
 }
 // src/messages.ts
-var vw = {
+var yw = {
 	opened: {
 		default: "The new-issue page opens in a new tab. Review the issue there and create it.",
 		ja: "Issue の作成ページが新しいタブで開きます。内容を確認して Issue を作成してください。"
@@ -80568,11 +80572,11 @@ var vw = {
 		ja: "{max} 文字以内で入力してください。"
 	}
 };
-function yw(e, t) {
-	return gw(vw[e], t, "en");
+function bw(e, t) {
+	return _w(yw[e], t, "en");
 }
 // src/schema-validator.ts
-var bw = class extends Di {
+var xw = class extends Di {
 	getType() {
 		return "schemavalidator";
 	}
@@ -80600,25 +80604,25 @@ var bw = class extends Di {
 	validate(e, t) {
 		if (typeof e != "string" || e === "") return null;
 		let n = this.pattern, r;
-		if (n !== void 0) r = pw(n).test(e);
+		if (n !== void 0) r = mw(n).test(e);
 		else {
-			let t = mw(e);
+			let t = hw(e);
 			r = (this.minLength === void 0 || t >= this.minLength) && (this.maxLength === void 0 || t <= this.maxLength);
 		}
 		return r ? null : new Ei(e, new wi(this.getErrorText(t ?? ""), this.errorOwner));
 	}
 	getDefaultErrorText() {
 		let e = this.getLocale() || Te.defaultLocale;
-		if (this.pattern !== void 0) return yw("schemaPattern", e);
+		if (this.pattern !== void 0) return bw("schemaPattern", e);
 		let { minLength: t, maxLength: n } = this;
-		return t !== void 0 && n !== void 0 ? yw("schemaLength", e).replace("{min}", String(t)).replace("{max}", String(n)) : t === void 0 ? yw("schemaMaxLength", e).replace("{max}", String(n)) : yw("schemaMinLength", e).replace("{min}", String(t));
+		return t !== void 0 && n !== void 0 ? bw("schemaLength", e).replace("{min}", String(t)).replace("{max}", String(n)) : t === void 0 ? bw("schemaMaxLength", e).replace("{max}", String(n)) : bw("schemaMinLength", e).replace("{min}", String(t));
 	}
 };
 S.findClass("schemavalidator") || S.addClass("schemavalidator", [
 	{ name: "pattern" },
 	{ name: "minLength:number" },
 	{ name: "maxLength:number" }
-], () => new bw(), "surveyvalidator");
+], () => new xw(), "surveyvalidator");
 // src/form.ts
 for (let e of [
 	"formId",
@@ -80639,8 +80643,8 @@ for (let e of [
 	name: "currentValue",
 	visible: !1
 });
-function xw(e) {
-	Te.defaultLocale = e.defaultLocale, Cw(e);
+function Sw(e) {
+	Te.defaultLocale = e.defaultLocale, ww(e);
 	let t = new z(e);
 	return t.checkErrorsMode = "onValueChanged", t.textUpdateMode = "onTyping", t.clearInvisibleValues = "onComplete", t.clearDisabledChoices = !0, t.onCompleting.add((e, t) => {
 		for (let t of e.getAllQuestions()) {
@@ -80648,24 +80652,21 @@ function xw(e) {
 			if (e !== "text" && e !== "comment") continue;
 			let n = t.value;
 			if (typeof n != "string") continue;
-			let r = ww(n);
+			let r = ew(n);
 			r !== n && (t.value = r);
 		}
 		e.validate(!0, !0, void 0, !0) || (t.allow = !1);
 	}), t;
 }
-var Sw = /* @__PURE__ */ new Set();
-function Cw(e) {
+var Cw = /* @__PURE__ */ new Set();
+function ww(e) {
 	let t = Array.isArray(e.pages) ? e.pages : [];
 	for (let e of t) {
 		let t = Array.isArray(e?.elements) ? e.elements : [];
 		for (let e of t) if (Array.isArray(e?.choices)) {
-			for (let t of e.choices) if (typeof t == "object" && t) for (let e of Object.keys(t)) S.findProperty("checkboxitem", e) || (S.addProperty("itemvalue", { name: e }), Sw.add(e));
+			for (let t of e.choices) if (typeof t == "object" && t) for (let e of Object.keys(t)) S.findProperty("checkboxitem", e) || (S.addProperty("itemvalue", { name: e }), Cw.add(e));
 		}
 	}
-}
-function ww(e) {
-	return e.replace(/\r\n?/g, "\n").trim();
 }
 // src/record.ts
 function Tw(e) {
@@ -80692,7 +80693,7 @@ function Ow(e, t) {
 }
 function kw(e) {
 	if (typeof e != "string") return null;
-	let t = ww(e);
+	let t = ew(e);
 	return t === "" ? null : t;
 }
 function Aw(e, t) {
@@ -80716,7 +80717,7 @@ function Mw(e, t) {
 		state: n,
 		unavailable: r
 	};
-	let a = xw(Nw(e, t)).getAllQuestions();
+	let a = Sw(Nw(e, t)).getAllQuestions();
 	for (let e = 0; e <= a.length; e++) {
 		let e = !1;
 		for (let o of a) {
@@ -80827,7 +80828,7 @@ function Hw(e, t) {
 		case "text":
 		case "comment": {
 			if (typeof t != "string") throw new Vw(e.name, "not a string");
-			let n = ww(t);
+			let n = ew(t);
 			if (e.type === "text" && n.includes("\n")) throw new Vw(e.name, "a line break in a text");
 			return n === "" ? null : n;
 		}
@@ -80891,7 +80892,7 @@ function Jw(e, t, n) {
 function Yw(e, t, n) {
 	let r = new Set(t);
 	for (;;) {
-		let t = xw(e), i = Object.create(null);
+		let t = Sw(e), i = Object.create(null);
 		for (let [e, t] of n) t !== null && r.has(e) && (i[e] = t);
 		t.data = i, t.data = i;
 		let a = new Set(t.getAllQuestions().filter((e) => e.isVisible && e.isParentVisible).map((e) => e.name)), o = new Set([...r].filter((e) => a.has(e)));
@@ -81109,13 +81110,13 @@ function lT(e, t, n) {
 			return;
 		}
 		let l = document.createElement("button");
-		l.type = "button", l.className = "rif-record-note-text", l.textContent = yw(c ? "changedFrom" : "unavailable", n()).replace("{value}", () => uT(e, t, n()));
+		l.type = "button", l.className = "rif-record-note-text", l.textContent = bw(c ? "changedFrom" : "unavailable", n()).replace("{value}", () => uT(e, t, n()));
 		let u = s.classList.contains("rif-record-note-open");
 		if (l.setAttribute("aria-expanded", String(u)), l.addEventListener("click", () => {
 			s.classList.toggle("rif-record-note-open"), l.setAttribute("aria-expanded", String(s.classList.contains("rif-record-note-open")));
 		}), s.replaceChildren(l), !t.canUndo(i)) return;
 		let d = document.createElement("button");
-		d.type = "button", d.className = "rif-record-note-undo", d.textContent = yw("undo", n()), d.setAttribute("aria-label", `${d.textContent}: ${e.locTitle.renderedHtml}`), d.addEventListener("click", () => {
+		d.type = "button", d.className = "rif-record-note-undo", d.textContent = bw("undo", n()), d.setAttribute("aria-label", `${d.textContent}: ${e.locTitle.renderedHtml}`), d.addEventListener("click", () => {
 			t.undo(i), e.focus();
 		}), s.append(d);
 	}, a = () => {
@@ -81132,7 +81133,7 @@ function lT(e, t, n) {
 }
 function uT(e, t, n) {
 	let r = t.currentOf(e.name) ?? null;
-	return r === null ? yw("emptyValue", n) : e.getType() === "dropdown" ? e.choices.find((e) => e.value === r)?.text ?? r : r;
+	return r === null ? bw("emptyValue", n) : e.getType() === "dropdown" ? e.choices.find((e) => e.value === r)?.text ?? r : r;
 }
 // src/theme.ts
 var dT = {
@@ -81216,7 +81217,7 @@ function mT(e) {
 }
 function hT(e, t) {
 	let n = pT();
-	return n !== null && e.includes(n) ? n : _w(navigator.languages, e, t);
+	return n !== null && e.includes(n) ? n : vw(navigator.languages, e, t);
 }
 function $(e, t, n) {
 	let r = document.createElement(e);
@@ -81242,14 +81243,14 @@ function _T(e, t, n) {
 }
 function vT(e) {
 	let t = Te.localeDirections;
-	return t[e] ?? t[hw(e)] ?? "ltr";
+	return t[e] ?? t[gw(e)] ?? "ltr";
 }
 function yT(e) {
 	document.documentElement.lang = e, document.documentElement.dir = vT(e);
 }
 function bT(e, t) {
 	let n = (r) => {
-		let i = (e) => gw(e, r, t.defaultLocale);
+		let i = (e) => _w(e, r, t.defaultLocale);
 		yT(r), document.title = i(t.title);
 		let a = $("header", "rif-header");
 		a.append($("h1", "rif-title", i(t.title))), t.locales.length > 1 && a.append(_T(t.locales, r, n));
@@ -81294,7 +81295,7 @@ function wT(e, t, n, r, i) {
 	];
 }
 function TT(e, t, n) {
-	let r = (e) => yw(e, t), i = $("section", "rif-outcome");
+	let r = (e) => bw(e, t), i = $("section", "rif-outcome");
 	if (e.kind !== "written") return i.classList.add("rif-outcome-failed"), i.setAttribute("role", "alert"), e.kind === "failed" ? i.append($("p", "rif-outcome-text", r("failed")), $("pre", "rif-outcome-detail", e.detail)) : i.append($("p", "rif-outcome-text", r(e.kind))), i;
 	i.setAttribute("role", "status");
 	let { handover: a } = e;
@@ -81309,14 +81310,14 @@ function TT(e, t, n) {
 	return a.title !== void 0 && i.append($("p", "rif-outcome-text", r("titleTooLong")), ...wT(r("title"), r("copyTitle"), a.title, !1)), i.append(s, ...wT(r("body"), r("copy"), a.body, !0, c)), i;
 }
 function ET(e, t) {
-	let n = xw(t.definition);
-	uw(n);
+	let n = Sw(t.definition);
+	dw(n);
 	let r = t.definition.recordField === void 0 ? void 0 : new sT(n, t.definition);
 	n.showCompletedPage = !1, n.showTitle = !1, n.widthMode = "responsive", n.questionErrorLocation = "bottom", n.fitToContainer = !1, n.applyTheme(dT);
 	let i = $("h1", "rif-title"), a = $("p", "rif-description"), o = t.definition.defaultLocale, s = [o, ...n.getUsedLocales().filter((e) => e !== o)], c = $("div", "rif-outcome-area"), l, u = hT(s, o), d = () => {
 		c.replaceChildren(...l === void 0 ? [] : [TT(l, u, d)]);
 	}, f = r === void 0 ? void 0 : lT(n, r, () => u);
-	iw((e) => (console.error(e), yw("checkFault", u)));
+	aw((e) => (console.error(e), bw("checkFault", u)));
 	let p = (e) => {
 		u = e, n.locale = e, yT(e), document.title = n.locTitle.renderedHtml || t.definition.formId, i.textContent = document.title, a.textContent = n.locDescription.renderedHtml, a.hidden = a.textContent === "", d(), f?.();
 	};
@@ -81354,7 +81355,7 @@ async function DT(e) {
 			new URL(n, document.baseURI).href
 );
 		if (typeof e.default != "function") throw Error(`the default export of the custom check "${t}" is not a function`);
-		tw(t, e.default);
+		nw(t, e.default);
 	}
 }
 function OT(e, t, n) {
@@ -81366,7 +81367,7 @@ function OT(e, t, n) {
 	], t.definition.defaultLocale);
 	yT(r);
 	let i = $("section", "rif-outcome rif-outcome-failed");
-	i.setAttribute("role", "alert"), i.append($("p", "rif-outcome-text", yw("loadFailed", r)), $("pre", "rif-outcome-detail", n instanceof Error ? n.message : String(n)));
+	i.setAttribute("role", "alert"), i.append($("p", "rif-outcome-text", bw("loadFailed", r)), $("pre", "rif-outcome-detail", n instanceof Error ? n.message : String(n)));
 	let { defaultLocale: a } = t.definition;
 	for (let t of e.querySelectorAll(".rif-header, .rif-description")) t.lang = a, t.dir = vT(a);
 	let o = e.querySelector(".rif-form");

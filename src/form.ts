@@ -7,6 +7,7 @@ import {
 // Registers the `check` and `schema` validator classes with the library.
 import "./custom-check";
 import "./schema-validator";
+import { normalizeText } from "./text";
 
 // A form definition is the form library's survey JSON with six properties
 // added: `formId`, `defaultLocale`, `issueTitle`, `fixedValues`,
@@ -127,11 +128,4 @@ function registerAttributes(definition: FormDefinition): void {
       }
     }
   }
-}
-
-// SPEC 6.3: CR LF and CR become LF, then white space at either end is
-// removed. The body writer and the form site's completion both use it, so the
-// value the form validates is the value written (decision 27).
-export function normalizeText(value: string): string {
-  return value.replace(/\r\n?/g, "\n").trim();
 }

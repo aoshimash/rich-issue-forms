@@ -20,7 +20,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { emitIssueForms } from "./issue-form";
+import { emitIssueForms } from "./emit-issue-forms";
 import { guardExit, installGuard, untilIdle } from "./load-checks";
 import { repositoryFromRemote } from "./new-issue";
 import { startPreview } from "./preview";

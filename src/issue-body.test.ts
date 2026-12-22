@@ -15,7 +15,6 @@ import {
   UnwritableValueError,
   writeIssue,
 } from "./issue-body";
-import { FORM_ID_LABEL } from "./issue-form";
 import { sampleDefinition } from "./sample-definition";
 
 const sample = await sampleDefinition();
@@ -996,8 +995,8 @@ describe("included fields", () => {
 });
 
 describe("the form ID section", () => {
-  it("has the heading of the emitted issue form's last element", () => {
-    expect(FORM_ID_HEADING).toBe(`### ${FORM_ID_LABEL}`);
+  it("has the heading SPEC 6.3 fixes", () => {
+    expect(FORM_ID_HEADING).toBe("### Form ID");
   });
 
   it("is read from the last line `### Form ID` to the end, trimmed", () => {

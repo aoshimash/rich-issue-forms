@@ -13,13 +13,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
+import { emitIssueForms } from "./emit-issue-forms";
 import type { FormDefinition } from "./form";
-import {
-  EMIT_COMMAND,
-  emitIssueForms,
-  MARKER,
-  writeIssueForm,
-} from "./issue-form";
+import { EMIT_COMMAND, MARKER, writeIssueForm } from "./issue-form";
 import { lintDefinitions } from "./lint";
 
 // One of every supported field type and of every feature, so that each

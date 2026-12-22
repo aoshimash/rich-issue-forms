@@ -90174,6 +90174,121 @@ function addIconsToThemeSet(name, iconsData) {
 	const set = SvgThemeSets[name];
 	for (const iconId in iconsData) set[iconId] = iconsData[iconId];
 }
+// src/text.ts
+function normalizeText(value) {
+	return value.replace(/\r\n?/g, "\n").trim();
+}
+// src/custom-check.ts
+var registry = /* @__PURE__ */ new Map();
+var CheckFault = class extends Error {
+	check;
+	field;
+	constructor(check, field, reason, options) {
+		super(`custom check "${check}" on field "${field}" ${reason}`, options);
+		this.check = check;
+		this.field = field;
+		this.name = "CheckFault";
+	}
+};
+var faultPolicy = (fault) => {
+	throw fault;
+};
+function describeThrown(error) {
+	let text;
+	try {
+		text = error instanceof Error ? error.message : String(error);
+	} catch {
+		text = "a value that cannot be shown";
+	}
+	return JSON.stringify(text);
+}
+function isIncluded(question) {
+	return question.isVisible && question.isParentVisible;
+}
+function checkValueOf(question) {
+	if (!isIncluded(question)) return null;
+	const value = question.value;
+	const type = question.getType();
+	if (type === "checkbox") {
+		if (!Array.isArray(value)) return null;
+		const chosen = question.choices.map((choice) => choice.value).filter((choice, index, all) => typeof choice === "string" && value.includes(choice) && all.indexOf(choice) === index);
+		return chosen.length === 0 ? null : Object.freeze(chosen);
+	}
+	if (typeof value !== "string") return null;
+	const text = type === "text" || type === "comment" ? normalizeText(value) : value;
+	return text === "" ? null : text;
+}
+function checkValues(question, names) {
+	const values = Object.create(null);
+	const survey = question.survey;
+	for (const name of [question.name, ...names]) {
+		const other = name === question.name ? question : survey?.getQuestionByName(name);
+		values[name] = other == null ? null : checkValueOf(other);
+	}
+	return Object.freeze(values);
+}
+var CheckValidator = class extends SurveyValidator {
+	getType() {
+		return "checkvalidator";
+	}
+	get check() {
+		return this.getPropertyValue("check");
+	}
+	set check(name) {
+		this.setPropertyValue("check", name);
+	}
+	get fields() {
+		let names = this.getPropertyValue("fields");
+		if (names === void 0) {
+			names = [];
+			this.setPropertyValue("fields", names);
+		}
+		return names;
+	}
+	set fields(names) {
+		this.setPropertyValue("fields", names);
+	}
+	validate(value, name) {
+		const question = this.errorOwner;
+		const field = question?.name ?? name ?? "";
+		const owner = this.errorOwner;
+		const check = registry.get(this.check);
+		let result;
+		let fault;
+		if (check === void 0) fault = new CheckFault(this.check, field, "is not loaded");
+		else {
+			const values = checkValues(question, this.fields);
+			try {
+				result = check(values[question.name] ?? null, values);
+				if (typeof result !== "boolean") fault = new CheckFault(this.check, field, `returned ${result === null ? "null" : typeof result}, not true or false`);
+			} catch (error) {
+				fault = new CheckFault(this.check, field, `threw ${describeThrown(error)}`, { cause: error });
+			}
+		}
+		if (fault !== void 0) return new ValidatorResult(value, new CustomError(faultPolicy(fault), owner));
+		if (result === true) return null;
+		return new ValidatorResult(value, new CustomError(this.getErrorText(field), owner));
+	}
+};
+if (!Serializer.findClass("checkvalidator")) Serializer.addClass("checkvalidator", [{
+	name: "check",
+	isRequired: true
+}, {
+	name: "fields",
+	type: "string[]"
+}], () => new CheckValidator(), "surveyvalidator");
+function checksOf(definition) {
+	const names = /* @__PURE__ */ new Set();
+	const pages = Array.isArray(definition.pages) ? definition.pages : [];
+	for (const page of pages) {
+		const elements = Array.isArray(page?.elements) ? page.elements : [];
+		for (const field of elements) {
+			const validators = Array.isArray(field?.validators) ? field.validators : [];
+			for (const validator of validators) if (validator?.type === "check" && typeof validator.check === "string") names.add(validator.check);
+		}
+	}
+	return [...names];
+}
 // src/lint-rules.ts
 var rules = {
 	"yaml-syntax": "error",
@@ -90820,120 +90935,6 @@ for (const type of [
 	visible: false
 });
 var registeredAttributes = /* @__PURE__ */ new Set();
-function normalizeText(value) {
-	return value.replace(/\r\n?/g, "\n").trim();
-}
-// src/custom-check.ts
-var registry = /* @__PURE__ */ new Map();
-var CheckFault = class extends Error {
-	check;
-	field;
-	constructor(check, field, reason, options) {
-		super(`custom check "${check}" on field "${field}" ${reason}`, options);
-		this.check = check;
-		this.field = field;
-		this.name = "CheckFault";
-	}
-};
-var faultPolicy = (fault) => {
-	throw fault;
-};
-function describeThrown(error) {
-	let text;
-	try {
-		text = error instanceof Error ? error.message : String(error);
-	} catch {
-		text = "a value that cannot be shown";
-	}
-	return JSON.stringify(text);
-}
-function isIncluded(question) {
-	return question.isVisible && question.isParentVisible;
-}
-function checkValueOf(question) {
-	if (!isIncluded(question)) return null;
-	const value = question.value;
-	const type = question.getType();
-	if (type === "checkbox") {
-		if (!Array.isArray(value)) return null;
-		const chosen = question.choices.map((choice) => choice.value).filter((choice, index, all) => typeof choice === "string" && value.includes(choice) && all.indexOf(choice) === index);
-		return chosen.length === 0 ? null : Object.freeze(chosen);
-	}
-	if (typeof value !== "string") return null;
-	const text = type === "text" || type === "comment" ? normalizeText(value) : value;
-	return text === "" ? null : text;
-}
-function checkValues(question, names) {
-	const values = Object.create(null);
-	const survey = question.survey;
-	for (const name of [question.name, ...names]) {
-		const other = name === question.name ? question : survey?.getQuestionByName(name);
-		values[name] = other == null ? null : checkValueOf(other);
-	}
-	return Object.freeze(values);
-}
-var CheckValidator = class extends SurveyValidator {
-	getType() {
-		return "checkvalidator";
-	}
-	get check() {
-		return this.getPropertyValue("check");
-	}
-	set check(name) {
-		this.setPropertyValue("check", name);
-	}
-	get fields() {
-		let names = this.getPropertyValue("fields");
-		if (names === void 0) {
-			names = [];
-			this.setPropertyValue("fields", names);
-		}
-		return names;
-	}
-	set fields(names) {
-		this.setPropertyValue("fields", names);
-	}
-	validate(value, name) {
-		const question = this.errorOwner;
-		const field = question?.name ?? name ?? "";
-		const owner = this.errorOwner;
-		const check = registry.get(this.check);
-		let result;
-		let fault;
-		if (check === void 0) fault = new CheckFault(this.check, field, "is not loaded");
-		else {
-			const values = checkValues(question, this.fields);
-			try {
-				result = check(values[question.name] ?? null, values);
-				if (typeof result !== "boolean") fault = new CheckFault(this.check, field, `returned ${result === null ? "null" : typeof result}, not true or false`);
-			} catch (error) {
-				fault = new CheckFault(this.check, field, `threw ${describeThrown(error)}`, { cause: error });
-			}
-		}
-		if (fault !== void 0) return new ValidatorResult(value, new CustomError(faultPolicy(fault), owner));
-		if (result === true) return null;
-		return new ValidatorResult(value, new CustomError(this.getErrorText(field), owner));
-	}
-};
-if (!Serializer.findClass("checkvalidator")) Serializer.addClass("checkvalidator", [{
-	name: "check",
-	isRequired: true
-}, {
-	name: "fields",
-	type: "string[]"
-}], () => new CheckValidator(), "surveyvalidator");
-function checksOf(definition) {
-	const names = /* @__PURE__ */ new Set();
-	const pages = Array.isArray(definition.pages) ? definition.pages : [];
-	for (const page of pages) {
-		const elements = Array.isArray(page?.elements) ? page.elements : [];
-		for (const field of elements) {
-			const validators = Array.isArray(field?.validators) ? field.validators : [];
-			for (const validator of validators) if (validator?.type === "check" && typeof validator.check === "string") names.add(validator.check);
-		}
-	}
-	return [...names];
-}
 // src/strict-json.ts
 var Invalid = class extends Error {};
 var Duplicate = class extends Error {
@@ -91204,6 +91205,7 @@ function issueTitle(definition, fields, written) {
 	}
 	return title.trim();
 }
+var FORM_ID_LABEL = "Form ID";
 // src/site-definition.ts
 var IDENTIFIER = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 function isLocaleCode(value) {
@@ -91284,7 +91286,6 @@ function defaultText(value) {
 var ISSUE_FORM_DIR = join(".github", "ISSUE_TEMPLATE");
 var ISSUE_FORM_PREFIX = "rich-issue-forms-";
 var MARKER = "# Emitted by rich-issue-forms from a form definition. Do not edit this file.";
-var FORM_ID_LABEL = "Form ID";
 var FORM_ID_ELEMENT_ID = "form-id";
 var ELEMENT_ID = /^[A-Za-z0-9_-]+$/;
 var EMIT_COMMAND = "node .github/rich-issue-forms/generate-site.js --issue-forms rich-issue-forms";
@@ -91396,6 +91397,26 @@ function ownedFileNames(dir) {
 		const file = join(dir, name);
 		return statSync(file).isFile() && isEmittedFile(readFileSync(file, "utf8"));
 	}).sort();
+}
+// src/lint-body-text.ts
+function checkLabelLineBreak(label, path, of, reporter) {
+	if (/[\n\r]/.test(label)) reporter.report("label-line-break", path, `the ${of} label in the default locale contains a line break (LF or CR)`);
+}
+function checkDataName(name, path, what, reporter) {
+	if (ELEMENT_ID.test(name)) return;
+	reporter.report("invalid-name", path, `the ${what} name "${name}" is a key of the data block, which may contain only ASCII letters, digits, "-", and "_"`);
+}
+var PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
+function checkDataValue(value, path, what, reporter) {
+	if (PRINTABLE_ASCII.test(value)) return;
+	reporter.report("non-ascii-value", path, what === "fixed value" ? `the fixed value "${value}" is written into the data block, which allows only printable ASCII characters (U+0020 to U+007E) in it` : `the ${what} value "${value}" is written into the data block, which allows only printable ASCII characters (U+0020 to U+007E) in it; keep the text as the ${what}'s "text" and choose an ASCII "value"`);
+}
+function checkChoiceLabel(label, path, labels, among, reporter) {
+	if (labels.has(label)) reporter.report("duplicate-choice-label", path, `another ${among === "field" ? "choice of this field" : "row of this file"} has the label "${label}" in the default locale`);
+	labels.add(label);
+	checkLabelLineBreak(label, path, "choice", reporter);
+	if (label.includes(", ")) reporter.report("choice-label-separator", path, `the label "${label}" contains ", ", which separates the labels of a multiple choice`);
+	if (label === "None") reporter.report("choice-label-none", path, "a choice label must not be \"None\", which is how an empty single choice is written");
 }
 // src/lint-form.ts
 var FIELD_PROPERTIES = [
@@ -92036,25 +92057,6 @@ function guardsOf(operand) {
 function describeDependencies(dependencies) {
 	const parts = [...dependencies].map(([name, vias]) => `"${name}" (${vias.join(", ")})`);
 	return parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
-}
-function checkLabelLineBreak(label, path, of, reporter) {
-	if (/[\n\r]/.test(label)) reporter.report("label-line-break", path, `the ${of} label in the default locale contains a line break (LF or CR)`);
-}
-function checkDataName(name, path, what, reporter) {
-	if (ELEMENT_ID.test(name)) return;
-	reporter.report("invalid-name", path, `the ${what} name "${name}" is a key of the data block, which may contain only ASCII letters, digits, "-", and "_"`);
-}
-var PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
-function checkDataValue(value, path, what, reporter) {
-	if (PRINTABLE_ASCII.test(value)) return;
-	reporter.report("non-ascii-value", path, what === "fixed value" ? `the fixed value "${value}" is written into the data block, which allows only printable ASCII characters (U+0020 to U+007E) in it` : `the ${what} value "${value}" is written into the data block, which allows only printable ASCII characters (U+0020 to U+007E) in it; keep the text as the ${what}'s "text" and choose an ASCII "value"`);
-}
-function checkChoiceLabel(label, path, labels, among, reporter) {
-	if (labels.has(label)) reporter.report("duplicate-choice-label", path, `another ${among === "field" ? "choice of this field" : "row of this file"} has the label "${label}" in the default locale`);
-	labels.add(label);
-	checkLabelLineBreak(label, path, "choice", reporter);
-	if (label.includes(", ")) reporter.report("choice-label-separator", path, `the label "${label}" contains ", ", which separates the labels of a multiple choice`);
-	if (label === "None") reporter.report("choice-label-none", path, "a choice label must not be \"None\", which is how an empty single choice is written");
 }
 function checkFormDefinition(value, referenceData, schema) {
 	return new FormChecker(referenceData, requiredNames(schema), boundedNames(schema)).check(value);

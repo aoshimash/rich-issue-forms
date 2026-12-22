@@ -11,8 +11,7 @@ import {
   SurveyValidator,
   ValidatorResult,
 } from "survey-core";
-// form.ts imports this module too; normalizeText is only called at run time.
-import { normalizeText } from "./form";
+import { normalizeText } from "./text";
 
 // A value as the data block's `fields` member holds it (SPEC 6.3).
 export type CheckValue = null | string | readonly string[];
