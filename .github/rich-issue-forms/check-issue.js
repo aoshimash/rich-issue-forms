@@ -92797,7 +92797,7 @@ var FormChecker = class {
 			"enableIf",
 			"defaultValueExpression"
 		]) if (has(value, key)) this.queueExpression(value[key], [...path, key]);
-		if (has(value, "validators")) info.hasRegexValidator ||= this.checkValidators(value.validators, [...path, "validators"], typeof value.name === "string" && value.name !== "" ? value.name : void 0);
+		if (has(value, "validators") && this.checkValidators(value.validators, [...path, "validators"], typeof value.name === "string" && value.name !== "" ? value.name : void 0)) info.hasRegexValidator = true;
 		if (type === "dropdown" || type === "checkbox") this.checkChoiceField(value, type, path);
 		if (info.name !== "" && this.fields.get(info.name) === info) {
 			const sources = dependencySources(value);
