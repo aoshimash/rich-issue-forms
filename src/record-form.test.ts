@@ -5,8 +5,9 @@ import type { Model } from "survey-core";
 import { describe, expect, it } from "vitest";
 import { writeOnCompletion } from "./completion";
 import { registerCheck, setFaultPolicy } from "./custom-check";
+import type { ChoiceElement, FieldElement, FormDefinition } from "./definition";
 import { evaluate } from "./evaluate";
-import { createForm, type FormDefinition } from "./form";
+import { createForm } from "./form";
 import { readBody } from "./issue-body";
 import { checkBody, checkDraft } from "./issue-check";
 import { withCurrentValues } from "./record";
@@ -108,11 +109,11 @@ function recordForm(
             name: "account",
             title: "Account",
             isRequired: true,
-            choices: rows,
+            choices: rows as ChoiceElement[],
           },
         ],
       },
-      { name: "settings", elements },
+      { name: "settings", elements: elements as FieldElement[] },
     ],
   };
 }

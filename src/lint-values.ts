@@ -151,11 +151,3 @@ export function checkLocalizable(
     expectString(text, [...path, key], reporter);
   }
 }
-
-// The text in the default locale of a localizable string, if it has one.
-export function defaultText(value: unknown): string | undefined {
-  if (typeof value === "string") return value;
-  if (isRecord(value) && typeof value.default === "string")
-    return value.default;
-  return undefined;
-}

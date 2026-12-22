@@ -13,6 +13,7 @@
 import { appendFileSync, readFileSync, statSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { registerCheck } from "./custom-check";
+import type { FormDefinition } from "./definition";
 import {
   caseFiles,
   type FixtureFinding,
@@ -20,7 +21,6 @@ import {
   type Outcome,
   runFixtureTests,
 } from "./fixture-tests";
-import type { FormDefinition } from "./form";
 import {
   type CheckResult,
   checkBody,

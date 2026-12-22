@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isMap, isScalar, isSeq, LineCounter, type Node } from "yaml";
 import { type CheckFunction, checksOf } from "./custom-check";
-import type { FormDefinition } from "./form";
+import { type FormDefinition, fieldElements } from "./definition";
 import {
   compareIssueForms,
   EMIT_COMMAND,
@@ -33,8 +33,9 @@ import {
   type Severity,
 } from "./lint-rules";
 import { checkSiteDefinition } from "./lint-site";
-import { defaultText, isRecord } from "./lint-values";
+import { isRecord } from "./lint-values";
 import { isUsable, type LoadedChecks, loadChecks, ticks } from "./load-checks";
+import { defaultText } from "./locale";
 import {
   DATA_DIR,
   type ReferenceData,
@@ -626,8 +627,7 @@ function checkIssueFormOptions(
   resolved: FormDefinition,
   source: SourceFile,
 ): void {
-  const reserved = (text: unknown) =>
-    typeof text === "string" && text.toLowerCase() === "none";
+  const reserved = (text: string) => text.toLowerCase() === "none";
   if (reserved(definition.formId)) {
     source.addIssue({
       rule: "issue-form-reserved-option",
@@ -635,46 +635,36 @@ function checkIssueFormOptions(
       message: `the form ID "${definition.formId}" is the only option of the issue form's Form ID element, and GitHub does not accept "None" in any case as an option`,
     });
   }
-  const pages = definition.pages as { elements: Record<string, unknown>[] }[];
-  const resolvedPages = resolved.pages as {
-    elements: Record<string, unknown>[];
-  }[];
-  pages.forEach((page, p) => {
-    page.elements.forEach((field, f) => {
-      const path = ["pages", p, "elements", f];
-      const choices = resolvedPages[p]?.elements[f]?.choices;
-      if (!Array.isArray(choices)) return;
-      choices.forEach((choice: unknown, c: number) => {
-        const label =
-          typeof choice === "string"
-            ? choice
-            : (defaultText((choice as { text?: unknown }).text) ??
-              (choice as { value?: unknown }).value);
-        const blank = typeof label === "string" && label.trim() === "";
-        // A choice of the form definition is checked by lint-form.ts.
-        if (blank && typeof field.referenceData !== "string") return;
-        if (!blank && !reserved(label)) return;
-        const at =
-          typeof field.referenceData === "string"
-            ? [...path, "referenceData"]
-            : typeof choice === "string" ||
-                (choice as { text?: unknown }).text === undefined
-              ? [...path, "choices", c]
-              : [...path, "choices", c, "text"];
-        source.addIssue(
-          blank
-            ? {
-                rule: "issue-form-blank-text",
-                path: at,
-                message: `a row of the reference data has a label that is empty or only white space in the default locale, which an issue form does not accept as an option`,
-              }
-            : {
-                rule: "issue-form-reserved-option",
-                path: at,
-                message: `the choice label "${String(label)}" becomes an option of the issue form, and GitHub does not accept "None" in any case as an option`,
-              },
-        );
-      });
+  const resolvedFields = fieldElements(resolved);
+  fieldElements(definition).forEach(({ field, path }, index) => {
+    const fromData = field.referenceData !== undefined;
+    resolvedFields[index]?.field.choices?.forEach((choice, c) => {
+      const label =
+        typeof choice === "string"
+          ? choice
+          : (defaultText(choice.text) ?? choice.value);
+      const blank = label.trim() === "";
+      // A choice of the form definition is checked by lint-form.ts.
+      if (blank && !fromData) return;
+      if (!blank && !reserved(label)) return;
+      const at = fromData
+        ? [...path, "referenceData"]
+        : typeof choice === "string" || choice.text === undefined
+          ? [...path, "choices", c]
+          : [...path, "choices", c, "text"];
+      source.addIssue(
+        blank
+          ? {
+              rule: "issue-form-blank-text",
+              path: at,
+              message: `a row of the reference data has a label that is empty or only white space in the default locale, which an issue form does not accept as an option`,
+            }
+          : {
+              rule: "issue-form-reserved-option",
+              path: at,
+              message: `the choice label "${label}" becomes an option of the issue form, and GitHub does not accept "None" in any case as an option`,
+            },
+      );
     });
   });
 }
@@ -682,14 +672,9 @@ function checkIssueFormOptions(
 // The reference data names the fields of a form definition without errors
 // refer to.
 function referencesOf(definition: FormDefinition): Set<string> {
-  const names = new Set<string>();
-  for (const page of definition.pages as { elements: unknown[] }[]) {
-    for (const field of page.elements as Record<string, unknown>[]) {
-      if (typeof field.referenceData === "string")
-        names.add(field.referenceData);
-    }
-  }
-  return names;
+  return new Set(
+    fieldElements(definition).flatMap(({ field }) => field.referenceData ?? []),
+  );
 }
 
 export function formatFinding(finding: Finding): string {

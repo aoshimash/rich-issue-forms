@@ -10,10 +10,12 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { LineCounter } from "yaml";
+import type { FormDefinition } from "./definition";
 import { type Rule, rules } from "./evaluate";
-import { createForm, type FormDefinition } from "./form";
 import { checkDraft, type Finding } from "./issue-check";
 import { formatPath, type Path } from "./lint-rules";
+import { isRecord } from "./lint-values";
+import { fieldNames } from "./record";
 import { parseYamlDocument } from "./yaml";
 
 // Why a case file, or a case in it, cannot be run as written.
@@ -169,7 +171,7 @@ export function readCaseFile(
     );
     return none();
   }
-  if (!isMapping(root)) {
+  if (!isRecord(root)) {
     report([], "wrong-type", "a case file is a mapping");
     return none();
   }
@@ -195,17 +197,13 @@ export function readCaseFile(
     return none();
   }
 
-  const fieldNames = new Set(
-    createForm(definition)
-      .getAllQuestions()
-      .map((question) => question.name),
-  );
+  const declared = new Set(fieldNames(definition));
   const names = new Set<string>();
   const cases: Case[] = [];
   for (const [index, item] of list.entries()) {
     const at: Path = ["cases", index];
     const before = invalid.length;
-    if (!isMapping(item)) {
+    if (!isRecord(item)) {
       report(at, "wrong-type", "a case is a mapping");
       continue;
     }
@@ -218,13 +216,13 @@ export function readCaseFile(
     } else {
       names.add(name);
     }
-    if (!isMapping(values)) {
+    if (!isRecord(values)) {
       report([...at, "values"], "wrong-type", "`values` is a mapping");
     }
     const expected = readExpectation(
       expect,
       [...at, "expect"],
-      fieldNames,
+      declared,
       report,
     );
     if (invalid.length > before || expected === undefined) continue;
@@ -260,7 +258,7 @@ function readExpectation(
   let valid = true;
   for (const [index, item] of expect.entries()) {
     const path: Path = [...at, index];
-    if (!isMapping(item)) {
+    if (!isRecord(item)) {
       report(path, "wrong-type", "a violation is a mapping");
       valid = false;
       continue;
@@ -375,10 +373,6 @@ function findingKey(finding: Finding): string {
   return JSON.stringify(
     Object.entries(finding).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   );
-}
-
-function isMapping(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // The values as an object without a prototype, so that no member name of the

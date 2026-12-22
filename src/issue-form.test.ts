@@ -13,8 +13,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
+import type { FormDefinition } from "./definition";
 import { emitIssueForms } from "./emit-issue-forms";
-import type { FormDefinition } from "./form";
 import { EMIT_COMMAND, MARKER, writeIssueForm } from "./issue-form";
 import { lintDefinitions } from "./lint";
 

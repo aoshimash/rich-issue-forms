@@ -3,7 +3,7 @@
 // byte for byte; fixtures/sample-form-bodies/README.md lists the cases.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { FormDefinition } from "./form";
+import type { FieldElement, FormDefinition } from "./definition";
 import {
   compareParts,
   type DataBlock,
@@ -898,7 +898,7 @@ describe("normalization", () => {
 });
 
 describe("definitions the writer cannot use", () => {
-  function single(elements: Record<string, unknown>[]): FormDefinition {
+  function single(elements: FieldElement[]): FormDefinition {
     return {
       formId: "f",
       defaultLocale: "en",
@@ -916,10 +916,11 @@ describe("definitions the writer cannot use", () => {
   });
 
   it("rejects a line break in a label or a choice label", () => {
-    for (const element of [
+    const elements: FieldElement[] = [
       { type: "text", name: "a", title: "A\n\n```json" },
       { type: "dropdown", name: "a", title: "A", choices: ["x\ry"] },
-    ]) {
+    ];
+    for (const element of elements) {
       expect(() => writeIssue(single([element]), {})).toThrow("line break");
     }
   });
@@ -951,10 +952,7 @@ describe("included fields", () => {
     );
   });
 
-  function oneOf(
-    elements: Record<string, unknown>[],
-    values: Record<string, unknown>,
-  ) {
+  function oneOf(elements: FieldElement[], values: Record<string, unknown>) {
     return writeIssue(
       {
         formId: "f",

@@ -6,7 +6,9 @@ import type {
   SurveyValidator,
 } from "survey-core";
 import { CheckValidator } from "./custom-check";
-import { createForm, type FormDefinition } from "./form";
+import type { FormDefinition } from "./definition";
+import { createForm } from "./form";
+import { isIncluded } from "./included";
 import {
   currentValuesIn,
   fieldNames,
@@ -253,11 +255,6 @@ function hasValueType(
 function isChoiceField(question: Question): question is QuestionSelectBase {
   const type = question.getType();
   return type === "dropdown" || type === "checkbox";
-}
-
-// SPEC 6.3: the field's visibility condition and its page's are true.
-function isIncluded(question: Question): boolean {
-  return question.isVisible && question.isParentVisible;
 }
 
 // Gives the values to the library so that it evaluates every condition on

@@ -4,20 +4,16 @@
 // The form site, the body writer, and the issue check all take them from here,
 // so that "current value" and "unchanged" mean the same in each.
 import type { Question, QuestionSelectBase } from "survey-core";
-import { createForm, type FormDefinition } from "./form";
+import { type FormDefinition, fieldElements } from "./definition";
+import { createForm } from "./form";
+import { isIncluded } from "./included";
+import type { Row } from "./reference-data";
 import { normalizeText } from "./text";
 
 type Values = Readonly<Record<string, unknown>>;
 
-function elementsOf(definition: FormDefinition): Record<string, unknown>[] {
-  const pages = Array.isArray(definition.pages) ? definition.pages : [];
-  return (pages as { elements?: Record<string, unknown>[] }[]).flatMap(
-    (page) => page.elements ?? [],
-  );
-}
-
 export function fieldNames(definition: FormDefinition): string[] {
-  return elementsOf(definition).map((element) => String(element.name));
+  return fieldElements(definition).map(({ field }) => field.name);
 }
 
 // The attribute that gives the current value of each field that has one, by
@@ -25,9 +21,9 @@ export function fieldNames(definition: FormDefinition): string[] {
 export function trackedFields(definition: FormDefinition): Map<string, string> {
   const fields = new Map<string, string>();
   if (definition.recordField === undefined) return fields;
-  for (const { name, currentValue } of elementsOf(definition)) {
-    if (typeof name === "string" && typeof currentValue === "string") {
-      fields.set(name, currentValue);
+  for (const { field } of fieldElements(definition)) {
+    if (field.currentValue !== undefined) {
+      fields.set(field.name, field.currentValue);
     }
   }
   return fields;
@@ -42,13 +38,12 @@ export function currentValuesOf(
 ): Map<string, string | null> | undefined {
   const { recordField } = definition;
   if (recordField === undefined) return undefined;
-  const field = elementsOf(definition).find(({ name }) => name === recordField);
-  const row = ((field?.choices ?? []) as unknown[]).find(
-    (choice): choice is Record<string, unknown> =>
-      typeof choice === "object" &&
-      choice !== null &&
-      (choice as { value?: unknown }).value === value,
+  const record = fieldElements(definition).find(
+    ({ field }) => field.name === recordField,
   );
+  const row = record?.field.choices?.find(
+    (choice) => typeof choice !== "string" && choice.value === value,
+  ) as Row | undefined;
   if (row === undefined) return undefined;
   const current = new Map<string, string | null>();
   for (const [name, attribute] of trackedFields(definition)) {
@@ -149,7 +144,7 @@ function fill(
         delete state[name];
         unavailable.delete(name);
         const own = current.get(name) ?? null;
-        if (own !== null && isShown(question)) {
+        if (own !== null && isIncluded(question)) {
           if (isSelectable(question, own)) {
             state[name] = own;
             value = own;
@@ -175,21 +170,21 @@ function forConditions(
   values: Values,
 ): FormDefinition {
   const { recordField } = definition;
-  const pages = definition.pages as { elements?: Record<string, unknown>[] }[];
   return {
     ...definition,
-    pages: pages.map((page) => ({
+    pages: definition.pages.map((page) => ({
       ...page,
-      elements: page.elements?.map((element) => {
-        const { defaultValueExpression: _, ...rest } = element;
-        if (element.name !== recordField) return rest;
-        const choices = element.choices as { value?: unknown }[];
-        return {
-          ...rest,
-          choices: choices.filter(
-            ({ value }) => value === values[recordField as string],
-          ),
-        };
+      elements: page.elements.map((field) => {
+        const copy = { ...field };
+        delete copy.defaultValueExpression;
+        if (field.name === recordField) {
+          copy.choices = field.choices?.filter(
+            (choice) =>
+              typeof choice !== "string" &&
+              choice.value === values[recordField],
+          );
+        }
+        return copy;
       }),
     })),
   };
@@ -212,10 +207,6 @@ function emptied(value: unknown): unknown {
     (Array.isArray(value) && value.length === 0)
     ? null
     : value;
-}
-
-export function isShown(question: Question): boolean {
-  return question.isVisible && question.isParentVisible;
 }
 
 export function isSelectable(question: Question, value: string): boolean {

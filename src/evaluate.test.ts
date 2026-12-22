@@ -1,7 +1,8 @@
 import type { QuestionCheckboxModel } from "survey-core";
 import { describe, expect, it } from "vitest";
+import type { FieldElement, FormDefinition } from "./definition";
 import { evaluate, rules } from "./evaluate";
-import { createForm, type FormDefinition } from "./form";
+import { createForm } from "./form";
 import { sampleDefinition } from "./sample-definition";
 
 const sample = await sampleDefinition();
@@ -10,7 +11,10 @@ function definition(...pages: unknown[][]): FormDefinition {
   return {
     formId: "test",
     defaultLocale: "en",
-    pages: pages.map((elements, index) => ({ name: `p${index}`, elements })),
+    pages: pages.map((elements, index) => ({
+      name: `p${index}`,
+      elements: elements as FieldElement[],
+    })),
   };
 }
 

@@ -6,8 +6,13 @@
 // (mergeSchema), and the site generator, the issue check, and everything they
 // call work on those, so the form site and the issue check apply the same
 // rules.
-import type { FormDefinition } from "./form";
+import {
+  type FieldElement,
+  type FormDefinition,
+  fieldElements,
+} from "./definition";
 import { type Issue, type Path, Reporter } from "./lint-rules";
+import { isRecord } from "./lint-values";
 
 // The directory next to `forms` that holds the JSON Schema files.
 export const SCHEMAS_DIR = "schemas";
@@ -71,9 +76,6 @@ function describeJson(value: unknown): string {
   return `a ${typeof value}`;
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 // Compiles a `pattern` as the form site and the issue check compile it: with
 // the `u` flag, as ECMA-262 regular expressions in Unicode mode, which JSON
 // Schema refers to.
@@ -94,7 +96,7 @@ export function checkSchema(value: unknown): {
   info?: SchemaInfo;
 } {
   const reporter = new Reporter();
-  if (!isObject(value)) {
+  if (!isRecord(value)) {
     reporter.report(
       "invalid-type",
       [],
@@ -142,7 +144,7 @@ export function checkSchema(value: unknown): {
   }
   const properties = new Map<string, PropertyRules>();
   if (Object.hasOwn(value, "properties")) {
-    if (isObject(value.properties)) {
+    if (isRecord(value.properties)) {
       for (const [name, property] of Object.entries(value.properties)) {
         const rules = checkProperty(property, ["properties", name], reporter);
         if (rules !== undefined) properties.set(name, rules);
@@ -321,7 +323,7 @@ function checkProperty(
   path: Path,
   reporter: Reporter,
 ): PropertyRules | undefined {
-  if (!isObject(value)) {
+  if (!isRecord(value)) {
     reporter.report(
       "unsupported-schema-keyword",
       path,
@@ -339,7 +341,7 @@ function checkProperty(
   if (Object.hasOwn(value, "items")) {
     const items = value.items;
     const itemsPath = [...path, "items"];
-    if (!isObject(items)) {
+    if (!isRecord(items)) {
       reporter.report(
         "unsupported-schema-keyword",
         itemsPath,
@@ -392,19 +394,6 @@ function hasStringRule(rules: StringRules): boolean {
   return STRING_KEYWORDS.some((key) => rules[key] !== undefined);
 }
 
-type Field = Record<string, unknown>;
-
-// The fields of a definition without lint errors, with their paths.
-function fieldsOf(definition: FormDefinition): { field: Field; path: Path }[] {
-  const fields: { field: Field; path: Path }[] = [];
-  (definition.pages as { elements: Field[] }[]).forEach((page, p) => {
-    page.elements.forEach((field, f) => {
-      fields.push({ field, path: ["pages", p, "elements", f] });
-    });
-  });
-  return fields;
-}
-
 // The names of the fields that the schema requires, for the checks of a form
 // definition that treat a required field specially (docs/form-definition.md,
 // Dependent fields).
@@ -444,18 +433,17 @@ export function checkFormAgainstSchema(
   schema: SchemaInfo,
 ): Issue[] {
   const reporter = new Reporter();
-  const resolvedFields = fieldsOf(resolved);
-  const byName = new Map<string, Field>();
+  const resolvedFields = fieldElements(resolved);
+  const byName = new Map<string, FieldElement>();
   const fixedValues = new Map(
     (definition.fixedValues ?? []).map((fixed, index) => [
       fixed.name,
       { value: fixed.value, path: ["fixedValues", index, "value"] },
     ]),
   );
-  fieldsOf(definition).forEach(({ field, path }, index) => {
-    const name = field.name as string;
+  fieldElements(definition).forEach(({ field, path }, index) => {
+    const { name } = field;
     byName.set(name, field);
-    const type = field.type as "text" | "comment" | "dropdown" | "checkbox";
     const rules = schema.properties.get(name);
     if (rules === undefined) {
       if (schema.closed) {
@@ -476,7 +464,6 @@ export function checkFormAgainstSchema(
     } else {
       checkFieldRules(
         field,
-        type,
         rules,
         path,
         resolvedFields[index]?.field,
@@ -544,14 +531,13 @@ export function checkFormAgainstSchema(
 }
 
 function checkFieldRules(
-  field: Field,
-  type: "text" | "comment" | "dropdown" | "checkbox",
+  field: FieldElement,
   rules: PropertyRules,
   path: Path,
-  resolved: Field | undefined,
+  resolved: FieldElement | undefined,
   reporter: Reporter,
 ): void {
-  const name = field.name as string;
+  const { name, type } = field;
   const mismatch = (message: string) =>
     reporter.report("schema-field-mismatch", [...path, "type"], message);
   const array = type === "checkbox";
@@ -602,13 +588,9 @@ function checkFieldRules(
   // The choices: every one must satisfy the rules, which the issue check then
   // enforces by rejecting any value that is not a choice.
   const choiceRules = array ? (rules.items ?? {}) : rules;
-  const choices = Array.isArray(resolved?.choices) ? resolved.choices : [];
-  const fromData = typeof field.referenceData === "string";
-  choices.forEach((choice: unknown, index: number) => {
-    const value =
-      typeof choice === "string"
-        ? choice
-        : ((choice as { value?: unknown }).value as string);
+  const fromData = field.referenceData !== undefined;
+  resolved?.choices?.forEach((choice, index) => {
+    const value = typeof choice === "string" ? choice : choice.value;
     const broken = brokenRule(value, choiceRules);
     if (broken === undefined) return;
     const at = fromData
@@ -640,15 +622,15 @@ export function mergeSchema(
   if (schema === undefined) return resolved;
   const merged = structuredClone(resolved);
   delete merged.schema;
-  for (const { field } of fieldsOf(merged)) {
-    const name = field.name as string;
+  for (const { field } of fieldElements(merged)) {
+    const { name } = field;
     const patternText = field.patternText;
     delete field.patternText;
     if (schema.required.includes(name)) field.isRequired = true;
     const rules = schema.properties.get(name);
     if (rules === undefined) continue;
     if (field.type !== "text" && field.type !== "comment") continue;
-    const added: Record<string, unknown>[] = [];
+    const added: NonNullable<FieldElement["validators"]> = [];
     if (rules.pattern !== undefined) {
       added.push({
         type: "schema",
@@ -664,8 +646,7 @@ export function mergeSchema(
       });
     }
     if (added.length > 0) {
-      const own = Array.isArray(field.validators) ? field.validators : [];
-      field.validators = [...own, ...added];
+      field.validators = [...(field.validators ?? []), ...added];
     }
   }
   return merged;

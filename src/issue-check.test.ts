@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { FormDefinition } from "./form";
+import type { FormDefinition } from "./definition";
 import { readBody, writeIssue } from "./issue-body";
 import { checkBody, checkDraft, type Finding } from "./issue-check";
 import { exitStatus, runIssueCheck } from "./issue-check-command";

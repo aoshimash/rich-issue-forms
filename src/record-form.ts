@@ -4,12 +4,12 @@
 // changed. Works on the library's model without a browser; the form site
 // (src/form-site.ts) draws what this reports.
 import type { Model, Question } from "survey-core";
-import type { FormDefinition } from "./form";
+import type { FormDefinition } from "./definition";
+import { isIncluded } from "./included";
 import {
   comparable,
   currentValuesOf,
   isSelectable,
-  isShown,
   trackedFields,
   withoutChanges,
 } from "./record";
@@ -179,7 +179,7 @@ export class RecordForm {
     let moved = false;
     for (const question of this.tracked) {
       const { name } = question;
-      if (this.currentValues === undefined || !isShown(question)) {
+      if (this.currentValues === undefined || !isIncluded(question)) {
         if (!this.shown.delete(name)) continue;
         this.unavailable.delete(name);
         this.starting.delete(question);

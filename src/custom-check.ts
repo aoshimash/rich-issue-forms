@@ -11,6 +11,8 @@ import {
   SurveyValidator,
   ValidatorResult,
 } from "survey-core";
+import { type FormDefinition, fieldElements } from "./definition";
+import { isIncluded } from "./included";
 import { normalizeText } from "./text";
 
 // A value as the data block's `fields` member holds it (SPEC 6.3).
@@ -63,10 +65,6 @@ function describeThrown(error: unknown): string {
     text = "a value that cannot be shown";
   }
   return JSON.stringify(text);
-}
-
-function isIncluded(question: Question): boolean {
-  return question.isVisible && question.isParentVisible;
 }
 
 // The value of a field as the data block would hold it: normalized text, the
@@ -193,23 +191,13 @@ if (!Serializer.findClass("checkvalidator")) {
   );
 }
 
-type DefinitionShape = Readonly<Record<string, unknown>>;
-
 // The check names a form definition's `check` validators name, in the order
 // of their first use.
-export function checksOf(definition: DefinitionShape): string[] {
+export function checksOf(definition: FormDefinition): string[] {
   const names = new Set<string>();
-  const pages = Array.isArray(definition.pages) ? definition.pages : [];
-  for (const page of pages as { elements?: unknown }[]) {
-    const elements = Array.isArray(page?.elements) ? page.elements : [];
-    for (const field of elements as { validators?: unknown }[]) {
-      const validators = Array.isArray(field?.validators)
-        ? field.validators
-        : [];
-      for (const validator of validators as Record<string, unknown>[]) {
-        if (validator?.type === "check" && typeof validator.check === "string")
-          names.add(validator.check);
-      }
+  for (const { field } of fieldElements(definition)) {
+    for (const validator of field.validators ?? []) {
+      if (validator.type === "check") names.add(validator.check as string);
     }
   }
   return [...names];

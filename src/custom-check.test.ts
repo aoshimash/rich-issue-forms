@@ -13,12 +13,13 @@ import {
   revalidateDependents,
   setFaultPolicy,
 } from "./custom-check";
+import type { FieldElement, FormDefinition } from "./definition";
 import { evaluate } from "./evaluate";
-import { createForm, type FormDefinition } from "./form";
+import { createForm } from "./form";
 
 function definition(
-  validators: Record<string, unknown>[],
-  extra: Record<string, unknown>[] = [],
+  validators: FieldElement["validators"],
+  extra: FieldElement[] = [],
 ): FormDefinition {
   return {
     formId: "f",

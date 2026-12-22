@@ -7,8 +7,14 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { checksOf } from "./custom-check";
+import { escapeHtml } from "./html";
 import { formatFinding, type LintOptions, lintDefinitions } from "./lint";
-import { type LocalizableString, localesOf, localize } from "./locale";
+import {
+  defaultText,
+  type LocalizableString,
+  localesOf,
+  localize,
+} from "./locale";
 import { parseRepository } from "./new-issue";
 import type { NavigationData, PageData } from "./page-data";
 import {
@@ -39,14 +45,6 @@ export interface GenerateOptions {
   repository: string;
   // Passed to the linter (src/lint.ts).
   settle?: LintOptions["settle"];
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 }
 
 // One page of the form site. `root` is the relative path from the page to the
@@ -88,17 +86,6 @@ function pageHtml(
 </body>
 </html>
 `;
-}
-
-// The default-locale text of a localizable string in a form definition, which
-// the library may hold in either form.
-function defaultText(value: unknown): string | undefined {
-  if (typeof value === "string") return value;
-  if (typeof value === "object" && value !== null && "default" in value) {
-    const text = value.default;
-    if (typeof text === "string") return text;
-  }
-  return undefined;
 }
 
 function collectStrings(page: NavigationPage, into: LocalizableString[]): void {

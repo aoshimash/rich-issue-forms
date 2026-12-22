@@ -12,8 +12,8 @@
 // element is not compared.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import type { FormDefinition } from "./definition";
 import { type FixtureFinding, readCaseFile } from "./fixture-tests";
-import type { FormDefinition } from "./form";
 import {
   type ElementInput,
   githubSection,

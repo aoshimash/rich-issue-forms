@@ -7,36 +7,12 @@ import {
 // Registers the `check` and `schema` validator classes with the library.
 import "./custom-check";
 import "./schema-validator";
+import { type FormDefinition, fieldElements } from "./definition";
 import { normalizeText } from "./text";
 
-// A form definition is the form library's survey JSON with six properties
-// added: `formId`, `defaultLocale`, `issueTitle`, `fixedValues`,
-// `emitIssueForm`, and `recordField` (decisions 20, 25, 35, and 46), and one on
-// a field, `currentValue` (decision 46). They are registered with the library so that it reads
-// them as known properties instead of reporting them. The library keeps
-// their values as written; it does not interpret them.
-export interface FormDefinition {
-  formId: string;
-  defaultLocale: string;
-  // Required by the format (docs/form-definition.md); optional here because
-  // nothing checks it on load yet.
-  issueTitle?: string;
-  fixedValues?: FixedValue[];
-  // Whether the form emits a GitHub issue form (SPEC 6.5). Absent is false.
-  emitIssueForm?: boolean;
-  // The field that selects the record the form changes (src/record.ts).
-  recordField?: string;
-  [property: string]: unknown;
-}
-
-// A name-value pair written into the data block's `fixed` member (SPEC 6.3).
-// A sequence rather than a mapping keeps the declared order: a JavaScript
-// object puts integer-like names such as "2" first.
-export interface FixedValue {
-  name: string;
-  value: string;
-}
-
+// The properties that a form definition adds to the library's (src/definition.ts).
+// They are registered so that the library reads them as known properties instead
+// of reporting them.
 for (const name of [
   "formId",
   "defaultLocale",
@@ -113,18 +89,13 @@ export const registeredAttributes = new Set<string>();
 // is the library's own and is left alone. In a resolved definition only rows
 // have other keys: the linter rejects them in a form definition's `choices`.
 function registerAttributes(definition: FormDefinition): void {
-  const pages = Array.isArray(definition.pages) ? definition.pages : [];
-  for (const page of pages as { elements?: unknown }[]) {
-    const elements = Array.isArray(page?.elements) ? page.elements : [];
-    for (const field of elements as { choices?: unknown }[]) {
-      if (!Array.isArray(field?.choices)) continue;
-      for (const choice of field.choices as unknown[]) {
-        if (typeof choice !== "object" || choice === null) continue;
-        for (const key of Object.keys(choice)) {
-          if (Serializer.findProperty("checkboxitem", key)) continue;
-          Serializer.addProperty("itemvalue", { name: key });
-          registeredAttributes.add(key);
-        }
+  for (const { field } of fieldElements(definition)) {
+    for (const choice of field.choices ?? []) {
+      if (typeof choice === "string") continue;
+      for (const key of Object.keys(choice)) {
+        if (Serializer.findProperty("checkboxitem", key)) continue;
+        Serializer.addProperty("itemvalue", { name: key });
+        registeredAttributes.add(key);
       }
     }
   }
