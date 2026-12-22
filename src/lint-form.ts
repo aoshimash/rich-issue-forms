@@ -500,14 +500,17 @@ class FormChecker {
     ]) {
       if (has(value, key)) this.queueExpression(value[key], [...path, key]);
     }
-    if (has(value, "validators"))
-      info.hasRegexValidator ||= this.checkValidators(
+    if (
+      has(value, "validators") &&
+      this.checkValidators(
         value.validators,
         [...path, "validators"],
         typeof value.name === "string" && value.name !== ""
           ? value.name
           : undefined,
-      );
+      )
+    )
+      info.hasRegexValidator = true;
     if (type === "dropdown" || type === "checkbox")
       this.checkChoiceField(value, type, path);
     if (info.name !== "" && this.fields.get(info.name) === info) {

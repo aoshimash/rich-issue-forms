@@ -223,6 +223,18 @@ describe("the linter's result", () => {
     ]);
   });
 
+  it("checks the validators of a field that the schema bounds", () => {
+    const form = formDefinition();
+    form.pages[0].elements[0].validators = [
+      { type: "regex", regex: "(" },
+      { type: "check", check: "missing", text: "t" },
+    ];
+    expect(lint(form).findings.map((f) => f.rule)).toEqual([
+      "invalid-regex",
+      "missing-check",
+    ]);
+  });
+
   it("leaves out a form whose schema has an error, and reports it in the schema file", () => {
     const json = schema();
     json.properties.name.$ref = "#/$defs/name";
