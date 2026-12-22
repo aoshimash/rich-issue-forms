@@ -92183,6 +92183,17 @@ function installGuard() {
 	process.on("unhandledRejection", record);
 	process.on("uncaughtException", record);
 }
+function guardExit(status, command, unfinished) {
+	let finished = false;
+	process.on("exit", (code) => {
+		if (finished) return;
+		console.error(`${command} was ended with exit status ${code} before it ${unfinished}; a custom check may have called process.exit`);
+		process.exitCode = status;
+	});
+	return () => {
+		finished = true;
+	};
+}
 function onObservedError(callback) {
 	listener = callback;
 }
@@ -93278,33 +93289,34 @@ function originRepository(dir) {
 	return `${owner}/${name}`;
 }
 var runtimeDir = fileURLToPath(new URL("./form-site/", import.meta.url));
+var finished = () => {};
+function guard() {
+	installGuard();
+	finished = guardExit(1, "the site generator", "finished");
+}
 function fail(error) {
+	finished();
 	console.error(error instanceof Error ? error.message : error);
 	process.exit(1);
 }
 if (values["issue-forms"]) {
 	const [inputDir] = positionals;
 	if (inputDir === void 0 || positionals.length !== 1 || values.preview || values.port !== void 0) usage();
-	installGuard();
+	guard();
 	try {
 		const { written, removed, unchanged } = await emitIssueForms(inputDir, { settle: untilIdle });
 		for (const file of written) console.log(`wrote ${file}`);
 		for (const file of removed) console.log(`removed ${file}`);
 		for (const file of unchanged) console.log(`unchanged ${file}`);
 		if (written.length + removed.length + unchanged.length === 0) console.log("no form emits an issue form");
+		finished();
 	} catch (error) {
 		fail(error);
 	}
 } else if (!values.preview) {
 	const [inputDir, outDir, repositoryArg] = positionals;
 	if (inputDir === void 0 || outDir === void 0 || positionals.length > 3 || values.port !== void 0) usage();
-	installGuard();
-	let done = false;
-	process.on("exit", (code) => {
-		if (done) return;
-		console.error(`the site generator was ended with exit status ${code} before it finished; a custom check may have called process.exit`);
-		process.exitCode = 1;
-	});
+	guard();
 	try {
 		await generateSite({
 			inputDir,
@@ -93313,15 +93325,15 @@ if (values["issue-forms"]) {
 			repository: repositoryArg ?? originRepository(inputDir),
 			settle: untilIdle
 		});
-		done = true;
+		finished();
 	} catch (error) {
-		done = true;
 		fail(error);
 	}
 } else {
 	const [inputDir, repositoryArg] = positionals;
 	const port = values.port === void 0 ? 0 : Number(values.port);
 	if (inputDir === void 0 || positionals.length > 2 || !Number.isInteger(port) || port < 0 || port > 65535) usage();
+	guard();
 	try {
 		const repository = repositoryArg ?? originRepository(inputDir);
 		const preview = await startPreview({
@@ -93338,6 +93350,7 @@ if (values["issue-forms"]) {
 		const stop = () => {
 			if (stopping) return;
 			stopping = true;
+			finished();
 			preview.close().then(() => process.exit(0), fail);
 		};
 		for (const signal of [

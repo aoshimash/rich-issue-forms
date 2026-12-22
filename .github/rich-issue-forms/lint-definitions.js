@@ -92277,6 +92277,17 @@ function installGuard() {
 	process.on("unhandledRejection", record);
 	process.on("uncaughtException", record);
 }
+function guardExit(status, command, unfinished) {
+	let finished = false;
+	process.on("exit", (code) => {
+		if (finished) return;
+		console.error(`${command} was ended with exit status ${code} before it ${unfinished}; a custom check may have called process.exit`);
+		process.exitCode = status;
+	});
+	return () => {
+		finished = true;
+	};
+}
 function untilIdle() {
 	return new Promise((done) => process.once("beforeExit", () => setImmediate(done)));
 }
@@ -92798,17 +92809,12 @@ if (inputDir === void 0 || args.length !== 1) {
 try {
 	if (!statSync(inputDir).isDirectory()) throw new Error(`${inputDir} is not a directory`);
 	installGuard();
-	let done = false;
-	process.on("exit", (code) => {
-		if (done) return;
-		console.error(`the linter was ended with exit status ${code} before it reported its findings; a custom check may have called process.exit`);
-		process.exitCode = 2;
-	});
+	const finished = guardExit(2, "the linter", "reported its findings");
 	const { findings } = await lintDefinitions(inputDir, {
 		settle: untilIdle,
 		issueForms: true
 	});
-	done = true;
+	finished();
 	for (const finding of findings) console.log(formatFinding(finding));
 	if (findings.length > 0) {
 		const errors = findings.filter((f) => f.severity === "error").length;

@@ -121,6 +121,28 @@ export function installGuard(): void {
   process.on("uncaughtException", record);
 }
 
+// Keeps a custom check that calls process.exit from ending a command as if it
+// had finished: until the returned function is called, a process that ends says
+// so on standard error and ends with `status`. `unfinished` completes the
+// message, such as "the linter" and "reported its findings".
+export function guardExit(
+  status: number,
+  command: string,
+  unfinished: string,
+): () => void {
+  let finished = false;
+  process.on("exit", (code) => {
+    if (finished) return;
+    console.error(
+      `${command} was ended with exit status ${code} before it ${unfinished}; a custom check may have called process.exit`,
+    );
+    process.exitCode = status;
+  });
+  return () => {
+    finished = true;
+  };
+}
+
 // The errors recorded so far; a command compares the count before and after.
 export function observedErrors(): readonly string[] {
   return observed;
