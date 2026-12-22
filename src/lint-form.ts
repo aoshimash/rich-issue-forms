@@ -1,18 +1,13 @@
 // The checks of one form definition (docs/form-definition.md). The checks
 // across form definitions and against the site definition are in lint.ts.
-import {
-  ArrayOperand,
-  BinaryOperand,
-  ConditionsParser,
-  Const,
-  FunctionOperand,
-  type Operand,
-  Serializer,
-  UnaryOperand,
-  Variable,
-} from "survey-core";
+import { Serializer } from "survey-core";
 // Registers the `check` validator class, whose properties are checked below.
 import "./custom-check";
+import type {
+  ExpressionScope,
+  FormOutline,
+  OutlinedField,
+} from "./form-outline";
 import { FORM_ID_LABEL } from "./issue-body";
 import { FORM_ID_ELEMENT_ID } from "./issue-form";
 import { boundedNames, requiredNames, type SchemaInfo } from "./json-schema";
@@ -22,7 +17,11 @@ import {
   checkDataValue,
   checkLabelLineBreak,
 } from "./lint-body-text";
-import type { ReferenceDataInfo } from "./lint-reference-data";
+import { checkDependencies, dependenciesOf } from "./lint-dependencies";
+import { checkIssueTitle } from "./lint-issue-title";
+import { checkRecordForm } from "./lint-record-form";
+import type { ReferenceDataLookup } from "./lint-reference-data";
+import { checkReferences } from "./lint-references";
 import { type Path, Reporter } from "./lint-rules";
 import {
   checkIdentifier,
@@ -38,7 +37,6 @@ import {
   type UnknownRecord,
 } from "./lint-values";
 import { defaultText } from "./locale";
-import { normalizeText } from "./text";
 
 const FIELD_PROPERTIES = [
   "type",
@@ -108,8 +106,6 @@ const VALIDATOR_CLASSES = {
 
 type ValidatorType = keyof typeof VALIDATOR_CLASSES;
 
-const FUNCTIONS = ["iif"];
-
 function checkProperties(
   value: UnknownRecord,
   place: Place,
@@ -131,139 +127,45 @@ function checkProperties(
   }
 }
 
-// A field, as far as other parts of the form refer to it.
-interface FieldInfo {
-  name: string;
-  type: string | undefined;
-  hasRegexValidator: boolean;
-  // The index of its page.
-  page: number;
-  // `isRequired: true`.
-  required: boolean;
-  referenceData: string | undefined;
-  // The values of its choices; undefined when they cannot be read.
-  choiceValues: ReadonlySet<string> | undefined;
-}
-
-// A field's `currentValue`, checked once the record field is known.
-interface PendingCurrentValue {
-  info: FieldInfo;
-  attribute: string;
-  path: Path;
-}
-
-// What makes a field depend on another (docs/form-definition.md, Dependent
-// fields): a condition or expression, or a `check` validator's `fields`.
-interface DependencySource {
-  // How the field refers to the other, as the finding names it.
-  via: string;
-  expression?: string;
-  names?: string[];
-}
-
-// A field with dependency sources, checked once every field is known.
-interface PendingDependent {
-  info: FieldInfo;
-  path: Path;
-  visibleIf: string | undefined;
-  sources: DependencySource[];
-}
-
-// What an expression may refer to besides fields.
-interface ExpressionScope {
-  // `{item}`: in `choicesVisibleIf`.
-  item: boolean;
-  // `{$item.<attribute>}`: in the `choicesVisibleIf` of a field with
-  // `referenceData` (docs/reference-data.md, Dependent choices), with the
-  // attributes of that file, or "unknown" when they cannot be read. Absent
-  // elsewhere.
-  attributes?: ReadonlySet<string> | "unknown";
-}
-
-// A `check` validator's `fields`, checked once every field is known.
-interface PendingCheckFields {
-  names: { name: string; path: Path }[];
-  // The `name` of the field the validator is on, if it has a valid one.
-  owner: string | undefined;
-}
-
-// A `check` validator's valid check name, and where it is.
-export interface CheckUse {
-  name: string;
-  path: Path;
-}
-
-interface PendingExpression {
-  text: string;
-  path: Path;
-  scope: ExpressionScope;
-}
-
-// The result of checking one form definition.
-export interface FormCheck {
-  reporter: Reporter;
-  // Set when the definition declares a valid form ID.
-  formId?: string;
-  // The reference data names its fields refer to.
-  references: Set<string>;
-  // The check names its `check` validators name, with a valid name.
-  checks: CheckUse[];
-  // The JSON Schema name in `schema`, if valid (docs/json-schema.md).
-  schema?: string;
-}
-
-// The reference data files of the input directory, by reference data name.
-export type ReferenceDataLookup = ReadonlyMap<string, ReferenceDataInfo>;
-
-class FormChecker {
-  readonly reporter = new Reporter();
-  private readonly references = new Set<string>();
-  private readonly checks: CheckUse[] = [];
-  private readonly checkFields: PendingCheckFields[] = [];
-  private defaultLocale: string | undefined;
+// The first of the two phases: checks the structure of a form definition, each
+// part on its own, and collects the outline that the second phase works on.
+class FormReader {
+  private readonly outline: FormOutline = {
+    emitsIssueForm: false,
+    fields: new Map(),
+    expressions: [],
+    checkFields: [],
+    checks: [],
+    references: new Set(),
+  };
+  private readonly fieldLabels = new Set<string>();
+  private readonly pageNames = new Set<string>();
 
   constructor(
+    private readonly reporter: Reporter,
     private readonly referenceData: ReferenceDataLookup,
     private readonly schemaRequired: ReadonlySet<string>,
     private readonly schemaBounded: ReadonlySet<string>,
   ) {}
 
-  private readonly fields = new Map<string, FieldInfo>();
-  private readonly expressions: PendingExpression[] = [];
-  private readonly fieldLabels = new Map<string, Path>();
-  private readonly pageNames = new Set<string>();
-  private readonly dependents: PendingDependent[] = [];
-  private readonly currentValues: PendingCurrentValue[] = [];
-  private recordField: string | undefined;
-  // The index of the page being checked.
-  private page = 0;
-  // Whether the form emits an issue form (decision 35).
-  private emitsIssueForm = false;
-
-  check(value: unknown): FormCheck {
-    const result: FormCheck = {
-      reporter: this.reporter,
-      references: this.references,
-      checks: this.checks,
-    };
-    const reporter = this.reporter;
-    if (!expectRecord(value, [], reporter)) return result;
+  read(value: UnknownRecord): FormOutline {
+    const { outline, reporter } = this;
     checkProperties(value, "survey", [], reporter);
     if (
       expectKey(value, "formId", [], reporter) &&
       checkIdentifier(value.formId, ["formId"], "a form ID", reporter)
     ) {
-      result.formId = value.formId;
+      outline.formId = value.formId;
     }
     if (
       expectKey(value, "defaultLocale", [], reporter) &&
       checkLocale(value.defaultLocale, ["defaultLocale"], reporter)
     ) {
-      this.defaultLocale = value.defaultLocale;
+      outline.defaultLocale = value.defaultLocale;
     }
     if (has(value, "emitIssueForm")) {
       if (typeof value.emitIssueForm === "boolean") {
-        this.emitsIssueForm = value.emitIssueForm;
+        outline.emitsIssueForm = value.emitIssueForm;
       } else {
         reporter.report(
           "invalid-type",
@@ -274,7 +176,8 @@ class FormChecker {
     }
     for (const key of ["title", "description"]) {
       // The issue form's `name` and `description`, which GitHub requires.
-      if (this.emitsIssueForm && !expectKey(value, key, [], reporter)) continue;
+      if (outline.emitsIssueForm && !expectKey(value, key, [], reporter))
+        continue;
       if (!has(value, key)) continue;
       checkLocalizable(value[key], [key], reporter);
       this.checkIssueFormText(
@@ -284,39 +187,21 @@ class FormChecker {
       );
     }
     if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
-    if (
-      has(value, "schema") &&
-      checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter)
-    ) {
-      result.schema = value.schema;
-    }
+    if (has(value, "schema"))
+      checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter);
     if (
       has(value, "recordField") &&
       expectString(value.recordField, ["recordField"], reporter)
     ) {
-      this.recordField = value.recordField;
+      outline.recordField = value.recordField;
     }
     if (expectKey(value, "pages", [], reporter)) {
       const pages = expectSequence(value.pages, ["pages"], reporter);
       pages?.forEach((page, index) => {
-        this.page = index;
-        this.checkPage(page, ["pages", index]);
+        this.checkPage(page, index);
       });
     }
-    // Expressions and the issue title refer to fields anywhere in the form, so
-    // they are checked once every field is known.
-    for (const expression of this.expressions) this.checkExpression(expression);
-    for (const pending of this.checkFields) this.checkCheckFields(pending);
-    for (const dependent of this.dependents) this.checkDependent(dependent);
-    if (this.recordField !== undefined) this.checkRecordField(this.recordField);
-    for (const pending of this.currentValues) this.checkCurrentValue(pending);
-    if (
-      expectKey(value, "issueTitle", [], reporter) &&
-      expectString(value.issueTitle, ["issueTitle"], reporter)
-    ) {
-      this.checkIssueTitle(value.issueTitle);
-    }
-    return result;
+    return outline;
   }
 
   private checkFixedValues(value: unknown): void {
@@ -357,7 +242,8 @@ class FormChecker {
     });
   }
 
-  private checkPage(value: unknown, path: Path): void {
+  private checkPage(value: unknown, page: number): void {
+    const path = ["pages", page];
     const reporter = this.reporter;
     if (!expectRecord(value, path, reporter)) return;
     checkProperties(value, "page", path, reporter);
@@ -385,7 +271,7 @@ class FormChecker {
         reporter,
       );
       elements?.forEach((element, index) => {
-        this.checkField(element, [...path, "elements", index]);
+        this.checkField(element, page, [...path, "elements", index]);
       });
     }
   }
@@ -400,8 +286,8 @@ class FormChecker {
     return false;
   }
 
-  private checkField(value: unknown, path: Path): void {
-    const reporter = this.reporter;
+  private checkField(value: unknown, page: number, path: Path): void {
+    const { outline, reporter } = this;
     if (!expectRecord(value, path, reporter)) return;
 
     let type: FieldType | undefined;
@@ -419,12 +305,13 @@ class FormChecker {
       }
     }
 
-    const info: FieldInfo = {
+    const field: OutlinedField = {
       name: "",
+      path,
       type: typeof value.type === "string" ? value.type : undefined,
-      hasRegexValidator:
+      bounded:
         typeof value.name === "string" && this.schemaBounded.has(value.name),
-      page: this.page,
+      page,
       // A field the JSON Schema requires is required (docs/json-schema.md).
       required:
         value.isRequired === true ||
@@ -434,28 +321,29 @@ class FormChecker {
           ? value.referenceData
           : undefined,
       choiceValues: this.choiceValuesOf(value),
+      dependencies: [],
     };
     if (
       expectKey(value, "name", path, reporter) &&
       this.checkName(value.name, [...path, "name"])
     ) {
-      info.name = value.name;
+      field.name = value.name;
       checkDataName(value.name, [...path, "name"], "field", reporter);
-      if (this.emitsIssueForm && value.name === FORM_ID_ELEMENT_ID) {
+      if (outline.emitsIssueForm && value.name === FORM_ID_ELEMENT_ID) {
         reporter.report(
           "issue-form-field-id",
           [...path, "name"],
           `the name "${FORM_ID_ELEMENT_ID}" is the id of the issue form's Form ID element`,
         );
       }
-      if (this.fields.has(value.name)) {
+      if (outline.fields.has(value.name)) {
         reporter.report(
           "duplicate-field-name",
           [...path, "name"],
           `another field is named "${value.name}"`,
         );
       } else {
-        this.fields.set(value.name, info);
+        outline.fields.set(value.name, field);
       }
     }
     // The properties of an unsupported type are not known; its name is
@@ -476,16 +364,14 @@ class FormChecker {
           );
         }
         this.checkIssueFormText(label, [...path, "title"], "the field label");
-        const other = this.fieldLabels.get(label);
-        if (other !== undefined) {
+        if (this.fieldLabels.has(label)) {
           reporter.report(
             "duplicate-field-label",
             [...path, "title"],
             `another field has the label "${label}" in the default locale`,
           );
-        } else {
-          this.fieldLabels.set(label, path);
         }
+        this.fieldLabels.add(label);
       }
     }
     if (has(value, "description"))
@@ -517,39 +403,24 @@ class FormChecker {
           : undefined,
       )
     )
-      info.hasRegexValidator = true;
+      field.bounded = true;
     if (type === "dropdown" || type === "checkbox")
       this.checkChoiceField(value, type, path);
-    if (info.name !== "" && this.fields.get(info.name) === info) {
-      const sources = dependencySources(value);
-      if (has(value, "currentValue") && type !== "checkbox") {
-        const currentPath = [...path, "currentValue"];
-        if (expectString(value.currentValue, currentPath, reporter)) {
-          this.currentValues.push({
-            info,
-            attribute: value.currentValue,
-            path: currentPath,
-          });
-          if (has(value, "defaultValueExpression")) {
-            reporter.report(
-              "misplaced-current-value",
-              currentPath,
-              `"${info.name}" also has defaultValueExpression; a field starts either at its current value or at a default`,
-            );
-          }
-          if (this.recordField !== undefined) {
-            sources.push({ via: "currentValue", names: [this.recordField] });
-          }
-        }
-      }
-      if (sources.length > 0) {
-        this.dependents.push({
-          info,
-          path,
-          visibleIf:
-            typeof value.visibleIf === "string" ? value.visibleIf : undefined,
-          sources,
-        });
+    // The second phase looks at the fields of the outline, which has the first
+    // field of a name.
+    if (outline.fields.get(field.name) !== field) return;
+    field.dependencies = dependenciesOf(value);
+    if (typeof value.visibleIf === "string") field.visibleIf = value.visibleIf;
+    if (has(value, "currentValue") && type !== "checkbox") {
+      const currentPath = [...path, "currentValue"];
+      if (!expectString(value.currentValue, currentPath, reporter)) return;
+      field.currentValue = value.currentValue;
+      if (has(value, "defaultValueExpression")) {
+        reporter.report(
+          "misplaced-current-value",
+          currentPath,
+          `"${field.name}" also has defaultValueExpression; a field starts either at its current value or at a default`,
+        );
       }
     }
   }
@@ -566,149 +437,6 @@ class FormChecker {
       choices.map((choice: unknown) =>
         isRecord(choice) ? choice.value : choice,
       ) as string[],
-    );
-  }
-
-  // docs/form-definition.md, Record forms.
-  private checkRecordField(name: string): void {
-    const reporter = this.reporter;
-    const path = ["recordField"];
-    const field = this.fields.get(name);
-    let problem: string | undefined;
-    if (field === undefined) {
-      problem = "is not the name of a field of the form";
-    } else if (field.type !== "dropdown" || field.referenceData === undefined) {
-      problem = "is not a dropdown with referenceData";
-    } else if (!field.required) {
-      problem = "does not have isRequired: true";
-    }
-    if (problem !== undefined) {
-      reporter.report("invalid-record-field", path, `"${name}" ${problem}`);
-    }
-    if (this.currentValues.length === 0) {
-      reporter.report(
-        "unused-record-field",
-        path,
-        "no field has a currentValue, so the form changes no record",
-      );
-    }
-    if (this.emitsIssueForm) {
-      reporter.report(
-        "issue-form-record-field",
-        path,
-        "a form with emitIssueForm: true cannot have a recordField; a GitHub issue form cannot show the current values of a record",
-      );
-    }
-  }
-
-  private checkCurrentValue({ info, attribute, path }: PendingCurrentValue) {
-    const reporter = this.reporter;
-    if (this.recordField === undefined) {
-      reporter.report(
-        "misplaced-current-value",
-        path,
-        "the form has no recordField, which selects the record that current values come from",
-      );
-      return;
-    }
-    if (info.name === this.recordField) {
-      reporter.report(
-        "misplaced-current-value",
-        path,
-        `"${info.name}" is the record field, which selects the record and has no current value itself`,
-      );
-      return;
-    }
-    const data = this.fields.get(this.recordField)?.referenceData;
-    const file = data === undefined ? undefined : this.referenceData.get(data);
-    if (file?.attributes === undefined || file.rows === undefined) return;
-    if (!file.attributes.has(attribute)) {
-      reporter.report(
-        "unknown-attribute",
-        path,
-        `"${attribute}" is not an attribute of the reference data "${data}"`,
-      );
-      return;
-    }
-    // Normalized as the form site compares it (SPEC 6.3).
-    const invalid = file.rows.flatMap((row) => {
-      const raw = row[attribute];
-      if (typeof raw !== "string") return [];
-      const value = normalizeText(raw);
-      if (value === "") return [];
-      const valid =
-        info.type === "dropdown"
-          ? (info.choiceValues?.has(value) ?? true)
-          : info.type !== "text" || !value.includes("\n");
-      return valid ? [] : [{ record: row.value, value }];
-    });
-    const [first] = invalid;
-    if (first === undefined) return;
-    const others =
-      invalid.length === 1 ? "" : ` (and ${invalid.length - 1} more rows)`;
-    reporter.report(
-      "invalid-current-value",
-      path,
-      info.type === "dropdown"
-        ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which is not a choice of "${info.name}"`
-        : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${info.name}" cannot hold; use a comment field`,
-    );
-  }
-
-  // docs/form-definition.md, Dependent fields. Only references to fields of
-  // the form with `isRequired: true` count; an expression that cannot be
-  // parsed has already been reported and counts for nothing.
-  private checkDependent({
-    info,
-    path,
-    visibleIf,
-    sources,
-  }: PendingDependent): void {
-    const samePage = new Map<string, string[]>();
-    const laterPage = new Map<string, string[]>();
-    for (const source of sources) {
-      const names =
-        source.names ??
-        (source.expression === undefined
-          ? []
-          : fieldReferences(source.expression));
-      for (const name of names) {
-        const other = this.fields.get(name);
-        if (other === undefined || other === info || !other.required) continue;
-        const into =
-          other.page === info.page
-            ? samePage
-            : other.page > info.page
-              ? laterPage
-              : undefined;
-        if (into === undefined) continue;
-        const vias = into.get(name) ?? [];
-        if (!vias.includes(source.via)) vias.push(source.via);
-        into.set(name, vias);
-      }
-    }
-    if (laterPage.size > 0) {
-      this.reporter.report(
-        "dependency-on-later-page",
-        path,
-        `"${info.name}" depends on ${describeDependencies(laterPage)}, on a later page, which the requester answers after this one; move "${info.name}" to that page or a later one`,
-      );
-    }
-    const guarded =
-      visibleIf === undefined ? new Set<string>() : guards(visibleIf);
-    const unguarded = new Map(
-      [...samePage].filter(([name]) => !guarded.has(name)),
-    );
-    if (unguarded.size === 0) return;
-    const terms = [...unguarded.keys()].map((name) => `{${name}} notempty`);
-    const suggestion =
-      visibleIf === undefined
-        ? terms.join(" and ")
-        : `${terms.join(" and ")} and (${visibleIf})`;
-    this.reporter.report(
-      "dependent-field-not-hidden",
-      visibleIf === undefined ? path : [...path, "visibleIf"],
-      `"${info.name}" depends on ${describeDependencies(unguarded)}, on the same page, and ${visibleIf === undefined ? "has no visibleIf to hide it" : "its visibleIf does not hide it"} until ${unguarded.size === 1 ? "that field is" : "those fields are"} answered; for example, visibleIf: "${suggestion}"`,
     );
   }
 
@@ -797,7 +525,10 @@ class FormChecker {
         reporter,
       )
     ) {
-      this.checks.push({ name: validator.check, path: [...path, "check"] });
+      this.outline.checks.push({
+        name: validator.check,
+        path: [...path, "check"],
+      });
     }
     if (expectKey(validator, "text", path, reporter))
       checkLocalizable(validator.text, [...path, "text"], reporter);
@@ -823,33 +554,7 @@ class FormChecker {
         );
       }
     });
-    this.checkFields.push({ names, owner });
-  }
-
-  private checkCheckFields({ names, owner }: PendingCheckFields): void {
-    const seen = new Set<string>();
-    for (const { name, path } of names) {
-      if (!this.fields.has(name)) {
-        this.reporter.report(
-          "unknown-reference",
-          path,
-          `"${name}" is not the name of a field of the form`,
-        );
-      } else if (name === owner) {
-        this.reporter.report(
-          "check-own-field",
-          path,
-          `"${name}" is the field the validator is on, whose value the check always receives`,
-        );
-      } else if (seen.has(name)) {
-        this.reporter.report(
-          "duplicate-check-field",
-          path,
-          `"${name}" is already named in these fields`,
-        );
-      }
-      seen.add(name);
-    }
+    this.outline.checkFields.push({ names, owner });
   }
 
   private checkChoiceField(
@@ -972,7 +677,11 @@ class FormChecker {
     path: Path,
     what: string,
   ): void {
-    if (!this.emitsIssueForm || text === undefined || text.trim() !== "")
+    if (
+      !this.outline.emitsIssueForm ||
+      text === undefined ||
+      text.trim() !== ""
+    )
       return;
     this.reporter.report(
       "issue-form-blank-text",
@@ -987,172 +696,7 @@ class FormChecker {
     scope: ExpressionScope = { item: false },
   ): void {
     if (expectString(value, path, this.reporter))
-      this.expressions.push({ text: value, path, scope });
-  }
-
-  // Parses the expression with the library's parser and checks what it
-  // calls and refers to. Nothing is evaluated.
-  private checkExpression({ text, path, scope }: PendingExpression): void {
-    const reporter = this.reporter;
-    const parser = new ConditionsParser();
-    const ast = parser.parseExpression(text);
-    if (!ast) {
-      const at = parser.error?.at;
-      reporter.report(
-        "expression-syntax",
-        path,
-        `the expression cannot be parsed${at === undefined ? "" : ` (at character ${at + 1})`}: ${text}`,
-      );
-      return;
-    }
-    const operands: Operand[] = [];
-    ast.addOperandsToList(operands);
-    for (const operand of operands) {
-      if (operand instanceof FunctionOperand) {
-        if (!FUNCTIONS.includes(operand.functionName)) {
-          reporter.report(
-            "unsupported-function",
-            path,
-            `function "${operand.functionName}" is not supported; the only supported function is iif`,
-          );
-        }
-      } else if (operand instanceof Variable) {
-        this.checkReference(operand.variable, path, scope);
-      }
-    }
-  }
-
-  private checkReference(
-    name: string,
-    path: Path,
-    scope: ExpressionScope,
-  ): void {
-    const reporter = this.reporter;
-    if (name === "item") {
-      if (!scope.item) {
-        reporter.report(
-          "misplaced-item-reference",
-          path,
-          "{item} may be used only in choicesVisibleIf",
-        );
-      }
-      return;
-    }
-    if (name.startsWith("$item.")) {
-      const attribute = name.slice("$item.".length);
-      if (scope.attributes === undefined) {
-        reporter.report(
-          "misplaced-item-reference",
-          path,
-          `{${name}} may be used only in the choicesVisibleIf of a field with referenceData`,
-        );
-      } else if (
-        scope.attributes !== "unknown" &&
-        !scope.attributes.has(attribute)
-      ) {
-        reporter.report(
-          "unknown-attribute",
-          path,
-          `{${name}} does not refer to an attribute of the field's reference data`,
-        );
-      }
-      return;
-    }
-    if (!this.fields.has(name)) {
-      reporter.report(
-        "unknown-reference",
-        path,
-        `{${name}} does not refer to a field of this form`,
-      );
-    }
-  }
-
-  private checkIssueTitle(title: string): void {
-    const reporter = this.reporter;
-    const path = ["issueTitle"];
-    if (/[\r\n]/.test(title)) {
-      reporter.report(
-        "issue-title-line-break",
-        path,
-        "the issue title must not contain a line break",
-      );
-    }
-    let outside = "";
-    let index = 0;
-    while (index < title.length) {
-      const open = title.indexOf("{", index);
-      const close = title.indexOf("}", index);
-      if (close !== -1 && (open === -1 || close < open)) {
-        reporter.report(
-          "issue-title-brace",
-          path,
-          `"}" at character ${close + 1} does not end a reference; braces cannot be written as text`,
-        );
-        outside += title.slice(index, close);
-        index = close + 1;
-        continue;
-      }
-      if (open === -1) {
-        outside += title.slice(index);
-        break;
-      }
-      outside += title.slice(index, open);
-      if (close === -1) {
-        reporter.report(
-          "issue-title-brace",
-          path,
-          `"{" at character ${open + 1} starts a reference that has no "}"`,
-        );
-        break;
-      }
-      const name = title.slice(open + 1, close);
-      if (name.includes("{")) {
-        reporter.report(
-          "issue-title-brace",
-          path,
-          `"{" in the reference "{${name}}"; braces cannot be written as text`,
-        );
-      } else {
-        this.checkTitleReference(name);
-      }
-      index = close + 1;
-    }
-    if (outside.trim() === "") {
-      reporter.report(
-        "issue-title-empty",
-        path,
-        "the issue title must contain text outside its references, so that it is never empty",
-      );
-    }
-  }
-
-  private checkTitleReference(name: string): void {
-    const reporter = this.reporter;
-    const path = ["issueTitle"];
-    const field = this.fields.get(name);
-    if (field === undefined) {
-      reporter.report(
-        "issue-title-reference",
-        path,
-        `{${name}} does not refer to a field of this form`,
-      );
-      return;
-    }
-    if (field.type === "comment") {
-      reporter.report(
-        "issue-title-reference",
-        path,
-        `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, and checkbox fields`,
-      );
-      return;
-    }
-    if (field.type === "text" && !field.hasRegexValidator) {
-      reporter.report(
-        "issue-title-unbounded",
-        path,
-        `{${name}} refers to a text field without a regex validator, or a pattern or maxLength in the form's JSON Schema; one should bound the length of its value`,
-      );
-    }
+      this.outline.expressions.push({ text: value, path, scope });
   }
 
   // Checks a field's `referenceData` against the reference data files.
@@ -1161,10 +705,10 @@ class FormChecker {
     value: unknown,
     path: Path,
   ): ReadonlySet<string> | "unknown" {
-    const reporter = this.reporter;
+    const { outline, reporter } = this;
     if (!checkIdentifier(value, path, "a reference data name", reporter))
       return "unknown";
-    this.references.add(value);
+    outline.references.add(value);
     const file = this.referenceData.get(value);
     if (file === undefined) {
       reporter.report(
@@ -1176,142 +720,24 @@ class FormChecker {
     }
     if (
       file.defaultLocale !== undefined &&
-      this.defaultLocale !== undefined &&
-      file.defaultLocale !== this.defaultLocale
+      outline.defaultLocale !== undefined &&
+      file.defaultLocale !== outline.defaultLocale
     ) {
       reporter.report(
         "reference-data-locale",
         path,
-        `the reference data "${value}" has the default locale "${file.defaultLocale}", and this form "${this.defaultLocale}"`,
+        `the reference data "${value}" has the default locale "${file.defaultLocale}", and this form "${outline.defaultLocale}"`,
       );
     }
     return file.attributes ?? "unknown";
   }
 }
 
-// The references of a field that make it depend on other fields
-// (docs/form-definition.md, Dependent fields). Its own `visibleIf`, which is
-// how it waits for them, and its `enableIf` are not among them.
-function dependencySources(field: UnknownRecord): DependencySource[] {
-  const sources: DependencySource[] = [];
-  const add = (via: string, value: unknown) => {
-    if (typeof value === "string") sources.push({ via, expression: value });
-  };
-  add("choicesVisibleIf", field.choicesVisibleIf);
-  if (Array.isArray(field.choices)) {
-    for (const choice of field.choices) {
-      if (!isRecord(choice)) continue;
-      add("a choice's visibleIf", choice.visibleIf);
-      add("a choice's enableIf", choice.enableIf);
-    }
-  }
-  add("defaultValueExpression", field.defaultValueExpression);
-  add("requiredIf", field.requiredIf);
-  if (Array.isArray(field.validators)) {
-    for (const validator of field.validators) {
-      if (!isRecord(validator)) continue;
-      if (validator.type === "expression")
-        add("an expression validator", validator.expression);
-      if (validator.type === "check" && Array.isArray(validator.fields)) {
-        sources.push({
-          via: "a check validator's fields",
-          names: validator.fields.filter(
-            (name: unknown): name is string => typeof name === "string",
-          ),
-        });
-      }
-    }
-  }
-  return sources;
-}
-
-function parse(expression: string): Operand | undefined {
-  return new ConditionsParser().parseExpression(expression) ?? undefined;
-}
-
-// The names in `{name}` references of an expression, other than `{item}` and
-// `{$item.<attribute>}`. None when it cannot be parsed.
-function fieldReferences(expression: string): string[] {
-  const ast = parse(expression);
-  if (ast === undefined) return [];
-  const operands: Operand[] = [];
-  ast.addOperandsToList(operands);
-  return operands
-    .filter((operand) => operand instanceof Variable)
-    .map((operand) => (operand as Variable).variable)
-    .filter((name) => name !== "item" && !name.startsWith("$item."));
-}
-
-// A literal that no empty value equals or contains: a string other than ""
-// or a number.
-function isNonEmptyLiteral(operand: unknown): boolean {
-  if (!(operand instanceof Const) || operand instanceof Variable) return false;
-  const value = operand.correctValue;
-  return (
-    (typeof value === "string" && value !== "") || typeof value === "number"
-  );
-}
-
-// The fields a condition is false for while they are empty, decided from how
-// it is written (docs/form-definition.md, Dependent fields): `{a} notempty`;
-// `{a} = x` and `x = {a}`, `{a} contains x`, where x is a non-empty literal;
-// `{a} anyof [...]` and `{a} allof [...]` over non-empty literals; any operand
-// of `and`; every operand of `or`. Anything else hides no field. Nothing is
-// evaluated.
-export function guards(condition: string): Set<string> {
-  const ast = parse(condition);
-  return ast === undefined ? new Set() : guardsOf(ast);
-}
-
-function guardsOf(operand: Operand): Set<string> {
-  if (operand instanceof UnaryOperand) {
-    const inner = operand.expression;
-    return operand.operator === "notempty" && inner instanceof Variable
-      ? new Set([inner.variable])
-      : new Set();
-  }
-  if (!(operand instanceof BinaryOperand)) return new Set();
-  const left: unknown = operand.leftOperand;
-  const right: unknown = operand.rightOperand;
-  if (operand.isConjunction) {
-    const a = guardsOf(left as Operand);
-    const b = guardsOf(right as Operand);
-    return operand.conjunction === "and"
-      ? new Set([...a, ...b])
-      : new Set([...a].filter((name) => b.has(name)));
-  }
-  switch (operand.operator) {
-    case "equal":
-      if (left instanceof Variable && isNonEmptyLiteral(right))
-        return new Set([left.variable]);
-      if (right instanceof Variable && isNonEmptyLiteral(left))
-        return new Set([right.variable]);
-      return new Set();
-    case "contains":
-      return left instanceof Variable && isNonEmptyLiteral(right)
-        ? new Set([left.variable])
-        : new Set();
-    case "anyof":
-    case "allof":
-      return left instanceof Variable &&
-        right instanceof ArrayOperand &&
-        right.values.length > 0 &&
-        right.values.every(isNonEmptyLiteral)
-        ? new Set([left.variable])
-        : new Set();
-    default:
-      return new Set();
-  }
-}
-
-// `"a" (defaultValueExpression) and "b" (requiredIf, choicesVisibleIf)`.
-function describeDependencies(dependencies: Map<string, string[]>): string {
-  const parts = [...dependencies].map(
-    ([name, vias]) => `"${name}" (${vias.join(", ")})`,
-  );
-  return parts.length <= 1
-    ? parts.join("")
-    : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+// The result of checking one form definition: the findings, and what the
+// checks across files need to know of it.
+export interface FormCheck
+  extends Pick<FormOutline, "formId" | "references" | "checks"> {
+  reporter: Reporter;
 }
 
 // Checks one parsed form definition against the reference data files.
@@ -1324,9 +750,24 @@ export function checkFormDefinition(
   referenceData: ReferenceDataLookup,
   schema?: SchemaInfo,
 ): FormCheck {
-  return new FormChecker(
+  const reporter = new Reporter();
+  if (!expectRecord(value, [], reporter)) {
+    return { reporter, references: new Set(), checks: [] };
+  }
+  const outline = new FormReader(
+    reporter,
     referenceData,
     requiredNames(schema),
     boundedNames(schema),
-  ).check(value);
+  ).read(value);
+  checkReferences(outline, reporter);
+  checkDependencies(outline, reporter);
+  checkRecordForm(outline, referenceData, reporter);
+  if (
+    expectKey(value, "issueTitle", [], reporter) &&
+    expectString(value.issueTitle, ["issueTitle"], reporter)
+  ) {
+    checkIssueTitle(value.issueTitle, outline.fields, reporter);
+  }
+  return { reporter, ...outline };
 }

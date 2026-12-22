@@ -13,7 +13,7 @@ import {
 import { describe, expect, it } from "vitest";
 import type { FieldElement, FormDefinition } from "./definition";
 import { createForm } from "./form";
-import { guards } from "./lint-form";
+import { guards } from "./lint-dependencies";
 
 function definition(...pages: unknown[][]): FormDefinition {
   return {

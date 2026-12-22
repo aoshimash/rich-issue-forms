@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isMap, isScalar, isSeq, LineCounter, type Node } from "yaml";
-import { type CheckFunction, checksOf } from "./custom-check";
+import type { CheckFunction } from "./custom-check";
 import { type FormDefinition, fieldElements } from "./definition";
 import {
   compareIssueForms,
@@ -19,7 +19,7 @@ import {
   SCHEMAS_DIR,
   type SchemaInfo,
 } from "./json-schema";
-import { checkFormDefinition } from "./lint-form";
+import { checkFormDefinition, type FormCheck } from "./lint-form";
 import {
   checkReferenceDataFile,
   type ReferenceDataInfo,
@@ -32,7 +32,7 @@ import {
   rules,
   type Severity,
 } from "./lint-rules";
-import { checkSiteDefinition } from "./lint-site";
+import { checkSiteDefinition, type FormTarget } from "./lint-site";
 import { isRecord } from "./lint-values";
 import { isUsable, type LoadedChecks, loadChecks, ticks } from "./load-checks";
 import { defaultText } from "./locale";
@@ -309,6 +309,264 @@ function lintReferenceData(inputDir: string): {
   return { files, sources };
 }
 
+// A form definition file, checked on its own.
+interface FormFile {
+  source: SourceFile;
+  // Absent when the file is not valid YAML.
+  check?: FormCheck;
+  // The JSON Schema file it names, if it names one with a valid name.
+  schema?: SchemaFile;
+}
+
+// Reads and checks the form definition files of `forms/`, in name order, and
+// the JSON Schema files they name, each once however many forms name it.
+function lintForms(
+  inputDir: string,
+  data: ReadonlyMap<string, DataFile>,
+  loaded: LoadedChecks,
+): { forms: FormFile[]; schemas: SchemaFile[] } {
+  const lookup = new Map([...data].map(([name, { info }]) => [name, info]));
+  const schemas = new Map<string, SchemaFile>();
+  const schemaOf = (value: unknown): SchemaFile | undefined => {
+    if (!isRecord(value) || typeof value.schema !== "string") return undefined;
+    if (!IDENTIFIER.test(value.schema)) return undefined;
+    let schema = schemas.get(value.schema);
+    if (schema === undefined) {
+      schema = readSchema(inputDir, value.schema);
+      schemas.set(value.schema, schema);
+    }
+    return schema;
+  };
+  const formsDir = join(inputDir, FORMS_DIR);
+  const forms = yamlFiles(formsDir).map((name): FormFile => {
+    const source = new SourceFile(join(formsDir, name));
+    if (!source.parsed) return { source };
+    const schema = schemaOf(source.value);
+    const check = checkFormDefinition(source.value, lookup, schema?.info);
+    source.add(check.reporter.issues);
+    if (schema !== undefined && !schema.exists) {
+      source.addIssue({
+        rule: "missing-schema",
+        path: ["schema"],
+        message: `no file ${schema.file}`,
+      });
+    }
+    for (const use of check.checks) {
+      if (loaded.checks.has(use.name)) continue;
+      source.addIssue({
+        rule: "missing-check",
+        path: use.path,
+        message: `no file ${use.name}.mjs in ${loaded.dir}`,
+      });
+    }
+    return { source, check, ...(schema && { schema }) };
+  });
+  return { forms, schemas: [...schemas.values()] };
+}
+
+// The site definition file, checked on its own.
+interface SiteFile {
+  findings: readonly Finding[];
+  // Absent when there is no file.
+  source?: SourceFile;
+  // The choices that target a form; absent when the file cannot be read.
+  targets?: FormTarget[];
+}
+
+function lintSite(inputDir: string): SiteFile {
+  const file = join(inputDir, SITE_FILE);
+  if (!existsSync(file)) {
+    return {
+      findings: [
+        finding(
+          file,
+          "missing-site-definition",
+          "the input directory has no site definition",
+        ),
+      ],
+    };
+  }
+  const source = new SourceFile(file);
+  const { findings } = source;
+  if (!source.parsed) return { findings, source };
+  const { reporter, targets } = checkSiteDefinition(source.value);
+  source.add(reporter.issues);
+  return { findings, source, targets };
+}
+
+// The form definitions by form ID, in file name order. The first file that
+// declares a form ID has it; another one is reported.
+function declareForms(forms: readonly FormFile[]): Map<string, FormFile> {
+  const declared = new Map<string, FormFile>();
+  for (const form of forms) {
+    const formId = form.check?.formId;
+    if (formId === undefined) continue;
+    const first = declared.get(formId);
+    if (first === undefined) {
+      declared.set(formId, form);
+      continue;
+    }
+    form.source.addIssue({
+      rule: "duplicate-form-id",
+      path: ["formId"],
+      message: `form ID "${formId}" is already declared in ${first.source.file}`,
+    });
+  }
+  return declared;
+}
+
+// GitHub requires each issue form's `name` to be unique among the
+// repository's templates ("Syntax for issue forms").
+function checkIssueFormNames(declared: ReadonlyMap<string, FormFile>): void {
+  const names = new Map<string, SourceFile>();
+  for (const { source } of declared.values()) {
+    const definition = source.value as Record<string, unknown>;
+    if (definition.emitIssueForm !== true) continue;
+    const name = defaultText(definition.title);
+    if (name === undefined) continue;
+    const first = names.get(name);
+    if (first !== undefined) {
+      source.addIssue({
+        rule: "duplicate-issue-form-name",
+        path: ["title"],
+        message: `${first.file} also emits an issue form named "${name}"; GitHub requires distinct names`,
+      });
+    } else {
+      names.set(name, source);
+    }
+  }
+}
+
+// Checks that each choice targets a form and each form is targeted.
+function checkTargets(
+  { source: site, targets }: SiteFile,
+  forms: readonly FormFile[],
+  declared: ReadonlyMap<string, FormFile>,
+): void {
+  // Without a readable site definition, every form would be reported; the
+  // missing file or its syntax error is reported instead.
+  if (site === undefined || targets === undefined) return;
+  // A choice may target a form whose form ID is not known, because its file is
+  // not valid YAML or its formId is not valid.
+  if (forms.every(({ check }) => check?.formId !== undefined)) {
+    for (const { formId, path } of targets) {
+      if (declared.has(formId)) continue;
+      site.addIssue({
+        rule: "missing-form",
+        path,
+        message: `no form definition declares the form ID "${formId}"`,
+      });
+    }
+  }
+  const targeted = new Set(targets.map(({ formId }) => formId));
+  for (const [formId, { source }] of declared) {
+    if (targeted.has(formId)) continue;
+    source.addIssue({
+      rule: "untargeted-form",
+      path: ["formId"],
+      message: `no choice of the site definition targets the form "${formId}"`,
+    });
+  }
+}
+
+function checkUnreferencedData(
+  data: ReadonlyMap<string, DataFile>,
+  forms: readonly FormFile[],
+): void {
+  for (const [name, { source }] of data) {
+    if (forms.some(({ check }) => check?.references.has(name))) continue;
+    source.addIssue({
+      rule: "unreferenced-reference-data",
+      path: [],
+      message: `no form definition refers to the reference data "${name}"`,
+    });
+  }
+}
+
+// The findings of the custom check files. `forms` is absent when what the
+// form definitions use is not known.
+function customCheckFindings(
+  loaded: LoadedChecks,
+  forms: readonly FormFile[] | undefined,
+): Finding[] {
+  const findings = loaded.invalidFiles.map((file) =>
+    finding(
+      file,
+      "invalid-check-file",
+      "every file of the checks directory is a custom check named <check name>.mjs, where the check name is lowercase ASCII letters and digits in groups joined by single hyphens",
+    ),
+  );
+  const used = new Set(
+    forms?.flatMap(({ check }) => check?.checks.map(({ name }) => name) ?? []),
+  );
+  for (const [name, check] of loaded.checks) {
+    for (const failure of check.failures) {
+      findings.push(
+        finding(check.file, "check-load-failure", `custom check: ${failure}`),
+      );
+    }
+    if (check.notAFunction) {
+      findings.push(
+        finding(
+          check.file,
+          "check-not-a-function",
+          "the default export of a custom check must be a function",
+        ),
+      );
+    }
+    if (forms !== undefined && !used.has(name)) {
+      findings.push(
+        finding(
+          check.file,
+          "unused-check",
+          `no form definition uses the custom check "${name}"`,
+        ),
+      );
+    }
+  }
+  for (const description of loaded.unattributed) {
+    findings.push(
+      finding(
+        loaded.dir,
+        "check-load-failure",
+        `an error was raised after the custom checks were loaded, from no check that can be named: ${description}`,
+      ),
+    );
+  }
+  return findings;
+}
+
+// The form definitions of `LintResult`: those without an error, resolved.
+// Resolving one can find more errors, which are reported in its file.
+function resolveForms(
+  declared: ReadonlyMap<string, FormFile>,
+  data: ReadonlyMap<string, DataFile>,
+  checks: LintResult["checks"],
+): Map<string, FormDefinition> {
+  const usable = new Map<string, ReferenceData>();
+  for (const [name, { source }] of data) {
+    if (!source.hasErrors) usable.set(name, source.value as ReferenceData);
+  }
+  const resolvedForms = new Map<string, FormDefinition>();
+  for (const [formId, { source, check, schema }] of declared) {
+    if (source.hasErrors || check === undefined) continue;
+    if (![...check.references].every((name) => usable.has(name))) continue;
+    if (!check.checks.every(({ name }) => checks.has(name))) continue;
+    // A form whose JSON Schema has an error is left out, like one whose
+    // reference data has.
+    if (schema !== undefined && schema.info === undefined) continue;
+    const definition = source.value as FormDefinition;
+    const resolved = resolveReferenceData(definition, usable);
+    if (definition.emitIssueForm === true)
+      checkIssueFormOptions(definition, resolved, source);
+    if (schema?.info !== undefined)
+      source.add(checkFormAgainstSchema(definition, resolved, schema.info));
+    if (!source.hasErrors)
+      resolvedForms.set(formId, mergeSchema(resolved, schema?.info));
+  }
+  return resolvedForms;
+}
+
 // Lints the definitions in `inputDir`: `site.yaml`, `forms/*.yaml`,
 // `data/*.yaml`, and `checks/*.mjs`, the layout the site generator reads.
 // Loading the custom checks runs their top-level code (docs/custom-checks.md).
@@ -322,269 +580,61 @@ export async function lintDefinitions(
   return lintLoaded(inputDir, loaded, options);
 }
 
-// Lints the definitions with the custom checks already loaded.
+// Lints the definitions with the custom checks already loaded: reads and checks
+// each file on its own, then checks the files against each other, then resolves
+// the form definitions that have no error.
 export function lintLoaded(
   inputDir: string,
   loaded: LoadedChecks,
   options: Pick<LintOptions, "issueForms"> = {},
 ): LintResult {
-  const findings: Finding[] = [];
-  const result: LintResult = { findings, forms: new Map(), checks: new Map() };
-
   const data = lintReferenceData(inputDir);
-  const lookup = new Map(
-    [...data.files].map(([name, file]) => [name, file.info]),
-  );
-  // Reference data names that some form definition refers to.
-  const referenced = new Set<string>();
-  // Check names that some form definition's `check` validators name.
-  const usedChecks = new Set<string>();
+  const { forms, schemas } = lintForms(inputDir, data.files, loaded);
+  const site = lintSite(inputDir);
 
-  const formsDir = join(inputDir, FORMS_DIR);
-  const formFiles = yamlFiles(formsDir);
-
-  // JSON Schema files by name, each read once however many forms name it.
-  const schemas = new Map<string, SchemaFile>();
-  const schemaOf = (value: unknown): SchemaFile | undefined => {
-    if (!isRecord(value) || typeof value.schema !== "string") return undefined;
-    if (!IDENTIFIER.test(value.schema)) return undefined;
-    let schema = schemas.get(value.schema);
-    if (schema === undefined) {
-      schema = readSchema(inputDir, value.schema);
-      schemas.set(value.schema, schema);
-    }
-    return schema;
-  };
-
-  // form ID -> the file that declares it first and where.
-  const declared = new Map<string, { source: SourceFile; formId: string }>();
-  const formSources: SourceFile[] = [];
-  // Whether some form definition's form ID is not known, because the file is
-  // not valid YAML or its formId is not valid. A choice targeting that form
-  // would otherwise be reported as targeting no form.
-  let unknownFormId = false;
-  // Whether some form definition is not valid YAML, so that what it refers
-  // to is not known.
-  let unreadableForm = false;
-  for (const name of formFiles) {
-    const source = new SourceFile(join(formsDir, name));
-    formSources.push(source);
-    if (!source.parsed) {
-      unknownFormId = true;
-      unreadableForm = true;
-      continue;
-    }
-    const schema = schemaOf(source.value);
-    const check = checkFormDefinition(source.value, lookup, schema?.info);
-    source.add(check.reporter.issues);
-    if (schema !== undefined && !schema.exists) {
-      source.addIssue({
-        rule: "missing-schema",
-        path: ["schema"],
-        message: `no file ${schema.file}`,
-      });
-    }
-    for (const name of check.references) referenced.add(name);
-    for (const use of check.checks) {
-      usedChecks.add(use.name);
-      if (!loaded.checks.has(use.name)) {
-        source.addIssue({
-          rule: "missing-check",
-          path: use.path,
-          message: `no file ${use.name}.mjs in ${loaded.dir}`,
-        });
-      }
-    }
-    if (check.formId === undefined) {
-      unknownFormId = true;
-      continue;
-    }
-    const first = declared.get(check.formId);
-    if (first !== undefined) {
-      source.addIssue({
-        rule: "duplicate-form-id",
-        path: ["formId"],
-        message: `form ID "${check.formId}" is already declared in ${first.source.file}`,
-      });
-    } else {
-      declared.set(check.formId, { source, formId: check.formId });
-    }
-  }
-
-  // GitHub requires each issue form's `name` to be unique among the
-  // repository's templates ("Syntax for issue forms").
-  const issueFormNames = new Map<string, SourceFile>();
-  for (const { source } of declared.values()) {
-    const definition = source.value as Record<string, unknown>;
-    if (definition.emitIssueForm !== true) continue;
-    const name = defaultText(definition.title);
-    if (name === undefined) continue;
-    const first = issueFormNames.get(name);
-    if (first !== undefined) {
-      source.addIssue({
-        rule: "duplicate-issue-form-name",
-        path: ["title"],
-        message: `${first.file} also emits an issue form named "${name}"; GitHub requires distinct names`,
-      });
-    } else {
-      issueFormNames.set(name, source);
-    }
-  }
-
-  const sitePath = join(inputDir, SITE_FILE);
-  const targeted = new Set<string>();
-  // Whether the site definition's choices are known.
-  let siteChecked = false;
-  if (!existsSync(sitePath)) {
-    findings.push(
-      finding(
-        sitePath,
-        "missing-site-definition",
-        "the input directory has no site definition",
-      ),
-    );
-  } else {
-    const site = new SourceFile(sitePath);
-    if (site.parsed) {
-      const check = checkSiteDefinition(site.value);
-      siteChecked = true;
-      site.add(check.reporter.issues);
-      for (const target of check.targets) {
-        targeted.add(target.formId);
-        if (!declared.has(target.formId) && !unknownFormId) {
-          site.addIssue({
-            rule: "missing-form",
-            path: target.path,
-            message: `no form definition declares the form ID "${target.formId}"`,
-          });
-        }
-      }
-      if (!site.hasErrors) result.site = site.value as SiteDefinition;
-    }
-    findings.push(...site.findings);
-  }
-
-  for (const [formId, { source }] of declared) {
-    // Without a readable site definition, every form would be reported; the
-    // missing file or its syntax error is reported instead.
-    if (siteChecked && !targeted.has(formId)) {
-      source.addIssue({
-        rule: "untargeted-form",
-        path: ["formId"],
-        message: `no choice of the site definition targets the form "${formId}"`,
-      });
-    }
-  }
+  const declared = declareForms(forms);
+  checkIssueFormNames(declared);
+  checkTargets(site, forms, declared);
   // A form definition that is not valid YAML, or that has an error, may refer
   // to a file from a part that was not checked.
-  const formsChecked =
-    !unreadableForm && formSources.every((source) => !source.hasErrors);
-  for (const [name, { source }] of data.files) {
-    if (formsChecked && !referenced.has(name)) {
-      source.addIssue({
-        rule: "unreferenced-reference-data",
-        path: [],
-        message: `no form definition refers to the reference data "${name}"`,
-      });
-    }
-  }
+  const formsChecked = forms.every(({ source }) => !source.hasErrors);
+  if (formsChecked) checkUnreferencedData(data.files, forms);
+  const checkFindings = customCheckFindings(
+    loaded,
+    formsChecked ? forms : undefined,
+  );
 
-  const checkFindings: Finding[] = [];
-  for (const file of loaded.invalidFiles) {
-    checkFindings.push(
-      finding(
-        file,
-        "invalid-check-file",
-        "every file of the checks directory is a custom check named <check name>.mjs, where the check name is lowercase ASCII letters and digits in groups joined by single hyphens",
-      ),
-    );
-  }
+  const checks: LintResult["checks"] = new Map();
   for (const [name, check] of loaded.checks) {
-    for (const failure of check.failures) {
-      checkFindings.push(
-        finding(check.file, "check-load-failure", `custom check: ${failure}`),
-      );
-    }
-    if (check.notAFunction) {
-      checkFindings.push(
-        finding(
-          check.file,
-          "check-not-a-function",
-          "the default export of a custom check must be a function",
-        ),
-      );
-    }
-    if (formsChecked && !usedChecks.has(name)) {
-      checkFindings.push(
-        finding(
-          check.file,
-          "unused-check",
-          `no form definition uses the custom check "${name}"`,
-        ),
-      );
-    }
-    if (isUsable(check))
-      result.checks.set(name, { file: check.file, run: check.run });
+    if (isUsable(check)) checks.set(name, { file: check.file, run: check.run });
   }
-  for (const description of loaded.unattributed) {
-    checkFindings.push(
-      finding(
-        loaded.dir,
-        "check-load-failure",
-        `an error was raised after the custom checks were loaded, from no check that can be named: ${description}`,
-      ),
-    );
-  }
-
-  // Reference data files without an error, for resolution.
-  const usable = new Map<string, ReferenceData>();
-  for (const [name, { source }] of data.files) {
-    if (!source.hasErrors) usable.set(name, source.value as ReferenceData);
-  }
-  for (const source of formSources) {
-    const usableForm =
-      !source.hasErrors &&
-      declared.get((source.value as FormDefinition).formId)?.source ===
-        source &&
-      [...referencesOf(source.value as FormDefinition)].every((name) =>
-        usable.has(name),
-      ) &&
-      checksOf(source.value as FormDefinition).every((name) =>
-        result.checks.has(name),
-      );
-    // A form whose JSON Schema has an error is left out, like one whose
-    // reference data has.
-    const schema = schemaOf(source.value);
-    if (usableForm && (schema === undefined || schema.info !== undefined)) {
-      const definition = source.value as FormDefinition;
-      const resolved = resolveReferenceData(definition, usable);
-      if (definition.emitIssueForm === true)
-        checkIssueFormOptions(definition, resolved, source);
-      if (schema?.info !== undefined)
-        source.add(checkFormAgainstSchema(definition, resolved, schema.info));
-      if (!source.hasErrors)
-        result.forms.set(
-          definition.formId,
-          mergeSchema(resolved, schema?.info),
-        );
-    }
-    findings.push(...source.findings);
-  }
-  for (const source of data.sources) findings.push(...source.findings);
-  for (const schema of schemas.values()) findings.push(...schema.findings);
-  findings.push(...checkFindings);
+  const resolved = resolveForms(declared, data.files, checks);
+  const findings = [
+    ...site.findings,
+    ...forms.flatMap(({ source }) => source.findings),
+    ...data.sources.flatMap((source) => source.findings),
+    ...schemas.flatMap((schema) => schema.findings),
+    ...checkFindings,
+  ];
   if (options.issueForms) {
-    const allRead = formsChecked && result.forms.size === declared.size;
+    const allRead = formsChecked && resolved.size === declared.size;
     const differences = compareIssueForms(
       inputDir,
-      emittedIssueForms(result.forms),
+      emittedIssueForms(resolved),
       allRead,
     );
     for (const difference of differences) {
       findings.push(issueFormFinding(difference, declared));
     }
   }
-  return result;
+  return {
+    findings,
+    ...(site.source?.hasErrors === false && {
+      site: site.source.value as SiteDefinition,
+    }),
+    forms: resolved,
+    checks,
+  };
 }
 
 const DIFFERENCE_RULES = {
@@ -667,14 +717,6 @@ function checkIssueFormOptions(
       );
     });
   });
-}
-
-// The reference data names the fields of a form definition without errors
-// refer to.
-function referencesOf(definition: FormDefinition): Set<string> {
-  return new Set(
-    fieldElements(definition).flatMap(({ field }) => field.referenceData ?? []),
-  );
 }
 
 export function formatFinding(finding: Finding): string {
