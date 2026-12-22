@@ -1,26 +1,36 @@
 import { defineConfig } from "vitest/config";
 
 // The vendored files are built into this directory and committed
-// (decision 31). The Node.js programs are each one self-contained script.
+// (decision 31).
 const VENDORED_DIR = ".github/rich-issue-forms";
-const NODE_PROGRAMS: Record<string, string> = {
-  generator: "src/generate-site.ts",
-  linter: "src/lint-definitions.ts",
-  "issue-check": "src/check-issue.ts",
-};
 
 // `vite build` builds the form site runtime for the browser into
-// .github/rich-issue-forms/form-site/. `vite build --mode generator` builds the
-// site generator into .github/rich-issue-forms/, next to the runtime it copies;
-// `--mode linter` the linter; `--mode issue-check` the issue check.
+// .github/rich-issue-forms/form-site/. `vite build --mode node` builds the
+// Node.js programs into .github/rich-issue-forms/, next to the runtime that the
+// site generator copies: one script each, and the code that more than one of
+// them uses in shared.js.
 export default defineConfig(({ mode }) =>
-  NODE_PROGRAMS[mode] !== undefined
+  mode === "node"
     ? {
         build: {
-          ssr: NODE_PROGRAMS[mode],
+          ssr: true,
           outDir: VENDORED_DIR,
           emptyOutDir: false,
           target: "node26",
+          rolldownOptions: {
+            input: {
+              "generate-site": "src/generate-site.ts",
+              "lint-definitions": "src/lint-definitions.ts",
+              "check-issue": "src/check-issue.ts",
+            },
+            output: {
+              // Without a content hash, so that a build changes the content of
+              // the files and not their names.
+              entryFileNames: "[name].js",
+              chunkFileNames: "[name].js",
+              codeSplitting: { groups: [{ name: "shared", minShareCount: 2 }] },
+            },
+          },
         },
         ssr: {
           noExternal: true,
