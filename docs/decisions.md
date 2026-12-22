@@ -113,8 +113,9 @@ The site definition nests each navigation page inside the choice that leads to i
 The vendored files are:
 
 - the form site runtime: the browser code and styles, with the form library and every other dependency bundled in;
-- a site generator: one prebuilt Node.js script, with every dependency bundled in, that reads the site definition, the form definitions, and the reference data, and writes the complete static form site; it also serves the local preview (decision 11);
-- the issue check: one prebuilt Node.js script, with every dependency bundled in;
+- a site generator: a prebuilt Node.js script that reads the site definition, the form definitions, and the reference data, and writes the complete static form site; it also serves the local preview (decision 11);
+- the linter and the issue check: one prebuilt Node.js script each;
+- the code that these scripts share, in one file next to them that they import, with the form library and every other dependency bundled in (decision 31);
 - the workflows that deploy the form site and, if the maintainer chooses it, run the issue check;
 - the record of the version they came from.
 
@@ -163,7 +164,9 @@ The code is written in TypeScript and run on Node.js 26. This repository's devel
 
 Versions and licenses at the time of the decision (npm registry metadata, read 2026-11-22): Vite 8.3.8 (MIT, Node.js `^20.19.0 || >=22.12.0`), Vitest 5.1.1 (MIT, Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`), Biome 2.6.8 (MIT OR Apache-2.0), TypeScript 7.0.2 (Apache-2.0). **Verified** by running lint, an empty test run, tests, and a build of the browser bundle on Node.js 26.13.1. **Verified** on 2026-11-22 for the site generator: Vite 8.3.8 builds it as one ES module script whose only imports are Node.js built-in modules (`node:fs`, `node:path`, `node:url`, `node:module`), and that script generates the sample form site on Node.js 26.13.1. **Verified** on 2026-11-22 for the linter, built separately with `vite build --mode linter` so that each program stays one file: Vite 8.3.8 builds it as one ES module script whose only imports are Node.js built-in modules (`node:fs`, `node:path`, `node:module`), checked in the built file; the CI run of the pull request that added it ran that script on the sample definitions on Node.js 26.13.1, with no finding. Both scripts include `survey-core`, since the site generator runs the linter's checks; each is about 3.3 MB. **Verified** on 2026-11-22 for the issue check, built separately with `vite build --mode issue-check`: Vite 8.3.8 builds it as one ES module script whose only imports are Node.js built-in modules (`node:fs`, `node:path`, `node:util`, `node:module`), checked in the built file, of about 3.4 MB; the CI run of the pull request that added it ran that script on a sample form body (`npm run check-sample`) on Node.js 26.13.1, with a pass.
 
-**Revisit if** Vite cannot produce a self-contained Node.js script for the site generator, the linter, or the issue check.
+**Changed** on 2026-12-22: the three scripts are built together with `vite build --mode node`, and the code that more than one of them uses goes into `shared.js` (decision 31). Before, each was built on its own and held all of its dependencies. The four files import only Node.js built-in modules and `./shared.js`; `src/vendored-programs.test.ts` runs the three scripts in a directory that holds only the vendored files and the definitions.
+
+**Revisit if** Vite cannot produce Node.js scripts for the site generator, the linter, and the issue check that need nothing but each other's files.
 
 ## 17. Forms are rendered with `survey-js-ui`
 
@@ -533,6 +536,7 @@ Agreed by the maintainer on 2026-11-22.
     generate-site.js
     lint-definitions.js
     check-issue.js
+    shared.js                          the code the three scripts share
     form-site/
       form-site.js
       form-site.css
@@ -551,6 +555,7 @@ Every path is fixed. Neither directory, nor any workflow file name, is a setting
 - *Two disjoint directories.* SPEC 6.6 requires update to replace the vendored files without modifying the site definition, form definitions, custom checks, or reference data. With the vendored files in a directory of their own, update replaces that directory and the vendored workflow files, and writes nothing under the definitions directory, whatever a later version adds to either. Custom checks and fixture test cases are the repository's own files too (issues #43 and #46), so whatever form those decisions give them, they go under the definitions directory; their subdirectory names are theirs to decide.
 - *The definitions directory at the root, named `rich-issue-forms/`.* Form authors edit it by hand (SPEC 6.2), so it is where they look first. The name says what it belongs to and is unlikely to collide with a directory a repository already has, as `forms/` or `data/` would. It holds exactly what the site generator, the linter, and the issue check already read from their definitions argument (`site.yaml`, `forms/`, `data/`).
 - *The vendored scripts under `.github/rich-issue-forms/`.* They are run only by the workflows, by the skill, and during authoring through the skill, not edited, so they sit next to the workflows rather than next to the definitions. The directory keeps the layout of the build output (`form-site/` next to `generate-site.js`), because the site generator finds the runtime relative to itself.
+- *One file for the code the scripts share.* Agreed by the maintainer on 2026-12-22. The site generator, the linter, and the issue check all contain the linter and `survey-core`. With a copy in each, 99% of each script was the same code. The scripts keep their names and command lines, and nothing runs `shared.js` directly. Cost: a script no longer runs when it is copied out of the directory alone. Setup and update copy every file that the version record lists, and the skill's `status` command reports a missing one. Its name has no content hash, so that a new release changes the file and does not add and remove one. The size of another bundle, which decisions 11, 32, 35, and 38 give as a reason for a mode of an existing script over a new script, no longer counts; their other reasons still do. *Considered:* a second shared file with only the dependencies, which saves nothing more and adds a file.
 - *Workflow files directly in `.github/workflows/`, prefixed `rich-issue-forms-`.* GitHub reads workflows only from that directory: "You must store workflow files in the `.github/workflows` directory of your repository." (GitHub Docs, "Workflow syntax for GitHub Actions", read 2026-11-22). The documentation says nothing about subdirectories; a workflow in `.github/workflows/sub/` was not registered and did not run on a push (**Verified** on 2026-11-22 in a private test repository: the workflow list held only the workflow at the top level). The directory is shared with the repository's own workflows, so the prefix keeps the names from colliding and shows which files are vendored.
 - *Fixed paths, not settings.* `on.push.paths` takes glob patterns, and the documentation shows no expression or variable in it (GitHub Docs, "Workflow syntax for GitHub Actions", read 2026-11-22), so a definitions path that varied per repository could not be named in the deploy workflow's trigger; the workflow would have to run on every push. A fixed path also leaves the skill nothing to ask and nothing to record. Repositories that need the definitions elsewhere: not measured; no repository other than this one uses the project.
 
@@ -607,6 +612,18 @@ A file is vendored if and only if the version record lists it. The version recor
 
 - *Size in git history.* The five files committed to an empty repository packed to 1.39 MiB after `git gc --aggressive`. Committing the build of commit `079885e` on top of them, 21 source files and about 2,000 changed lines earlier, left the pack at 1.39 MiB (1,425 KiB before, 1,426 KiB after): the bundles are not minified, so a change in the source is a small change in the bundle and git stores it as a delta. A release adds no blobs for the bundles, because the files copied into `assets/` are identical to the committed vendored files.
 - *Reproducibility.* Two builds of the same commit on macOS with Node.js 25.8.1 were byte-identical, and identical to the build of the same source made by this repository's deploy workflow on GitHub Actions (`ubuntu-latest`, Node.js 26), downloaded from run 44989508907 (commit `63664eb`, whose source differs from `14bd3c2` only in `docs/`). The CI comparison therefore has no false difference from the build machine.
+
+**Measured** on 2026-12-22, with the shared code in one file and `form-site/` unchanged:
+
+| File | Bytes | gzip -9 |
+| --- | --- | --- |
+| `generate-site.js` | 18,090 | 5,927 |
+| `lint-definitions.js` | 1,047 | 564 |
+| `check-issue.js` | 41,258 | 10,967 |
+| `shared.js` | 3,415,761 | 700,937 |
+| Total with `form-site/` | 7,266,959 | 1,474,998 |
+
+The build of the same source with a script each was 14,058,555 bytes in total. The files are smaller in the working tree, not in git history: each set, committed to an empty repository, packed to 1.4 MiB, since git already stored the three scripts as deltas of one another.
 
 **Why.**
 
