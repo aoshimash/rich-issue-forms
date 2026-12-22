@@ -7,7 +7,7 @@
 // (docs/form-definition.md): text (`text`), multi-line text (`comment`),
 // single choice (`dropdown`), and multiple choice (`checkbox`).
 import type { Question } from "survey-core";
-import { createForm, type FormDefinition, normalizeText } from "./form";
+import { createForm, type FormDefinition } from "./form";
 import {
   comparable,
   currentValuesIn,
@@ -19,6 +19,7 @@ import {
   type JsonValue,
   parseStrictJson,
 } from "./strict-json";
+import { normalizeText } from "./text";
 
 // ---------------------------------------------------------------------------
 // The fields of a definition
@@ -125,9 +126,6 @@ export class UnwritableValueError extends Error {
     this.name = "UnwritableValueError";
   }
 }
-
-// Defined with the form model, which normalizes on completion (decision 27).
-export { normalizeText };
 
 function dataValue(field: Field, value: unknown): DataValue {
   if (value === undefined || value === null) return null;
@@ -662,10 +660,11 @@ export function compareParts(
   return found;
 }
 
-// The heading line of the form ID section (SPEC 6.3, "Form ID section"). Fixed,
-// whatever the form's default locale. The emitter writes the same label
-// (FORM_ID_LABEL in src/issue-form.ts, which imports this module).
-export const FORM_ID_HEADING = "### Form ID";
+// The label of the last element of an emitted issue form, whose section names
+// the form in a body without a data block (SPEC 6.3, "Form ID section"). Fixed,
+// whatever the form's default locale.
+export const FORM_ID_LABEL = "Form ID";
+export const FORM_ID_HEADING = `### ${FORM_ID_LABEL}`;
 
 export interface FormIdSection {
   // The text after the heading line, without the white space at either end

@@ -4,7 +4,8 @@
 // The form site, the body writer, and the issue check all take them from here,
 // so that "current value" and "unchanged" mean the same in each.
 import type { Question, QuestionSelectBase } from "survey-core";
-import { createForm, type FormDefinition, normalizeText } from "./form";
+import { createForm, type FormDefinition } from "./form";
+import { normalizeText } from "./text";
 
 type Values = Readonly<Record<string, unknown>>;
 

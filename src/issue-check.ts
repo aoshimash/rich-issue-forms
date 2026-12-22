@@ -10,7 +10,6 @@ import {
   type Disagreement,
   fieldsOf,
   type Malformation,
-  normalizeText,
   readBody,
   readFormIdSection,
   readSections,
@@ -19,6 +18,7 @@ import {
   writeIssue,
 } from "./issue-body";
 import { IDENTIFIER } from "./site-definition";
+import { normalizeText } from "./text";
 
 // Rules that src/evaluate.ts does not report: a `text` or `comment` value in
 // the data block that is not normalized (SPEC 6.3), which no writer writes;

@@ -2,7 +2,7 @@
 // of a field that refers to one are in lint-form.ts.
 import { Serializer } from "survey-core";
 import { registeredAttributes } from "./form";
-import { checkChoiceLabel, checkDataValue } from "./lint-form";
+import { checkChoiceLabel, checkDataValue } from "./lint-body-text";
 import { type Path, Reporter } from "./lint-rules";
 import {
   checkLocale,
