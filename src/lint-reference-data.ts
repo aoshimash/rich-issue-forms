@@ -34,6 +34,9 @@ export interface ReferenceDataInfo {
   rows?: UnknownRecord[];
 }
 
+// The reference data files of the input directory, by reference data name.
+export type ReferenceDataLookup = ReadonlyMap<string, ReferenceDataInfo>;
+
 export interface ReferenceDataCheck {
   reporter: Reporter;
   info: ReferenceDataInfo;

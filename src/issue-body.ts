@@ -14,6 +14,7 @@ import {
 } from "./definition";
 import { createForm } from "./form";
 import { isIncluded } from "./included";
+import { parseIssueTitle } from "./issue-title";
 import { defaultText, type LocalizableString } from "./locale";
 import {
   comparable,
@@ -401,19 +402,15 @@ function issueTitle(
     throw new Error("the definition has no issueTitle");
   }
   let title = "";
-  let index = 0;
-  while (index < template.length) {
-    const open = template.indexOf("{", index);
-    const close = template.indexOf("}", index);
-    if (open === -1 && close === -1) {
-      title += template.slice(index);
-      break;
+  for (const part of parseIssueTitle(template)) {
+    if (part.kind === "text") {
+      title += part.text;
+      continue;
     }
-    if (open === -1 || (close !== -1 && close < open) || close === -1) {
+    if (part.kind !== "reference") {
       throw new Error("issueTitle: a brace outside a reference");
     }
-    title += template.slice(index, open);
-    const name = template.slice(open + 1, close);
+    const { name } = part;
     const field = fields.find((item) => item.name === name);
     if (field === undefined || field.type === "comment") {
       throw new Error(
@@ -424,7 +421,6 @@ function issueTitle(
     if (value !== undefined && value !== null) {
       title += renderedValue(field, value);
     }
-    index = close + 1;
   }
   return title.trim();
 }

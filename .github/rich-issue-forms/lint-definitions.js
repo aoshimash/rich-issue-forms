@@ -6541,7 +6541,7 @@ var require_public_api = /* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.parseDocument = parseDocument;
 	exports.stringify = stringify;
 }));
-// node_modules/survey-core/fesm/survey-core.mjs
+// src/definition.ts
 var import_dist = (/* @__PURE__ */ __commonJSMin(((exports) => {
 	var composer = require_composer();
 	var Document = require_Document();
@@ -6588,6 +6588,19 @@ var import_dist = (/* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.visit = visit.visit;
 	exports.visitAsync = visit.visitAsync;
 })))();
+function fieldElements(definition) {
+	return definition.pages.flatMap((page, p) => page.elements.map((field, f) => ({
+		field,
+		page,
+		path: [
+			"pages",
+			p,
+			"elements",
+			f
+		]
+	})));
+}
+// node_modules/survey-core/fesm/survey-core.mjs
 /*!
 * surveyjs - Survey JavaScript library v3.2.7
 * Copyright (c) 2015-2026 Devsoft Baltic OÜ  - http://surveyjs.io/
@@ -90174,19 +90187,6 @@ function addIconsToThemeSet(name, iconsData) {
 	const set = SvgThemeSets[name];
 	for (const iconId in iconsData) set[iconId] = iconsData[iconId];
 }
-// src/definition.ts
-function fieldElements(definition) {
-	return definition.pages.flatMap((page, p) => page.elements.map((field, f) => ({
-		field,
-		page,
-		path: [
-			"pages",
-			p,
-			"elements",
-			f
-		]
-	})));
-}
 // src/included.ts
 function isIncluded(question) {
 	return question.isVisible && question.isParentVisible;
@@ -90291,11 +90291,6 @@ if (!Serializer.findClass("checkvalidator")) Serializer.addClass("checkvalidator
 	name: "fields",
 	type: "string[]"
 }], () => new CheckValidator(), "surveyvalidator");
-function checksOf(definition) {
-	const names = /* @__PURE__ */ new Set();
-	for (const { field } of fieldElements(definition)) for (const validator of field.validators ?? []) if (validator.type === "check") names.add(validator.check);
-	return [...names];
-}
 // src/lint-rules.ts
 var rules = {
 	"yaml-syntax": "error",
@@ -90999,6 +90994,43 @@ for (const type of [
 	visible: false
 });
 var registeredAttributes = /* @__PURE__ */ new Set();
+// src/issue-title.ts
+function parseIssueTitle(template) {
+	const parts = [];
+	let index = 0;
+	while (index < template.length) {
+		const brace = /[{}]/.exec(template.slice(index));
+		const at = brace === null ? template.length : index + brace.index;
+		if (at > index) parts.push({
+			kind: "text",
+			text: template.slice(index, at)
+		});
+		if (brace === null) break;
+		if (brace[0] === "}") {
+			parts.push({
+				kind: "stray-close",
+				at
+			});
+			index = at + 1;
+			continue;
+		}
+		const close = template.indexOf("}", at);
+		if (close === -1) {
+			parts.push({
+				kind: "unclosed",
+				at
+			});
+			break;
+		}
+		const name = template.slice(at + 1, close);
+		parts.push({
+			kind: name.includes("{") ? "nested" : "reference",
+			name
+		});
+		index = close + 1;
+	}
+	return parts;
+}
 // src/strict-json.ts
 var Invalid = class extends Error {};
 var Duplicate = class extends Error {
@@ -91236,22 +91268,17 @@ function issueTitle(definition, fields, written) {
 	const template = definition.issueTitle;
 	if (typeof template !== "string") throw new Error("the definition has no issueTitle");
 	let title = "";
-	let index = 0;
-	while (index < template.length) {
-		const open = template.indexOf("{", index);
-		const close = template.indexOf("}", index);
-		if (open === -1 && close === -1) {
-			title += template.slice(index);
-			break;
+	for (const part of parseIssueTitle(template)) {
+		if (part.kind === "text") {
+			title += part.text;
+			continue;
 		}
-		if (open === -1 || close !== -1 && close < open || close === -1) throw new Error("issueTitle: a brace outside a reference");
-		title += template.slice(index, open);
-		const name = template.slice(open + 1, close);
+		if (part.kind !== "reference") throw new Error("issueTitle: a brace outside a reference");
+		const { name } = part;
 		const field = fields.find((item) => item.name === name);
 		if (field === void 0 || field.type === "comment") throw new Error(`issueTitle: "{${name}}" does not refer to a text, dropdown, or checkbox field`);
 		const value = written.get(name);
 		if (value !== void 0 && value !== null) title += renderedValue(field, value);
-		index = close + 1;
 	}
 	return title.trim();
 }
@@ -91391,6 +91418,238 @@ function checkChoiceLabel(label, path, labels, among, reporter) {
 	if (label.includes(", ")) reporter.report("choice-label-separator", path, `the label "${label}" contains ", ", which separates the labels of a multiple choice`);
 	if (label === "None") reporter.report("choice-label-none", path, "a choice label must not be \"None\", which is how an empty single choice is written");
 }
+// src/lint-dependencies.ts
+function dependenciesOf(field) {
+	const dependencies = [];
+	const add = (via, value) => {
+		if (typeof value === "string") dependencies.push({
+			via,
+			names: fieldReferences(value)
+		});
+	};
+	add("choicesVisibleIf", field.choicesVisibleIf);
+	if (Array.isArray(field.choices)) for (const choice of field.choices) {
+		if (!isRecord(choice)) continue;
+		add("a choice's visibleIf", choice.visibleIf);
+		add("a choice's enableIf", choice.enableIf);
+	}
+	add("defaultValueExpression", field.defaultValueExpression);
+	add("requiredIf", field.requiredIf);
+	if (Array.isArray(field.validators)) for (const validator of field.validators) {
+		if (!isRecord(validator)) continue;
+		if (validator.type === "expression") add("an expression validator", validator.expression);
+		if (validator.type === "check" && Array.isArray(validator.fields)) dependencies.push({
+			via: "a check validator's fields",
+			names: validator.fields.filter((name) => typeof name === "string")
+		});
+	}
+	return dependencies;
+}
+function checkDependencies(outline, reporter) {
+	for (const field of outline.fields.values()) checkDependent(field, outline, reporter);
+}
+function checkDependent(field, { fields, recordField }, reporter) {
+	const { path, visibleIf } = field;
+	const dependencies = [...field.dependencies];
+	if (field.currentValue !== void 0 && recordField !== void 0) dependencies.push({
+		via: "currentValue",
+		names: [recordField]
+	});
+	const samePage = /* @__PURE__ */ new Map();
+	const laterPage = /* @__PURE__ */ new Map();
+	for (const { via, names } of dependencies) for (const name of names) {
+		const other = fields.get(name);
+		if (other === void 0 || other === field || !other.required) continue;
+		const into = other.page === field.page ? samePage : other.page > field.page ? laterPage : void 0;
+		if (into === void 0) continue;
+		const vias = into.get(name) ?? [];
+		if (!vias.includes(via)) vias.push(via);
+		into.set(name, vias);
+	}
+	if (laterPage.size > 0) reporter.report("dependency-on-later-page", path, `"${field.name}" depends on ${describeDependencies(laterPage)}, on a later page, which the requester answers after this one; move "${field.name}" to that page or a later one`);
+	const guarded = visibleIf === void 0 ? /* @__PURE__ */ new Set() : guards(visibleIf);
+	const unguarded = new Map([...samePage].filter(([name]) => !guarded.has(name)));
+	if (unguarded.size === 0) return;
+	const terms = [...unguarded.keys()].map((name) => `{${name}} notempty`);
+	const suggestion = visibleIf === void 0 ? terms.join(" and ") : `${terms.join(" and ")} and (${visibleIf})`;
+	reporter.report("dependent-field-not-hidden", visibleIf === void 0 ? path : [...path, "visibleIf"], `"${field.name}" depends on ${describeDependencies(unguarded)}, on the same page, and ${visibleIf === void 0 ? "has no visibleIf to hide it" : "its visibleIf does not hide it"} until ${unguarded.size === 1 ? "that field is" : "those fields are"} answered; for example, visibleIf: "${suggestion}"`);
+}
+function describeDependencies(dependencies) {
+	const parts = [...dependencies].map(([name, vias]) => `"${name}" (${vias.join(", ")})`);
+	return parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+function parse$1(expression) {
+	return new ConditionsParser().parseExpression(expression) ?? void 0;
+}
+function fieldReferences(expression) {
+	const ast = parse$1(expression);
+	if (ast === void 0) return [];
+	const operands = [];
+	ast.addOperandsToList(operands);
+	return operands.filter((operand) => operand instanceof Variable).map((operand) => operand.variable).filter((name) => name !== "item" && !name.startsWith("$item."));
+}
+function isNonEmptyLiteral(operand) {
+	if (!(operand instanceof Const) || operand instanceof Variable) return false;
+	const value = operand.correctValue;
+	return typeof value === "string" && value !== "" || typeof value === "number";
+}
+function guards(condition) {
+	const ast = parse$1(condition);
+	return ast === void 0 ? /* @__PURE__ */ new Set() : guardsOf(ast);
+}
+function guardsOf(operand) {
+	if (operand instanceof UnaryOperand) {
+		const inner = operand.expression;
+		return operand.operator === "notempty" && inner instanceof Variable ? /* @__PURE__ */ new Set([inner.variable]) : /* @__PURE__ */ new Set();
+	}
+	if (!(operand instanceof BinaryOperand)) return /* @__PURE__ */ new Set();
+	const left = operand.leftOperand;
+	const right = operand.rightOperand;
+	if (operand.isConjunction) {
+		const a = guardsOf(left);
+		const b = guardsOf(right);
+		return operand.conjunction === "and" ? /* @__PURE__ */ new Set([...a, ...b]) : new Set([...a].filter((name) => b.has(name)));
+	}
+	switch (operand.operator) {
+		case "equal":
+			if (left instanceof Variable && isNonEmptyLiteral(right)) return /* @__PURE__ */ new Set([left.variable]);
+			if (right instanceof Variable && isNonEmptyLiteral(left)) return /* @__PURE__ */ new Set([right.variable]);
+			return /* @__PURE__ */ new Set();
+		case "contains": return left instanceof Variable && isNonEmptyLiteral(right) ? /* @__PURE__ */ new Set([left.variable]) : /* @__PURE__ */ new Set();
+		case "anyof":
+		case "allof": return left instanceof Variable && right instanceof ArrayOperand && right.values.length > 0 && right.values.every(isNonEmptyLiteral) ? /* @__PURE__ */ new Set([left.variable]) : /* @__PURE__ */ new Set();
+		default: return /* @__PURE__ */ new Set();
+	}
+}
+// src/lint-issue-title.ts
+var ISSUE_TITLE = ["issueTitle"];
+function checkIssueTitle(title, fields, reporter) {
+	if (/[\r\n]/.test(title)) reporter.report("issue-title-line-break", ISSUE_TITLE, "the issue title must not contain a line break");
+	const brace = (message) => reporter.report("issue-title-brace", ISSUE_TITLE, message);
+	let outside = "";
+	for (const part of parseIssueTitle(title)) switch (part.kind) {
+		case "text":
+			outside += part.text;
+			break;
+		case "reference":
+			checkTitleReference(part.name, fields, reporter);
+			break;
+		case "stray-close":
+			brace(`"}" at character ${part.at + 1} does not end a reference; braces cannot be written as text`);
+			break;
+		case "unclosed":
+			brace(`"{" at character ${part.at + 1} starts a reference that has no "}"`);
+			break;
+		case "nested": brace(`"{" in the reference "{${part.name}}"; braces cannot be written as text`);
+	}
+	if (outside.trim() === "") reporter.report("issue-title-empty", ISSUE_TITLE, "the issue title must contain text outside its references, so that it is never empty");
+}
+function checkTitleReference(name, fields, reporter) {
+	const field = fields.get(name);
+	if (field === void 0) {
+		reporter.report("issue-title-reference", ISSUE_TITLE, `{${name}} does not refer to a field of this form`);
+		return;
+	}
+	if (field.type === "comment") {
+		reporter.report("issue-title-reference", ISSUE_TITLE, `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, and checkbox fields`);
+		return;
+	}
+	if (field.type === "text" && !field.bounded) reporter.report("issue-title-unbounded", ISSUE_TITLE, `{${name}} refers to a text field without a regex validator, or a pattern or maxLength in the form's JSON Schema; one should bound the length of its value`);
+}
+// src/lint-record-form.ts
+function checkRecordForm(outline, referenceData, reporter) {
+	if (outline.recordField !== void 0) checkRecordField(outline.recordField, outline, reporter);
+	for (const field of outline.fields.values()) if (hasCurrentValue(field)) checkCurrentValue(field, outline, referenceData, reporter);
+}
+function hasCurrentValue(field) {
+	return field.currentValue !== void 0;
+}
+function checkRecordField(name, outline, reporter) {
+	const path = ["recordField"];
+	const field = outline.fields.get(name);
+	let problem;
+	if (field === void 0) problem = "is not the name of a field of the form";
+	else if (field.type !== "dropdown" || field.referenceData === void 0) problem = "is not a dropdown with referenceData";
+	else if (!field.required) problem = "does not have isRequired: true";
+	if (problem !== void 0) reporter.report("invalid-record-field", path, `"${name}" ${problem}`);
+	if (![...outline.fields.values()].some(hasCurrentValue)) reporter.report("unused-record-field", path, "no field has a currentValue, so the form changes no record");
+	if (outline.emitsIssueForm) reporter.report("issue-form-record-field", path, "a form with emitIssueForm: true cannot have a recordField; a GitHub issue form cannot show the current values of a record");
+}
+function checkCurrentValue(field, { fields, recordField }, referenceData, reporter) {
+	const attribute = field.currentValue;
+	const path = [...field.path, "currentValue"];
+	if (recordField === void 0) {
+		reporter.report("misplaced-current-value", path, "the form has no recordField, which selects the record that current values come from");
+		return;
+	}
+	if (field.name === recordField) {
+		reporter.report("misplaced-current-value", path, `"${field.name}" is the record field, which selects the record and has no current value itself`);
+		return;
+	}
+	const data = fields.get(recordField)?.referenceData;
+	const file = data === void 0 ? void 0 : referenceData.get(data);
+	if (file?.attributes === void 0 || file.rows === void 0) return;
+	if (!file.attributes.has(attribute)) {
+		reporter.report("unknown-attribute", path, `"${attribute}" is not an attribute of the reference data "${data}"`);
+		return;
+	}
+	const invalid = file.rows.flatMap((row) => {
+		const raw = row[attribute];
+		if (typeof raw !== "string") return [];
+		const value = normalizeText(raw);
+		if (value === "") return [];
+		return (field.type === "dropdown" ? field.choiceValues?.has(value) ?? true : field.type !== "text" || !value.includes("\n")) ? [] : [{
+			record: row.value,
+			value
+		}];
+	});
+	const [first] = invalid;
+	if (first === void 0) return;
+	const others = invalid.length === 1 ? "" : ` (and ${invalid.length - 1} more rows)`;
+	reporter.report("invalid-current-value", path, field.type === "dropdown" ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which is not a choice of "${field.name}"` : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${field.name}" cannot hold; use a comment field`);
+}
+// src/lint-references.ts
+var FUNCTIONS = ["iif"];
+function checkReferences({ expressions, checkFields, fields }, reporter) {
+	for (const expression of expressions) checkExpression(expression, fields, reporter);
+	for (const named of checkFields) checkCheckFields(named, fields, reporter);
+}
+function checkExpression({ text, path, scope }, fields, reporter) {
+	const parser = new ConditionsParser();
+	const ast = parser.parseExpression(text);
+	if (!ast) {
+		const at = parser.error?.at;
+		reporter.report("expression-syntax", path, `the expression cannot be parsed${at === void 0 ? "" : ` (at character ${at + 1})`}: ${text}`);
+		return;
+	}
+	const operands = [];
+	ast.addOperandsToList(operands);
+	for (const operand of operands) if (operand instanceof FunctionOperand) {
+		if (!FUNCTIONS.includes(operand.functionName)) reporter.report("unsupported-function", path, `function "${operand.functionName}" is not supported; the only supported function is iif`);
+	} else if (operand instanceof Variable) checkReference(operand.variable, path, scope, fields, reporter);
+}
+function checkReference(name, path, scope, fields, reporter) {
+	if (name === "item") {
+		if (!scope.item) reporter.report("misplaced-item-reference", path, "{item} may be used only in choicesVisibleIf");
+		return;
+	}
+	if (name.startsWith("$item.")) {
+		const attribute = name.slice(6);
+		if (scope.attributes === void 0) reporter.report("misplaced-item-reference", path, `{${name}} may be used only in the choicesVisibleIf of a field with referenceData`);
+		else if (scope.attributes !== "unknown" && !scope.attributes.has(attribute)) reporter.report("unknown-attribute", path, `{${name}} does not refer to an attribute of the field's reference data`);
+		return;
+	}
+	if (!fields.has(name)) reporter.report("unknown-reference", path, `{${name}} does not refer to a field of this form`);
+}
+function checkCheckFields({ names, owner }, fields, reporter) {
+	const seen = /* @__PURE__ */ new Set();
+	for (const { name, path } of names) {
+		if (!fields.has(name)) reporter.report("unknown-reference", path, `"${name}" is not the name of a field of the form`);
+		else if (name === owner) reporter.report("check-own-field", path, `"${name}" is the field the validator is on, whose value the check always receives`);
+		else if (seen.has(name)) reporter.report("duplicate-check-field", path, `"${name}" is already named in these fields`);
+		seen.add(name);
+	}
+}
 // src/lint-form.ts
 var FIELD_PROPERTIES = [
 	"type",
@@ -91480,7 +91739,6 @@ var VALIDATOR_CLASSES = {
 	expression: "expressionvalidator",
 	check: "checkvalidator"
 };
-var FUNCTIONS = ["iif"];
 function checkProperties(value, place, path, reporter) {
 	const allowed = SUPPORTED_PROPERTIES[place];
 	for (const key of Object.keys(value)) {
@@ -91492,64 +91750,49 @@ function checkProperties(value, place, path, reporter) {
 		reporter.report("unsupported-property", [...path, key], message, "key");
 	}
 }
-var FormChecker = class {
+var FormReader = class {
+	reporter;
 	referenceData;
 	schemaRequired;
 	schemaBounded;
-	reporter = new Reporter();
-	references = /* @__PURE__ */ new Set();
-	checks = [];
-	checkFields = [];
-	defaultLocale;
-	constructor(referenceData, schemaRequired, schemaBounded) {
+	outline = {
+		emitsIssueForm: false,
+		fields: /* @__PURE__ */ new Map(),
+		expressions: [],
+		checkFields: [],
+		checks: [],
+		references: /* @__PURE__ */ new Set()
+	};
+	fieldLabels = /* @__PURE__ */ new Set();
+	pageNames = /* @__PURE__ */ new Set();
+	constructor(reporter, referenceData, schemaRequired, schemaBounded) {
+		this.reporter = reporter;
 		this.referenceData = referenceData;
 		this.schemaRequired = schemaRequired;
 		this.schemaBounded = schemaBounded;
 	}
-	fields = /* @__PURE__ */ new Map();
-	expressions = [];
-	fieldLabels = /* @__PURE__ */ new Map();
-	pageNames = /* @__PURE__ */ new Set();
-	dependents = [];
-	currentValues = [];
-	recordField;
-	page = 0;
-	emitsIssueForm = false;
-	check(value) {
-		const result = {
-			reporter: this.reporter,
-			references: this.references,
-			checks: this.checks
-		};
-		const reporter = this.reporter;
-		if (!expectRecord(value, [], reporter)) return result;
+	read(value) {
+		const { outline, reporter } = this;
 		checkProperties(value, "survey", [], reporter);
-		if (expectKey(value, "formId", [], reporter) && checkIdentifier(value.formId, ["formId"], "a form ID", reporter)) result.formId = value.formId;
-		if (expectKey(value, "defaultLocale", [], reporter) && checkLocale(value.defaultLocale, ["defaultLocale"], reporter)) this.defaultLocale = value.defaultLocale;
+		if (expectKey(value, "formId", [], reporter) && checkIdentifier(value.formId, ["formId"], "a form ID", reporter)) outline.formId = value.formId;
+		if (expectKey(value, "defaultLocale", [], reporter) && checkLocale(value.defaultLocale, ["defaultLocale"], reporter)) outline.defaultLocale = value.defaultLocale;
 		if (has(value, "emitIssueForm")) {
-			if (typeof value.emitIssueForm === "boolean") this.emitsIssueForm = value.emitIssueForm;
+			if (typeof value.emitIssueForm === "boolean") outline.emitsIssueForm = value.emitIssueForm;
 			else reporter.report("invalid-type", ["emitIssueForm"], `expected true or false, found ${describe(value.emitIssueForm)}`);
 		}
 		for (const key of ["title", "description"]) {
-			if (this.emitsIssueForm && !expectKey(value, key, [], reporter)) continue;
+			if (outline.emitsIssueForm && !expectKey(value, key, [], reporter)) continue;
 			if (!has(value, key)) continue;
 			checkLocalizable(value[key], [key], reporter);
 			this.checkIssueFormText(defaultText(value[key]), [key], `the form's ${key}`);
 		}
 		if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
-		if (has(value, "schema") && checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter)) result.schema = value.schema;
-		if (has(value, "recordField") && expectString(value.recordField, ["recordField"], reporter)) this.recordField = value.recordField;
+		if (has(value, "schema")) checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter);
+		if (has(value, "recordField") && expectString(value.recordField, ["recordField"], reporter)) outline.recordField = value.recordField;
 		if (expectKey(value, "pages", [], reporter)) expectSequence(value.pages, ["pages"], reporter)?.forEach((page, index) => {
-			this.page = index;
-			this.checkPage(page, ["pages", index]);
+			this.checkPage(page, index);
 		});
-		for (const expression of this.expressions) this.checkExpression(expression);
-		for (const pending of this.checkFields) this.checkCheckFields(pending);
-		for (const dependent of this.dependents) this.checkDependent(dependent);
-		if (this.recordField !== void 0) this.checkRecordField(this.recordField);
-		for (const pending of this.currentValues) this.checkCurrentValue(pending);
-		if (expectKey(value, "issueTitle", [], reporter) && expectString(value.issueTitle, ["issueTitle"], reporter)) this.checkIssueTitle(value.issueTitle);
-		return result;
+		return outline;
 	}
 	checkFixedValues(value) {
 		const reporter = this.reporter;
@@ -91572,7 +91815,8 @@ var FormChecker = class {
 			if (expectKey(item, "value", path, reporter) && expectString(item.value, [...path, "value"], reporter)) checkDataValue(item.value, [...path, "value"], "fixed value", reporter);
 		});
 	}
-	checkPage(value, path) {
+	checkPage(value, page) {
+		const path = ["pages", page];
 		const reporter = this.reporter;
 		if (!expectRecord(value, path, reporter)) return;
 		checkProperties(value, "page", path, reporter);
@@ -91583,7 +91827,7 @@ var FormChecker = class {
 		if (has(value, "title")) checkLocalizable(value.title, [...path, "title"], reporter);
 		if (has(value, "visibleIf")) this.queueExpression(value.visibleIf, [...path, "visibleIf"]);
 		if (expectKey(value, "elements", path, reporter)) expectSequence(value.elements, [...path, "elements"], reporter)?.forEach((element, index) => {
-			this.checkField(element, [
+			this.checkField(element, page, [
 				...path,
 				"elements",
 				index
@@ -91595,29 +91839,31 @@ var FormChecker = class {
 		this.reporter.report("invalid-type", path, `expected a non-empty string, found ${typeof value === "string" ? "an empty string" : describe(value)}`);
 		return false;
 	}
-	checkField(value, path) {
-		const reporter = this.reporter;
+	checkField(value, page, path) {
+		const { outline, reporter } = this;
 		if (!expectRecord(value, path, reporter)) return;
 		let type;
 		if (expectKey(value, "type", path, reporter)) {
 			if (FIELD_TYPES.includes(value.type)) type = value.type;
 			else reporter.report("unsupported-field-type", [...path, "type"], typeof value.type === "string" ? `field type "${value.type}" is not supported; supported: ${FIELD_TYPES.join(", ")}` : `expected a field type, found ${describe(value.type)}`);
 		}
-		const info = {
+		const field = {
 			name: "",
+			path,
 			type: typeof value.type === "string" ? value.type : void 0,
-			hasRegexValidator: typeof value.name === "string" && this.schemaBounded.has(value.name),
-			page: this.page,
+			bounded: typeof value.name === "string" && this.schemaBounded.has(value.name),
+			page,
 			required: value.isRequired === true || typeof value.name === "string" && this.schemaRequired.has(value.name),
 			referenceData: typeof value.referenceData === "string" ? value.referenceData : void 0,
-			choiceValues: this.choiceValuesOf(value)
+			choiceValues: this.choiceValuesOf(value),
+			dependencies: []
 		};
 		if (expectKey(value, "name", path, reporter) && this.checkName(value.name, [...path, "name"])) {
-			info.name = value.name;
+			field.name = value.name;
 			checkDataName(value.name, [...path, "name"], "field", reporter);
-			if (this.emitsIssueForm && value.name === "form-id") reporter.report("issue-form-field-id", [...path, "name"], `the name "${FORM_ID_ELEMENT_ID}" is the id of the issue form's Form ID element`);
-			if (this.fields.has(value.name)) reporter.report("duplicate-field-name", [...path, "name"], `another field is named "${value.name}"`);
-			else this.fields.set(value.name, info);
+			if (outline.emitsIssueForm && value.name === "form-id") reporter.report("issue-form-field-id", [...path, "name"], `the name "${FORM_ID_ELEMENT_ID}" is the id of the issue form's Form ID element`);
+			if (outline.fields.has(value.name)) reporter.report("duplicate-field-name", [...path, "name"], `another field is named "${value.name}"`);
+			else outline.fields.set(value.name, field);
 		}
 		if (type === void 0) return;
 		checkProperties(value, type, path, reporter);
@@ -91628,8 +91874,8 @@ var FormChecker = class {
 				checkLabelLineBreak(label, [...path, "title"], "field", reporter);
 				if (label === "Form ID") reporter.report("reserved-field-label", [...path, "title"], `"${FORM_ID_LABEL}" is the heading of the form ID section of an issue created from an emitted issue form`);
 				this.checkIssueFormText(label, [...path, "title"], "the field label");
-				if (this.fieldLabels.get(label) !== void 0) reporter.report("duplicate-field-label", [...path, "title"], `another field has the label "${label}" in the default locale`);
-				else this.fieldLabels.set(label, path);
+				if (this.fieldLabels.has(label)) reporter.report("duplicate-field-label", [...path, "title"], `another field has the label "${label}" in the default locale`);
+				this.fieldLabels.add(label);
 			}
 		}
 		if (has(value, "description")) checkLocalizable(value.description, [...path, "description"], reporter);
@@ -91641,104 +91887,22 @@ var FormChecker = class {
 			"enableIf",
 			"defaultValueExpression"
 		]) if (has(value, key)) this.queueExpression(value[key], [...path, key]);
-		if (has(value, "validators") && this.checkValidators(value.validators, [...path, "validators"], typeof value.name === "string" && value.name !== "" ? value.name : void 0)) info.hasRegexValidator = true;
+		if (has(value, "validators") && this.checkValidators(value.validators, [...path, "validators"], typeof value.name === "string" && value.name !== "" ? value.name : void 0)) field.bounded = true;
 		if (type === "dropdown" || type === "checkbox") this.checkChoiceField(value, type, path);
-		if (info.name !== "" && this.fields.get(info.name) === info) {
-			const sources = dependencySources(value);
-			if (has(value, "currentValue") && type !== "checkbox") {
-				const currentPath = [...path, "currentValue"];
-				if (expectString(value.currentValue, currentPath, reporter)) {
-					this.currentValues.push({
-						info,
-						attribute: value.currentValue,
-						path: currentPath
-					});
-					if (has(value, "defaultValueExpression")) reporter.report("misplaced-current-value", currentPath, `"${info.name}" also has defaultValueExpression; a field starts either at its current value or at a default`);
-					if (this.recordField !== void 0) sources.push({
-						via: "currentValue",
-						names: [this.recordField]
-					});
-				}
-			}
-			if (sources.length > 0) this.dependents.push({
-				info,
-				path,
-				visibleIf: typeof value.visibleIf === "string" ? value.visibleIf : void 0,
-				sources
-			});
+		if (outline.fields.get(field.name) !== field) return;
+		field.dependencies = dependenciesOf(value);
+		if (typeof value.visibleIf === "string") field.visibleIf = value.visibleIf;
+		if (has(value, "currentValue") && type !== "checkbox") {
+			const currentPath = [...path, "currentValue"];
+			if (!expectString(value.currentValue, currentPath, reporter)) return;
+			field.currentValue = value.currentValue;
+			if (has(value, "defaultValueExpression")) reporter.report("misplaced-current-value", currentPath, `"${field.name}" also has defaultValueExpression; a field starts either at its current value or at a default`);
 		}
 	}
 	choiceValuesOf(field) {
 		const choices = typeof field.referenceData === "string" ? this.referenceData.get(field.referenceData)?.rows : field.choices;
 		if (!Array.isArray(choices)) return void 0;
 		return new Set(choices.map((choice) => isRecord(choice) ? choice.value : choice));
-	}
-	checkRecordField(name) {
-		const reporter = this.reporter;
-		const path = ["recordField"];
-		const field = this.fields.get(name);
-		let problem;
-		if (field === void 0) problem = "is not the name of a field of the form";
-		else if (field.type !== "dropdown" || field.referenceData === void 0) problem = "is not a dropdown with referenceData";
-		else if (!field.required) problem = "does not have isRequired: true";
-		if (problem !== void 0) reporter.report("invalid-record-field", path, `"${name}" ${problem}`);
-		if (this.currentValues.length === 0) reporter.report("unused-record-field", path, "no field has a currentValue, so the form changes no record");
-		if (this.emitsIssueForm) reporter.report("issue-form-record-field", path, "a form with emitIssueForm: true cannot have a recordField; a GitHub issue form cannot show the current values of a record");
-	}
-	checkCurrentValue({ info, attribute, path }) {
-		const reporter = this.reporter;
-		if (this.recordField === void 0) {
-			reporter.report("misplaced-current-value", path, "the form has no recordField, which selects the record that current values come from");
-			return;
-		}
-		if (info.name === this.recordField) {
-			reporter.report("misplaced-current-value", path, `"${info.name}" is the record field, which selects the record and has no current value itself`);
-			return;
-		}
-		const data = this.fields.get(this.recordField)?.referenceData;
-		const file = data === void 0 ? void 0 : this.referenceData.get(data);
-		if (file?.attributes === void 0 || file.rows === void 0) return;
-		if (!file.attributes.has(attribute)) {
-			reporter.report("unknown-attribute", path, `"${attribute}" is not an attribute of the reference data "${data}"`);
-			return;
-		}
-		const invalid = file.rows.flatMap((row) => {
-			const raw = row[attribute];
-			if (typeof raw !== "string") return [];
-			const value = normalizeText(raw);
-			if (value === "") return [];
-			return (info.type === "dropdown" ? info.choiceValues?.has(value) ?? true : info.type !== "text" || !value.includes("\n")) ? [] : [{
-				record: row.value,
-				value
-			}];
-		});
-		const [first] = invalid;
-		if (first === void 0) return;
-		const others = invalid.length === 1 ? "" : ` (and ${invalid.length - 1} more rows)`;
-		reporter.report("invalid-current-value", path, info.type === "dropdown" ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which is not a choice of "${info.name}"` : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${info.name}" cannot hold; use a comment field`);
-	}
-	checkDependent({ info, path, visibleIf, sources }) {
-		const samePage = /* @__PURE__ */ new Map();
-		const laterPage = /* @__PURE__ */ new Map();
-		for (const source of sources) {
-			const names = source.names ?? (source.expression === void 0 ? [] : fieldReferences(source.expression));
-			for (const name of names) {
-				const other = this.fields.get(name);
-				if (other === void 0 || other === info || !other.required) continue;
-				const into = other.page === info.page ? samePage : other.page > info.page ? laterPage : void 0;
-				if (into === void 0) continue;
-				const vias = into.get(name) ?? [];
-				if (!vias.includes(source.via)) vias.push(source.via);
-				into.set(name, vias);
-			}
-		}
-		if (laterPage.size > 0) this.reporter.report("dependency-on-later-page", path, `"${info.name}" depends on ${describeDependencies(laterPage)}, on a later page, which the requester answers after this one; move "${info.name}" to that page or a later one`);
-		const guarded = visibleIf === void 0 ? /* @__PURE__ */ new Set() : guards(visibleIf);
-		const unguarded = new Map([...samePage].filter(([name]) => !guarded.has(name)));
-		if (unguarded.size === 0) return;
-		const terms = [...unguarded.keys()].map((name) => `{${name}} notempty`);
-		const suggestion = visibleIf === void 0 ? terms.join(" and ") : `${terms.join(" and ")} and (${visibleIf})`;
-		this.reporter.report("dependent-field-not-hidden", visibleIf === void 0 ? path : [...path, "visibleIf"], `"${info.name}" depends on ${describeDependencies(unguarded)}, on the same page, and ${visibleIf === void 0 ? "has no visibleIf to hide it" : "its visibleIf does not hide it"} until ${unguarded.size === 1 ? "that field is" : "those fields are"} answered; for example, visibleIf: "${suggestion}"`);
 	}
 	checkValidators(value, path, owner) {
 		const reporter = this.reporter;
@@ -91776,7 +91940,7 @@ var FormChecker = class {
 	checkCheckValidator(validator, path, owner) {
 		const reporter = this.reporter;
 		checkProperties(validator, "checkvalidator", path, reporter);
-		if (expectKey(validator, "check", path, reporter) && checkIdentifier(validator.check, [...path, "check"], "a check name", reporter)) this.checks.push({
+		if (expectKey(validator, "check", path, reporter) && checkIdentifier(validator.check, [...path, "check"], "a check name", reporter)) this.outline.checks.push({
 			name: validator.check,
 			path: [...path, "check"]
 		});
@@ -91795,19 +91959,10 @@ var FormChecker = class {
 			});
 			else reporter.report("invalid-type", [...fieldsPath, index], `expected a field name, found ${describe(name)}; quote the value`);
 		});
-		this.checkFields.push({
+		this.outline.checkFields.push({
 			names,
 			owner
 		});
-	}
-	checkCheckFields({ names, owner }) {
-		const seen = /* @__PURE__ */ new Set();
-		for (const { name, path } of names) {
-			if (!this.fields.has(name)) this.reporter.report("unknown-reference", path, `"${name}" is not the name of a field of the form`);
-			else if (name === owner) this.reporter.report("check-own-field", path, `"${name}" is the field the validator is on, whose value the check always receives`);
-			else if (seen.has(name)) this.reporter.report("duplicate-check-field", path, `"${name}" is already named in these fields`);
-			seen.add(name);
-		}
 	}
 	checkChoiceField(value, type, path) {
 		const reporter = this.reporter;
@@ -91861,178 +92016,45 @@ var FormChecker = class {
 		});
 	}
 	checkIssueFormText(text, path, what) {
-		if (!this.emitsIssueForm || text === void 0 || text.trim() !== "") return;
+		if (!this.outline.emitsIssueForm || text === void 0 || text.trim() !== "") return;
 		this.reporter.report("issue-form-blank-text", path, `${what} in the default locale is empty or only white space, which an issue form does not accept`);
 	}
 	queueExpression(value, path, scope = { item: false }) {
-		if (expectString(value, path, this.reporter)) this.expressions.push({
+		if (expectString(value, path, this.reporter)) this.outline.expressions.push({
 			text: value,
 			path,
 			scope
 		});
 	}
-	checkExpression({ text, path, scope }) {
-		const reporter = this.reporter;
-		const parser = new ConditionsParser();
-		const ast = parser.parseExpression(text);
-		if (!ast) {
-			const at = parser.error?.at;
-			reporter.report("expression-syntax", path, `the expression cannot be parsed${at === void 0 ? "" : ` (at character ${at + 1})`}: ${text}`);
-			return;
-		}
-		const operands = [];
-		ast.addOperandsToList(operands);
-		for (const operand of operands) if (operand instanceof FunctionOperand) {
-			if (!FUNCTIONS.includes(operand.functionName)) reporter.report("unsupported-function", path, `function "${operand.functionName}" is not supported; the only supported function is iif`);
-		} else if (operand instanceof Variable) this.checkReference(operand.variable, path, scope);
-	}
-	checkReference(name, path, scope) {
-		const reporter = this.reporter;
-		if (name === "item") {
-			if (!scope.item) reporter.report("misplaced-item-reference", path, "{item} may be used only in choicesVisibleIf");
-			return;
-		}
-		if (name.startsWith("$item.")) {
-			const attribute = name.slice(6);
-			if (scope.attributes === void 0) reporter.report("misplaced-item-reference", path, `{${name}} may be used only in the choicesVisibleIf of a field with referenceData`);
-			else if (scope.attributes !== "unknown" && !scope.attributes.has(attribute)) reporter.report("unknown-attribute", path, `{${name}} does not refer to an attribute of the field's reference data`);
-			return;
-		}
-		if (!this.fields.has(name)) reporter.report("unknown-reference", path, `{${name}} does not refer to a field of this form`);
-	}
-	checkIssueTitle(title) {
-		const reporter = this.reporter;
-		const path = ["issueTitle"];
-		if (/[\r\n]/.test(title)) reporter.report("issue-title-line-break", path, "the issue title must not contain a line break");
-		let outside = "";
-		let index = 0;
-		while (index < title.length) {
-			const open = title.indexOf("{", index);
-			const close = title.indexOf("}", index);
-			if (close !== -1 && (open === -1 || close < open)) {
-				reporter.report("issue-title-brace", path, `"}" at character ${close + 1} does not end a reference; braces cannot be written as text`);
-				outside += title.slice(index, close);
-				index = close + 1;
-				continue;
-			}
-			if (open === -1) {
-				outside += title.slice(index);
-				break;
-			}
-			outside += title.slice(index, open);
-			if (close === -1) {
-				reporter.report("issue-title-brace", path, `"{" at character ${open + 1} starts a reference that has no "}"`);
-				break;
-			}
-			const name = title.slice(open + 1, close);
-			if (name.includes("{")) reporter.report("issue-title-brace", path, `"{" in the reference "{${name}}"; braces cannot be written as text`);
-			else this.checkTitleReference(name);
-			index = close + 1;
-		}
-		if (outside.trim() === "") reporter.report("issue-title-empty", path, "the issue title must contain text outside its references, so that it is never empty");
-	}
-	checkTitleReference(name) {
-		const reporter = this.reporter;
-		const path = ["issueTitle"];
-		const field = this.fields.get(name);
-		if (field === void 0) {
-			reporter.report("issue-title-reference", path, `{${name}} does not refer to a field of this form`);
-			return;
-		}
-		if (field.type === "comment") {
-			reporter.report("issue-title-reference", path, `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, and checkbox fields`);
-			return;
-		}
-		if (field.type === "text" && !field.hasRegexValidator) reporter.report("issue-title-unbounded", path, `{${name}} refers to a text field without a regex validator, or a pattern or maxLength in the form's JSON Schema; one should bound the length of its value`);
-	}
 	checkReferenceData(value, path) {
-		const reporter = this.reporter;
+		const { outline, reporter } = this;
 		if (!checkIdentifier(value, path, "a reference data name", reporter)) return "unknown";
-		this.references.add(value);
+		outline.references.add(value);
 		const file = this.referenceData.get(value);
 		if (file === void 0) {
 			reporter.report("missing-reference-data", path, `no reference data file is named "${value}.yaml"`);
 			return "unknown";
 		}
-		if (file.defaultLocale !== void 0 && this.defaultLocale !== void 0 && file.defaultLocale !== this.defaultLocale) reporter.report("reference-data-locale", path, `the reference data "${value}" has the default locale "${file.defaultLocale}", and this form "${this.defaultLocale}"`);
+		if (file.defaultLocale !== void 0 && outline.defaultLocale !== void 0 && file.defaultLocale !== outline.defaultLocale) reporter.report("reference-data-locale", path, `the reference data "${value}" has the default locale "${file.defaultLocale}", and this form "${outline.defaultLocale}"`);
 		return file.attributes ?? "unknown";
 	}
 };
-function dependencySources(field) {
-	const sources = [];
-	const add = (via, value) => {
-		if (typeof value === "string") sources.push({
-			via,
-			expression: value
-		});
-	};
-	add("choicesVisibleIf", field.choicesVisibleIf);
-	if (Array.isArray(field.choices)) for (const choice of field.choices) {
-		if (!isRecord(choice)) continue;
-		add("a choice's visibleIf", choice.visibleIf);
-		add("a choice's enableIf", choice.enableIf);
-	}
-	add("defaultValueExpression", field.defaultValueExpression);
-	add("requiredIf", field.requiredIf);
-	if (Array.isArray(field.validators)) for (const validator of field.validators) {
-		if (!isRecord(validator)) continue;
-		if (validator.type === "expression") add("an expression validator", validator.expression);
-		if (validator.type === "check" && Array.isArray(validator.fields)) sources.push({
-			via: "a check validator's fields",
-			names: validator.fields.filter((name) => typeof name === "string")
-		});
-	}
-	return sources;
-}
-function parse$1(expression) {
-	return new ConditionsParser().parseExpression(expression) ?? void 0;
-}
-function fieldReferences(expression) {
-	const ast = parse$1(expression);
-	if (ast === void 0) return [];
-	const operands = [];
-	ast.addOperandsToList(operands);
-	return operands.filter((operand) => operand instanceof Variable).map((operand) => operand.variable).filter((name) => name !== "item" && !name.startsWith("$item."));
-}
-function isNonEmptyLiteral(operand) {
-	if (!(operand instanceof Const) || operand instanceof Variable) return false;
-	const value = operand.correctValue;
-	return typeof value === "string" && value !== "" || typeof value === "number";
-}
-function guards(condition) {
-	const ast = parse$1(condition);
-	return ast === void 0 ? /* @__PURE__ */ new Set() : guardsOf(ast);
-}
-function guardsOf(operand) {
-	if (operand instanceof UnaryOperand) {
-		const inner = operand.expression;
-		return operand.operator === "notempty" && inner instanceof Variable ? /* @__PURE__ */ new Set([inner.variable]) : /* @__PURE__ */ new Set();
-	}
-	if (!(operand instanceof BinaryOperand)) return /* @__PURE__ */ new Set();
-	const left = operand.leftOperand;
-	const right = operand.rightOperand;
-	if (operand.isConjunction) {
-		const a = guardsOf(left);
-		const b = guardsOf(right);
-		return operand.conjunction === "and" ? /* @__PURE__ */ new Set([...a, ...b]) : new Set([...a].filter((name) => b.has(name)));
-	}
-	switch (operand.operator) {
-		case "equal":
-			if (left instanceof Variable && isNonEmptyLiteral(right)) return /* @__PURE__ */ new Set([left.variable]);
-			if (right instanceof Variable && isNonEmptyLiteral(left)) return /* @__PURE__ */ new Set([right.variable]);
-			return /* @__PURE__ */ new Set();
-		case "contains": return left instanceof Variable && isNonEmptyLiteral(right) ? /* @__PURE__ */ new Set([left.variable]) : /* @__PURE__ */ new Set();
-		case "anyof":
-		case "allof": return left instanceof Variable && right instanceof ArrayOperand && right.values.length > 0 && right.values.every(isNonEmptyLiteral) ? /* @__PURE__ */ new Set([left.variable]) : /* @__PURE__ */ new Set();
-		default: return /* @__PURE__ */ new Set();
-	}
-}
-function describeDependencies(dependencies) {
-	const parts = [...dependencies].map(([name, vias]) => `"${name}" (${vias.join(", ")})`);
-	return parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
-}
 function checkFormDefinition(value, referenceData, schema) {
-	return new FormChecker(referenceData, requiredNames(schema), boundedNames(schema)).check(value);
+	const reporter = new Reporter();
+	if (!expectRecord(value, [], reporter)) return {
+		reporter,
+		references: /* @__PURE__ */ new Set(),
+		checks: []
+	};
+	const outline = new FormReader(reporter, referenceData, requiredNames(schema), boundedNames(schema)).read(value);
+	checkReferences(outline, reporter);
+	checkDependencies(outline, reporter);
+	checkRecordForm(outline, referenceData, reporter);
+	if (expectKey(value, "issueTitle", [], reporter) && expectString(value.issueTitle, ["issueTitle"], reporter)) checkIssueTitle(value.issueTitle, outline.fields, reporter);
+	return {
+		reporter,
+		...outline
+	};
 }
 // src/lint-reference-data.ts
 var ROOT_KEYS = ["defaultLocale", "choices"];
@@ -92535,24 +92557,8 @@ function lintReferenceData(inputDir) {
 		sources
 	};
 }
-async function lintDefinitions(inputDir, options = {}) {
-	const loaded = await loadChecks(inputDir);
-	await (options.settle ?? ticks)();
-	return lintLoaded(inputDir, loaded, options);
-}
-function lintLoaded(inputDir, loaded, options = {}) {
-	const findings = [];
-	const result = {
-		findings,
-		forms: /* @__PURE__ */ new Map(),
-		checks: /* @__PURE__ */ new Map()
-	};
-	const data = lintReferenceData(inputDir);
-	const lookup = new Map([...data.files].map(([name, file]) => [name, file.info]));
-	const referenced = /* @__PURE__ */ new Set();
-	const usedChecks = /* @__PURE__ */ new Set();
-	const formsDir = join(inputDir, FORMS_DIR);
-	const formFiles = yamlFiles(formsDir);
+function lintForms(inputDir, data, loaded) {
+	const lookup = new Map([...data].map(([name, { info }]) => [name, info]));
 	const schemas = /* @__PURE__ */ new Map();
 	const schemaOf = (value) => {
 		if (!isRecord(value) || typeof value.schema !== "string") return void 0;
@@ -92564,132 +92570,184 @@ function lintLoaded(inputDir, loaded, options = {}) {
 		}
 		return schema;
 	};
-	const declared = /* @__PURE__ */ new Map();
-	const formSources = [];
-	let unknownFormId = false;
-	let unreadableForm = false;
-	for (const name of formFiles) {
-		const source = new SourceFile(join(formsDir, name));
-		formSources.push(source);
-		if (!source.parsed) {
-			unknownFormId = true;
-			unreadableForm = true;
-			continue;
-		}
-		const schema = schemaOf(source.value);
-		const check = checkFormDefinition(source.value, lookup, schema?.info);
-		source.add(check.reporter.issues);
-		if (schema !== void 0 && !schema.exists) source.addIssue({
-			rule: "missing-schema",
-			path: ["schema"],
-			message: `no file ${schema.file}`
-		});
-		for (const name of check.references) referenced.add(name);
-		for (const use of check.checks) {
-			usedChecks.add(use.name);
-			if (!loaded.checks.has(use.name)) source.addIssue({
-				rule: "missing-check",
-				path: use.path,
-				message: `no file ${use.name}.mjs in ${loaded.dir}`
+	const formsDir = join(inputDir, FORMS_DIR);
+	return {
+		forms: yamlFiles(formsDir).map((name) => {
+			const source = new SourceFile(join(formsDir, name));
+			if (!source.parsed) return { source };
+			const schema = schemaOf(source.value);
+			const check = checkFormDefinition(source.value, lookup, schema?.info);
+			source.add(check.reporter.issues);
+			if (schema !== void 0 && !schema.exists) source.addIssue({
+				rule: "missing-schema",
+				path: ["schema"],
+				message: `no file ${schema.file}`
 			});
-		}
-		if (check.formId === void 0) {
-			unknownFormId = true;
+			for (const use of check.checks) {
+				if (loaded.checks.has(use.name)) continue;
+				source.addIssue({
+					rule: "missing-check",
+					path: use.path,
+					message: `no file ${use.name}.mjs in ${loaded.dir}`
+				});
+			}
+			return {
+				source,
+				check,
+				...schema && { schema }
+			};
+		}),
+		schemas: [...schemas.values()]
+	};
+}
+function lintSite(inputDir) {
+	const file = join(inputDir, SITE_FILE);
+	if (!existsSync(file)) return { findings: [finding(file, "missing-site-definition", "the input directory has no site definition")] };
+	const source = new SourceFile(file);
+	const { findings } = source;
+	if (!source.parsed) return {
+		findings,
+		source
+	};
+	const { reporter, targets } = checkSiteDefinition(source.value);
+	source.add(reporter.issues);
+	return {
+		findings,
+		source,
+		targets
+	};
+}
+function declareForms(forms) {
+	const declared = /* @__PURE__ */ new Map();
+	for (const form of forms) {
+		const formId = form.check?.formId;
+		if (formId === void 0) continue;
+		const first = declared.get(formId);
+		if (first === void 0) {
+			declared.set(formId, form);
 			continue;
 		}
-		const first = declared.get(check.formId);
-		if (first !== void 0) source.addIssue({
+		form.source.addIssue({
 			rule: "duplicate-form-id",
 			path: ["formId"],
-			message: `form ID "${check.formId}" is already declared in ${first.source.file}`
-		});
-		else declared.set(check.formId, {
-			source,
-			formId: check.formId
+			message: `form ID "${formId}" is already declared in ${first.source.file}`
 		});
 	}
-	const issueFormNames = /* @__PURE__ */ new Map();
+	return declared;
+}
+function checkIssueFormNames(declared) {
+	const names = /* @__PURE__ */ new Map();
 	for (const { source } of declared.values()) {
 		const definition = source.value;
 		if (definition.emitIssueForm !== true) continue;
 		const name = defaultText(definition.title);
 		if (name === void 0) continue;
-		const first = issueFormNames.get(name);
+		const first = names.get(name);
 		if (first !== void 0) source.addIssue({
 			rule: "duplicate-issue-form-name",
 			path: ["title"],
 			message: `${first.file} also emits an issue form named "${name}"; GitHub requires distinct names`
 		});
-		else issueFormNames.set(name, source);
+		else names.set(name, source);
 	}
-	const sitePath = join(inputDir, SITE_FILE);
-	const targeted = /* @__PURE__ */ new Set();
-	let siteChecked = false;
-	if (!existsSync(sitePath)) findings.push(finding(sitePath, "missing-site-definition", "the input directory has no site definition"));
-	else {
-		const site = new SourceFile(sitePath);
-		if (site.parsed) {
-			const check = checkSiteDefinition(site.value);
-			siteChecked = true;
-			site.add(check.reporter.issues);
-			for (const target of check.targets) {
-				targeted.add(target.formId);
-				if (!declared.has(target.formId) && !unknownFormId) site.addIssue({
-					rule: "missing-form",
-					path: target.path,
-					message: `no form definition declares the form ID "${target.formId}"`
-				});
-			}
-			if (!site.hasErrors) result.site = site.value;
-		}
-		findings.push(...site.findings);
-	}
-	for (const [formId, { source }] of declared) if (siteChecked && !targeted.has(formId)) source.addIssue({
-		rule: "untargeted-form",
-		path: ["formId"],
-		message: `no choice of the site definition targets the form "${formId}"`
-	});
-	const formsChecked = !unreadableForm && formSources.every((source) => !source.hasErrors);
-	for (const [name, { source }] of data.files) if (formsChecked && !referenced.has(name)) source.addIssue({
-		rule: "unreferenced-reference-data",
-		path: [],
-		message: `no form definition refers to the reference data "${name}"`
-	});
-	const checkFindings = [];
-	for (const file of loaded.invalidFiles) checkFindings.push(finding(file, "invalid-check-file", "every file of the checks directory is a custom check named <check name>.mjs, where the check name is lowercase ASCII letters and digits in groups joined by single hyphens"));
-	for (const [name, check] of loaded.checks) {
-		for (const failure of check.failures) checkFindings.push(finding(check.file, "check-load-failure", `custom check: ${failure}`));
-		if (check.notAFunction) checkFindings.push(finding(check.file, "check-not-a-function", "the default export of a custom check must be a function"));
-		if (formsChecked && !usedChecks.has(name)) checkFindings.push(finding(check.file, "unused-check", `no form definition uses the custom check "${name}"`));
-		if (isUsable(check)) result.checks.set(name, {
-			file: check.file,
-			run: check.run
+}
+function checkTargets({ source: site, targets }, forms, declared) {
+	if (site === void 0 || targets === void 0) return;
+	if (forms.every(({ check }) => check?.formId !== void 0)) for (const { formId, path } of targets) {
+		if (declared.has(formId)) continue;
+		site.addIssue({
+			rule: "missing-form",
+			path,
+			message: `no form definition declares the form ID "${formId}"`
 		});
 	}
-	for (const description of loaded.unattributed) checkFindings.push(finding(loaded.dir, "check-load-failure", `an error was raised after the custom checks were loaded, from no check that can be named: ${description}`));
-	const usable = /* @__PURE__ */ new Map();
-	for (const [name, { source }] of data.files) if (!source.hasErrors) usable.set(name, source.value);
-	for (const source of formSources) {
-		const usableForm = !source.hasErrors && declared.get(source.value.formId)?.source === source && [...referencesOf(source.value)].every((name) => usable.has(name)) && checksOf(source.value).every((name) => result.checks.has(name));
-		const schema = schemaOf(source.value);
-		if (usableForm && (schema === void 0 || schema.info !== void 0)) {
-			const definition = source.value;
-			const resolved = resolveReferenceData(definition, usable);
-			if (definition.emitIssueForm === true) checkIssueFormOptions(definition, resolved, source);
-			if (schema?.info !== void 0) source.add(checkFormAgainstSchema(definition, resolved, schema.info));
-			if (!source.hasErrors) result.forms.set(definition.formId, mergeSchema(resolved, schema?.info));
-		}
-		findings.push(...source.findings);
+	const targeted = new Set(targets.map(({ formId }) => formId));
+	for (const [formId, { source }] of declared) {
+		if (targeted.has(formId)) continue;
+		source.addIssue({
+			rule: "untargeted-form",
+			path: ["formId"],
+			message: `no choice of the site definition targets the form "${formId}"`
+		});
 	}
-	for (const source of data.sources) findings.push(...source.findings);
-	for (const schema of schemas.values()) findings.push(...schema.findings);
-	findings.push(...checkFindings);
+}
+function checkUnreferencedData(data, forms) {
+	for (const [name, { source }] of data) {
+		if (forms.some(({ check }) => check?.references.has(name))) continue;
+		source.addIssue({
+			rule: "unreferenced-reference-data",
+			path: [],
+			message: `no form definition refers to the reference data "${name}"`
+		});
+	}
+}
+function customCheckFindings(loaded, forms) {
+	const findings = loaded.invalidFiles.map((file) => finding(file, "invalid-check-file", "every file of the checks directory is a custom check named <check name>.mjs, where the check name is lowercase ASCII letters and digits in groups joined by single hyphens"));
+	const used = new Set(forms?.flatMap(({ check }) => check?.checks.map(({ name }) => name) ?? []));
+	for (const [name, check] of loaded.checks) {
+		for (const failure of check.failures) findings.push(finding(check.file, "check-load-failure", `custom check: ${failure}`));
+		if (check.notAFunction) findings.push(finding(check.file, "check-not-a-function", "the default export of a custom check must be a function"));
+		if (forms !== void 0 && !used.has(name)) findings.push(finding(check.file, "unused-check", `no form definition uses the custom check "${name}"`));
+	}
+	for (const description of loaded.unattributed) findings.push(finding(loaded.dir, "check-load-failure", `an error was raised after the custom checks were loaded, from no check that can be named: ${description}`));
+	return findings;
+}
+function resolveForms(declared, data, checks) {
+	const usable = /* @__PURE__ */ new Map();
+	for (const [name, { source }] of data) if (!source.hasErrors) usable.set(name, source.value);
+	const resolvedForms = /* @__PURE__ */ new Map();
+	for (const [formId, { source, check, schema }] of declared) {
+		if (source.hasErrors || check === void 0) continue;
+		if (![...check.references].every((name) => usable.has(name))) continue;
+		if (!check.checks.every(({ name }) => checks.has(name))) continue;
+		if (schema !== void 0 && schema.info === void 0) continue;
+		const definition = source.value;
+		const resolved = resolveReferenceData(definition, usable);
+		if (definition.emitIssueForm === true) checkIssueFormOptions(definition, resolved, source);
+		if (schema?.info !== void 0) source.add(checkFormAgainstSchema(definition, resolved, schema.info));
+		if (!source.hasErrors) resolvedForms.set(formId, mergeSchema(resolved, schema?.info));
+	}
+	return resolvedForms;
+}
+async function lintDefinitions(inputDir, options = {}) {
+	const loaded = await loadChecks(inputDir);
+	await (options.settle ?? ticks)();
+	return lintLoaded(inputDir, loaded, options);
+}
+function lintLoaded(inputDir, loaded, options = {}) {
+	const data = lintReferenceData(inputDir);
+	const { forms, schemas } = lintForms(inputDir, data.files, loaded);
+	const site = lintSite(inputDir);
+	const declared = declareForms(forms);
+	checkIssueFormNames(declared);
+	checkTargets(site, forms, declared);
+	const formsChecked = forms.every(({ source }) => !source.hasErrors);
+	if (formsChecked) checkUnreferencedData(data.files, forms);
+	const checkFindings = customCheckFindings(loaded, formsChecked ? forms : void 0);
+	const checks = /* @__PURE__ */ new Map();
+	for (const [name, check] of loaded.checks) if (isUsable(check)) checks.set(name, {
+		file: check.file,
+		run: check.run
+	});
+	const resolved = resolveForms(declared, data.files, checks);
+	const findings = [
+		...site.findings,
+		...forms.flatMap(({ source }) => source.findings),
+		...data.sources.flatMap((source) => source.findings),
+		...schemas.flatMap((schema) => schema.findings),
+		...checkFindings
+	];
 	if (options.issueForms) {
-		const allRead = formsChecked && result.forms.size === declared.size;
-		const differences = compareIssueForms(inputDir, emittedIssueForms(result.forms), allRead);
+		const allRead = formsChecked && resolved.size === declared.size;
+		const differences = compareIssueForms(inputDir, emittedIssueForms(resolved), allRead);
 		for (const difference of differences) findings.push(issueFormFinding(difference, declared));
 	}
-	return result;
+	return {
+		findings,
+		...site.source?.hasErrors === false && { site: site.source.value },
+		forms: resolved,
+		checks
+	};
 }
 var DIFFERENCE_RULES = {
 	missing: "issue-form-missing",
@@ -92750,9 +92808,6 @@ function checkIssueFormOptions(definition, resolved, source) {
 			});
 		});
 	});
-}
-function referencesOf(definition) {
-	return new Set(fieldElements(definition).flatMap(({ field }) => field.referenceData ?? []));
 }
 function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;
