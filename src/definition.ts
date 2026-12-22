@@ -1,0 +1,85 @@
+// The shape of a form definition without lint errors, and the one walk over
+// its fields.
+import type { LocalizableString } from "./locale";
+
+// A form definition is the form library's survey JSON with six properties
+// added: `formId`, `defaultLocale`, `issueTitle`, `fixedValues`,
+// `emitIssueForm`, and `recordField` (decisions 20, 25, 35, and 46), and one on
+// a field, `currentValue` (decision 46). src/form.ts registers them with the
+// library, which keeps their values as written and does not interpret them.
+//
+// Typed here are the properties this project reads; the library reads the rest.
+export interface FormDefinition {
+  formId: string;
+  defaultLocale: string;
+  title?: LocalizableString;
+  description?: LocalizableString;
+  // Required by the format (docs/form-definition.md); optional here because
+  // nothing checks it on load yet.
+  issueTitle?: string;
+  fixedValues?: FixedValue[];
+  // Whether the form emits a GitHub issue form (SPEC 6.5). Absent is false.
+  emitIssueForm?: boolean;
+  // The field that selects the record the form changes (src/record.ts).
+  recordField?: string;
+  pages: PageElement[];
+  [property: string]: unknown;
+}
+
+// A name-value pair written into the data block's `fixed` member (SPEC 6.3).
+// A sequence rather than a mapping keeps the declared order: a JavaScript
+// object puts integer-like names such as "2" first.
+export interface FixedValue {
+  name: string;
+  value: string;
+}
+
+export interface PageElement {
+  visibleIf?: string;
+  elements: FieldElement[];
+  [property: string]: unknown;
+}
+
+export type FieldType = "text" | "comment" | "dropdown" | "checkbox";
+
+export interface FieldElement {
+  type: FieldType;
+  name: string;
+  title?: LocalizableString;
+  description?: LocalizableString;
+  isRequired?: boolean;
+  visibleIf?: string;
+  // The attribute of the record that gives the field's current value.
+  currentValue?: string;
+  // `choices` of a `dropdown` or `checkbox`. In a definition as written, a
+  // field has either these or `referenceData`; src/reference-data.ts replaces
+  // the latter with the former.
+  choices?: ChoiceElement[];
+  referenceData?: string;
+  validators?: { type: string; [property: string]: unknown }[];
+  [property: string]: unknown;
+}
+
+// A choice, or a row of reference data with its attributes.
+export type ChoiceElement =
+  | string
+  | { value: string; text?: LocalizableString; [property: string]: unknown };
+
+export interface PlacedField {
+  field: FieldElement;
+  page: PageElement;
+  // Where the field is in the definition, for a lint finding.
+  path: (string | number)[];
+}
+
+// Every field, in the order in which the definition declares them, across all
+// pages.
+export function fieldElements(definition: FormDefinition): PlacedField[] {
+  return definition.pages.flatMap((page, p) =>
+    page.elements.map((field, f) => ({
+      field,
+      page,
+      path: ["pages", p, "elements", f],
+    })),
+  );
+}

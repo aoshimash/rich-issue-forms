@@ -19,17 +19,16 @@ import {
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
+import { escapeHtml } from "./html";
 import { SCHEMAS_DIR } from "./json-schema";
 import { FORMS_DIR, SITE_FILE } from "./lint";
 import { CHECKS_DIR, onObservedError } from "./load-checks";
 import { parseRepository } from "./new-issue";
+import { DATA_DIR } from "./reference-data";
 import { ASSETS_DIR, generateSite, RUNTIME_STYLES } from "./site-generator";
 
 // Starts with `_`, so it cannot collide with a page (decision 19).
 export const EVENTS_PATH = "/_preview/events";
-
-// The reference data directory next to `forms` (docs/reference-data.md).
-const DATA_DIR = "data";
 
 // Editors write a file in several steps; one regeneration covers them.
 const SETTLE_MS = 100;
@@ -85,14 +84,6 @@ export function isDefinitionChange(relativePath: string | null): boolean {
     path === SCHEMAS_DIR ||
     path.startsWith(`${SCHEMAS_DIR}/`)
   );
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 }
 
 // What the preview adds to every page it serves: a notice that completing a

@@ -6,9 +6,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { stringify } from "yaml";
-import type { FormDefinition } from "./form";
+import {
+  type FormDefinition,
+  fieldElements,
+  type PlacedField,
+} from "./definition";
 import { FORM_ID_LABEL, fieldsOf, issueTitleWithoutValues } from "./issue-body";
-import { defaultText } from "./lint-values";
+import { defaultText } from "./locale";
 
 // Where GitHub reads issue forms, relative to the repository root ("Syntax for
 // issue forms"). The repository root is the parent of the definitions
@@ -68,32 +72,9 @@ export function writeIssueForm(definition: FormDefinition): string {
       "a form that emits an issue form needs a title and a description",
     );
   }
-  // A field is emitted as required only if it is required and nothing can
-  // hide it. The issue form has no conditional visibility, so requiring a
-  // field that the form can hide would make the requester enter a value that
-  // the issue check rejects as a value for a hidden field.
-  // By field name; fieldsOf has already checked that names are unique.
-  const required = new Map<string, boolean>();
-  for (const page of definition.pages as {
-    elements?: Record<string, unknown>[];
-    visibleIf?: unknown;
-  }[]) {
-    for (const element of page.elements ?? []) {
-      required.set(
-        String(element.name),
-        element.isRequired === true &&
-          page.visibleIf === undefined &&
-          element.visibleIf === undefined,
-      );
-    }
-  }
-  const elements = new Map(
-    (definition.pages as { elements?: Record<string, unknown>[] }[])
-      .flatMap((page) => page.elements ?? [])
-      .map((element) => [String(element.name), element]),
-  );
-  const body = fieldsOf(definition).map((field) => {
-    const element = elements.get(field.name) ?? {};
+  const placed = fieldElements(definition);
+  const body = fieldsOf(definition).map((field, index) => {
+    const { field: element, page } = placed[index] as PlacedField;
     if (!ELEMENT_ID.test(field.name) || field.name === FORM_ID_ELEMENT_ID) {
       throw new Error(`field "${field.name}": not usable as an element id`);
     }
@@ -104,11 +85,19 @@ export function writeIssueForm(definition: FormDefinition): string {
     if (field.type === "dropdown" || field.type === "checkbox") {
       attributes.options = field.choices.map((choice) => choice.label);
     }
+    // A field is emitted as required only if it is required and nothing can
+    // hide it. The issue form has no conditional visibility, so requiring a
+    // field that the form can hide would make the requester enter a value that
+    // the issue check rejects as a value for a hidden field.
+    const required =
+      element.isRequired === true &&
+      page.visibleIf === undefined &&
+      element.visibleIf === undefined;
     return {
       type: TYPES[field.type],
       id: field.name,
       attributes,
-      ...(required.get(field.name) && { validations: { required: true } }),
+      ...(required && { validations: { required: true } }),
     };
   });
   body.push({

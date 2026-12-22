@@ -28,7 +28,6 @@ import {
   checkIdentifier,
   checkLocale,
   checkLocalizable,
-  defaultText,
   describe,
   expectKey,
   expectRecord,
@@ -38,6 +37,7 @@ import {
   isRecord,
   type UnknownRecord,
 } from "./lint-values";
+import { defaultText } from "./locale";
 import { normalizeText } from "./text";
 
 const FIELD_PROPERTIES = [

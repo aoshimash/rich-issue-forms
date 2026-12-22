@@ -11,25 +11,36 @@ import {
   surveyLocalization,
 } from "survey-core";
 import { describe, expect, it } from "vitest";
-import { createForm, type FormDefinition } from "./form";
+import type { FieldElement, FormDefinition } from "./definition";
+import { createForm } from "./form";
 import { guards } from "./lint-form";
 
 function definition(...pages: unknown[][]): FormDefinition {
   return {
     formId: "test",
     defaultLocale: "en",
-    pages: pages.map((elements, index) => ({ name: `p${index}`, elements })),
+    pages: pages.map((elements, index) => ({
+      name: `p${index}`,
+      elements: elements as FieldElement[],
+    })),
   };
 }
 
 // Two pages; the second is shown only for production.
-function withProductionPage(first: unknown[], second: unknown[]) {
+function withProductionPage(
+  first: unknown[],
+  second: unknown[],
+): FormDefinition {
   return {
     formId: "test",
     defaultLocale: "en",
     pages: [
-      { name: "p0", elements: first },
-      { name: "p1", visibleIf: "{stage} = 'production'", elements: second },
+      { name: "p0", elements: first as FieldElement[] },
+      {
+        name: "p1",
+        visibleIf: "{stage} = 'production'",
+        elements: second as FieldElement[],
+      },
     ],
   };
 }

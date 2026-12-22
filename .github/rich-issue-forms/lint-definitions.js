@@ -46613,11 +46613,11 @@ var RowsDynamicDataSource = class extends LocalDynamicDataSource {
 		const item = this.itemAt(index);
 		if (!item) return void 0;
 		const value = this.getValue();
-		return isObject$1(value) ? value[item.value] : void 0;
+		return isObject(value) ? value[item.value] : void 0;
 	}
 	readRecordInAnswer(value, index) {
 		const item = index > -1 ? this.itemAt(index) : void 0;
-		return !!item && isObject$1(value) ? value[item.value] : void 0;
+		return !!item && isObject(value) ? value[item.value] : void 0;
 	}
 	createEmptyAnswer() {
 		return {};
@@ -46668,7 +46668,7 @@ var RowsDynamicDataSource = class extends LocalDynamicDataSource {
 	}
 	composeRecords() {
 		const value = this.getValue();
-		const isValueObject = isObject$1(value);
+		const isValueObject = isObject(value);
 		return this.items.map((item) => isValueObject ? value[item.value] : void 0);
 	}
 	writeRecords(records) {
@@ -46684,7 +46684,7 @@ var RowsDynamicDataSource = class extends LocalDynamicDataSource {
 		if (changed.length === 0) return;
 		const items = this.items;
 		const value = this.getValue();
-		const newValue = isObject$1(value) ? Object.assign({}, value) : {};
+		const newValue = isObject(value) ? Object.assign({}, value) : {};
 		changed.forEach((index) => {
 			const key = items[index].value;
 			if (isRecordEmpty(records[index])) delete newValue[key];
@@ -46693,7 +46693,7 @@ var RowsDynamicDataSource = class extends LocalDynamicDataSource {
 		this.storeValue(newValue, changed);
 	}
 };
-function isObject$1(value) {
+function isObject(value) {
 	return value !== null && typeof value === "object";
 }
 function createRowsChange(oldKeys, newKeys) {
@@ -90174,6 +90174,23 @@ function addIconsToThemeSet(name, iconsData) {
 	const set = SvgThemeSets[name];
 	for (const iconId in iconsData) set[iconId] = iconsData[iconId];
 }
+// src/definition.ts
+function fieldElements(definition) {
+	return definition.pages.flatMap((page, p) => page.elements.map((field, f) => ({
+		field,
+		page,
+		path: [
+			"pages",
+			p,
+			"elements",
+			f
+		]
+	})));
+}
+// src/included.ts
+function isIncluded(question) {
+	return question.isVisible && question.isParentVisible;
+}
 // src/text.ts
 function normalizeText(value) {
 	return value.replace(/\r\n?/g, "\n").trim();
@@ -90201,9 +90218,6 @@ function describeThrown(error) {
 		text = "a value that cannot be shown";
 	}
 	return JSON.stringify(text);
-}
-function isIncluded(question) {
-	return question.isVisible && question.isParentVisible;
 }
 function checkValueOf(question) {
 	if (!isIncluded(question)) return null;
@@ -90279,14 +90293,7 @@ if (!Serializer.findClass("checkvalidator")) Serializer.addClass("checkvalidator
 }], () => new CheckValidator(), "surveyvalidator");
 function checksOf(definition) {
 	const names = /* @__PURE__ */ new Set();
-	const pages = Array.isArray(definition.pages) ? definition.pages : [];
-	for (const page of pages) {
-		const elements = Array.isArray(page?.elements) ? page.elements : [];
-		for (const field of elements) {
-			const validators = Array.isArray(field?.validators) ? field.validators : [];
-			for (const validator of validators) if (validator?.type === "check" && typeof validator.check === "string") names.add(validator.check);
-		}
-	}
+	for (const { field } of fieldElements(definition)) for (const validator of field.validators ?? []) if (validator.type === "check") names.add(validator.check);
 	return [...names];
 }
 // src/lint-rules.ts
@@ -90394,6 +90401,78 @@ var Reporter = class {
 		});
 	}
 };
+// src/site-definition.ts
+var IDENTIFIER = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+function isLocaleCode(value) {
+	if (typeof value !== "string" || value === "") return false;
+	try {
+		Intl.getCanonicalLocales(value);
+		return true;
+	} catch {
+		return false;
+	}
+}
+// src/lint-values.ts
+function isRecord(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function has(value, key) {
+	return Object.hasOwn(value, key);
+}
+function describe(value) {
+	if (value === null) return "null";
+	if (Array.isArray(value)) return "a sequence";
+	if (typeof value === "object") return "a mapping";
+	return `a ${typeof value}`;
+}
+function expectRecord(value, path, reporter) {
+	if (isRecord(value)) return true;
+	reporter.report("invalid-type", path, `expected a mapping, found ${describe(value)}`);
+	return false;
+}
+function expectKey(value, key, path, reporter) {
+	if (has(value, key)) return true;
+	reporter.report("missing-key", path, `missing required key "${key}"`);
+	return false;
+}
+function expectSequence(value, path, reporter) {
+	if (!Array.isArray(value)) {
+		reporter.report("invalid-type", path, `expected a sequence, found ${describe(value)}`);
+		return;
+	}
+	if (value.length === 0) {
+		reporter.report("empty-sequence", path, "expected a non-empty sequence");
+		return;
+	}
+	return value;
+}
+function expectString(value, path, reporter) {
+	if (typeof value === "string") return true;
+	reporter.report("invalid-type", path, `expected a string, found ${describe(value)}${value === null || typeof value === "boolean" || typeof value === "number" ? "; quote the value" : ""}`);
+	return false;
+}
+function checkIdentifier(value, path, what, reporter) {
+	if (typeof value === "string" && IDENTIFIER.test(value)) return true;
+	reporter.report("invalid-identifier", path, typeof value === "string" ? `${what} "${value}" must be lowercase ASCII letters and digits in groups joined by single hyphens` : `${what} must be a string, found ${describe(value)}; quote the value`);
+	return false;
+}
+function checkLocale(value, path, reporter) {
+	if (isLocaleCode(value)) return true;
+	reporter.report("invalid-locale", path, typeof value === "string" ? `"${value}" is not a locale code` : `expected a locale code, found ${describe(value)}`);
+	return false;
+}
+function checkLocalizable(value, path, reporter) {
+	if (typeof value === "string") return;
+	if (!isRecord(value)) {
+		reporter.report("invalid-type", path, `expected a string or a mapping from locale code to text, found ${describe(value)}`);
+		return;
+	}
+	if (!has(value, "default")) reporter.report("localizable-missing-default", path, "a localizable string written as a mapping must have the \"default\" key");
+	for (const [key, text] of Object.entries(value)) {
+		if (key !== "default" && !isLocaleCode(key)) reporter.report("invalid-locale", [...path, key], `"${key}" is not a locale code`, "key");
+		expectString(text, [...path, key], reporter);
+	}
+}
 // src/json-schema.ts
 var SCHEMAS_DIR = "schemas";
 var DIALECTS = [
@@ -90441,7 +90520,6 @@ function describeJson(value) {
 	if (typeof value === "object") return "an object";
 	return `a ${typeof value}`;
 }
-var isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function compilePattern(pattern) {
 	return new RegExp(pattern, "u");
 }
@@ -90452,7 +90530,7 @@ function lengthOf(value) {
 }
 function checkSchema(value) {
 	const reporter = new Reporter();
-	if (!isObject(value)) {
+	if (!isRecord(value)) {
 		reporter.report("invalid-type", [], `expected an object, found ${describeJson(value)}`);
 		return { reporter };
 	}
@@ -90471,7 +90549,7 @@ function checkSchema(value) {
 	}
 	const properties = /* @__PURE__ */ new Map();
 	if (Object.hasOwn(value, "properties")) {
-		if (isObject(value.properties)) for (const [name, property] of Object.entries(value.properties)) {
+		if (isRecord(value.properties)) for (const [name, property] of Object.entries(value.properties)) {
 			const rules = checkProperty(property, ["properties", name], reporter);
 			if (rules !== void 0) properties.set(name, rules);
 		}
@@ -90560,7 +90638,7 @@ function checkStringRules(value, path, reporter) {
 	return rules;
 }
 function checkProperty(value, path, reporter) {
-	if (!isObject(value)) {
+	if (!isRecord(value)) {
 		reporter.report("unsupported-schema-keyword", path, `a property must be described by an object with the supported keywords, found ${describeJson(value)}`);
 		return;
 	}
@@ -90574,7 +90652,7 @@ function checkProperty(value, path, reporter) {
 	if (Object.hasOwn(value, "items")) {
 		const items = value.items;
 		const itemsPath = [...path, "items"];
-		if (!isObject(items)) reporter.report("unsupported-schema-keyword", itemsPath, `items must be an object with the supported keywords, found ${describeJson(items)}`);
+		if (!isRecord(items)) reporter.report("unsupported-schema-keyword", itemsPath, `items must be an object with the supported keywords, found ${describeJson(items)}`);
 		else {
 			checkKeywords(items, ITEMS_KEYWORDS, itemsPath, "items", reporter);
 			checkAnnotations(items, itemsPath, reporter);
@@ -90601,23 +90679,6 @@ function brokenRule(value, rules) {
 function hasStringRule(rules) {
 	return STRING_KEYWORDS.some((key) => rules[key] !== void 0);
 }
-function fieldsOf$1(definition) {
-	const fields = [];
-	definition.pages.forEach((page, p) => {
-		page.elements.forEach((field, f) => {
-			fields.push({
-				field,
-				path: [
-					"pages",
-					p,
-					"elements",
-					f
-				]
-			});
-		});
-	});
-	return fields;
-}
 function requiredNames(schema) {
 	return new Set(schema?.required ?? []);
 }
@@ -90634,7 +90695,7 @@ var describeRule = {
 };
 function checkFormAgainstSchema(definition, resolved, schema) {
 	const reporter = new Reporter();
-	const resolvedFields = fieldsOf$1(resolved);
+	const resolvedFields = fieldElements(resolved);
 	const byName = /* @__PURE__ */ new Map();
 	const fixedValues = new Map((definition.fixedValues ?? []).map((fixed, index) => [fixed.name, {
 		value: fixed.value,
@@ -90644,15 +90705,14 @@ function checkFormAgainstSchema(definition, resolved, schema) {
 			"value"
 		]
 	}]));
-	fieldsOf$1(definition).forEach(({ field, path }, index) => {
-		const name = field.name;
+	fieldElements(definition).forEach(({ field, path }, index) => {
+		const { name } = field;
 		byName.set(name, field);
-		const type = field.type;
 		const rules = schema.properties.get(name);
 		if (rules === void 0) {
 			if (schema.closed) reporter.report("field-not-in-schema", [...path, "name"], `the schema has no property "${name}" and does not allow additional properties`);
 			if (Object.hasOwn(field, "patternText")) reporter.report("pattern-text-without-pattern", [...path, "patternText"], `the schema has no property "${name}", so there is no pattern for this text`, "key");
-		} else checkFieldRules(field, type, rules, path, resolvedFields[index]?.field, reporter);
+		} else checkFieldRules(field, rules, path, resolvedFields[index]?.field, reporter);
 		if (schema.required.includes(name)) {
 			if (field.isRequired === false) reporter.report("schema-loosened", [...path, "isRequired"], `the schema requires "${name}"; isRequired: false cannot make it optional`);
 			if (Object.hasOwn(field, "requiredIf")) reporter.report("schema-loosened", [...path, "requiredIf"], `the schema requires "${name}" always; requiredIf would make it optional`, "key");
@@ -90681,8 +90741,8 @@ function checkFormAgainstSchema(definition, resolved, schema) {
 	}
 	return reporter.issues;
 }
-function checkFieldRules(field, type, rules, path, resolved, reporter) {
-	const name = field.name;
+function checkFieldRules(field, rules, path, resolved, reporter) {
+	const { name, type } = field;
 	const mismatch = (message) => reporter.report("schema-field-mismatch", [...path, "type"], message);
 	const array = type === "checkbox";
 	if (rules.types !== void 0 && !rules.types.has(array ? "array" : "string")) {
@@ -90709,9 +90769,8 @@ function checkFieldRules(field, type, rules, path, resolved, reporter) {
 	if (Object.hasOwn(field, "patternText") && rules.pattern === void 0) reporter.report("pattern-text-without-pattern", [...path, "patternText"], `the schema's property "${name}" has no pattern`, "key");
 	if (type !== "dropdown" && type !== "checkbox") return;
 	const choiceRules = array ? rules.items ?? {} : rules;
-	const choices = Array.isArray(resolved?.choices) ? resolved.choices : [];
-	const fromData = typeof field.referenceData === "string";
-	choices.forEach((choice, index) => {
+	const fromData = field.referenceData !== void 0;
+	resolved?.choices?.forEach((choice, index) => {
 		const value = typeof choice === "string" ? choice : choice.value;
 		const broken = brokenRule(value, choiceRules);
 		if (broken === void 0) return;
@@ -90732,8 +90791,8 @@ function mergeSchema(resolved, schema) {
 	if (schema === void 0) return resolved;
 	const merged = structuredClone(resolved);
 	delete merged.schema;
-	for (const { field } of fieldsOf$1(merged)) {
-		const name = field.name;
+	for (const { field } of fieldElements(merged)) {
+		const { name } = field;
 		const patternText = field.patternText;
 		delete field.patternText;
 		if (schema.required.includes(name)) field.isRequired = true;
@@ -90751,11 +90810,16 @@ function mergeSchema(resolved, schema) {
 			...rules.minLength !== void 0 && { minLength: rules.minLength },
 			...rules.maxLength !== void 0 && { maxLength: rules.maxLength }
 		});
-		if (added.length > 0) field.validators = [...Array.isArray(field.validators) ? field.validators : [], ...added];
+		if (added.length > 0) field.validators = [...field.validators ?? [], ...added];
 	}
 	return merged;
 }
 // src/locale.ts
+function defaultText(value) {
+	if (typeof value === "string") return value;
+	const text = value?.default;
+	return typeof text === "string" ? text : void 0;
+}
 function baseLanguage(locale) {
 	const index = locale.indexOf("-");
 	return index > 0 ? locale.slice(0, index) : locale;
@@ -91119,35 +91183,22 @@ var ESCAPES = /* @__PURE__ */ new Map([
 ]);
 // src/issue-body.ts
 function fieldsOf(definition) {
-	const pages = definition.pages;
-	if (!Array.isArray(pages)) throw new Error("the definition has no pages");
 	const fields = [];
-	for (const page of pages) for (const element of page.elements ?? []) {
-		const type = element.type;
-		const name = element.name;
-		if (type !== "text" && type !== "comment" && type !== "dropdown" && type !== "checkbox") throw new Error(`field "${String(name)}": unsupported type`);
-		if (typeof name !== "string") throw new Error("a field has no name");
-		const choices = [];
-		if (type === "dropdown" || type === "checkbox") {
-			if (!Array.isArray(element.choices)) throw new Error(`field "${name}": no choices`);
-			for (const choice of element.choices) {
-				if (typeof choice === "string") {
-					choices.push({
-						value: choice,
-						label: choice
-					});
-					continue;
-				}
-				const { value, text } = choice;
-				if (typeof value !== "string") throw new Error(`field "${name}": a choice value is not a string`);
-				choices.push({
-					value,
-					label: text === void 0 ? value : defaultText$1(text, name)
-				});
-			}
-		}
-		if (fields.some((field) => field.name === name)) throw new Error(`field "${name}": declared twice`);
-		const label = defaultText$1(element.title, name);
+	for (const { field } of fieldElements(definition)) {
+		const { type, name } = field;
+		if (fields.some((other) => other.name === name)) throw new Error(`field "${name}": declared twice`);
+		const label = labelText(field.title, name);
+		const choices = (field.choices ?? []).map((choice) => {
+			if (typeof choice === "string") return {
+				value: choice,
+				label: choice
+			};
+			const { value, text } = choice;
+			return {
+				value,
+				label: text === void 0 ? value : labelText(text, name)
+			};
+		});
 		for (const text of [label, ...choices.map((choice) => choice.label)]) if (/[\n\r]/.test(text)) throw new Error(`field "${name}": a line break in a label`);
 		fields.push({
 			name,
@@ -91158,11 +91209,10 @@ function fieldsOf(definition) {
 	}
 	return fields;
 }
-function defaultText$1(text, field) {
-	if (typeof text === "string") return text;
-	const value = text?.default;
-	if (typeof value === "string") return value;
-	throw new Error(`field "${field}": no text in the default locale`);
+function labelText(text, field) {
+	const label = defaultText(text);
+	if (label === void 0) throw new Error(`field "${field}": no text in the default locale`);
+	return label;
 }
 function labelOf(field, value) {
 	const choice = field.choices.find((item) => item.value === value);
@@ -91206,82 +91256,6 @@ function issueTitle(definition, fields, written) {
 	return title.trim();
 }
 var FORM_ID_LABEL = "Form ID";
-// src/site-definition.ts
-var IDENTIFIER = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-function isLocaleCode(value) {
-	if (typeof value !== "string" || value === "") return false;
-	try {
-		Intl.getCanonicalLocales(value);
-		return true;
-	} catch {
-		return false;
-	}
-}
-// src/lint-values.ts
-function isRecord(value) {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function has(value, key) {
-	return Object.hasOwn(value, key);
-}
-function describe(value) {
-	if (value === null) return "null";
-	if (Array.isArray(value)) return "a sequence";
-	if (typeof value === "object") return "a mapping";
-	return `a ${typeof value}`;
-}
-function expectRecord(value, path, reporter) {
-	if (isRecord(value)) return true;
-	reporter.report("invalid-type", path, `expected a mapping, found ${describe(value)}`);
-	return false;
-}
-function expectKey(value, key, path, reporter) {
-	if (has(value, key)) return true;
-	reporter.report("missing-key", path, `missing required key "${key}"`);
-	return false;
-}
-function expectSequence(value, path, reporter) {
-	if (!Array.isArray(value)) {
-		reporter.report("invalid-type", path, `expected a sequence, found ${describe(value)}`);
-		return;
-	}
-	if (value.length === 0) {
-		reporter.report("empty-sequence", path, "expected a non-empty sequence");
-		return;
-	}
-	return value;
-}
-function expectString(value, path, reporter) {
-	if (typeof value === "string") return true;
-	reporter.report("invalid-type", path, `expected a string, found ${describe(value)}${value === null || typeof value === "boolean" || typeof value === "number" ? "; quote the value" : ""}`);
-	return false;
-}
-function checkIdentifier(value, path, what, reporter) {
-	if (typeof value === "string" && IDENTIFIER.test(value)) return true;
-	reporter.report("invalid-identifier", path, typeof value === "string" ? `${what} "${value}" must be lowercase ASCII letters and digits in groups joined by single hyphens` : `${what} must be a string, found ${describe(value)}; quote the value`);
-	return false;
-}
-function checkLocale(value, path, reporter) {
-	if (isLocaleCode(value)) return true;
-	reporter.report("invalid-locale", path, typeof value === "string" ? `"${value}" is not a locale code` : `expected a locale code, found ${describe(value)}`);
-	return false;
-}
-function checkLocalizable(value, path, reporter) {
-	if (typeof value === "string") return;
-	if (!isRecord(value)) {
-		reporter.report("invalid-type", path, `expected a string or a mapping from locale code to text, found ${describe(value)}`);
-		return;
-	}
-	if (!has(value, "default")) reporter.report("localizable-missing-default", path, "a localizable string written as a mapping must have the \"default\" key");
-	for (const [key, text] of Object.entries(value)) {
-		if (key !== "default" && !isLocaleCode(key)) reporter.report("invalid-locale", [...path, key], `"${key}" is not a locale code`, "key");
-		expectString(text, [...path, key], reporter);
-	}
-}
-function defaultText(value) {
-	if (typeof value === "string") return value;
-	if (isRecord(value) && typeof value.default === "string") return value.default;
-}
 // src/issue-form.ts
 var ISSUE_FORM_DIR = join(".github", "ISSUE_TEMPLATE");
 var ISSUE_FORM_PREFIX = "rich-issue-forms-";
@@ -91305,22 +91279,21 @@ function writeIssueForm(definition) {
 	const name = defaultText(definition.title);
 	const description = defaultText(definition.description);
 	if (!nonBlank(name) || !nonBlank(description)) throw new Error("a form that emits an issue form needs a title and a description");
-	const required = /* @__PURE__ */ new Map();
-	for (const page of definition.pages) for (const element of page.elements ?? []) required.set(String(element.name), element.isRequired === true && page.visibleIf === void 0 && element.visibleIf === void 0);
-	const elements = new Map(definition.pages.flatMap((page) => page.elements ?? []).map((element) => [String(element.name), element]));
-	const body = fieldsOf(definition).map((field) => {
-		const element = elements.get(field.name) ?? {};
+	const placed = fieldElements(definition);
+	const body = fieldsOf(definition).map((field, index) => {
+		const { field: element, page } = placed[index];
 		if (!ELEMENT_ID.test(field.name) || field.name === "form-id") throw new Error(`field "${field.name}": not usable as an element id`);
 		const attributes = { label: field.label };
 		const help = defaultText(element.description);
 		if (nonBlank(help)) attributes.description = help;
 		if (field.type === "checkbox") attributes.multiple = true;
 		if (field.type === "dropdown" || field.type === "checkbox") attributes.options = field.choices.map((choice) => choice.label);
+		const required = element.isRequired === true && page.visibleIf === void 0 && element.visibleIf === void 0;
 		return {
 			type: TYPES[field.type],
 			id: field.name,
 			attributes,
-			...required.get(field.name) && { validations: { required: true } }
+			...required && { validations: { required: true } }
 		};
 	});
 	body.push({
@@ -92380,17 +92353,13 @@ async function importCheck(check, url) {
 var DATA_DIR = "data";
 function resolveReferenceData(definition, data) {
 	const resolved = structuredClone(definition);
-	const pages = Array.isArray(resolved.pages) ? resolved.pages : [];
-	for (const page of pages) {
-		const elements = Array.isArray(page?.elements) ? page.elements : [];
-		for (const field of elements) {
-			if (!Object.hasOwn(field, "referenceData")) continue;
-			const name = field.referenceData;
-			const file = data.get(name);
-			if (file === void 0) throw new Error(`no reference data named "${name}"`);
-			delete field.referenceData;
-			field.choices = structuredClone(file.choices);
-		}
+	for (const { field } of fieldElements(resolved)) {
+		const name = field.referenceData;
+		if (name === void 0) continue;
+		const file = data.get(name);
+		if (file === void 0) throw new Error(`no reference data named "${name}"`);
+		delete field.referenceData;
+		field.choices = structuredClone(file.choices);
 	}
 	return resolved;
 }
@@ -92746,56 +92715,44 @@ function issueFormFinding({ kind, file, formId }, declared) {
 	});
 }
 function checkIssueFormOptions(definition, resolved, source) {
-	const reserved = (text) => typeof text === "string" && text.toLowerCase() === "none";
+	const reserved = (text) => text.toLowerCase() === "none";
 	if (reserved(definition.formId)) source.addIssue({
 		rule: "issue-form-reserved-option",
 		path: ["formId"],
 		message: `the form ID "${definition.formId}" is the only option of the issue form's Form ID element, and GitHub does not accept "None" in any case as an option`
 	});
-	const pages = definition.pages;
-	const resolvedPages = resolved.pages;
-	pages.forEach((page, p) => {
-		page.elements.forEach((field, f) => {
-			const path = [
-				"pages",
-				p,
-				"elements",
-				f
+	const resolvedFields = fieldElements(resolved);
+	fieldElements(definition).forEach(({ field, path }, index) => {
+		const fromData = field.referenceData !== void 0;
+		resolvedFields[index]?.field.choices?.forEach((choice, c) => {
+			const label = typeof choice === "string" ? choice : defaultText(choice.text) ?? choice.value;
+			const blank = label.trim() === "";
+			if (blank && !fromData) return;
+			if (!blank && !reserved(label)) return;
+			const at = fromData ? [...path, "referenceData"] : typeof choice === "string" || choice.text === void 0 ? [
+				...path,
+				"choices",
+				c
+			] : [
+				...path,
+				"choices",
+				c,
+				"text"
 			];
-			const choices = resolvedPages[p]?.elements[f]?.choices;
-			if (!Array.isArray(choices)) return;
-			choices.forEach((choice, c) => {
-				const label = typeof choice === "string" ? choice : defaultText(choice.text) ?? choice.value;
-				const blank = typeof label === "string" && label.trim() === "";
-				if (blank && typeof field.referenceData !== "string") return;
-				if (!blank && !reserved(label)) return;
-				const at = typeof field.referenceData === "string" ? [...path, "referenceData"] : typeof choice === "string" || choice.text === void 0 ? [
-					...path,
-					"choices",
-					c
-				] : [
-					...path,
-					"choices",
-					c,
-					"text"
-				];
-				source.addIssue(blank ? {
-					rule: "issue-form-blank-text",
-					path: at,
-					message: `a row of the reference data has a label that is empty or only white space in the default locale, which an issue form does not accept as an option`
-				} : {
-					rule: "issue-form-reserved-option",
-					path: at,
-					message: `the choice label "${String(label)}" becomes an option of the issue form, and GitHub does not accept "None" in any case as an option`
-				});
+			source.addIssue(blank ? {
+				rule: "issue-form-blank-text",
+				path: at,
+				message: `a row of the reference data has a label that is empty or only white space in the default locale, which an issue form does not accept as an option`
+			} : {
+				rule: "issue-form-reserved-option",
+				path: at,
+				message: `the choice label "${label}" becomes an option of the issue form, and GitHub does not accept "None" in any case as an option`
 			});
 		});
 	});
 }
 function referencesOf(definition) {
-	const names = /* @__PURE__ */ new Set();
-	for (const page of definition.pages) for (const field of page.elements) if (typeof field.referenceData === "string") names.add(field.referenceData);
-	return names;
+	return new Set(fieldElements(definition).flatMap(({ field }) => field.referenceData ?? []));
 }
 function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;

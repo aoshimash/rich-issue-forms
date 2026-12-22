@@ -3,7 +3,7 @@
 // checks loaded and registered, as the issue check does.
 import { fileURLToPath } from "node:url";
 import { registerCheck } from "./custom-check";
-import type { FormDefinition } from "./form";
+import type { FormDefinition } from "./definition";
 import { lintDefinitions } from "./lint";
 
 export const sampleDir = fileURLToPath(

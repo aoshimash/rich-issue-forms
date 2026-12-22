@@ -4,7 +4,8 @@
 // each.
 import { Model, Serializer } from "survey-core";
 import { describe, expect, it } from "vitest";
-import { createForm, type FormDefinition } from "./form";
+import type { FormDefinition } from "./definition";
+import { createForm } from "./form";
 
 const ADDED = [
   "formId",

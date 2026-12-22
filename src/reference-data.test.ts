@@ -12,14 +12,15 @@ import {
   Serializer,
 } from "survey-core";
 import { beforeAll, describe, expect, it } from "vitest";
-import { createForm, type FormDefinition, registeredAttributes } from "./form";
+import type { FieldElement, FormDefinition } from "./definition";
+import { createForm, registeredAttributes } from "./form";
 import { resolveReferenceData } from "./reference-data";
 
 function definition(elements: unknown[]): FormDefinition {
   return {
     formId: "test",
     defaultLocale: "en",
-    pages: [{ name: "p0", elements }],
+    pages: [{ name: "p0", elements: elements as FieldElement[] }],
   };
 }
 

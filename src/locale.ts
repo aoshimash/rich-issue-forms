@@ -4,6 +4,14 @@ export type LocalizableString =
   | string
   | { default: string; [locale: string]: string };
 
+// The text in the default locale, or undefined for a value without one, which a
+// definition that is being linted can hold.
+export function defaultText(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  const text = (value as { default?: unknown } | null | undefined)?.default;
+  return typeof text === "string" ? text : undefined;
+}
+
 export function baseLanguage(locale: string): string {
   const index = locale.indexOf("-");
   return index > 0 ? locale.slice(0, index) : locale;

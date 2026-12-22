@@ -1,4 +1,4 @@
-import type { FormDefinition } from "./form";
+import type { FormDefinition } from "./definition";
 import type { LocalizableString } from "./locale";
 import type { Repository } from "./new-issue";
 

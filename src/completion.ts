@@ -3,7 +3,7 @@
 // (src/form-site.ts) opens the page; everything up to that is here, so that it
 // runs and is tested without a browser.
 import type { Model } from "survey-core";
-import type { FormDefinition } from "./form";
+import type { FormDefinition } from "./definition";
 import { writeIssue } from "./issue-body";
 import { type Handover, handover, type Repository } from "./new-issue";
 import type { RecordForm } from "./record-form";

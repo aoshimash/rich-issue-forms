@@ -7,7 +7,6 @@ import { type Path, Reporter } from "./lint-rules";
 import {
   checkLocale,
   checkLocalizable,
-  defaultText,
   describe,
   expectKey,
   expectRecord,
@@ -17,6 +16,7 @@ import {
   isRecord,
   type UnknownRecord,
 } from "./lint-values";
+import { defaultText } from "./locale";
 
 const ROOT_KEYS = ["defaultLocale", "choices"];
 // The choice properties of a form definition that a row must not have.

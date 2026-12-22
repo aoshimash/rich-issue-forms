@@ -1,7 +1,8 @@
 import type { Model } from "survey-core";
 import { describe, expect, it } from "vitest";
 import { writeOnCompletion } from "./completion";
-import { createForm, type FormDefinition } from "./form";
+import type { FormDefinition } from "./definition";
+import { createForm } from "./form";
 import { writeIssue } from "./issue-body";
 import {
   type Handover,

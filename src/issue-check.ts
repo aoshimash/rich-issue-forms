@@ -3,8 +3,8 @@
 // and reports. Reading, comparing, and writing a body are src/issue-body.ts;
 // evaluating values is src/evaluate.ts. docs/issue-check.md describes the
 // result that the command prints.
+import { type FormDefinition, fieldElements } from "./definition";
 import { evaluate, type Rule, type Violation } from "./evaluate";
-import { createForm, type FormDefinition } from "./form";
 import {
   compareParts,
   type Disagreement,
@@ -224,52 +224,55 @@ export function checkDraft(
   return { ...checkBody(forms, issue.body), issue };
 }
 
-// A copy of `values` in which the string value of each `text` and `comment`
-// field is normalized (SPEC 6.3). Other members are kept as given. Rules are
-// evaluated on normalized text values: the writer writes them, and the form
-// site evaluates them on completion (decision 27). A data block edited by hand
-// can hold a value that is not normalized; checkBody evaluates it as the
-// human-readable part written from it shows it, and reports it.
+// The `text` and `comment` fields whose string value in `values` is not its
+// normalized value (SPEC 6.3), with that value, in declaration order.
+function unnormalizedTexts(
+  definition: FormDefinition,
+  values: Readonly<Record<string, unknown>>,
+): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const { field } of fieldElements(definition)) {
+    const { name, type } = field;
+    if (type !== "text" && type !== "comment") continue;
+    if (!Object.hasOwn(values, name)) continue;
+    const value = values[name];
+    if (typeof value !== "string") continue;
+    const normalized = normalizeText(value);
+    if (normalized !== value) found.set(name, normalized);
+  }
+  return found;
+}
+
+// A copy of `values` with every text normalized. Other members are kept as
+// given. Rules are evaluated on normalized text values: the writer writes
+// them, and the form site evaluates them on completion (decision 27). A data
+// block edited by hand can hold a value that is not normalized; checkBody
+// evaluates it as the human-readable part written from it shows it, and
+// reports it.
 function normalizedValues(
   definition: FormDefinition,
   values: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
   const copy: Record<string, unknown> = Object.create(null);
   for (const name of Object.keys(values)) copy[name] = values[name];
-  for (const question of createForm(definition).getAllQuestions()) {
-    const type = question.getType();
-    const value = copy[question.name];
-    if (
-      (type === "text" || type === "comment") &&
-      Object.hasOwn(copy, question.name) &&
-      typeof value === "string"
-    ) {
-      copy[question.name] = normalizeText(value);
-    }
+  for (const [name, text] of unnormalizedTexts(definition, values)) {
+    copy[name] = text;
   }
   return copy;
 }
 
-// The `text` and `comment` fields whose string value in the data block is not
-// its normalized value, in declaration order. The rules are evaluated on the
-// normalized value, which the human-readable part shows; a consumer that reads
-// the data block would read another value, so the body does not pass.
+// The rules are evaluated on the normalized value, which the human-readable
+// part shows; a consumer that reads the data block would read another value,
+// so the body does not pass.
 function notNormalized(
   definition: FormDefinition,
   fields: Readonly<Record<string, unknown>>,
 ): Finding[] {
-  const found: Finding[] = [];
-  for (const question of createForm(definition).getAllQuestions()) {
-    const type = question.getType();
-    const name = question.name;
-    if (type !== "text" && type !== "comment") continue;
-    if (!Object.hasOwn(fields, name)) continue;
-    const value = fields[name];
-    if (typeof value === "string" && normalizeText(value) !== value) {
-      found.push({ type: "violation", field: name, rule: "not-normalized" });
-    }
-  }
-  return found;
+  return [...unnormalizedTexts(definition, fields).keys()].map((field) => ({
+    type: "violation",
+    field,
+    rule: "not-normalized",
+  }));
 }
 
 // docs/form-definition.md, "Fixed values": the `fixed` member MUST consist of

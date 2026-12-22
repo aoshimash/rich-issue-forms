@@ -7,7 +7,14 @@
 // (docs/form-definition.md): text (`text`), multi-line text (`comment`),
 // single choice (`dropdown`), and multiple choice (`checkbox`).
 import type { Question } from "survey-core";
-import { createForm, type FormDefinition } from "./form";
+import {
+  type FieldType,
+  type FormDefinition,
+  fieldElements,
+} from "./definition";
+import { createForm } from "./form";
+import { isIncluded } from "./included";
+import { defaultText, type LocalizableString } from "./locale";
 import {
   comparable,
   currentValuesIn,
@@ -23,8 +30,6 @@ import { normalizeText } from "./text";
 
 // ---------------------------------------------------------------------------
 // The fields of a definition
-
-type FieldType = "text" | "comment" | "dropdown" | "checkbox";
 
 export interface Choice {
   value: string;
@@ -45,66 +50,38 @@ export interface Field {
 // template output uses the same labels, so that both paths write the same
 // headings (SPEC 6.5).
 export function fieldsOf(definition: FormDefinition): Field[] {
-  const pages = definition.pages;
-  if (!Array.isArray(pages)) throw new Error("the definition has no pages");
   const fields: Field[] = [];
-  for (const page of pages) {
-    for (const element of ((page as { elements?: unknown }).elements as
-      | Record<string, unknown>[]
-      | undefined) ?? []) {
-      const type = element.type;
-      const name = element.name;
-      if (
-        type !== "text" &&
-        type !== "comment" &&
-        type !== "dropdown" &&
-        type !== "checkbox"
-      ) {
-        throw new Error(`field "${String(name)}": unsupported type`);
-      }
-      if (typeof name !== "string") throw new Error("a field has no name");
-      const choices: Choice[] = [];
-      if (type === "dropdown" || type === "checkbox") {
-        if (!Array.isArray(element.choices)) {
-          throw new Error(`field "${name}": no choices`);
-        }
-        for (const choice of element.choices as unknown[]) {
-          if (typeof choice === "string") {
-            choices.push({ value: choice, label: choice });
-            continue;
-          }
-          const { value, text } = choice as { value?: unknown; text?: unknown };
-          if (typeof value !== "string") {
-            throw new Error(`field "${name}": a choice value is not a string`);
-          }
-          choices.push({
-            value,
-            label: text === undefined ? value : defaultText(text, name),
-          });
-        }
-      }
-      if (fields.some((field) => field.name === name)) {
-        throw new Error(`field "${name}": declared twice`);
-      }
-      const label = defaultText(element.title, name);
-      for (const text of [label, ...choices.map((choice) => choice.label)]) {
-        // A line break would end the heading line or split a rendered value.
-        if (/[\n\r]/.test(text)) {
-          throw new Error(`field "${name}": a line break in a label`);
-        }
-      }
-      fields.push({ name, type, label, choices });
+  for (const { field } of fieldElements(definition)) {
+    const { type, name } = field;
+    if (fields.some((other) => other.name === name)) {
+      throw new Error(`field "${name}": declared twice`);
     }
+    const label = labelText(field.title, name);
+    const choices = (field.choices ?? []).map((choice): Choice => {
+      if (typeof choice === "string") return { value: choice, label: choice };
+      const { value, text } = choice;
+      return {
+        value,
+        label: text === undefined ? value : labelText(text, name),
+      };
+    });
+    for (const text of [label, ...choices.map((choice) => choice.label)]) {
+      // A line break would end the heading line or split a rendered value.
+      if (/[\n\r]/.test(text)) {
+        throw new Error(`field "${name}": a line break in a label`);
+      }
+    }
+    fields.push({ name, type, label, choices });
   }
   return fields;
 }
 
-// A localizable string is a string or a mapping with a `default` text.
-function defaultText(text: unknown, field: string): string {
-  if (typeof text === "string") return text;
-  const value = (text as { default?: unknown } | null | undefined)?.default;
-  if (typeof value === "string") return value;
-  throw new Error(`field "${field}": no text in the default locale`);
+function labelText(text: LocalizableString | undefined, field: string): string {
+  const label = defaultText(text);
+  if (label === undefined) {
+    throw new Error(`field "${field}": no text in the default locale`);
+  }
+  return label;
 }
 
 // ---------------------------------------------------------------------------
@@ -336,7 +313,7 @@ function completion(
     form.data = data;
     const included = new Set(
       (form.getAllQuestions() as Question[])
-        .filter((question) => question.isVisible && question.isParentVisible)
+        .filter(isIncluded)
         .map((question) => question.name),
     );
     const next = new Set([...kept].filter((name) => included.has(name)));
