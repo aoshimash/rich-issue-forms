@@ -21,7 +21,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { emitIssueForms } from "./issue-form";
-import { installGuard, untilIdle } from "./load-checks";
+import { guardExit, installGuard, untilIdle } from "./load-checks";
 import { repositoryFromRemote } from "./new-issue";
 import { startPreview } from "./preview";
 import { generateSite } from "./site-generator";
@@ -71,7 +71,17 @@ function originRepository(dir: string): string {
 
 const runtimeDir = fileURLToPath(new URL("./form-site/", import.meta.url));
 
+// Every mode lints the definitions, which runs the top-level code of the custom
+// checks (docs/custom-checks.md). Called once the arguments are known to be
+// right, so that a usage error is not blamed on a check.
+let finished = () => {};
+function guard(): void {
+  installGuard();
+  finished = guardExit(1, "the site generator", "finished");
+}
+
 function fail(error: unknown): never {
+  finished();
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 }
@@ -86,7 +96,7 @@ if (values["issue-forms"]) {
   ) {
     usage();
   }
-  installGuard();
+  guard();
   try {
     const { written, removed, unchanged } = await emitIssueForms(inputDir, {
       settle: untilIdle,
@@ -96,6 +106,7 @@ if (values["issue-forms"]) {
     for (const file of unchanged) console.log(`unchanged ${file}`);
     if (written.length + removed.length + unchanged.length === 0)
       console.log("no form emits an issue form");
+    finished();
   } catch (error) {
     fail(error);
   }
@@ -109,20 +120,7 @@ if (values["issue-forms"]) {
   ) {
     usage();
   }
-  // Custom checks run their top-level code when the definitions are linted;
-  // what they leave behind is waited for and reported before anything is
-  // written (docs/custom-checks.md).
-  installGuard();
-  // A custom check that calls process.exit while it is loaded must not end
-  // the generator with exit status 0, as if the site had been written.
-  let done = false;
-  process.on("exit", (code) => {
-    if (done) return;
-    console.error(
-      `the site generator was ended with exit status ${code} before it finished; a custom check may have called process.exit`,
-    );
-    process.exitCode = 1;
-  });
+  guard();
   try {
     await generateSite({
       inputDir,
@@ -131,9 +129,8 @@ if (values["issue-forms"]) {
       repository: repositoryArg ?? originRepository(inputDir),
       settle: untilIdle,
     });
-    done = true;
+    finished();
   } catch (error) {
-    done = true;
     fail(error);
   }
 } else {
@@ -148,6 +145,7 @@ if (values["issue-forms"]) {
   ) {
     usage();
   }
+  guard();
   try {
     const repository = repositoryArg ?? originRepository(inputDir);
     const preview = await startPreview({
@@ -166,6 +164,7 @@ if (values["issue-forms"]) {
     const stop = () => {
       if (stopping) return;
       stopping = true;
+      finished();
       preview.close().then(() => process.exit(0), fail);
     };
     // SIGHUP: the terminal that runs it was closed. The handlers stay in
