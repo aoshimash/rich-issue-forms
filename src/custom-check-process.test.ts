@@ -350,4 +350,31 @@ describe("the site generator", () => {
     expect(run.status).toBe(1);
     expect(existsSync(join(work, "site"))).toBe(false);
   });
+
+  it.each([
+    ["--issue-forms", []],
+    ["--preview", ["octo-org/forms"]],
+  ])(
+    "does not end with exit status 0 when a check calls process.exit(0) while it is loaded, with %s",
+    (mode, repository) => {
+      setCheck("process.exit(0);\nexport default () => true;\n");
+      const run = node("generate-site.js", [mode, definitions, ...repository]);
+      expect(run.status).toBe(1);
+      expect(run.stderr).toMatch(/ended with exit status 0 before it finished/);
+    },
+  );
+
+  it("writes the issue forms, and ends with exit status 0", () => {
+    const run = node("generate-site.js", ["--issue-forms", definitions]);
+    expect(run).toMatchObject({ status: 0, stderr: "" });
+    expect(run.stdout).toMatch(/^unchanged /);
+  });
+
+  it("reports a definition error with --issue-forms once, without blaming a check", () => {
+    writeFileSync(join(definitions, "site.yaml"), "top: [");
+    const run = node("generate-site.js", ["--issue-forms", definitions]);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toMatch(/yaml-syntax/);
+    expect(run.stderr).not.toMatch(/process\.exit/);
+  });
 });
