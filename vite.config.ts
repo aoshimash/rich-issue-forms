@@ -22,6 +22,8 @@ const browserBuild = (name: string, emptyOutDir: boolean) => ({
 // `vite build --mode node` builds the Node.js programs into
 // .github/rich-issue-forms/, next to the runtime that the site generator copies:
 // one script each, and the code that more than one of them uses in shared.js.
+// The first build also copies public/, which holds the licenses of everything
+// that the builds include.
 export default defineConfig(({ mode }) =>
   mode === "node"
     ? {
@@ -29,6 +31,7 @@ export default defineConfig(({ mode }) =>
           ssr: true,
           outDir: PREBUILT_DIR,
           emptyOutDir: false,
+          copyPublicDir: false,
           target: "node26",
           rolldownOptions: {
             input: {
@@ -55,7 +58,7 @@ export default defineConfig(({ mode }) =>
         appType: "mpa",
         build:
           mode === "preview-page"
-            ? browserBuild("preview-page", false)
+            ? { ...browserBuild("preview-page", false), copyPublicDir: false }
             : browserBuild("form-site", true),
         test: {
           passWithNoTests: true,

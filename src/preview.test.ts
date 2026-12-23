@@ -20,7 +20,12 @@ import {
   startPreview,
 } from "./preview";
 import { COMMENTS_PATH, EVENTS_PATH, MENU_MAP_PATH } from "./preview-notice";
-import { generateSite, RUNTIME_SCRIPT, RUNTIME_STYLES } from "./site-generator";
+import {
+  generateSite,
+  RUNTIME_LICENSES,
+  RUNTIME_SCRIPT,
+  RUNTIME_STYLES,
+} from "./site-generator";
 
 const sampleDir = fileURLToPath(
   new URL("../rich-issue-forms", import.meta.url),
@@ -46,6 +51,7 @@ beforeEach(() => {
   writeFileSync(join(runtimeDir, RUNTIME_STYLES), "");
   for (const file of Object.values(PAGE_FILES))
     writeFileSync(join(runtimeDir, file), `/* ${file} */`);
+  writeFileSync(join(runtimeDir, RUNTIME_LICENSES), "");
   logs.length = 0;
 });
 
@@ -185,6 +191,7 @@ describe("startPreview", () => {
       "checks",
       RUNTIME_STYLES,
       RUNTIME_SCRIPT,
+      RUNTIME_LICENSES,
     ]);
   });
 
