@@ -1,4 +1,4 @@
-import { I as defaultText, K as checksOf, L as localesOf, R as localize, U as placePages, V as DefinitionError, _ as emittedIssueForms, c as guardExit, f as onObservedError, g as compareIssueForms, i as lintDefinitions, l as installGuard, m as untilIdle, r as formatFinding, v as issueFormDir, y as issueFormFileName } from "./shared.js";
+import { G as checksOf, H as placePages, I as message, Q as formTitle, V as pagesLeadingToForm, X as escapeHtml, Y as descriptionHtml, _ as emittedIssueForms, c as guardExit, f as onObservedError, g as compareIssueForms, i as lintDefinitions, l as installGuard, m as untilIdle, nt as localesOf, r as formatFinding, rt as localize, tt as defaultText, v as issueFormDir, y as issueFormFileName, z as DefinitionError } from "./shared.js";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -59,9 +59,14 @@ function repositoryFromRemote(url) {
 	if (match?.[1] === void 0) throw new RepositoryError("the remote is not a github.com repository");
 	return parseRepository(match[1]);
 }
-// src/html.ts
-function escapeHtml(text) {
-	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;");
+// src/page-header.ts
+function trailHtml(trail, current, locale) {
+	if (trail === void 0) return "";
+	const links = trail.pages.map(({ title, href }) => {
+		const text = localize(title, locale, trail.defaultLocale);
+		return `<li><a href="${escapeHtml(href)}">${escapeHtml(text)}</a></li>`;
+	});
+	return `<nav class="rif-trail" aria-label="${escapeHtml(message("trail", locale))}"><ol>${links.join("")}<li><span aria-current="page">${escapeHtml(current)}</span></li></ol></nav>`;
 }
 // src/site-generator.ts
 var ASSETS_DIR = "_assets";
@@ -70,7 +75,8 @@ var RUNTIME_STYLES = "form-site.css";
 var CHECKS_ASSETS_DIR = "checks";
 function pageHtml(root, lang, title, description, data) {
 	const json = JSON.stringify(data).replaceAll("<", "\\u003c");
-	const intro = description === void 0 ? "" : `\n<p class="rif-description">${escapeHtml(description)}</p>`;
+	const intro = description === void 0 ? "" : `\n${descriptionHtml(description)}`;
+	const trail = trailHtml(data.trail, title, lang);
 	const formArea = data.kind === "form" ? `\n<div class="rif-form rif-loading" aria-busy="true"></div>` : "";
 	return `<!doctype html>
 <html lang="${escapeHtml(lang)}">
@@ -83,12 +89,19 @@ function pageHtml(root, lang, title, description, data) {
 </head>
 <body>
 <main id="form-site">
-<header class="rif-header"><h1 class="rif-title">${escapeHtml(title)}</h1></header>${intro}${formArea}
+<div class="rif-guide">${trail === "" ? "" : `\n${trail}`}
+<header class="rif-header"><h1 class="rif-title">${escapeHtml(title)}</h1></header>${intro}
+</div>
+<div class="rif-work">${formArea}
+</div>
 </main>
 <script type="application/json" id="form-site-data">${json}<\/script>
 </body>
 </html>
 `;
+}
+function nonBlank(text) {
+	return text === void 0 || text.trim() === "" ? void 0 : text;
 }
 function collectStrings(page, into) {
 	into.push(page.title, page.description);
@@ -109,10 +122,19 @@ async function generateSite({ inputDir, outDir, runtimeDir, repository: reposito
 	const others = new Set(strings.flatMap((text) => localesOf(text, site.defaultLocale)));
 	others.delete(site.defaultLocale);
 	const locales = [site.defaultLocale, ...[...others].sort()];
-	for (const { path, page } of placePages(site)) {
+	const trailOf = (root, leading) => leading.length === 0 ? void 0 : {
+		defaultLocale: site.defaultLocale,
+		pages: leading.map(({ path, page }) => ({
+			title: page.title,
+			href: `${root}${path.map((segment) => `${segment}/`).join("")}`
+		}))
+	};
+	const placed = placePages(site);
+	for (const { path, page, ancestors } of placed) {
 		const root = "../".repeat(path.length);
 		const data = {
 			kind: "navigation",
+			trail: trailOf(root, ancestors),
 			defaultLocale: site.defaultLocale,
 			locales,
 			title: page.title,
@@ -147,8 +169,9 @@ async function generateSite({ inputDir, outDir, runtimeDir, repository: reposito
 				url: `../../${ASSETS_DIR}/${CHECKS_ASSETS_DIR}/${name}.js`
 			};
 		});
-		const html = pageHtml("../../", definition.defaultLocale, defaultText(definition.title) ?? formId, defaultText(definition.description), {
+		const html = pageHtml("../../", definition.defaultLocale, formTitle(definition), nonBlank(defaultText(definition.description)), {
 			kind: "form",
+			trail: trailOf("../../", pagesLeadingToForm(placed, formId)),
 			definition,
 			repository,
 			checks: used
@@ -188,7 +211,8 @@ function isDefinitionChange(relativePath) {
 }
 function previewAdditions(repository, build) {
 	const { owner, name } = parseRepository(repository);
-	return `<p id="rich-issue-forms-preview">Local preview. Completing a form opens the real new-issue page of <a href="${escapeHtml(`https://github.com/${owner}/${name}/issues`)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.</p>
+	const issues = `https://github.com/${owner}/${name}/issues`;
+	return `<p id="rich-issue-forms-preview">Local preview. Completing a form opens the real new-issue page of <a href="${escapeHtml(issues)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.</p>
 <script type="module">
 const build = "${build}";
 new EventSource("${EVENTS_PATH}").onmessage = (event) => {
@@ -215,9 +239,13 @@ function errorPage(error) {
 </head>
 <body>
 <main id="form-site">
+<div class="rif-guide">
 <header class="rif-header"><h1 class="rif-title">The form site cannot be generated</h1></header>
 <p class="rif-description">Fix these definition errors; this page reloads when the definitions change.</p>
+</div>
+<div class="rif-work">
 <section class="rif-outcome rif-outcome-failed" role="alert"><pre class="rif-outcome-detail">${escapeHtml(error)}</pre></section>
+</div>
 </main>
 </body>
 </html>

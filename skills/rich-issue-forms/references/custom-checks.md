@@ -18,7 +18,7 @@ Each custom check is one file in the `checks` directory of the repository's defi
 
 A check name MUST match `^[a-z0-9]+(-[a-z0-9]+)*$`, the pattern of a form ID ([site-definition.md](site-definition.md#identifiers)). Every regular file in the `checks` directory whose name ends with `.mjs` is a custom check; a directory in it is not read.
 
-Custom checks are the repository's own files, like the form definitions: they are not vendored files, and updating the vendored files does not modify them ([SPEC 6.6](../SPEC.md#66-agent-skill)).
+Custom checks are the repository's own files, like the form definitions: updating rich-issue-forms does not modify them ([SPEC 6.6](../SPEC.md#66-agent-skill)).
 
 ### The module
 
@@ -72,7 +72,7 @@ Each value is the one the data block's `fields` member would hold for it ([SPEC 
 | --- | --- |
 | `text`, `comment` | The normalized text (line breaks as LF, white space at either end removed), a string |
 | `dropdown` | The chosen choice's `value`, a string |
-| `checkbox` | The chosen choices' `value`s, an array of strings in the order of the field's choice list |
+| `checkbox`, `tagbox` | The chosen choices' `value`s, an array of strings in the order of the field's choice list |
 | Any, when the value is empty | `null` |
 | Any, when the field is not an included field at that moment: hidden, or on a hidden page | `null` |
 
@@ -83,7 +83,7 @@ In the issue check, the values come from the issue, so they can be what the form
 - In a [record form](form-definition.md#record-forms), a field that the issue leaves out is given with its current value, as in the form site.
 - A value that breaks `value-type` is not given to the library. The field's own `check` validators are not evaluated, as its `required`, `regex`, and `expression` rules are not; a check on another field that lists it in `fields` receives `null` for it.
 - A `text` or `comment` value that breaks `not-normalized` is received normalized.
-- A `checkbox` array is received with the elements that are choices of the field (its declared choices, or the rows of its reference data, hidden and disabled ones included), in the order of the choice list, each once. An element that is not a choice (`not-a-choice`) is left out, and a repeated one (`repeated-choice`) appears once; those rules report them.
+- A `checkbox` or `tagbox` array is received with the elements that are choices of the field (its declared choices, or the rows of its reference data, hidden and disabled ones included), in the order of the choice list, each once. An element that is not a choice (`not-a-choice`) is left out, and a repeated one (`repeated-choice`) appears once; those rules report them.
 
 `values` and every array in it are frozen; the check MUST NOT try to change them.
 

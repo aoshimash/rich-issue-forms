@@ -50,7 +50,7 @@ A row MUST NOT have the other choice properties of a form definition (`visibleIf
 
 ## A field that takes its choices from reference data
 
-A `dropdown` or a `checkbox` MAY have `referenceData` instead of `choices`:
+A `dropdown`, a `checkbox`, or a `tagbox` MAY have `referenceData` instead of `choices`:
 
 | Property | Required | Value |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ In a form that changes a record, the record field's `referenceData` names the fi
 
 ## Type-ahead filtering
 
-A `dropdown` filters its list by the text the requester types, matched against the choices' labels in the display locale. It is on by default ([form-definition.md](form-definition.md#dropdown)), and it filters the choices that `choicesVisibleIf` leaves visible. A `checkbox` has no type-ahead filtering and shows every visible row, so a long list SHOULD be a `dropdown`.
+A `dropdown`, for one value, and a `tagbox`, for several, filter their list by the text the requester types, matched against the choices' labels in the display locale. It is on by default ([form-definition.md](form-definition.md#dropdown)), and it filters the choices that `choicesVisibleIf` leaves visible. A `checkbox` has no type-ahead filtering and shows every visible row, so a long list SHOULD be a `dropdown` or a `tagbox`.
 
 ## Localization
 
@@ -91,7 +91,7 @@ Every `text` is a localizable string, written as in a form definition ([Localiza
 
 ## How the form site and the issue check obtain the data
 
-Both read the reference data files from the repository, at the commit they run from, and give a field with `referenceData` its choices by the rule above. The rule is implemented once, in the vendored files ([decision 14](decisions.md#14-vendored-files-are-prebuilt-deploying-the-form-site-runs-one-of-them-with-nodejs)).
+Both read the reference data files from the repository, at the commit they run from, and give a field with `referenceData` its choices by the rule above. The rule is implemented once, in the prebuilt files ([decision 14](decisions.md#14-vendored-files-are-prebuilt-deploying-the-form-site-runs-one-of-them-with-nodejs)).
 
 - **Form site.** The site generator reads the reference data files when the form site is deployed, together with the site definition and the form definitions, and writes the resulting choices into the page of each form that refers to them. The page needs nothing else: the form site makes no request, to an API or for a file, to obtain reference data at input time. A change to reference data reaches requesters when the form site is next deployed.
 - **Issue check.** It reads the reference data files from the repository's working tree when it runs, without a browser and without a network request.
@@ -102,8 +102,8 @@ The issue check therefore evaluates an issue against the reference data of the c
 
 The linter MUST report:
 
-- A field with both `choices` and `referenceData`, or a `dropdown` or `checkbox` with neither.
-- `referenceData` on a field type other than `dropdown` or `checkbox`.
+- A field with both `choices` and `referenceData`, or a `dropdown`, `checkbox`, or `tagbox` with neither.
+- `referenceData` on a field type other than `dropdown`, `checkbox`, or `tagbox`.
 - A `referenceData` that names no file in the `data` directory.
 - A form whose `defaultLocale` differs from that of a reference data file it refers to.
 - A `{$item.<attribute>}` anywhere other than the `choicesVisibleIf` of a field with `referenceData`, or with an attribute that the file does not have.

@@ -46,11 +46,11 @@ The schema describes the data block's `fields` member ([SPEC 6.3](../SPEC.md#63-
 
 | Keyword | Value | Field types |
 | --- | --- | --- |
-| `type` | A type name or an array of them, among `"string"`, `"array"`, and `"null"` | All. A `text`, `comment`, or `dropdown` field needs `"string"` among them, a `checkbox` field `"array"` |
+| `type` | A type name or an array of them, among `"string"`, `"array"`, and `"null"` | All. A `text`, `comment`, or `dropdown` field needs `"string"` among them, a `checkbox` or `tagbox` field `"array"` |
 | `enum` | A non-empty array of strings and `null` | `dropdown` |
 | `pattern` | A regular expression, read as ECMA-262 in Unicode mode (the `u` flag) | `text`, `comment`, `dropdown` |
 | `minLength`, `maxLength` | A non-negative integer: a length in Unicode code points | `text`, `comment`, `dropdown` |
-| `items` | An object with `type` (among `"string"` and `"null"`), `enum`, `pattern`, `minLength`, and `maxLength`, which apply to each element | `checkbox` |
+| `items` | An object with `type` (among `"string"` and `"null"`), `enum`, `pattern`, `minLength`, and `maxLength`, which apply to each element | `checkbox`, `tagbox` |
 
 `null` in `type` or `enum` is accepted, because the data block writes an empty value as `null`, and takes no part in the rules below.
 
@@ -64,14 +64,14 @@ Not supported, among others: `$ref`, `$defs`, `allOf`, `anyOf`, `oneOf`, `not`, 
 
 For each keyword:
 
-| Keyword | On a `text` or `comment` field | On a `dropdown` field | On a `checkbox` field | On a fixed value |
+| Keyword | On a `text` or `comment` field | On a `dropdown` field | On a `checkbox` or `tagbox` field | On a fixed value |
 | --- | --- | --- | --- | --- |
 | `required` | The field is required, as with `isRequired: true` | As for `text` | As for `text` | Satisfied: a fixed value is always written |
 | `pattern` | A value that does not match fails (rule `pattern` in the issue check) | Every choice MUST match | Through `items`: every choice MUST match | The value MUST match |
 | `minLength`, `maxLength` | A value outside the bounds fails (rule `length`) | Every choice MUST be within them | Through `items`: every choice MUST be within them | The value MUST be within them |
 | `enum` | Not supported on these field types; use a `dropdown` | Every choice MUST be in `enum`. The form MAY offer fewer | Through `items`: every choice MUST be in `enum` | The value MUST be in `enum` |
 
-"Every choice" means each choice of `choices`, or each row of the field's reference data. The form offers only its choices, and the issue check rejects any other value ([`dropdown`](form-definition.md#dropdown), [`checkbox`](form-definition.md#checkbox)), so a choice field that passes the linter accepts only values the schema allows. A field the schema requires MUST NOT have `requiredIf` or `isRequired: false`, which would make it optional.
+"Every choice" means each choice of `choices`, or each row of the field's reference data. The form offers only its choices, and the issue check rejects any other value ([`dropdown`](form-definition.md#dropdown), [`checkbox`](form-definition.md#checkbox), [`tagbox`](form-definition.md#tagbox)), so a choice field that passes the linter accepts only values the schema allows. A field the schema requires MUST NOT have `requiredIf` or `isRequired: false`, which would make it optional.
 
 `pattern` matches anywhere in the value, as JSON Schema specifies: anchor it with `^` and `$` to match the whole value. An empty value passes `pattern`, `minLength`, and `maxLength`; whether a value is required is `required`'s rule. The value checked is the one the issue check reads, normalized as [SPEC 6.3](../SPEC.md#63-issue-body-format) defines; the form site checks the value as typed while the requester edits it and the normalized value on completion, as for a `regex` validator ([`validators`](form-definition.md#validators-regex-and-expression)).
 
