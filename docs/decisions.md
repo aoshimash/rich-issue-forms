@@ -170,6 +170,8 @@ Versions and licenses at the time of the decision (npm registry metadata, read 2
 
 **Changed** on 2026-12-22: the three scripts are built together with `vite build --mode node`, and the code that more than one of them uses goes into `shared.js` (decision 31). Before, each was built on its own and held all of its dependencies. The four files import only Node.js built-in modules and `./shared.js`; `src/vendored-programs.test.ts` runs the three scripts in a directory that holds only the vendored files and the definitions.
 
+**Added** on 2026-12-23: `playwright-core` 1.63.0 (Apache-2.0), a development dependency that only `scripts/field-images.ts` uses, to take the pictures of `docs/guide/field-types.md`. The maintainer asked for a picture of every input type, and more types are being added, so the pictures are taken by a command and not by hand. `playwright-core` and not `playwright`, because the script needs neither the test runner nor a browser download on `npm ci`. CI does not take the pictures; `src/guide.test.ts` checks that none is missing.
+
 **Revisit if** Vite cannot produce Node.js scripts for the site generator, the linter, and the issue check that need nothing but each other's files.
 
 ## 17. Forms are rendered with `survey-js-ui`

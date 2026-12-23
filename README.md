@@ -24,10 +24,13 @@ Each sample form below is deployed at <https://aoshimash.github.io/rich-issue-fo
 | [Report a bug](rich-issue-forms/forms/bug-report.yaml) | Steps required only when the bug can be reproduced, a browser asked only for the web app, a severity that cannot be "Critical" while a workaround exists |
 | [Request access to a system](rich-issue-forms/forms/access-request.yaml) | Choices from data files with type-ahead filtering, "Permanent" offered only for read access, an approver who must not be the requester |
 | [DNS record change](rich-issue-forms/forms/dns-change.yaml) | A form written in Japanese with English translations, a value checked against the chosen record type, a confirmation page shown only for a deletion |
+| [Every input type](rich-issue-forms/forms/field-types.yaml) | One field of each type, to try them |
+
+A field can be a line of text, a longer text, or a choice of one or several from a list. [What each input type looks like](docs/guide/field-types.md) shows a picture of every type.
 
 The requester starts from navigation pages that lead to the right form:
 
-<img src="docs/images/navigation.png" alt="The top page of the sample form site, with the choices Infrastructure, Report a bug, and Access" width="600">
+<img src="docs/images/navigation.png" alt="The top page of the sample form site, with the choices Infrastructure, Report a bug, Access, and Every input type" width="600">
 
 Choices can come from data files in the repository, filtered by another answer. Here only the systems of the chosen team are listed:
 
@@ -51,6 +54,7 @@ The guides explain the rest:
 
 - [Set up rich-issue-forms in a repository](docs/guide/set-up.md): for the maintainer. Installing the skill for other agents or without `gh skill`, publishing the form site, and updating.
 - [Write and change forms](docs/guide/write-forms.md): for the form author. Asking the agent for a form, the files a form is made of, what a form can do, and changing a form safely.
+- [What each input type looks like](docs/guide/field-types.md): for the form author. A picture of every type of field.
 - [Read and check issues](docs/guide/read-issues.md): for whoever reads the issues. The issue body, reading it in automation, and the issue check.
 
 Verified with Claude Code on macOS. Other agent products and other operating systems have not been tried ([decision 36](docs/decisions.md#36-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form), [decision 39](docs/decisions.md#39-the-skill-carries-a-byte-identical-copy-of-the-format-references-and-authoring-runs-the-vendored-commands)).
@@ -90,6 +94,15 @@ This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints
 - For other definitions, run the site generator directly: `node .github/rich-issue-forms/generate-site.js --preview <input-dir> [<owner>/<name>]`.
 
 ## Changing the source
+
+A new input type, or a setting that changes how an input looks, also goes into [What each input type looks like](docs/guide/field-types.md):
+
+1. Add a field to [field-types.yaml](rich-issue-forms/forms/field-types.yaml).
+2. Add what the requester has done in the picture to `actions` in [scripts/field-images.ts](scripts/field-images.ts).
+3. Run `npm run build`, and then `npm run field-images -- <name>` with the field's `name`. It needs the Chromium of the pinned Playwright version (`npx playwright-core install chromium`).
+4. Add a section with the picture to the guide.
+
+`npm test` fails when a field type, a picture, or a section is missing. It does not compare the pictures with the form site: after a change to the design, run `npm run field-images` for all of them.
 
 The files in `.github/rich-issue-forms/` are build output and are committed. After changing anything under `src/` or the build configuration, run `npm run build` and commit the result; CI fails a pull request whose committed files differ from a build of its source.
 

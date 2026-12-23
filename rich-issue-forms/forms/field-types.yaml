@@ -1,0 +1,83 @@
+# One field for each input that a form can have. docs/guide/field-types.md shows
+# a picture of each, taken from this form by `npm run field-images`
+# (scripts/field-images.ts). A field's `name` is the name of its picture.
+formId: field-types
+defaultLocale: en
+
+issueTitle: "Input types: {text}"
+
+title:
+  default: Every input type
+  ja: すべての入力タイプ
+description:
+  default: One field for each type of input that a form can have. Try them here.
+  ja: フォームで使える入力タイプを 1 つずつ並べています。ここで試せます。
+
+pages:
+  - name: fields
+    elements:
+      - type: text
+        name: text
+        title:
+          default: Summary
+          ja: 概要
+        description:
+          default: One line, for example what went wrong.
+          ja: 1 行で入力します。例えば、起きた問題。
+        isRequired: true
+        validators:
+          - type: regex
+            regex: "^.{1,100}$"
+            text:
+              default: Use up to 100 characters.
+              ja: 100 文字以内にしてください。
+
+      - type: comment
+        name: comment
+        title:
+          default: Steps to reproduce
+          ja: 再現手順
+        description:
+          default: As many lines as you need.
+          ja: 必要なだけ改行できます。
+
+      - type: dropdown
+        name: dropdown
+        title:
+          default: Team
+          ja: チーム
+        description:
+          default: Choose one. Type to filter the list.
+          ja: 1 つ選びます。入力すると候補が絞り込まれます。
+        referenceData: teams
+
+      - type: checkbox
+        name: checkbox
+        title:
+          default: Affected platforms
+          ja: 影響のあるプラットフォーム
+        description:
+          default: Choose all that apply.
+          ja: 当てはまるものをすべて選びます。
+        choices:
+          - value: windows
+            text: Windows
+          - value: macos
+            text: macOS
+          - value: linux
+            text: Linux
+          - value: all
+            text:
+              default: Every platform
+              ja: すべてのプラットフォーム
+            isExclusive: true
+
+      - type: tagbox
+        name: tagbox
+        title:
+          default: Systems
+          ja: システム
+        description:
+          default: Add as many as you need. Type part of a name to find it.
+          ja: 必要なだけ追加します。名前の一部を入力すると見つかります。
+        referenceData: systems

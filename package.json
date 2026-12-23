@@ -17,6 +17,7 @@
     "issue-forms-sample": "node .github/rich-issue-forms/generate-site.js --issue-forms rich-issue-forms",
     "sample": "rm -rf dist/sample-site && node .github/rich-issue-forms/generate-site.js rich-issue-forms dist/sample-site",
     "preview-sample": "node .github/rich-issue-forms/generate-site.js --preview rich-issue-forms",
+    "field-images": "node scripts/field-images.ts",
     "check-release": "node scripts/prebuilt-files.ts check-release",
     "copy-release": "node scripts/prebuilt-files.ts copy-release"
   },
@@ -28,6 +29,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
     "@types/node": "26.6.6",
+    "playwright-core": "1.63.0",
     "typescript": "7.0.2",
     "vite": "8.3.8",
     "vitest": "5.1.1"
