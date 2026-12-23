@@ -89,6 +89,7 @@ export const SUPPORTED_PROPERTIES = {
     "issueMetadata",
     "emitIssueForm",
     "recordField",
+    "attachments",
     "schema",
     "pages",
   ],
@@ -222,6 +223,8 @@ class FormReader {
     ) {
       outline.recordField = value.recordField;
     }
+    if (has(value, "attachments"))
+      checkLocalizable(value.attachments, ["attachments"], reporter);
     if (expectKey(value, "pages", [], reporter)) {
       const pages = expectSequence(value.pages, ["pages"], reporter);
       pages?.forEach((page, index) => {

@@ -31,6 +31,15 @@ for (const name of [
   }
 }
 
+// Localizable, so that its locales count as locales of the form.
+if (!Serializer.findProperty("survey", "attachments")) {
+  Serializer.addProperty("survey", {
+    name: "attachments:text",
+    isLocalizable: true,
+    visible: false,
+  });
+}
+
 for (const type of ["text", "comment", "dropdown", "radiogroup"]) {
   if (!Serializer.findProperty(type, "currentValue")) {
     Serializer.addProperty(type, { name: "currentValue", visible: false });

@@ -251,7 +251,9 @@ The object MUST have no other members. The JSON text MUST be written as follows,
 
 The JSON text therefore contains no white space outside strings, escapes only `"`, `\`, and control characters, and writes every other character as itself.
 
-**The body.** If there is at least one written field, the body is the human-readable part, one empty line, and the data block. Otherwise it is the data block alone. The separation of the two parts by one empty line is the one GitHub keeps for a `<details>` element after a section (**Verified**, `<details>` test).
+**The body.** If there is at least one written field, the body is the human-readable part, one empty line, and the data block. Otherwise it is the data block alone. If the form definition asks for attachments, one empty line and the line `<!-- Attach files below this line. -->`, with an LF at its end, follow. The separation of the two parts by one empty line is the one GitHub keeps for a `<details>` element after a section (**Verified**, `<details>` test).
+
+**Attachments.** A form definition MAY ask the requester to attach files. The form site takes no file: the requester attaches them on GitHub's new-issue page, and GitHub writes a reference to each into the body. An *attachment* is such a reference, to an address `https://github.com/user-attachments/assets/<UUID>` or `https://github.com/user-attachments/files/<number>/<name>`: an `<img>` element, a Markdown image or link, or the address of a video alone. That GitHub's web UI writes a file as a Markdown link (issue form capture in [section 13](#13-references)), an image as an `<img>` element, and a video as its address alone (public issues read on 2026-12-23), and that GitHub CLI writes a Markdown image at the end of the body ("Attaching files with GitHub CLI"), is **Verified**. Where in a prefilled body the web UI writes a reference is **Unverified**. The form site MUST tell the requester, before and after completion, what to attach and that it is attached on GitHub.
 
 **Form ID section.** An issue created from an emitted issue form (6.5) ends with the *form ID section*, after the sections of the fields:
 
@@ -268,6 +270,7 @@ It is the section GitHub writes for a single-selection `dropdown` whose label is
 - A reader MUST read CR LF as LF.
 - The data block is the last occurrence, in the body, of a line `<details>` followed by the lines `<summary>Form data</summary>`, an empty line, and ` ```json `, whether or not that occurrence is well formed. Its JSON text is the line that follows. The human-readable part is everything before that `<details>` line, without the one empty line before it if there is one. A body without such an occurrence has only a human-readable part.
 - The JSON text MUST be followed by the lines ` ``` `, an empty line, and `</details>`, which end the data block. A data block whose JSON text is not followed by these lines is malformed. Any text after the LF that ends the `</details>` line belongs to neither part; the issue check MUST report it as a disagreement between the two parts. That LF itself is not text after the data block.
+- If the form definition asks for attachments, a reader MUST ignore attachments before the first section of the human-readable part, and MUST NOT report text after the data block that consists only of the comment line above, at most once and first, and attachments, with white space around each. An attachment at any other place is text like any other. A reader MUST NOT report that attachments or the comment line are missing.
 - A reader MUST parse the JSON text as JSON (RFC 8259) and MUST NOT evaluate it. The JSON text need not be byte-equal to what a writer produces. It is malformed if it is not valid JSON, contains a duplicate member name in any object, is not an object whose members are `form` (a string), `fields` (an object), and optionally `fixed` (an object) and no others, or has a member of `fields` whose value is not `null`, a string, a number, or an array of strings and numbers. The issue check MUST NOT report a pass for a malformed data block. A reader MUST NOT read the form ID of a malformed data block, and the issue check MUST report a body with a malformed data block as a fail. A missing, extra, or unknown member of `fields` is not malformed; it is evaluated against the form's rules.
 - Because the human-readable part is determined by the data block and the form definition, a reader detects disagreement between the two parts (6.4) by writing the human-readable part from the data block's values, after normalizing them, and comparing it with the one in the body. If a member of `fields` for a field of the form has a value that a writer cannot write (a value that is not of the kind the field yields, a date that does not exist, a choice the field does not have, a choice named twice, or a line break in a text value), the parts are not compared; the issue check MUST report that value and MUST NOT report a pass.
 - A text, multi-line text, or code value in the data block that is not its normalized value (see "Kinds of value") is a violation. The form's rules are evaluated on its normalized value.
@@ -374,7 +377,7 @@ The skill SHOULD work with more than one agent product. Product-specific capabil
 - Requesters without a GitHub account
 - Fetching reference data from an API at input time
 - Generating or refreshing reference data
-- File attachments
+- Uploading files. The requester can attach them on GitHub (6.3)
 - Telemetry or usage metrics
 
 ## 10. Constraints

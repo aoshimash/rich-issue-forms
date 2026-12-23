@@ -136,6 +136,7 @@ An issue form can express much less than a form. Everything below is in the form
 | Computed default values (`defaultValueExpression`) | Empty |
 | Translations | Default-locale text only |
 | Fixed values (`fixedValues`) | Not written: the created issue has no data block |
+| What to attach (`attachments`) | Not shown, and no `upload` element; the requester can still attach files to a multi-line text field that is not code |
 | The issue title with field values | The issue title with every referenced field empty; the requester edits it |
 | The data block | None. The issue is identified by its form ID section instead ([SPEC 6.3](../SPEC.md#63-issue-body-format)) |
 | Required fields in a private repository | GitHub applies `required` only in public repositories ("Syntax for GitHub's form schema") |

@@ -1407,3 +1407,26 @@ A `text` field may have `inputType` `date`, `datetime-local`, or `number`, and t
 **Unverified:** the controls of Safari and Firefox, a real phone, and a screen reader.
 
 **Revisit if** an adopter needs a time alone, a bound on a date and time, or a schema with `integer`.
+
+## 58. Files are attached on GitHub's new-issue page, and the issue check accepts them there
+
+Agreed by the maintainer on 2026-12-23, with decision 55, which has the comparison.
+
+A form may have `attachments`, a text that says what to attach. The form site shows it and takes no file. The body ends with a comment line that marks the place, and the issue check accepts attached files after the data block and before the first section.
+
+**Why.**
+
+- *A form cannot upload.* The form site is static and has no GitHub credentials. GitHub's new-issue page takes files, and the requester goes there anyway. *Occurrences:* Google Forms, Microsoft Forms, Typeform, Jira, and GitHub issue forms (`upload`) have a file question, and the sample bug report had nowhere to ask for a screenshot; how often adopters need one is not measured.
+- *Without the property, an attached file fails the issue check*, as text after the data block or as a difference between the two parts. That stays so for a form that does not ask for files.
+- *A property of the form, not a field.* A field has a value in the data block, a rule, and a place among the other fields. An attachment has none of these: it does not exist until the form is complete.
+- *Both ends of the body.* The comment line leads the requester to the end. A requester who drops a file without placing the cursor may get it at the start. Between the sections it would be part of a value.
+- *Only references to GitHub's own addresses.* Any other text would be shown in the issue without having gone through the form.
+- *Said twice in the form site.* GitHub's page opens in a new tab at once on completion, so what is shown only after completion is easily missed.
+
+**Considered and left out.** A required attachment: the form site cannot see whether a file was attached, so only the issue check could report it, after the issue exists; and an issue written by an agent or a script could rarely pass, because GitHub CLI uploads only images and videos, and only with write access. Listing the files in the data block: GitHub names them only after the body is written. An `upload` element in the emitted issue form ("Syntax for GitHub's form schema", read 2026-12-23): the section it writes is not documented and not captured, so a reader could not tell it from other text.
+
+**Verified** on 2026-12-23 in headless Chromium with the bug report sample, in Japanese at 1200 px and in English at 390 px: the note on the last page and after completion, after "Edit your answers", and after a change of the language; and the body in the prefilled URL, which passes the issue check. That GitHub writes a text file as `[name](https://github.com/user-attachments/files/…)` is in the captures of 2026-11-22 (`fixtures/github-issue-forms/bodies/all-filled.md`). In public issues, found with GitHub's search on 2026-12-23, an image is `<img width="…" height="…" alt="…" src="https://github.com/user-attachments/assets/<UUID>" />` and a video is its address alone. GitHub CLI adds `![<name>](…)` at the end of the body ("Attaching files with GitHub CLI").
+
+**Unverified:** where the new-issue page writes the reference when the cursor was not placed, and whether it puts a line break around it. The reader therefore accepts both ends of the body, with or without a line break.
+
+**Revisit if** a created issue shows another form or place, an emitted issue form needs an `upload` element, or GitHub documents an API that uploads any file to an issue.

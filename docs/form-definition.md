@@ -32,6 +32,7 @@ A form definition MUST use only the properties listed in this document, at the p
 | [Choice `enableIf`](#choice-enableif) | Choice property | Yes: disabled choice not selectable |
 | [Choice `isExclusive`](#choice-isexclusive) | Choice property (`checkbox`, `tagbox`) | Yes: excludes every other choice |
 | [`issueMetadata`](#issue-metadata) | Survey property | No |
+| [`attachments`](#attachments) | Survey property | No |
 | [`pages`](#pages) | Form structure | No |
 | [Localizable strings](#localizable-strings) | Text properties | No |
 | [Expressions](#expressions) | Language of every condition and expression | No |
@@ -74,6 +75,7 @@ The root of a form definition is the form library's survey object with these pro
 | `issueMetadata` | No | The [labels, assignees, and type](#issue-metadata) that every issue of the form gets ([decision 52](decisions.md#52-a-form-sets-labels-assignees-and-a-type-through-a-markdown-issue-template-that-the-new-issue-url-names)) |
 | `emitIssueForm` | No | `true` or `false`; absent is `false`. Whether the form emits a GitHub issue form ([issue-template-output.md](issue-template-output.md), [decision 35](decisions.md#35-an-emitted-issue-form-is-a-committed-file-written-by-a-command-and-checked-by-the-linter)) |
 | `recordField` | No | The `name` of the field that selects the record the form changes ([Record forms](#record-forms)) |
+| `attachments` | No | [Localizable string](#localizable-strings). What the requester is asked to attach on GitHub ([Attachments](#attachments)) |
 | `schema` | No | A JSON Schema name: the form's fields are also checked against the rules of `schemas/<schema>.json` ([json-schema.md](json-schema.md)) |
 | `pages` | Yes | A non-empty sequence of [pages](#pages) |
 
@@ -165,6 +167,26 @@ A form with `issueMetadata` emits a [metadata template](issue-template-output.md
 - **Issue body:** none.
 - **Issue check:** not checked. A requester with permission can change the labels, assignees, and type on the new-issue page, and anyone with permission can change them later.
 - **Issue template output:** `labels`, `assignees`, and `type` of the emitted issue form.
+
+### Attachments
+
+A form site has no server that could take a file, so a form has no field for one. GitHub takes files on its new-issue page. `attachments` says what the requester is asked to attach there:
+
+```yaml
+attachments:
+  default: Screenshots or a screen recording that show the problem.
+  ja: 問題が分かるスクリーンショットや画面の録画。
+```
+
+- The form site shows the text, and where to attach the files, at the end of the form's last page and again after completion.
+- The body ends with the line `<!-- Attach files below this line. -->`. GitHub shows it in the text box of the new-issue page, and not in the created issue.
+- **SPEC:** 6.3 (attachments).
+- **Issue body:** the comment line, and what GitHub writes for the files. The data block does not name them.
+- **Issue check:** accepts attached files after the data block and before the first section. A file attached between the sections, or a text next to a file, is reported as a disagreement. Whether anything is attached is not checked, so the text cannot make a file required; a form that needs to know can ask in a field.
+- **Issue created with GitHub CLI:** `gh issue create --attach <file>` writes images and videos to the end of the body, where the issue check accepts them. It needs write access to the repository ("Attaching files with GitHub CLI", read 2026-12-23).
+- **Issue template output:** dropped. In an issue form, the requester can attach files to every `comment` field without `codeLanguage`.
+
+Adding `attachments` to a form does not affect its existing issues. Removing it makes the issue check report them, because the comment line is then text after the data block.
 
 ## Pages
 
@@ -699,7 +721,7 @@ Everything not listed above is unsupported. Common ones a form author may reach 
 | `minValueExpression`, `maxValueExpression`, `step` | `expression` validator |
 | `panel` | Fields directly on a page |
 | `paneldynamic`, `matrixdynamic` | Not available: repeating groups are not part of v1 ([SPEC 11](../SPEC.md#11-scope-by-version)) |
-| `file` | Not available: file attachments are a non-goal ([SPEC 9](../SPEC.md#9-non-goals)) |
+| `file` | [`attachments`](#attachments): the requester attaches files on GitHub. Uploading them from the form is a non-goal ([SPEC 9](../SPEC.md#9-non-goals)) |
 | `html`, `image`, `expression` (field type) | `description` for help text; the form's `description`, with headings and lists, for an introduction |
 | `showNoneItem`, `showSelectAllItem`, `showOtherItem`, `showCommentArea` | A choice with `isExclusive` for "None"; [`allowCustomChoices`](#custom-entries) for "Other" |
 | `defaultValue` | `defaultValueExpression` with a literal (`"'value'"`); `currentValue` for the values of an existing record ([Record forms](#record-forms)) |

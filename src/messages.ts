@@ -126,6 +126,16 @@ const MESSAGES = {
     default: "Edit your answers",
     ja: "入力内容を修正",
   },
+  // Above and below the form's own text on what to attach (`attachments`).
+  attach: {
+    default: "You attach files on GitHub",
+    ja: "ファイルは GitHub の画面で添付します",
+  },
+  howToAttach: {
+    default:
+      "On the new-issue page, drag them to the end of the issue body, or paste them there.",
+    ja: "Issue の作成ページで、本文のいちばん下にドラッグするか、貼り付けてください。",
+  },
   // The accessible name of a form's steps, and the steps that no page names.
   steps: {
     default: "Steps",
