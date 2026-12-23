@@ -18,16 +18,16 @@ import { addTypedEntriesOnLeave, typedEntryFields } from "./custom-entries";
 import type { FormDefinition } from "./definition";
 import { descriptionHtml } from "./description";
 import { displayLocale, storeLocale } from "./display-locale";
-import { createForm } from "./form";
+import { normalizeInput } from "./form";
 import { drawSteps } from "./form-steps";
 import { keepInput, versionOf } from "./kept-input";
+import { openForm } from "./live-form";
 import { baseLanguage, localize } from "./locale";
 import { hasMessages, type MessageKey, message } from "./messages";
 import type { Handover } from "./new-issue";
 import type { FormData, NavigationData, PageData } from "./page-data";
 import { trailHtml } from "./page-header";
 import { PREVIEW_NOTICE_ID } from "./preview-notice";
-import { RecordForm } from "./record-form";
 import { drawRecordNotes } from "./record-notes";
 import { formTheme } from "./theme";
 
@@ -384,12 +384,8 @@ function restoredNotice(locale: string, startOver: () => void): HTMLElement {
 }
 
 function renderForm(root: HTMLElement, data: FormData, version: string): void {
-  const model = createForm(data.definition);
+  const { model, record } = openForm(data.definition);
   revalidateDependents(model);
-  const record =
-    data.definition.recordField === undefined
-      ? undefined
-      : new RecordForm(model, data.definition);
   // The form site shows its own panel instead of the library's completed page.
   model.showCompletedPage = false;
   // The page header shows the title and description, as on a navigation
@@ -631,6 +627,9 @@ function renderForm(root: HTMLElement, data: FormData, version: string): void {
   if (available.length > 1)
     header.append(localeSwitcher(available, current, apply));
   const container = element("div", "rif-form");
+  // When the requester leaves a field, so that they see what follows from the
+  // normalized value before they complete the form (decision 27).
+  container.addEventListener("focusout", () => normalizeInput(model));
   drawPage(
     root,
     [trail, header, description, steps.element],

@@ -1,4 +1,4 @@
-import { $ as normalizeFieldText, A as fieldNames, C as readBody, D as writeSections, E as writeIssue, F as isDateTime, H as isRecord, I as localPart, J as CheckValidator, L as createForm, M as withCurrentValues, N as withoutChanges, O as parseStrictJson, P as isDate, Q as areCustomEntries, R as namedChoices, S as fieldsOf, T as readSections, W as IDENTIFIER, X as registerCheck, Z as isIncluded, _ as issueFormDir, at as isMultipleChoice, b as codeBlock, c as installGuard, f as ticks, it as isChoiceType, j as trackedFields, k as currentValuesIn, l as isLoading, lt as require_dist, n as lintDefinitions, nt as fieldElements, p as untilIdle, q as formatPath, r as parseYamlDocument, t as formatFinding, u as observedErrors, v as issueFormFileName, w as readFormIdSection, x as compareParts, y as UnwritableValueError, z as SchemaValidator } from "./shared.js";
+import { $ as isDateTime, A as fieldNames, C as readBody, D as writeSections, E as writeIssue, F as namedChoices, G as CheckValidator, I as SchemaValidator, J as isIncluded, M as withCurrentValues, N as withoutChanges, O as parseStrictJson, P as createForm, Q as isDate, S as fieldsOf, T as readSections, V as IDENTIFIER, W as formatPath, X as normalizeFieldText, Y as areCustomEntries, Z as assignValues, _ as issueFormDir, at as isMultipleChoice, b as codeBlock, c as installGuard, f as ticks, it as isChoiceType, j as trackedFields, k as currentValuesIn, l as isLoading, lt as require_dist, n as lintDefinitions, nt as fieldElements, p as untilIdle, q as registerCheck, r as parseYamlDocument, t as formatFinding, u as observedErrors, v as issueFormFileName, w as readFormIdSection, x as compareParts, y as UnwritableValueError, z as isRecord } from "./shared.js";
 import { parseArgs } from "node:util";
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -79,10 +79,10 @@ function evaluateValues(definition, values) {
 		const value = values[question.name];
 		if (value === null) continue;
 		if (!hasValueType(question, value) || !isValidDate(question, value)) continue;
-		assigned.set(question.name, inputTypeOf(question) === "datetime-local" ? localPart(value) : value);
+		assigned.set(question.name, value);
 	}
 	for (const name of Object.keys(values)) if (!byName.has(name)) found.add(name, "unknown-field");
-	const notHeld = assign(form, questions.map((question) => question.name), assigned);
+	const notHeld = assignValues(form, assigned);
 	for (const question of questions) {
 		const name = question.name;
 		if (notHeld.has(name)) found.add(name, "value-not-held");
@@ -157,25 +157,6 @@ function hasValueType(question, value) {
 }
 function isChoiceField(question) {
 	return isChoiceType(question.getType());
-}
-function assign(form, names, values) {
-	const data = Object.create(null);
-	for (const [name, value] of values) data[name] = value;
-	const differing = () => new Set(names.filter((name) => !same(form.getValue(name), values.get(name))));
-	const limit = names.length + 1 + (names.length + 1) % 2;
-	let previous = /* @__PURE__ */ new Set();
-	let left = new Set(names);
-	for (let round = 0; round < limit && left.size > 0; round++) {
-		previous = left;
-		form.data = data;
-		left = differing();
-	}
-	return left.size === 0 ? left : /* @__PURE__ */ new Set([...previous, ...left]);
-}
-function same(held, given) {
-	if (given === void 0) return held === void 0;
-	if (!Array.isArray(given)) return held === given;
-	return Array.isArray(held) && held.length === given.length && held.every((item, index) => item === given[index]);
 }
 function checkChoices(question, value, found) {
 	const name = question.name;

@@ -15,6 +15,7 @@ import {
   withoutChanges,
 } from "./record";
 
+// `model` is one in which a hidden field holds no value (src/live-form.ts).
 export class RecordForm {
   private readonly tracked: Question[];
   private currentValues: Map<string, CurrentValue> | undefined;
@@ -44,10 +45,6 @@ export class RecordForm {
     this.tracked = (model.getAllQuestions() as Question[]).filter((question) =>
       names.has(question.name),
     );
-    // With the library's default, removing the values of hidden fields on
-    // completion could show or hide further fields after the requester has
-    // finished (decision 46).
-    model.clearInvisibleValues = "onHiddenContainer";
     // Fired after the library has run every condition on the new value. The
     // field the requester edits is no longer starting.
     model.onValueChanged.add((_sender, { question }) => {

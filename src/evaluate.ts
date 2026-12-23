@@ -1,10 +1,10 @@
 import type {
   ItemValue,
-  Model,
   Question,
   QuestionSelectBase,
   SurveyValidator,
 } from "survey-core";
+import { assignValues, type HeldValue } from "./assign-values";
 import { CheckValidator } from "./custom-check";
 import { areCustomEntries } from "./custom-choice";
 import { namedChoices } from "./custom-entries";
@@ -16,7 +16,7 @@ import {
 } from "./definition";
 import { createForm } from "./form";
 import { isIncluded } from "./included";
-import { type InputType, isDate, isDateTime, localPart } from "./input-type";
+import { type InputType, isDate, isDateTime } from "./input-type";
 import {
   currentValuesIn,
   fieldNames,
@@ -167,23 +167,13 @@ function evaluateValues(
     if (!hasValueType(question, value) || !isValidDate(question, value)) {
       continue;
     }
-    // The form site's control, and so its rules, have no UTC offset.
-    assigned.set(
-      question.name,
-      inputTypeOf(question) === "datetime-local"
-        ? localPart(value as string)
-        : value,
-    );
+    assigned.set(question.name, value);
   }
   for (const name of Object.keys(values)) {
     if (!byName.has(name)) found.add(name, "unknown-field");
   }
 
-  const notHeld = assign(
-    form,
-    questions.map((question) => question.name),
-    assigned,
-  );
+  const notHeld = assignValues(form, assigned);
 
   for (const question of questions) {
     const name = question.name;
@@ -264,8 +254,6 @@ class Violations {
   }
 }
 
-type HeldValue = string | number | string[];
-
 function inputTypeOf(question: Question): InputType | undefined {
   return question.getType() === "text" ? question.inputType : undefined;
 }
@@ -293,56 +281,6 @@ function hasValueType(question: Question, value: unknown): value is HeldValue {
 
 function isChoiceField(question: Question): question is QuestionSelectBase {
   return isChoiceType(question.getType());
-}
-
-// Gives the values to the library so that it evaluates every condition on
-// them, and returns the names of the fields whose value it does not hold as
-// given: a given value it dropped or changed, or a value where none was given.
-//
-// Assigning data runs the conditions once all values are in, and in that run
-// the library clears a selected choice that becomes hidden, or disabled (the
-// form site sets clearDisabledChoices). On a new model it also fills a field
-// that has no value yet from its defaultValueExpression. Assigning the same
-// data again starts from the state the previous run left: a choice that the
-// values hide or disable is already hidden or disabled and is kept, and no
-// field is filled. So the assignment is repeated until the library holds
-// exactly the given values. Whatever it still does not hold is returned, so
-// that it is reported instead of disappearing.
-function assign(
-  form: Model,
-  names: string[],
-  values: Map<string, HeldValue>,
-): Set<string> {
-  const data: Record<string, unknown> = Object.create(null);
-  for (const [name, value] of values) data[name] = value;
-  const differing = () =>
-    new Set(
-      names.filter((name) => !same(form.getValue(name), values.get(name))),
-    );
-  // When the values never settle, the library drops values in turn, so the
-  // state the rules are evaluated in depends on when the loop stops. The
-  // number of rounds is even, so that it does not depend on the number of
-  // unrelated fields, and every field that differed in either of the last
-  // two rounds is returned.
-  const limit = names.length + 1 + ((names.length + 1) % 2);
-  let previous = new Set<string>();
-  let left = new Set(names);
-  for (let round = 0; round < limit && left.size > 0; round++) {
-    previous = left;
-    form.data = data;
-    left = differing();
-  }
-  return left.size === 0 ? left : new Set([...previous, ...left]);
-}
-
-function same(held: unknown, given: HeldValue | undefined): boolean {
-  if (given === undefined) return held === undefined;
-  if (!Array.isArray(given)) return held === given;
-  return (
-    Array.isArray(held) &&
-    held.length === given.length &&
-    held.every((item, index) => item === given[index])
-  );
 }
 
 // The constraints the form site applies only in the UI (docs/form-definition.md):

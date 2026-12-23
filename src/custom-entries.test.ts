@@ -244,10 +244,12 @@ describe("in the form", () => {
       named.field.otherValue = "web app";
       expect(named.model.tryComplete()).toBe(true);
       expect(named.model.data.on).toEqual(wrap(type, "web"));
-      const hidden = opened(form(type));
-      hidden.field.renderedValue = wrap(type, "other");
-      hidden.field.otherValue = "Beta";
-      expect(hidden.model.tryComplete()).toBe(false);
+      for (const name of ["Beta", "beta"]) {
+        const hidden = opened(form(type));
+        hidden.field.renderedValue = wrap(type, "other");
+        hidden.field.otherValue = name;
+        expect(hidden.model.tryComplete(), name).toBe(false);
+      }
     },
   );
 

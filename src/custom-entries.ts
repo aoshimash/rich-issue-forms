@@ -21,6 +21,7 @@ import {
   ENTRY_SEPARATOR,
   hasOtherChoice,
   type NamedChoice,
+  OTHER_VALUE,
   readEntries,
   readEntry,
 } from "./custom-choice";
@@ -57,7 +58,11 @@ export function namedChoices(question: QuestionSelectBase): NamedChoice[] {
   }));
 }
 
-function isAvailable(question: QuestionSelectBase, value: string): boolean {
+// Whether the value is a choice that can be selected now, or no choice at all.
+export function isAvailable(
+  question: QuestionSelectBase,
+  value: string,
+): boolean {
   const choice = (question.choices as ItemValue[]).find(
     (item) => item.value === value,
   );
@@ -76,15 +81,13 @@ function isAvailable(question: QuestionSelectBase, value: string): boolean {
 // that become hidden from a field with custom entries, because it takes them
 // for entries, so they are removed here.
 //
-// The text of a choice "Other" changes with every key, so it is replaced only
-// on completion, by the returned function.
-export function supportCustomEntries(model: Model): {
-  normalizeOthers: () => void;
-} {
+// The text of a choice "Other" changes with every key, so it is replaced later,
+// by normalizeOthers.
+export function supportCustomEntries(model: Model): void {
   const fields = (model.getAllQuestions() as Question[]).filter(
     takesCustomEntries,
   );
-  if (fields.length === 0) return { normalizeOthers: () => {} };
+  if (fields.length === 0) return;
   const others = fields.filter((field) => hasOtherChoice(field.getType()));
   const lists = fields.filter((field) => !others.includes(field));
   // The value of a choice "Other" is its text.
@@ -126,26 +129,27 @@ export function supportCustomEntries(model: Model): {
       showEntries(field);
     }
   });
-  return {
-    normalizeOthers: () => {
-      for (const field of others) {
-        if (!field.isOtherSelected) continue;
-        const text = field.otherValue;
-        const entry = normalizeText(text);
-        const choice = choiceNamed(entry, namedChoices(field));
-        if (choice === undefined || !isAvailable(field, choice.value)) {
-          if (entry !== text) field.otherValue = entry;
-        } else if (isSingleChoice(field.getType())) {
-          field.value = choice.value;
-        } else {
-          const rest = (field.value as string[]).filter(
-            (value) => value !== text && value !== choice.value,
-          );
-          field.value = [...rest, choice.value];
-        }
-      }
-    },
-  };
+}
+
+// Replaces the text of each choice "Other" by the entry it is, or by the choice
+// that it names.
+export function normalizeOthers(model: Model): void {
+  for (const field of model.getAllQuestions() as Question[]) {
+    if (!takesCustomEntries(field) || !field.isOtherSelected) continue;
+    const text = field.otherValue;
+    const entry = normalizeText(text);
+    const choice = choiceNamed(entry, namedChoices(field));
+    if (choice === undefined || !isAvailable(field, choice.value)) {
+      if (entry !== text) field.otherValue = entry;
+    } else if (isSingleChoice(field.getType())) {
+      field.value = choice.value;
+    } else {
+      const rest = (field.value as string[]).filter(
+        (value) => value !== text && value !== choice.value,
+      );
+      field.value = [...rest, choice.value];
+    }
+  }
 }
 
 // The fields that take entries where the requester types to filter the list.
@@ -212,13 +216,19 @@ class CustomEntryValidator extends SurveyValidator {
     const multiple = Array.isArray(value);
     for (const item of multiple ? value : [value]) {
       if (typeof item !== "string") continue;
-      if (choices.some((choice) => choice.value === item)) continue;
-      const entry = normalizeText(item);
-      if (entry.includes("\n") || (multiple && entry.includes(ENTRY_SEPARATOR)))
-        return "otherSeparator";
+      // The library keeps its own value for the choice "Other" when the text
+      // is the value of a choice.
+      const typed = item === OTHER_VALUE && field.otherValue;
+      const entry = normalizeText(typed || item);
       const choice = choiceNamed(entry, choices);
-      if (choice !== undefined && !isAvailable(field, choice.value))
-        return "otherUnavailable";
+      if (choice !== undefined) {
+        if (!isAvailable(field, choice.value)) return "otherUnavailable";
+      } else if (
+        entry.includes("\n") ||
+        (multiple && entry.includes(ENTRY_SEPARATOR))
+      ) {
+        return "otherSeparator";
+      }
     }
     return undefined;
   }

@@ -334,7 +334,7 @@ A form definition may use six field types (`text`, `comment`, `dropdown`, `check
 - *`checkbox` as a comma-separated multiple choice, not a task list.* SPEC 6.3 offers both kinds (multiple choice, boolean set). A multiple choice writes only what was chosen, which is shorter in the prefilled URL and reads as an answer; a task list writes every choice. A label containing `, ` would make the list ambiguous, and `None` is what an empty single choice renders as, so the linter reports both. Field labels must be distinct because, without a data block, a reader finds each field by its heading (SPEC 6.3); SPEC 6.3 does not require it.
 - *Clearing a choice when it becomes disabled.* SPEC 6.4 requires the issue check to reject a disabled choice. The library keeps a selected choice when it becomes disabled, so without this setting an issue created through the form site could fail the check (the sample form did: select "Public endpoint" for staging, then switch to development). The library has the setting (`clearDisabledChoices`) but does not read it from a definition, so the form site sets it, as decision 21 does for when rules are evaluated.
 - *A read-only field has no rule the issue check can enforce.* The constraint is that the requester cannot edit the field while it is read-only. The library keeps a value entered before the field became read-only, so the final values do not show whether the constraint was respected. The library also skips every rule of a read-only field, so the form site accepts whatever value it holds; the issue check does the same, because rejecting it would fail issues the form site created. Clearing the value when the field becomes read-only was not chosen: it would discard input the requester can no longer re-enter.
-- *`clearInvisibleValues` is fixed by the form site.* The issue check rejects a value for a hidden field; the library removes such values on completion by default, but a definition can change that setting, so the form site sets it.
+- *`clearInvisibleValues` is fixed by the form site.* The issue check rejects a value for a hidden field; the library removes such values on completion by default, but a definition can change that setting, so the form site sets it. Since decision 68, it sets the value that removes them as soon as they are hidden.
 - *Losses beyond SPEC 6.5's list.* The issue template output also drops `defaultValueExpression` and the exclusion of an `isExclusive` choice, which SPEC 6.5 does not name; form-definition.md requires the skill's notice of the loss to include them.
 
 **Verified** on 2026-11-22 by running `survey-core` 3.2.7 without a browser on Node.js 26.13.1, against small definitions. `src/supported-subset.test.ts` asserts each result, so a library upgrade that changes one fails CI. The corrections dated 2026-11-22 are pinned by the tests "isRequired: a choice field whose value has no choice it offers fails too", "defaultValueExpression: the first assignment fills a field that has no value yet; the next does not", and "assigning the same data again keeps a choice that the data hides or disables":
@@ -436,6 +436,8 @@ On completion, before the validation that gates completion (decision 21), the fo
   - Validating a normalized copy without changing the requester's values: the form would show errors for values the requester does not see, and the visibility the requester sees would still follow the value as typed.
 
 **Exception.** A custom check is given the normalized values while the requester types too, not the values as typed; the `regex` and `expression` validators keep the behavior above. Agreed by the maintainer on 2026-11-22 with decision 30, which gives the reasons.
+
+**Changed on 2026-12-23** (decision 68): the form site also normalizes the values when the requester leaves a field.
 
 **Revisit if** a form needs white space at either end of a value, or SPEC 6.3 stops normalizing text values.
 
@@ -1120,7 +1122,7 @@ A form definition names the field that selects a record (`recordField`), and eac
 **How it relates to earlier entries.**
 
 - Decision 23 writes an empty value of a shown field as `null` and leaves out only hidden fields. That still holds for a field without a current value. For a field with one, an absent member means no change, and it does not say whether the field was shown.
-- Decision 24's setting for hidden fields differs for these forms only, as above.
+- Decision 24's setting for hidden fields differed for these forms only, as above, until decision 68 took it for every form.
 - Decision 27's completion gate also stops a record form without a change.
 - Decision 41 counts a current value as depending on the record field.
 
@@ -1725,3 +1727,33 @@ Agreed by the maintainer on 2026-12-23: split the instructions, and add test cas
 **Unverified:** an agent product other than Claude Code; other models; whether the split changes how often an agent makes a mistake, which so few runs cannot show.
 
 **Revisit if** an agent does not read the file of the operation, or a fault that a user meets could not have been found with these cases.
+
+## 68. A hidden field holds no value while the form is filled in
+
+Proposed on 2026-12-23 with the correction of two faults that a review of 0.1.0 had found. The maintainer asked for the correction; the details below were not discussed one by one.
+
+- *Hiding a field removes its value at once*, in every form, as decision 46 has it for record forms. Conditions then read what the issue will state.
+- *Showing it again gives back what the requester had entered*, without choices that are no longer offered. Not in a record form, where the field starts at its current value.
+- *An emptied field holds no value*, not an empty text, and *a text is normalized when the requester leaves its field*, not only on completion.
+- *One function gives values to the library without a browser* (`src/assign-values.ts`), for the writer of the issue and for the issue check. It leaves out the UTC offset of a date and time, which no rule reads (decision 57).
+
+**Why.**
+
+- *The form and the issue disagreed about which fields are shown.* The form evaluated conditions on values that the issue does not have: those of hidden fields, removed only on completion, after the last validation. A required field could then appear in the issue that the requester had never seen, and the issue failed the check. In the other direction, a field that waits for a hidden one, the pattern of decision 41, stayed visible with its input, which was then missing from the issue without a message.
+- *The writer read a date and time with its offset*, so a field shown under `{start} = '2026-12-24T14:30'` was left out of the issue, and the issue check, which saw no trace of it, passed.
+- *An empty text is not the same as no value to the library.* `{count} < 1` is true for a number that was entered and deleted, and false for one never entered. A text of only white space is `notempty` until it is normalized.
+- *Occurrences:* not measured. The two faults were found by a review, the others by a test with random forms.
+
+**The property that is tested.** The fields and values that the requester sees when they complete a form are those that the issue states, and the issue passes the issue check. [`src/form-to-check.test.ts`](../src/form-to-check.test.ts) tests it with random forms, conditions, rules, and edits; [`src/record-form.test.ts`](../src/record-form.test.ts) does so for record forms.
+
+**What changes for existing forms.** A field that is always hidden and has a `defaultValueExpression` no longer passes its value on to other fields: a condition or an expression that refers to it reads an empty value. The issue never had that value. In the issue check, only record forms with a condition on a date and time can get another result.
+
+**Considered:**
+
+- *Removing the values of hidden fields on completion, before the last validation.* The smallest change, and it stops the issues that fail the check. But the form would still change after the requester has finished, and the input of a field that waits for a hidden one would still be lost.
+- *Not giving values back.* Simpler, but a choice changed by mistake and changed back would cost the requester their input.
+- *Running the issue check in the browser before opening GitHub.* It finds a disagreement but cannot tell the requester what to do about it.
+
+**Verified** on 2026-12-23 in Chromium, with the same forms in release 0.1.0 and with this change: the input under a condition on a date and time, on an emptied number, and on a text of only white space was missing from the issue and is now kept or its field is hidden before completion; the required field that depends on a hidden one is shown and stops the completion.
+
+**Revisit if** a form needs a hidden field that passes a value on, or requesters miss the input of hidden fields after a reload.

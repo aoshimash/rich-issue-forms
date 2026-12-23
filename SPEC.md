@@ -94,7 +94,7 @@ A static site, served by GitHub Pages from the repository. It MUST render the na
 A form MUST support:
 
 - **Client-side validation** evaluated on every value change, not only on completion. This includes cross-field validation (a rule over the values of two or more fields).
-- **Conditional logic** on fields, choices, and pages: conditional visibility, conditional enablement (a disabled choice or a read-only field), and conditional requiredness.
+- **Conditional logic** on fields, choices, and pages: conditional visibility, conditional enablement (a disabled choice or a read-only field), and conditional requiredness. The form site MUST evaluate every condition as if a hidden field had no value, so that the fields the requester sees on completion are the included fields (6.3). When a field that the requester has filled in is hidden and then shown again, it SHOULD have its value again; a record form (below) is an exception.
 - **Mutually exclusive choices** within a multi-select field.
 - **Choice lists populated from reference data**, with type-ahead filtering, in a field that holds one value and in one that holds several, and **dependent choices** (the choice list of one field filtered by the value of another).
 - **Computed default values**: a field's initial value derived from other fields' values. The requester can overwrite it.
@@ -149,7 +149,7 @@ The form ID in the data block is what associates an issue with its form. In a bo
 
 Throughout this section, a line ends with LF (U+000A), the body contains no CR (U+000D), and the body does not end with a line break.
 
-**Included fields.** A field is an *included field* if, when the form is completed, its visibility condition is true and the page it is on has a true visibility condition. The conditions are evaluated on the normalized values (see "Kinds of value"). On completion, the value of every field that is not an included field is removed and the conditions are evaluated again, until no further value is removed; a removed value is not restored when its field's condition becomes true again. A field that is not an included field MUST NOT appear in either part. The fields that appear, the *written fields*, are the included fields other than the unchanged fields. In a form without a record field, every included field is a written field. Written fields appear in both parts in the order in which the form definition declares them, across all pages. Fixed values appear only in the data block.
+**Included fields.** A field is an *included field* if, when the form is completed, its visibility condition is true and the page it is on has a true visibility condition. The conditions are evaluated on the normalized values (see "Kinds of value"). The value of every field that is not an included field is removed and the conditions are evaluated again, until no further value is removed; a removed value is not restored when its field's condition becomes true again as a result. A field that is not an included field MUST NOT appear in either part. The fields that appear, the *written fields*, are the included fields other than the unchanged fields. In a form without a record field, every included field is a written field. Written fields appear in both parts in the order in which the form definition declares them, across all pages. Fixed values appear only in the data block.
 
 **Fields with a current value.** When a record is selected, both parts state a request for each field with a current value, as follows. This is also how a reader and draft mode (6.4) MUST read them:
 

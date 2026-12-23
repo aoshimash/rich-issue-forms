@@ -4,7 +4,7 @@ import { reopen } from "./completion";
 import type { FormDefinition } from "./definition";
 import { createForm } from "./form";
 import { keepInput, type Store, versionOf } from "./kept-input";
-import { RecordForm } from "./record-form";
+import { openForm } from "./live-form";
 
 const KEY = "key";
 
@@ -38,11 +38,7 @@ function load(
   version = "1",
   otherVersions = false,
 ) {
-  const model = createForm(definition);
-  const record =
-    definition.recordField === undefined
-      ? undefined
-      : new RecordForm(model, definition);
+  const { model, record } = openForm(definition);
   return {
     model,
     record,

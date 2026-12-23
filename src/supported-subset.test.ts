@@ -252,7 +252,10 @@ describe("enforced by the library on given values", () => {
     // Hidden again while a field it reads is empty, and filled in again
     // when that field is answered.
     form.clearValue("stage");
-    expect([environment.isVisible, environment.value]).toEqual([false, ""]);
+    expect([environment.isVisible, environment.value]).toEqual([
+      false,
+      undefined,
+    ]);
     form.setValue("stage", "development");
     expect([environment.isVisible, environment.value]).toEqual([
       true,
