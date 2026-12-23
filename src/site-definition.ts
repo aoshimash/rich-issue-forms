@@ -80,7 +80,7 @@ export function placePages(site: SiteDefinition): PlacedPage[] {
 
 // The pages that a form's trail shows, from the top page down: the page whose
 // folder holds the form definition, and the pages that one is below, whatever
-// other pages also lead to the form (decision 64).
+// other pages also lead to the form (decision 63).
 export function pagesLeadingToForm(
   placed: PlacedPage[],
   formId: string,

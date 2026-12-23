@@ -96,7 +96,7 @@ Form rules cover input values and reference data. They are not generated from, o
 
 ## 13. Site definition: one nested tree, URLs from identifiers
 
-**Changed** by [decision 64](#64-the-folders-of-the-site-definition-are-the-menu): the tree is written as folders with one page file each, not nested in one file, and a page's identifier is its folder's name. The tree, the URLs, the identifier pattern, and the localizable strings stand.
+**Changed** by [decision 63](#63-the-folders-of-the-site-definition-are-the-menu): the tree is written as folders with one page file each, not nested in one file, and a page's identifier is its folder's name. The tree, the URLs, the identifier pattern, and the localizable strings stand.
 
 The site definition nests each navigation page inside the choice that leads to it and refers to forms by form ID. A navigation page's URL path is the chain of page identifiers from the top page; a form's URL path is `forms/<form-id>/`. Navigation text uses the form library's localizable strings. The format and the URL rule are in [site-definition.md](site-definition.md).
 
@@ -210,7 +210,7 @@ The site generator writes one HTML file for each navigation page and each form, 
 
 ## 20. A form definition declares its form ID and default locale as two added survey properties
 
-**Changed** by [decision 64](#64-the-folders-of-the-site-definition-are-the-menu): the form ID is the file's name, and `formId` is not written in the file. The linter adds it to the definition it hands on, so the library still knows the property.
+**Changed** by [decision 63](#63-the-folders-of-the-site-definition-are-the-menu): the form ID is the file's name, and `formId` is not written in the file. The linter adds it to the definition it hands on, so the library still knows the property.
 
 A form definition is the form library's survey object with two more top-level properties: `formId` (the form ID) and `defaultLocale` (the locale of every `default` text in the file). They are registered with the library's own property registry (`Serializer.addProperty`), so the library reads the definition without reporting them as unknown.
 
@@ -534,7 +534,7 @@ Safari and Firefox are not checked (decision 42).
 
 ## 31. Layout of a repository, and how the vendored files are packaged and released
 
-**Changed** by [decision 64](#64-the-folders-of-the-site-definition-are-the-menu): `site/` replaces `site.yaml` and `forms/`.
+**Changed** by [decision 63](#63-the-folders-of-the-site-definition-are-the-menu): `site/` replaces `site.yaml` and `forms/`.
 
 **Changed** by [decision 51](#51-a-repository-runs-the-actions-of-a-release-instead-of-copied-files): a repository has the workflows and its definitions, and no `.github/rich-issue-forms/` or version record. The layout of the definitions, the build, and the release stand; the version record lists the prebuilt files only.
 
@@ -1136,7 +1136,7 @@ A form definition names the field that selects a record (`recordField`), and eac
 
 ## 47. A page shows the pages that lead to it, from the site definition alone
 
-**Changed** by [decision 64](#64-the-folders-of-the-site-definition-are-the-menu): a form shows the page whose folder holds it and the pages above that one, whichever and however many choices target it.
+**Changed** by [decision 63](#63-the-folders-of-the-site-definition-are-the-menu): a form shows the page whose folder holds it and the pages above that one, whichever and however many choices target it.
 
 Every navigation page but the top page, and every form that a choice targets, has a breadcrumb trail above its title (#99): the pages that lead to it, from the top page down, each a link, then the page itself. A form that several choices target shows the top page only. A form that no choice targets shows no trail. The rule for each page is in [site-definition.md](site-definition.md#breadcrumb-trail).
 
@@ -1538,7 +1538,7 @@ The README and the setup guide give three ways: `npx skills add aoshimash/rich-i
 
 **Revisit if** `skills` can resolve the latest release, or `gh skill` leaves preview.
 
-## 64. The folders of the site definition are the menu
+## 63. The folders of the site definition are the menu
 
 Agreed by the maintainer on 2026-12-23.
 
