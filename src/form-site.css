@@ -552,6 +552,23 @@ button.rif-step-label:hover {
   margin-top: calc(-1 * var(--rif-space-6));
 }
 
+/* Says that input from before a reload is still in the form. */
+.rif-restored {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rif-space-2) var(--rif-space-4);
+  margin-bottom: var(--rif-space-6);
+  padding: var(--rif-space-3) var(--rif-space-4);
+  border-radius: var(--rif-radius);
+  background: var(--rif-page);
+}
+
+.rif-restored p {
+  margin: 0;
+}
+
 /* What the page shows after completion, and other notices on a form page. */
 .rif-outcome-failed {
   padding: var(--rif-space-4) var(--rif-space-5);

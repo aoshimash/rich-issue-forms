@@ -19,6 +19,7 @@ import type { FormDefinition } from "./definition";
 import { descriptionHtml } from "./description";
 import { createForm } from "./form";
 import { drawSteps } from "./form-steps";
+import { keepInput, versionOf } from "./kept-input";
 import { baseLanguage, localize, pickLocale } from "./locale";
 import { hasMessages, type MessageKey, message } from "./messages";
 import type { Handover } from "./new-issue";
@@ -194,10 +195,13 @@ function writeClipboard(text: string): Promise<boolean> {
   }
 }
 
+type Pasted = Extract<Handover, { kind: "clipboard" }>;
+
 // What the page shows after a completion attempt, redrawn when the locale
-// changes.
+// changes. `toPaste`: the requester has not been sent to the new-issue page yet.
 type Outcome =
   | { kind: "written"; handover: Handover; copied?: boolean }
+  | { kind: "toPaste"; handover: Pasted; copied?: boolean }
   | { kind: "unencodable" }
   | { kind: "noChange" }
   | { kind: "failed"; detail: string };
@@ -250,13 +254,13 @@ function copyBlock(
 }
 
 // What the requester pastes into the new-issue page when the URL cannot carry
-// the issue (decision 22).
+// the issue (decision 22), and whether the body is on the clipboard.
 function pasteBlocks(
-  outcome: Extract<Outcome, { kind: "written" }>,
-  handover: Extract<Handover, { kind: "clipboard" }>,
+  outcome: { copied?: boolean },
+  handover: Pasted,
   text: (key: MessageKey) => string,
   redraw: () => void,
-): HTMLElement[] {
+): { status: HTMLElement; blocks: HTMLElement[] } {
   const status = element("p", "rif-outcome-status");
   if (outcome.copied !== undefined) {
     status.textContent = text(outcome.copied ? "copied" : "notCopied");
@@ -277,11 +281,13 @@ function pasteBlocks(
           element("p", "rif-outcome-text", text("titleTooLong")),
           ...copyBlock(text("title"), text("copyTitle"), handover.title, false),
         ];
-  return [
-    ...title,
+  return {
     status,
-    ...copyBlock(text("body"), text("copy"), handover.body, true, showCopied),
-  ];
+    blocks: [
+      ...title,
+      ...copyBlock(text("body"), text("copy"), handover.body, true, showCopied),
+    ],
+  };
 }
 
 // What the requester is asked to attach on GitHub, if anything.
@@ -309,10 +315,11 @@ function outcomePanel(
   locale: string,
   redraw: () => void,
   edit: () => void,
+  opened: () => void,
 ): HTMLElement {
   const text = (key: MessageKey) => message(key, locale);
   const panel = element("section", "rif-outcome");
-  if (outcome.kind !== "written") {
+  if (outcome.kind !== "written" && outcome.kind !== "toPaste") {
     panel.classList.add("rif-outcome-failed");
     panel.setAttribute("role", "alert");
     if (outcome.kind !== "failed") {
@@ -327,6 +334,30 @@ function outcomePanel(
   }
   panel.setAttribute("role", "status");
   const { handover } = outcome;
+  if (outcome.kind === "toPaste") {
+    // What to paste is told before GitHub's page covers this one (decision 59).
+    const { link, actions } = outcomeActions(handover, text("openToPaste"));
+    link.classList.add("rif-button-primary");
+    // After the browser has followed the link, which the redraw removes.
+    link.addEventListener("click", () => setTimeout(opened));
+    const heading = element("h2", "rif-outcome-heading", text("pasteTitle"));
+    heading.tabIndex = -1;
+    const { status, blocks } = pasteBlocks(
+      outcome,
+      outcome.handover,
+      text,
+      redraw,
+    );
+    panel.append(
+      heading,
+      element("p", "rif-outcome-text", text("paste")),
+      status,
+      actions,
+      ...attachmentNote(definition, locale),
+      ...blocks,
+    );
+    return panel;
+  }
   panel.append(
     element("h2", "rif-outcome-heading", text("handoverTitle")),
     element(
@@ -336,30 +367,50 @@ function outcomePanel(
     ),
   );
   if (handover.kind === "clipboard") {
-    panel.append(...pasteBlocks(outcome, handover, text, redraw));
+    const { status, blocks } = pasteBlocks(outcome, handover, text, redraw);
+    panel.append(status, ...blocks);
   }
   panel.append(...attachmentNote(definition, locale));
   // Requesters come back to this page after creating the issue, and the page
   // cannot tell whether they did. What leads to a second issue is therefore
   // offered only for an issue not created yet, and not as the primary action
   // (decision 53).
-  const actions = element("div", "rif-outcome-actions");
-  const link = element("a", "rif-button rif-outcome-link", text("openPage"));
-  link.href = handover.url;
-  link.target = "_blank";
-  link.rel = "noopener";
-  const editButton = element("button", "rif-button", text("edit"));
-  editButton.type = "button";
-  editButton.addEventListener("click", edit);
-  actions.append(link, editButton);
   panel.append(
     element("p", "rif-outcome-not-created", text("notCreated")),
-    actions,
+    outcomeActions(handover, text("openPage")).actions,
   );
   return panel;
+
+  function outcomeActions(
+    { url }: Handover,
+    openText: string,
+  ): { link: HTMLAnchorElement; actions: HTMLElement } {
+    const link = element("a", "rif-button rif-outcome-link", openText);
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    const editButton = element("button", "rif-button", text("edit"));
+    editButton.type = "button";
+    editButton.addEventListener("click", edit);
+    const actions = element("div", "rif-outcome-actions");
+    actions.append(link, editButton);
+    return { link, actions };
+  }
 }
 
-function renderForm(root: HTMLElement, data: FormData): void {
+// Says that the form was filled in with input kept from before, and offers to
+// clear it, which a reload no longer does (decision 60).
+function restoredNotice(locale: string, startOver: () => void): HTMLElement {
+  const notice = element("section", "rif-restored");
+  notice.setAttribute("role", "status");
+  const button = element("button", "rif-button", message("startOver", locale));
+  button.type = "button";
+  button.addEventListener("click", startOver);
+  notice.append(element("p", "", message("restored", locale)), button);
+  return notice;
+}
+
+function renderForm(root: HTMLElement, data: FormData, version: string): void {
   const model = createForm(data.definition);
   revalidateDependents(model);
   const record =
@@ -416,6 +467,33 @@ function renderForm(root: HTMLElement, data: FormData): void {
     defaultLocale,
     ...model.getUsedLocales().filter((locale) => locale !== defaultLocale),
   ];
+  const kept = keepInput(
+    model,
+    () => sessionStorage,
+    `rich-issue-forms:input:${location.pathname}`,
+    version,
+  );
+  const restoredArea = element("div", "rif-restored-area");
+  let showsRestored = kept.restored;
+  const drawRestored = () => {
+    restoredArea.replaceChildren(
+      ...(showsRestored
+        ? [
+            restoredNotice(current, () => {
+              kept.forget();
+              location.reload();
+            }),
+          ]
+        : []),
+    );
+  };
+  // It has been seen once the requester goes on.
+  const dropRestored = () => {
+    showsRestored = false;
+    drawRestored();
+  };
+  model.onCurrentPageChanged.add(dropRestored);
+  model.onComplete.add(dropRestored);
   const outcomeArea = element("div", "rif-outcome-area");
   let outcome: Outcome | undefined;
   let current = displayLocale(available, defaultLocale);
@@ -424,10 +502,25 @@ function renderForm(root: HTMLElement, data: FormData): void {
       ...(outcome === undefined
         ? []
         : [
-            outcomePanel(outcome, data.definition, current, drawOutcome, () => {
-              edit();
-              steps.focusCurrent();
-            }),
+            outcomePanel(
+              outcome,
+              data.definition,
+              current,
+              drawOutcome,
+              () => {
+                edit();
+                steps.focusCurrent();
+              },
+              () => {
+                if (outcome?.kind !== "toPaste") return;
+                outcome = { ...outcome, kind: "written" };
+                kept.forget();
+                drawOutcome();
+                outcomeArea
+                  .querySelector<HTMLElement>(".rif-outcome-link")
+                  ?.focus({ preventScroll: true });
+              },
+            ),
           ]),
     );
   };
@@ -455,6 +548,7 @@ function renderForm(root: HTMLElement, data: FormData): void {
       outcome = undefined;
       drawOutcome();
       reopen(model);
+      kept.keep();
     }
     if (page !== undefined) model.currentPage = page;
     drawAttach();
@@ -495,6 +589,7 @@ function renderForm(root: HTMLElement, data: FormData): void {
     description.replaceChildren(
       ...(intro.trim() === "" ? [] : nodesOf(descriptionHtml(intro))),
     );
+    drawRestored();
     drawOutcome();
     drawAttach();
     steps.redraw();
@@ -510,20 +605,29 @@ function renderForm(root: HTMLElement, data: FormData): void {
   });
   writeOnCompletion(model, data.definition, data.repository, record, {
     written(handover) {
-      const written: Outcome = { kind: "written", handover };
-      outcome = written;
-      // The clipboard write starts before the page opens, both on the
-      // requester's completion action (decision 22).
-      if (handover.kind === "clipboard") {
-        writeClipboard(handover.body).then((copied) => {
-          if (outcome === written && written.copied === undefined) {
-            written.copied = copied;
-            drawOutcome();
-          }
-        });
+      if (handover.kind === "prefilled") {
+        outcome = { kind: "written", handover };
+        window.open(handover.url, "_blank", "noopener");
+        kept.forget();
+        drawOutcome();
+        return;
       }
-      window.open(handover.url, "_blank", "noopener");
-      drawOutcome();
+      const toPaste: Outcome = { kind: "toPaste", handover };
+      outcome = toPaste;
+      // The requester has to act here, and the button they used is gone.
+      const show = () => {
+        drawOutcome();
+        outcomeArea.querySelector<HTMLElement>(".rif-outcome-heading")?.focus();
+      };
+      // On the requester's completion action, which a browser may require
+      // (decision 22).
+      writeClipboard(handover.body).then((copied) => {
+        if (outcome === toPaste && toPaste.copied === undefined) {
+          toPaste.copied = copied;
+          show();
+        }
+      });
+      show();
     },
     noChange() {
       outcome = { kind: "noChange" };
@@ -555,7 +659,7 @@ function renderForm(root: HTMLElement, data: FormData): void {
   drawPage(
     root,
     [trail, header, description, steps.element],
-    [outcomeArea, container],
+    [restoredArea, outcomeArea, container],
   );
   renderSurvey(model, container);
 }
@@ -628,7 +732,7 @@ if (root !== null && source?.textContent) {
   if (data.kind === "navigation") renderNavigation(root, data);
   else
     loadChecks(data.checks).then(
-      () => renderForm(root, data),
+      () => renderForm(root, data, versionOf(source.textContent ?? "")),
       (error: unknown) => renderLoadFailure(root, data, error),
     );
 }

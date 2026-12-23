@@ -812,10 +812,15 @@ class FormReader {
       ? this.checkReferenceData(value.referenceData, [...path, "referenceData"])
       : undefined;
     if (has(value, "choicesVisibleIf")) {
+      const itemValues = this.choiceValuesOf(value);
       this.queueExpression(
         value.choicesVisibleIf,
         [...path, "choicesVisibleIf"],
-        attributes === undefined ? { item: true } : { item: true, attributes },
+        {
+          item: true,
+          ...(itemValues !== undefined && { itemValues }),
+          ...(attributes !== undefined && { attributes }),
+        },
       );
     }
     if (hasChoices)
