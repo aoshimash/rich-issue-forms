@@ -7,7 +7,7 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 ## Running it
 
 ```sh
-node .github/rich-issue-forms/check-issue.js --parity rich-issue-forms rich-issue-forms/cases
+node check-issue.js --parity rich-issue-forms rich-issue-forms/cases
 ```
 
 It takes the same case files as the fixture tests ([fixture-tests.md](fixture-tests.md)); a form author writes inputs once. It needs no network access and changes nothing.

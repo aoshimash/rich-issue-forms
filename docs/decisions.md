@@ -34,6 +34,8 @@ Same structure as the library's JSON definition, written as YAML.
 
 ## 5. Distribution as an Agent Skill that copies fixed files
 
+**Changed** by [decision 51](#51-a-repository-runs-the-actions-of-a-release-instead-of-copied-files): the skill no longer copies the prebuilt files into the repository; the workflows run them through actions. That every repository gets the same files stands.
+
 **Why.** A repository receives ordinary files, has no runtime dependency on this project, and can ignore updates. The form site, issue check, and workflows are copied unchanged, rather than written by the agent per repository, so that the issue format cannot drift between repositories and known defects do not come back.
 
 ## 6. Form identity is a fixed value, not a label
@@ -109,6 +111,8 @@ The site definition nests each navigation page inside the choice that leads to i
 **Revisit if** navigation pages need to be reachable from more than one parent, or a form definition's way of declaring its default locale and translations turns out to differ from the form library's localizable strings.
 
 ## 14. Vendored files are prebuilt; deploying the form site runs one of them with Node.js
+
+**Changed** by [decision 51](#51-a-repository-runs-the-actions-of-a-release-instead-of-copied-files): the prebuilt files stay in this repository and are run through actions. That deploying runs a prebuilt script and installs nothing from a package registry stands.
 
 The vendored files are:
 
@@ -522,6 +526,8 @@ Safari and Firefox are not checked (decision 42).
 
 ## 31. Layout of a repository, and how the vendored files are packaged and released
 
+**Changed** by [decision 51](#51-a-repository-runs-the-actions-of-a-release-instead-of-copied-files): a repository has the workflows and its definitions, and no `.github/rich-issue-forms/` or version record. The layout of the definitions, the build, and the release stand; the version record lists the prebuilt files only.
+
 Agreed by the maintainer on 2026-11-22.
 
 ### Layout of a repository
@@ -698,6 +704,8 @@ This answers the trigger of decision 28 (how an issue without a data block carri
 
 ## 34. The issue check workflow runs on opened and edited issues, reads the body from the event payload, and fails only for `fail` and `could-not-run`
 
+**Changed** by [decision 51](#51-a-repository-runs-the-actions-of-a-release-instead-of-copied-files): the steps after the checkout are the action `check-issue`. What the workflow does, its permissions, and its triggers stand.
+
 Agreed by the maintainer on 2026-11-22.
 
 The vendored workflow `.github/workflows/rich-issue-forms-issue-check.yml` (decision 31) runs on the `issues` event's `opened` and `edited` activity types. It checks out the default branch, sets up Node.js 26, writes the issue body from the event payload file to a file, and runs `check-issue.js --job-summary "$GITHUB_STEP_SUMMARY" rich-issue-forms <file>` with workflow commands stopped. The run fails for `fail` (1) and `could-not-run` (2), and succeeds for `pass` (0) and `unidentified-form` (3). Its one job has `contents: read` and no other permission. [issue-check.md](issue-check.md#the-issue-check-workflow) states the behavior.
@@ -732,6 +740,8 @@ Since custom checks can end the command early, the workflow also counts exit sta
 
 ## 35. An emitted issue form is a committed file, written by a command and checked by the linter
 
+**Changed** by [decision 51](#51-a-repository-runs-the-actions-of-a-release-instead-of-copied-files): the emitted file and the linter name the command without its directory.
+
 Agreed by the maintainer on 2026-11-22.
 
 A form opts in with `emitIssueForm: true`, a fifth survey property registered like those of decisions 20 and 25; absent is `false`. `generate-site.js --issue-forms rich-issue-forms` writes `.github/ISSUE_TEMPLATE/rich-issue-forms-<form-id>.yml` for each form that opts in and removes the ones it wrote for forms that no longer do; the form author commits the result. A file is the emitter's only if its name has that prefix and its first line is a fixed marker comment. The linter's command reports a missing, outdated, or orphaned emitted file and a file in the way; the site generator does not. [issue-template-output.md](issue-template-output.md) states the format and lists everything the emitted issue form drops.
@@ -765,6 +775,8 @@ A form opts in with `emitIssueForm: true`, a fifth survey property registered li
 **Revisit if** GitHub can offer an issue form from somewhere other than a file in the repository, an outdated emitted file is found in a repository, or GitHub changes its validation of issue forms.
 
 ## 36. The skill's setup and update are one bundled Node.js script; setup writes starting definitions with an example form
+
+**Changed** by [decision 51](#51-a-repository-runs-the-actions-of-a-release-instead-of-copied-files): the script is `scripts/installation.mjs`; setup writes workflows, and update changes the version they name or replaces copied files. That a script does the mechanical part, the starting definitions, and the questions stand.
 
 Agreed by the maintainer on 2026-11-22.
 
@@ -853,6 +865,8 @@ Agreed by the maintainer on 2026-11-22.
 **Revisit if** a capture shows GitHub writing a section the model does not reproduce, the emitter starts writing an element the model refuses, or a form author needs to compare values that no case gives.
 
 ## 39. The skill carries a byte-identical copy of the format references, and authoring runs the vendored commands
+
+**Changed** by [decision 51](#51-a-repository-runs-the-actions-of-a-release-instead-of-copied-files): authoring runs the programs in the skill's `assets/`, which were the source of the vendored copy. The references stand.
 
 Agreed by the maintainer on 2026-11-23.
 
@@ -1207,3 +1221,39 @@ Every page has two parts. The *guide* says where the requester is: the breadcrum
 **Considered and left out.** The same changes in one column, which leaves no room for the names of the steps; the guide in a dark color; a dark color scheme, which nobody has asked for.
 
 **Revisit if** the description of a form is so long that its steps are out of view, or a dark color scheme is asked for.
+
+## 51. A repository runs the actions of a release instead of copied files
+
+Agreed by the maintainer on 2026-12-23, who asked whether some dependency on this project could make it easier to use, and chose this from three options.
+
+A repository's workflows call `aoshimash/rich-issue-forms/actions/<name>@v<version>`. There are three composite actions: `generate-site`, `check-definitions`, and `check-issue`. Each sets up Node.js and runs the prebuilt files of its own commit, from `.github/rich-issue-forms/` of this repository. The skill writes the workflows from `templates/workflows/`, with the version of its release. The programs for authoring are the copy in the skill's `assets/`.
+
+**Why.**
+
+- *What the copy cost.* A repository committed 7.3 MB of build output, and an update was an agent run per repository, with a diff nobody can review. Nothing told a maintainer that a newer release existed. *Occurrences* of a repository left on an old version: not measured; the only repositories that use the project are the maintainer's.
+- *What the dependency costs.* Deploying, the check of a pull request, and the issue check need this project to be reachable. The deployed form site does not: it is static and loads nothing from here, so requesters are not affected. A malicious version could change the generated site and read the repository, so the action runs in a job with `contents: read` and no secret, and the job that writes to Pages runs only GitHub's action.
+- *Composite actions, not a reusable workflow.* A reusable workflow would make a repository's file shorter, but its jobs need `pages: write` and `id-token: write`, which would hand both to this project's code. What it would add is that a change to the workflow reaches repositories with the version; the two workflows did not change between v0.2.0 and v1.2.0.
+- *An exact version, not a moving `v2` tag.* A moving tag would change every repository at once, unreviewed. Dependabot proposes the next exact version, and "only supports updates to GitHub Actions using the GitHub repository syntax" (GitHub Docs, "Dependabot supported ecosystems and repositories", read 2026-12-23), which this is.
+- *The workflows belong to the repository.* Dependabot edits them, and so may the maintainer, so there is no record of their hashes, and update changes only the version in them. A change to the templates in a later release therefore does not reach existing repositories; the release notes have to say what to change.
+- *A check on pull requests.* An update now arrives as a pull request without an agent, and somebody who edits a definition by hand has no linter in the repository any more. The workflow runs only when the forms, the issue templates, or its own files change. Warnings do not fail it (`--allow-warnings`): a new version may add a warning, which must not hold back the update. The skill still treats a warning as a finding.
+- *One way, not two.* Keeping the copy as an option would mean two setups to document, test, and update. A repository that must not depend on this project can fork it and name the fork.
+- *This repository runs the actions of its own commit* (`$/actions/<name>`), so that a change to them is tested before a release. "`$/` always resolves against the repository of the file it appears in" (GitHub Docs, "Workflow syntax for GitHub Actions", read 2026-12-23). A test compares its workflows with the templates.
+
+**Private repository.** While this repository is private, its actions can be used only by private repositories of the same owner, after its Actions settings allow it: "Access is allowed only from private repositories" (GitHub Docs, "Managing GitHub Actions settings for a repository", read 2026-12-23). The maintainer plans to make it public later. It has no license file yet.
+
+**Considered and left out.**
+
+- *An npm package run with `npx`.* To pin what runs at deploy, a repository would need a package manifest and a lockfile (decision 14), and the project a registry account. It could still be added for use on a maintainer's machine; nobody has asked for it.
+- *A workflow that opens update pull requests with the copied files.* It adds no dependency, but `GITHUB_TOKEN` has no permission that covers workflow files (none is in the list of its permissions, GitHub Docs, "Workflow syntax for GitHub Actions", read 2026-12-23), it needs write access to the repository, and the diff stays unreviewable.
+- *Loading the form site runtime from this project's site.* A fix would reach every form at once, and so would an outage or a malicious change.
+
+**Verified** on 2026-12-23 in a private test repository of the same owner, with actions of a trial commit:
+
+- Before this repository's Actions settings allowed access, the run failed with "Unable to resolve action, repository not found". After, all three actions ran.
+- The generated site was byte-identical to one generated locally from the same commit, and a push to the default branch deployed it.
+- The issue check started by editing the title of a real issue passed a valid issue, and failed one that breaks a custom check.
+- A pull request that changed a form was checked, and failed for a case that no longer matched.
+
+**Unverified:** a pull request by Dependabot, with this repository private or public; a repository of another owner.
+
+**Revisit if** a repository that cannot depend on this project wants to use it, or the templates change often enough that maintainers have to edit their workflows.

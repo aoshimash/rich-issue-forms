@@ -31,10 +31,10 @@ The body is written by the requester and can be edited after the issue is create
 The issue check tells whether an issue violates the rules of its form, including custom checks. It also finds a data block that disagrees with the human-readable part, which happens when the body was edited by hand. It only reports: it never comments on, labels, closes, or changes an issue.
 
 - **As a workflow.** If the maintainer installed the issue check workflow during setup ([Set up a repository](set-up.md#set-up-a-repository)), every issue is checked when it is opened or edited, and the result is in the run's summary. A run that succeeds is not always a pass: read [The issue check workflow](../issue-check.md#the-issue-check-workflow) before relying on the run's conclusion.
-- **As a command**, from the repository root, with the issue body in a file:
+- **As a command**, from the repository root, with the issue body in a file and `PROGRAMS` set as in [Run the commands yourself](write-forms.md#run-the-commands-yourself):
 
   ```sh
-  node .github/rich-issue-forms/check-issue.js rich-issue-forms issue-body.md
+  node "$PROGRAMS/check-issue.js" rich-issue-forms issue-body.md
   ```
 
   It prints the result as one line of JSON, and exits with status 0 only for a pass ([Output](../issue-check.md#output)). Each violation names the field and the rule ([issue-check-rules.md](../issue-check-rules.md)).

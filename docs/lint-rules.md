@@ -7,7 +7,7 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 ## Running the linter
 
 ```sh
-node lint-definitions.js <input-dir>
+node lint-definitions.js [--allow-warnings] <input-dir>
 ```
 
 `<input-dir>` holds the site definition as `site.yaml`, the form definitions as `forms/*.yaml`, the reference data files as `data/*.yaml`, the custom checks as `checks/*.mjs`, and the JSON Schema files as `schemas/*.json`, the layout the site generator reads. The `data`, `checks`, and `schemas` directories MAY be absent. The linter reads every file, loads every custom check in Node.js, which runs its top-level code ([custom-checks.md](custom-checks.md#what-the-linter-reports)), and reports every finding of the run, one per line, once Node.js has nothing left to run:
@@ -23,7 +23,7 @@ node lint-definitions.js <input-dir>
 | Exit status | Meaning |
 | --- | --- |
 | 0 | No finding |
-| 1 | At least one finding, error or warning |
+| 1 | At least one finding, error or warning. With `--allow-warnings`, at least one error; warnings are printed and do not count |
 | 2 | The linter could not run: wrong arguments, the input directory does not exist, or a file cannot be read |
 
 The linter also compares the emitted issue forms ([issue-template-output.md](issue-template-output.md)) in `.github/ISSUE_TEMPLATE/` of the repository, the parent directory of `<input-dir>`, with the forms that opt in, and reports the findings under [Emitted issue forms](#emitted-issue-forms).

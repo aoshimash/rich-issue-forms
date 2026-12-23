@@ -22,7 +22,7 @@ Rules for agents and contributors working in this repository.
 - **Check facts about external software against primary sources** (official documentation, actual source files) before writing them into a document, issue, or pull request. Search snippets, blog posts, and model memory are leads, not evidence.
 - **The issue is the product.** The project ends when the issue exists and can be checked. Do not add anything that acts on issues afterward.
 - **Do not start greedy.** Before adding a feature, option, or recurring cost (CI job, scheduled run, maintained file), state who needs it and how often the problem has actually occurred. If it has not been counted, say "not measured".
-- **The issue format is implemented in one place.** The vendored files bundled with the skill (form site, issue check, workflows) are the only implementation; repositories copy them unchanged. Why: per-repository variation makes issues from different repositories unreadable by the same tools.
+- **The issue format is implemented in one place.** The prebuilt files (form site, site generator, linter, issue check) are the only implementation; repositories run them unchanged, through the actions of a release. Why: per-repository variation makes issues from different repositories unreadable by the same tools.
 - **No organization-specific names** in any file.
 
 ## Conventions

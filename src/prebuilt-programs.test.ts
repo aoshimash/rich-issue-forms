@@ -74,7 +74,7 @@ describe("a repository with only the definitions", () => {
     // A reference data file that no form uses is a warning.
     writeFileSync(
       join(repository, "rich-issue-forms/data/unused.yaml"),
-      "choices:\n  - value: a\n    text: A\n",
+      "defaultLocale: en\nchoices:\n  - value: a\n    text: A\n",
     );
     const lint = (...args: string[]) =>
       run("lint-definitions.js", [...args, "rich-issue-forms"]);
