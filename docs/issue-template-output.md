@@ -41,6 +41,7 @@ Each field becomes one element, with the field's `name` as its `id`:
 | `comment` | `textarea`, with `render` if the field has `codeLanguage` |
 | `dropdown`, `radiogroup` | `dropdown`, `options` the choices' labels in the default locale, in order |
 | `checkbox`, `tagbox` | `dropdown` with `multiple: true`, `options` as for `dropdown` |
+| Any of these four with [`allowCustomChoices: true`](form-definition.md#custom-entries) | `input` |
 
 `attributes.label` is the field's label and `attributes.description` its `description`, both in the default locale; a `description` that is absent, empty, or only white space is left out. `validations: required: true` is written for a field with `isRequired: true` that has no `visibleIf` and is on a page without `visibleIf`.
 
@@ -130,6 +131,7 @@ An issue form can express much less than a form. Everything below is in the form
 | Mutually exclusive choices (`isExclusive`) | An ordinary option; it can be selected with others |
 | Validation rules (`validators`: `regex`, `expression`) | Not applied |
 | Custom checks ([custom-checks.md](custom-checks.md)) | Not run |
+| The choices of a field that also takes own entries (`allowCustomChoices`) | A plain text field; the choices are not shown |
 | Type-ahead filtering and choice lists from reference data | The rows of the reference data file, as of the last time the command ran, as a plain list |
 | Computed default values (`defaultValueExpression`) | Empty |
 | Translations | Default-locale text only |

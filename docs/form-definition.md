@@ -19,6 +19,7 @@ A form definition MUST use only the properties listed in this document, at the p
 | [`checkbox`](#checkbox) | Field type | Yes: values among the choices |
 | [`tagbox`](#tagbox) | Field type | Yes: values among the choices |
 | [`referenceData`](reference-data.md) | Field property (`dropdown`, `radiogroup`, `checkbox`, `tagbox`) | As for `choices`: see the field type |
+| [`allowCustomChoices`](#custom-entries) | Field property (`dropdown`, `radiogroup`, `checkbox`, `tagbox`) | Yes: what an entry can be |
 | [`title`, `description`](#title-and-description-help-text) | Field properties | No |
 | [`isRequired`, `requiredIf`](#isrequired-and-requiredif) | Field properties | No |
 | [`validators`: `regex`, `expression`](#validators-regex-and-expression), [`check`](custom-checks.md#the-check-validator) | Field property | No |
@@ -101,7 +102,7 @@ With the definition above, `environmentName` = `web-production` gives `New envir
 - MUST refer only to fields of type `text`, `dropdown`, `radiogroup`, `checkbox`, or `tagbox`. A `comment` value can contain line breaks.
 - MUST contain a character outside its references that `String.prototype.trim` would not remove, so that the issue title is never empty.
 
-**Length.** The issue title is carried in the `title` query parameter of the new-issue URL and counts toward its limit ([decision 22](decisions.md#22-input-too-long-for-a-prefilled-url-is-handed-over-through-the-clipboard)); when the body is handed over through the clipboard, the issue title stays in the URL. A referenced `text` field SHOULD therefore have a `regex` validator that bounds its length. The maximum length of an issue title on GitHub is **Unverified**.
+**Length.** The issue title is carried in the `title` query parameter of the new-issue URL and counts toward its limit ([decision 22](decisions.md#22-input-too-long-for-a-prefilled-url-is-handed-over-through-the-clipboard)); when the body is handed over through the clipboard, the issue title stays in the URL. A referenced `text` field, and a referenced field with [`allowCustomChoices`](#custom-entries), SHOULD therefore have a `regex` validator that bounds its length. The maximum length of an issue title on GitHub is **Unverified**.
 
 - **SPEC:** 6.2 (a form definition declares the issue title); 6.1 (the new-issue URL has the `title` query parameter).
 - **Issue body:** does not appear.
@@ -253,11 +254,12 @@ A single-choice field over a list of choices, with type-ahead filtering (the lib
 | `choices` | Exactly one of `choices` and `referenceData` | A non-empty sequence of [choices](#choices) |
 | `referenceData` | Exactly one of `choices` and `referenceData` | A reference data name: the choices are the rows of that reference data file ([reference-data.md](reference-data.md)) |
 | `choicesVisibleIf` | No | See [choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) |
+| `allowCustomChoices` | No | See [Custom entries](#custom-entries) |
 
 - **SPEC 6.1:** choice lists with type-ahead filtering; choice lists populated from reference data; dependent choices.
 - **Kind:** single choice. JSON string: the `value` of the chosen choice.
 - **Human-readable part:** the layout of a single-selection `dropdown` element: the chosen choice's label in the default locale, as in `### Dropdown` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md); empty, as in `### Dropdown` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md).
-- **Issue check:** **applied only in the UI:** the list offers only its choices, but the library's validation accepts any value. The issue check MUST reject a value that is not the `value` of one of the field's choices. (The library's `setData` reports it as `invalidChoiceValue`, and an array as `invalidValueType`.) Hidden and disabled choices: see their entries.
+- **Issue check:** **applied only in the UI:** the list offers only its choices, but the library's validation accepts any value. The issue check MUST reject a value that is not the `value` of one of the field's choices, unless the field takes [custom entries](#custom-entries). (The library's `setData` reports it as `invalidChoiceValue`, and an array as `invalidValueType`.) Hidden and disabled choices: see their entries.
 - **Issue template output:** a `dropdown` element, `id` from `name`, `label` from `title`, `options` the choices' labels in the default locale, in order.
 
 ### `radiogroup`
@@ -293,6 +295,7 @@ A multiple-choice field over a list of choices.
 | `choices` | Exactly one of `choices` and `referenceData` | A non-empty sequence of [choices](#choices); a choice MAY also have `isExclusive` |
 | `referenceData` | Exactly one of `choices` and `referenceData` | A reference data name: the choices are the rows of that reference data file ([reference-data.md](reference-data.md)) |
 | `choicesVisibleIf` | No | See [choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) |
+| `allowCustomChoices` | No | See [Custom entries](#custom-entries) |
 
 - **SPEC 6.1:** mutually exclusive choices within a multi-select field; choice lists populated from reference data; dependent choices.
 - **Kind:** multiple choice. JSON array of strings: the `value` of each chosen choice, without repetition, in the order of the choice list.
@@ -302,13 +305,13 @@ A multiple-choice field over a list of choices.
 
 ### `tagbox`
 
-A multiple-choice field over a list of choices, with type-ahead filtering: the requester builds a list one entry at a time. The field shows the entries added so far and no other choices. Typing lists the choices whose labels contain the text, in the display locale; selecting one adds it and closes the list. Text that matches no choice cannot be added: the list says that nothing matches, and the text is cleared when the requester presses Enter or leaves the field.
+A multiple-choice field over a list of choices, with type-ahead filtering: the requester builds a list one entry at a time. The field shows the entries added so far and no other choices. Typing lists the choices whose labels contain the text, in the display locale; selecting one adds it and closes the list. Unless the field takes [custom entries](#custom-entries), text that matches no choice cannot be added: the list says that nothing matches, and the text is cleared when the requester presses Enter or leaves the field.
 
-A `tagbox` is a `checkbox` with another control. Everything this document and the documents it refers to state about a `checkbox` applies to it: the properties, the kind of value, the issue body, the issue check, and the issue template output.
+A `tagbox` is a `checkbox` with another control. Everything this document and the documents it refers to state about a `checkbox` applies to it: the properties, the kind of value, the issue body, the issue check, and the issue template output. The exception is that a `tagbox` with `allowCustomChoices: true` MAY have neither `choices` nor `referenceData`.
 
 - **SPEC 6.1:** choice lists with type-ahead filtering in a field that holds several values, and what a `checkbox` serves.
 
-See [Choosing a type for a choice list](#choosing-a-type-for-a-choice-list). For an entry that is not in a prepared list, use a separate `text` or `comment` field.
+See [Choosing a type for a choice list](#choosing-a-type-for-a-choice-list). For entries that are not in a prepared list, see [Custom entries](#custom-entries).
 
 ### Choosing a type for a choice list
 
@@ -318,6 +321,41 @@ See [Choosing a type for a choice list](#choosing-a-type-for-a-choice-list). For
 | Several | [`checkbox`](#checkbox) | [`tagbox`](#tagbox) |
 
 Choices in view can be compared without opening a list, and each takes one click. They also make the page longer: up to about five choices are few. A list that is expected to grow SHOULD have a type of the right column from the start. Changing a field between the two types of a row changes neither its issues nor how existing issues are read.
+
+### Custom entries
+
+`allowCustomChoices: true` on a `dropdown`, `radiogroup`, `checkbox`, or `tagbox` lets the requester enter a value that is not among the field's choices. Without it, a field takes only its choices. It MUST be `true` or `false`.
+
+| The requester enters | Only a choice | A choice or an own entry | Only own entries |
+| --- | --- | --- | --- |
+| One value | [`radiogroup`](#radiogroup), [`dropdown`](#dropdown) | The same with `allowCustomChoices` | [`text`](#text) |
+| Several values | [`checkbox`](#checkbox), [`tagbox`](#tagbox) | The same with `allowCustomChoices` | `tagbox` with `allowCustomChoices` and no choices |
+
+```yaml
+- type: dropdown
+  name: browser
+  title: Browser
+  allowCustomChoices: true
+  choices: [Chrome, Edge, Firefox, Safari]
+- type: tagbox
+  name: hosts
+  title: Host names
+  allowCustomChoices: true
+  validators:
+    - type: regex
+      regex: "^[a-z0-9.-]+$"
+      text: Write each host name in lowercase, without a port.
+```
+
+- **In the form site.** In a `dropdown` or a `tagbox`, the requester types into the field and adds the text with Enter, by selecting it in the list, or by leaving the field. In a `tagbox`, a text with `, ` (comma, space) is added as several entries. A `radiogroup` and a `checkbox` have one more choice, "Other", with a text field. A `checkbox` therefore takes one own entry at most; use a `tagbox` for more.
+- **Entries.** An entry is a text of one line, in any script, without white space at its ends. In a `checkbox` or a `tagbox` it cannot contain `, `. A text that is the value or the label of a choice, whatever its letter case, is not an entry but that choice. If the choice is hidden or disabled, the text is not accepted.
+- **Value.** The entry itself, where the `value` of a choice would be: a string, or an element of the array, after the choices.
+- **Human-readable part.** The entry as it is. The field has the layout of an `input` element, so an empty value is `_No response_` in a `dropdown` or a `radiogroup` too. Adding `allowCustomChoices` to a field with one value therefore changes how its empty value is written.
+- **Rules.** The field's validators, and `pattern`, `minLength`, and `maxLength` of the form's JSON Schema, apply to every element of the value: to an entry and to the `value` of a choice.
+- **Issue check:** **applied only in the UI:** an entry that is not one as described above is reported as `invalid-custom-choice`. Hidden and disabled choices are rejected as in any other field.
+- **Issue template output:** an `input` element. The choices are dropped, because a GitHub issue form has no list that also takes a text; `description` can name them.
+
+A `radiogroup` or a `checkbox` with `allowCustomChoices` MUST NOT have a choice with the value `other`, which the form library uses for the choice "Other". A record field MUST NOT have `allowCustomChoices`. In a [record form](#record-forms), the current value of a field with `allowCustomChoices` MAY be a text that is not among its choices.
 
 ### Choices
 
@@ -375,7 +413,7 @@ A sequence of validators. Each has `type`, an optional `text` ([localizable stri
 
 | `type` | Property | Fails when |
 | --- | --- | --- |
-| `regex` | `regex`: a regular expression | The value does not match. An empty value passes |
+| `regex` | `regex`: a regular expression | The value does not match. An empty value passes. In a `checkbox` or a `tagbox`, every value of the list is matched on its own |
 | `expression` | `expression`: a condition ([Expressions](#expressions)) | The condition is false. It is evaluated even when the field is empty, so a rule that should leave an empty value to `isRequired` has to say so (`{x} empty or …`) |
 
 - **SPEC 6.1:** client-side validation; cross-field validation (`expression`, which can refer to any field).
@@ -617,7 +655,7 @@ Everything not listed above is unsupported. Common ones a form author may reach 
 | `paneldynamic`, `matrixdynamic` | Not available: repeating groups are not part of v1 ([SPEC 11](../SPEC.md#11-scope-by-version)) |
 | `file` | Not available: file attachments are a non-goal ([SPEC 9](../SPEC.md#9-non-goals)) |
 | `html`, `image`, `expression` (field type) | `description` for help text; the form's `description`, with headings and lists, for an introduction |
-| `showNoneItem`, `showSelectAllItem`, `showOtherItem`, `showCommentArea` | A choice with `isExclusive` for "None"; a separate `text` field for "Other" |
+| `showNoneItem`, `showSelectAllItem`, `showOtherItem`, `showCommentArea` | A choice with `isExclusive` for "None"; [`allowCustomChoices`](#custom-entries) for "Other" |
 | `defaultValue` | `defaultValueExpression` with a literal (`"'value'"`); `currentValue` for the values of an existing record ([Record forms](#record-forms)) |
 | `readOnly` | `enableIf: "false"` |
 | `setValueIf`, `setValueExpression`, `resetValueIf`, `triggers`, `calculatedValues` | `defaultValueExpression` |

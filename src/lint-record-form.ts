@@ -39,6 +39,9 @@ function checkRecordField(
     problem = "is not the name of a field of the form";
   } else if (!isSingleChoice(field.type) || field.referenceData === undefined) {
     problem = "is not a dropdown or radiogroup with referenceData";
+  } else if (field.custom) {
+    problem =
+      "has allowCustomChoices, and an entry of its own selects no record";
   } else if (!field.required) {
     problem = "does not have isRequired: true";
   }
@@ -102,9 +105,10 @@ function checkCurrentValue(
     if (typeof raw !== "string") return [];
     const value = normalizeText(raw);
     if (value === "") return [];
-    const valid = isSingleChoice(field.type)
+    const oneOf = isSingleChoice(field.type) && !field.custom;
+    const valid = oneOf
       ? (field.choiceValues?.has(value) ?? true)
-      : field.type !== "text" || !value.includes("\n");
+      : field.type === "comment" || !value.includes("\n");
     return valid ? [] : [{ record: row.value, value }];
   });
   const [first] = invalid;
@@ -114,8 +118,8 @@ function checkCurrentValue(
   reporter.report(
     "invalid-current-value",
     path,
-    isSingleChoice(field.type)
+    isSingleChoice(field.type) && !field.custom
       ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which is not a choice of "${field.name}"`
-      : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${field.name}" cannot hold; use a comment field`,
+      : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the ${field.type} field "${field.name}" cannot hold; use a comment field`,
   );
 }

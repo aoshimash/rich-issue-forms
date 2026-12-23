@@ -40,6 +40,7 @@ export const rules = {
   "duplicate-field-label": "error",
   "label-line-break": "error",
   "choices-or-reference-data": "error",
+  "reserved-choice-value": "error",
   "missing-reference-data": "error",
   "reference-data-locale": "error",
   "unknown-attribute": "error",

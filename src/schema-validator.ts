@@ -1,4 +1,5 @@
-// The validator that carries a JSON Schema rule of a `text` or `comment` field
+// The validator that carries a JSON Schema rule of a `text` or `comment` field,
+// or of a choice field that takes custom entries,
 // (docs/json-schema.md): `pattern`, or `minLength` and `maxLength`. Only the
 // merge of a schema into a form definition (src/json-schema.ts) adds it; a
 // form definition cannot declare it. Registered with the form library like
@@ -49,24 +50,25 @@ export class SchemaValidator extends SurveyValidator {
   }
 
   // An empty value passes, as with a `regex` validator: requiredness is
-  // `required`'s.
+  // `required`'s. Of an array, every element has to pass.
   validate(value: unknown, name?: string): ValidatorResult {
-    if (typeof value !== "string" || value === "")
+    const values = Array.isArray(value) ? value : [value];
+    if (values.every((item) => this.passes(item)))
       return null as unknown as ValidatorResult;
-    const pattern = this.pattern;
-    let passes: boolean;
-    if (pattern !== undefined) {
-      passes = compilePattern(pattern).test(value);
-    } else {
-      const length = lengthOf(value);
-      passes =
-        (this.minLength === undefined || length >= this.minLength) &&
-        (this.maxLength === undefined || length <= this.maxLength);
-    }
-    if (passes) return null as unknown as ValidatorResult;
     return new ValidatorResult(
       value,
       new CustomError(this.getErrorText(name ?? ""), this.errorOwner as never),
+    );
+  }
+
+  private passes(value: unknown): boolean {
+    if (typeof value !== "string" || value === "") return true;
+    if (this.pattern !== undefined)
+      return compilePattern(this.pattern).test(value);
+    const length = lengthOf(value);
+    return (
+      (this.minLength === undefined || length >= this.minLength) &&
+      (this.maxLength === undefined || length <= this.maxLength)
     );
   }
 

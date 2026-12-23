@@ -3,6 +3,7 @@
 import { Serializer } from "survey-core";
 // Registers the `check` validator class, whose properties are checked below.
 import "./custom-check";
+import { hasOtherChoice, OTHER_VALUE } from "./custom-choice";
 import {
   type ChoiceFieldType,
   FIELD_TYPES,
@@ -69,6 +70,7 @@ const CHOICE_FIELD_PROPERTIES = [
   "choices",
   "referenceData",
   "choicesVisibleIf",
+  "allowCustomChoices",
 ] as const;
 
 // The properties docs/form-definition.md lists, at each place, keyed by the
@@ -432,6 +434,7 @@ class FormReader {
           ? value.referenceData
           : undefined,
       choiceValues: this.choiceValuesOf(value),
+      custom: value.allowCustomChoices === true,
       dependencies: [],
     };
     if (
@@ -694,7 +697,32 @@ class FormReader {
     const reporter = this.reporter;
     const hasChoices = has(value, "choices");
     const hasReferenceData = has(value, "referenceData");
-    if (hasChoices === hasReferenceData) {
+    const custom = value.allowCustomChoices === true;
+    if (has(value, "allowCustomChoices")) {
+      const customPath = [...path, "allowCustomChoices"];
+      if (typeof value.allowCustomChoices !== "boolean") {
+        reporter.report(
+          "invalid-type",
+          customPath,
+          `expected true or false, found ${describe(value.allowCustomChoices)}`,
+        );
+      }
+      if (
+        custom &&
+        hasOtherChoice(type) &&
+        this.choiceValuesOf(value)?.has(OTHER_VALUE)
+      ) {
+        reporter.report(
+          "reserved-choice-value",
+          customPath,
+          `a choice has the value "${OTHER_VALUE}", which a ${type} with allowCustomChoices uses for its text field; the field already offers "Other", so remove the choice or give it another value`,
+          "key",
+        );
+      }
+    }
+    // A tagbox without a list is a list of the requester's own entries.
+    const needsList = !(custom && type === "tagbox");
+    if (hasChoices ? hasReferenceData : !hasReferenceData && needsList) {
       reporter.report(
         "choices-or-reference-data",
         path,

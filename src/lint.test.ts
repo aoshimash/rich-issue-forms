@@ -1084,6 +1084,36 @@ const cases: Case[] = [
     },
   ],
   [
+    "a dropdown that takes own entries, without choices",
+    "choices-or-reference-data",
+    FORM,
+    FIELD(1),
+    (d) => {
+      field(d, 1).allowCustomChoices = true;
+      delete field(d, 1).choices;
+    },
+  ],
+  [
+    "an allowCustomChoices that is not a boolean",
+    "invalid-type",
+    FORM,
+    `${FIELD(1)}.allowCustomChoices`,
+    (d) => {
+      field(d, 1).allowCustomChoices = "yes";
+    },
+  ],
+  [
+    "a choice with the value that the library uses for Other",
+    "reserved-choice-value",
+    FORM,
+    `${FIELD(1)}.allowCustomChoices`,
+    (d) => {
+      field(d, 1).type = "radiogroup";
+      field(d, 1).allowCustomChoices = true;
+      field(d, 1).choices.push("other");
+    },
+  ],
+  [
     "a checkbox with choices and referenceData",
     "choices-or-reference-data",
     FORM,
@@ -1174,6 +1204,16 @@ const cases: Case[] = [
     (d) => {
       useRecord(d);
       field(d, 0).type = "checkbox";
+    },
+  ],
+  [
+    "a recordField that takes own entries",
+    "invalid-record-field",
+    FORM,
+    "recordField",
+    (d) => {
+      useRecord(d);
+      field(d, 0).allowCustomChoices = true;
     },
   ],
   [
@@ -1516,6 +1556,16 @@ const cases: Case[] = [
     `${FIELD(0)}.type`,
     (d) => {
       useSchema(d).properties.name.enum = ["a"];
+    },
+  ],
+  [
+    "an enum in the schema for a field that takes own entries",
+    "schema-field-mismatch",
+    FORM,
+    `${FIELD(1)}.allowCustomChoices`,
+    (d) => {
+      useSchema(d);
+      field(d, 1).allowCustomChoices = true;
     },
   ],
   [
@@ -2479,7 +2529,8 @@ describe("supported properties", () => {
     text: ["patternText"],
     comment: ["patternText"],
     dropdown: ["referenceData"],
-    checkbox: ["referenceData"],
+    radiogroup: ["allowCustomChoices"],
+    checkbox: ["referenceData", "allowCustomChoices"],
   };
 
   it.each(

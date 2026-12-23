@@ -3,7 +3,7 @@
 // the current values it gives to the fields that name one of its attributes.
 // The form site, the body writer, and the issue check all take them from here,
 // so that "current value" and "unchanged" mean the same in each.
-import type { Question, QuestionSelectBase } from "survey-core";
+import type { ItemValue, Question, QuestionSelectBase } from "survey-core";
 import {
   type FormDefinition,
   fieldElements,
@@ -215,7 +215,9 @@ function emptied(value: unknown): unknown {
 
 export function isSelectable(question: Question, value: string): boolean {
   if (!isSingleChoice(question.getType())) return true;
-  return (question as QuestionSelectBase).visibleChoices.some(
-    (choice) => choice.value === value && choice.isEnabled,
-  );
+  const { choices, visibleChoices, allowCustomChoices } =
+    question as QuestionSelectBase;
+  const choice = choices.find((item) => item.value === value);
+  if (choice === undefined) return allowCustomChoices === true;
+  return (visibleChoices as ItemValue[]).includes(choice) && choice.isEnabled;
 }

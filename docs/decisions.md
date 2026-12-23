@@ -1186,7 +1186,9 @@ The field type `tagbox` lets a requester build a list one entry at a time (#101)
 
 **Unverified:** reading by a screen reader, and lists of thousands of rows.
 
-**Revisit if** a form needs entries that are not in a prepared list, or a list with a current value.
+**Changed by [decision 56](#56-one-setting-lets-any-choice-field-take-a-value-that-is-not-in-its-list)** on 2026-12-23: with `allowCustomChoices: true`, text outside the list can be added.
+
+**Revisit if** a form needs a list with a current value.
 
 ## 50. Every page has a guide and a work area, and a form shows the steps to the issue
 
@@ -1351,3 +1353,32 @@ A `comment` field may have `codeLanguage`, a language identifier. Its value is t
 **Unverified:** Safari, Firefox, and a real phone.
 
 **Revisit if** a form needs a code block whose language the requester chooses.
+
+## 56. One setting lets any choice field take a value that is not in its list
+
+`allowCustomChoices: true` on a `dropdown`, `radiogroup`, `checkbox`, or `tagbox` lets the requester enter a value that is not among the choices. A `tagbox` with it may have no choices at all. With `text`, every combination of one or several values and of choices only, choices or own entries, and own entries only can then be written ([Custom entries](form-definition.md#custom-entries)).
+
+**Why.**
+
+- *Every combination*, asked for by the maintainer on 2026-12-23. Until then, a choice "Other" needed a second field with a condition, and a list of values without a prepared list was a `comment` with one value per line, where a rule could not point at one value. *Occurrences* of such fields: not measured.
+- *A setting, not new types.* It answers a third question, independent of the two that decision 54 names, so types would double the table. A field without the setting is unchanged, and so is every issue it has written.
+- *The library's name.* The form library has `allowCustomChoices` for a `dropdown` and a `tagbox`, with the same meaning. For a `radiogroup` and a `checkbox` it has another mechanism, the choice "Other" with a text field, which the form site uses for them. A form author writes one name for all four.
+- *The entry is the value.* The data block holds the text where the `value` of a choice would be, with no mark. The definition tells which values are choices, and a consumer that does not care reads one string or one array.
+- *A text that names a choice is that choice*, by value or label, whatever its letter case. Otherwise `firefox` typed next to the choice `Firefox` would be a second value for the same thing. It also closes a way around a hidden or disabled choice.
+- *The layout of an `input` element.* A GitHub issue form has no element that shows a list and also takes a text. The emitted issue form therefore has a text field, and an issue from either form is read alike. GitHub writes an empty `input` as `_No response_`, not as the `None` of a `dropdown`, which could also be an entry.
+- *No `, ` in an entry of a list.* It separates the values in the human-readable part, as for the labels of choices. A `tagbox` splits a pasted `a, b` into two entries.
+- *Leaving the field keeps the typed text.* The library drops it, and a requester who does not press Enter would lose it without a message.
+- *A `regex` validator matches each value of a list on its own.* The library also matches the list as one text joined by commas, which a rule for one value fails as soon as there are two. The form site and the issue check share the replacement (`src/regex-validator.ts`). A field without the setting is affected too: a `checkbox` or a `tagbox` with a `regex` can now pass with several values where it failed.
+
+**Limits that come from the library.** A `checkbox` takes one own entry; a `tagbox` takes any number. The library stores `other` for the choice "Other" and cannot be given another value, so a `radiogroup` or a `checkbox` with the setting must not have a choice with that value (`reserved-choice-value`).
+
+**Considered and left out.**
+
+- Marking the entries that are not choices in the issue: the human-readable part would no longer be what the emitted issue form writes.
+- A record field with the setting: an entry selects no record.
+
+**Verified** on 2026-12-23 in headless Chromium: in a `dropdown` and a `tagbox`, an entry added with Enter, by a click, with Tab, and by leaving the field; `a, b` split in a `tagbox`; "Other" in a `radiogroup` and a `checkbox`, and the message for an entry that is a list in a `checkbox`; the prefilled GitHub URL with the values of all five fields; the form reopened with "Edit your answers"; a record form whose current value is not among the choices, with only the changed fields in the issue; the list in Japanese at 360 px wide with touch; and in Arabic (right to left) at 320 px wide nothing scrolls sideways. `src/custom-entries.test.ts` runs the same entries through the form site's model, the issue body, and the issue check.
+
+**Unverified:** Safari, Firefox, a real phone, and reading by a screen reader.
+
+**Revisit if** a form needs several own entries in a `checkbox`, or a consumer needs to tell entries from choices without the definition.
