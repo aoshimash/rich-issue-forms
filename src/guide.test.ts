@@ -7,6 +7,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { FIELD_TYPES, type FormDefinition } from "./definition";
+import { parseYaml } from "./yaml";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const GUIDE_DIR = "docs/guide";
@@ -195,5 +197,33 @@ describe("README.md", () => {
     expect(install(`${GUIDE_DIR}/set-up.md`)).toContain(
       install("README.md")[0],
     );
+  });
+});
+
+// How to add a type: README.md, "Changing the source".
+describe("docs/guide/field-types.md", () => {
+  const { pages } = parseYaml(
+    read(`${SAMPLE_DIR}/forms/field-types.yaml`),
+  ) as FormDefinition;
+  const fields = pages.flatMap((page) => page.elements);
+  const names = fields.map((field) => field.name).sort();
+
+  it("has a field of every type in its sample form", () => {
+    expect(new Set(fields.map((field) => field.type))).toEqual(
+      new Set(FIELD_TYPES),
+    );
+  });
+
+  it("shows the picture of every field of the sample form", () => {
+    const shown = links(read(`${GUIDE_DIR}/field-types.md`)).flatMap(
+      (target) =>
+        /^\.\.\/images\/field-types\/(.+)\.png$/.exec(target)?.[1] ?? [],
+    );
+    expect(shown.sort()).toEqual(names);
+  });
+
+  it("has no picture of a field that is gone", () => {
+    const pictures = readdirSync(join(root, "docs/images/field-types"));
+    expect(pictures.sort()).toEqual(names.map((name) => `${name}.png`));
   });
 });

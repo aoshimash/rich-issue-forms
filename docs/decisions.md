@@ -170,6 +170,8 @@ Versions and licenses at the time of the decision (npm registry metadata, read 2
 
 **Changed** on 2026-12-22: the three scripts are built together with `vite build --mode node`, and the code that more than one of them uses goes into `shared.js` (decision 31). Before, each was built on its own and held all of its dependencies. The four files import only Node.js built-in modules and `./shared.js`; `src/vendored-programs.test.ts` runs the three scripts in a directory that holds only the vendored files and the definitions.
 
+**Added** on 2026-12-23: `playwright-core` 1.63.0 (Apache-2.0), a development dependency that only `scripts/field-images.ts` uses, to take the pictures of `docs/guide/field-types.md`. The maintainer asked for a picture of every input type, and more types are being added, so the pictures are taken by a command and not by hand. `playwright-core` and not `playwright`, because the script needs neither the test runner nor a browser download on `npm ci`. CI does not take the pictures; `src/guide.test.ts` checks that none is missing.
+
 **Revisit if** Vite cannot produce Node.js scripts for the site generator, the linter, and the issue check that need nothing but each other's files.
 
 ## 17. Forms are rendered with `survey-js-ui`
@@ -1335,7 +1337,7 @@ A `comment` field may have `codeLanguage`, a language identifier. Its value is t
 
 **Why.**
 
-- *Pasted text is read as Markdown.* In a `comment`, a log line that starts with `#` becomes a heading and indentation is lost. GitHub issue forms have `render` for this. *Occurrences:* of the 8 `comment` fields in the forms of this repository, the sandbox, and the acceptance repository, 1 takes logs (`logs` of the bug report); the others take prose.
+- *Pasted text is read as Markdown.* In a `comment`, a log line that starts with `#` becomes a heading and indentation is lost. GitHub issue forms have `render` for this. *Occurrences:* before this change, of the 8 `comment` fields in the forms of this repository, the sandbox, and the acceptance repository, 1 takes logs (`logs` of the bug report); the others take prose.
 - *The kind was already defined.* SPEC 6.3 states how a code value is normalized, written, and left empty, from captures of a `textarea` with `render`. Only a field that yields it was missing.
 - *A property of `comment`, not a field type.* The control and the JSON type are those of a `comment`. A type of its own would be one that the form library does not have, against decision 1.
 - *The name `codeLanguage`, not `render`.* It says what the value is. `render` is GitHub's word, and in a definition for the form library it reads as an instruction to the form.

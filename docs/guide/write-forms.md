@@ -67,6 +67,8 @@ The description can also have headings, paragraphs, and lists ([Descriptions](..
 
 ## What a form can do
 
+For a picture of every type of field, see [What each input type looks like](field-types.md).
+
 Each row names a sample that shows the feature, and the section of the format reference that defines it.
 
 | You want | Sample | Defined in |
@@ -80,7 +82,7 @@ Each row names a sample that shows the feature, and the section of the format re
 | Choices from a data file, filtered by another field | [access-request](../../rich-issue-forms/forms/access-request.yaml): the systems of the chosen team | [Reference data](../reference-data.md#a-field-that-takes-its-choices-from-reference-data), [dependent choices](../reference-data.md#dependent-choices) |
 | A few choices, all in view, selected with one click | [bug-report](../../rich-issue-forms/forms/bug-report.yaml): whether the bug can be reproduced | [`radiogroup`](../form-definition.md#radiogroup) |
 | A log or a file's text, shown in the issue as it was pasted | [bug-report](../../rich-issue-forms/forms/bug-report.yaml): the logs | [Code](../form-definition.md#code) |
-| A list built one entry at a time, by typing part of a name | None. Example in the reference | [`tagbox`](../form-definition.md#tagbox) |
+| A list built one entry at a time, by typing part of a name | [field-types](../../rich-issue-forms/forms/field-types.yaml): the systems | [`tagbox`](../form-definition.md#tagbox) |
 | A change to something that exists: its current values filled in, only the changes in the issue | None. Example in the reference | [Record forms](../form-definition.md#record-forms) |
 | Several pages | [new-environment](../../rich-issue-forms/forms/new-environment.yaml): a page shown only for production | [Pages](../form-definition.md#pages) |
 | Translations, and a default language other than English | [dns-change](../../rich-issue-forms/forms/dns-change.yaml) | [Localizable strings](../form-definition.md#localizable-strings), [site translations](../site-definition.md#translations) |
