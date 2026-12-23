@@ -10,7 +10,7 @@
   "scripts": {
     "lint": "biome check && tsc --noEmit",
     "test": "vitest run",
-    "build": "rm -rf .github/rich-issue-forms && vite build && vite build --mode node && node scripts/prebuilt-files.ts write-record",
+    "build": "rm -rf .github/rich-issue-forms && vite build && vite build --mode preview-page && vite build --mode node && node scripts/prebuilt-files.ts write-record",
     "lint-sample": "node .github/rich-issue-forms/lint-definitions.js rich-issue-forms",
     "check-sample": "node .github/rich-issue-forms/check-issue.js rich-issue-forms fixtures/sample-form-bodies/every-field-filled.md",
     "test-sample-cases": "node .github/rich-issue-forms/check-issue.js --cases rich-issue-forms rich-issue-forms/cases",

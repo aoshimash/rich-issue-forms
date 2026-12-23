@@ -1,8 +1,10 @@
 // The local preview (SPEC 6.6): serves the form site generated from an input
 // directory on localhost, regenerates it when a definition changes, and makes
-// open pages reload. What it adds to a page (the reload script and the notice
-// about the repository) is added while serving, never written into the
-// generated site, so a deployed form site never contains it.
+// open pages reload. It also serves the menu map (src/menu-map.ts) and takes the
+// form author's comments on a page (src/preview-comments.ts). What it adds to a
+// page (the notice about the repository, and the script and styles of
+// src/preview-page.ts) is added while serving, never written into the generated
+// site, so a deployed form site never contains it.
 import {
   type FSWatcher,
   mkdtempSync,
@@ -22,13 +24,28 @@ import { extname, join, resolve, sep } from "node:path";
 import { escapeHtml } from "./html";
 import { SCHEMAS_DIR } from "./json-schema";
 import { CHECKS_DIR, onObservedError } from "./load-checks";
+import { type MenuMap, menuMap } from "./menu-map";
 import { parseRepository } from "./new-issue";
+import { commentFile, parseComment } from "./preview-comments";
+import {
+  COMMENTS_PATH,
+  EVENTS_PATH,
+  MENU_MAP_DATA_ID,
+  MENU_MAP_PATH,
+  PREVIEW_NOTICE_ID,
+} from "./preview-notice";
 import { DATA_DIR } from "./reference-data";
 import { SITE_DIR } from "./site-folders";
 import { ASSETS_DIR, generateSite, RUNTIME_STYLES } from "./site-generator";
 
-// Starts with `_`, so it cannot collide with a page (decision 19).
-export const EVENTS_PATH = "/_preview/events";
+// The script and the styles of the additions, next to the form site runtime,
+// and where the preview serves them.
+export const PAGE_FILES: Record<string, string> = {
+  "/_preview/page.js": "preview-page.js",
+  "/_preview/page.css": "preview-page.css",
+};
+
+const MAX_COMMENT_LENGTH = 20_000;
 
 // Editors write a file in several steps; one regeneration covers them.
 const SETTLE_MS = 100;
@@ -49,6 +66,9 @@ export interface PreviewOptions {
   repository: string;
   // 0 lets the operating system pick an unused port.
   port: number;
+  // The file that takes the form author's comments. Without it, a page has no
+  // way to comment, because nobody would read the comment.
+  comments?: string;
   // Where progress and definition errors are reported.
   log: (message: string) => void;
 }
@@ -86,18 +106,18 @@ export function isDefinitionChange(relativePath: string | null): boolean {
 }
 
 // What the preview adds to every page it serves: a notice that completing a
-// form opens the real new-issue page, and the script that reloads the page
-// when a regeneration has a different build number than the page.
-export function previewAdditions(repository: string, build: number): string {
+// form opens the real new-issue page, and the script that reloads the page when
+// a regeneration has a different build number than the page, and draws the rest.
+export function previewAdditions(
+  repository: string,
+  build: number,
+  takesComments = false,
+): string {
   const { owner, name } = parseRepository(repository);
   const issues = `https://github.com/${owner}/${name}/issues`;
-  return `<p id="rich-issue-forms-preview">Local preview. Completing a form opens the real new-issue page of <a href="${escapeHtml(issues)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.</p>
-<script type="module">
-const build = "${build}";
-new EventSource("${EVENTS_PATH}").onmessage = (event) => {
-  if (event.data !== build) location.reload();
-};
-</script>
+  return `<p id="${PREVIEW_NOTICE_ID}" data-build="${build}"${takesComments ? " data-takes-comments" : ""}>Local preview. Completing a form opens the real new-issue page of <a href="${escapeHtml(issues)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.</p>
+<link rel="stylesheet" href="/_preview/page.css">
+<script type="module" src="/_preview/page.js"></script>
 `;
 }
 
@@ -108,9 +128,10 @@ function addToPage(html: string, additions: string): string {
   return `${html.slice(0, end)}\n${additions}${html.slice(end)}`;
 }
 
-// Where the error page takes the form site's styles from: the runtime's own
-// file, since no site was generated. The error page is served at any path.
-const ERROR_PAGE_STYLES = `/${ASSETS_DIR}/${RUNTIME_STYLES}`;
+// Where the preview's own pages take the form site's styles from. For the error
+// page, which is served at any path, it is the runtime's own file, since no site
+// was generated.
+const SITE_STYLES = `/${ASSETS_DIR}/${RUNTIME_STYLES}`;
 
 function errorPage(error: string): string {
   return `<!doctype html>
@@ -119,7 +140,7 @@ function errorPage(error: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Definition errors</title>
-<link rel="stylesheet" href="${ERROR_PAGE_STYLES}">
+<link rel="stylesheet" href="${SITE_STYLES}">
 </head>
 <body>
 <main id="form-site">
@@ -136,13 +157,33 @@ function errorPage(error: string): string {
 `;
 }
 
+function menuMapPage(menu: MenuMap): string {
+  const json = JSON.stringify(menu).replaceAll("<", "\\u003c");
+  return `<!doctype html>
+<html lang="${escapeHtml(menu.defaultLocale)}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu map</title>
+<link rel="stylesheet" href="${SITE_STYLES}">
+</head>
+<body>
+<main class="rifp-menu-map"></main>
+<script type="application/json" id="${MENU_MAP_DATA_ID}">${json}</script>
+</body>
+</html>
+`;
+}
+
 export async function startPreview(options: PreviewOptions): Promise<Preview> {
-  const { inputDir, runtimeDir, repository, port, log } = options;
+  const { inputDir, runtimeDir, repository, port, comments, log } = options;
   parseRepository(repository);
+  const addComment = comments === undefined ? undefined : commentFile(comments);
   const workDir = mkdtempSync(join(tmpdir(), "rich-issue-forms-preview-"));
   // The latest regeneration: the directory that holds its site, or its error.
   let build = 0;
   let siteDir: string | undefined;
+  let menu: MenuMap | undefined;
   let error: string | undefined;
   const clients = new Set<ServerResponse>();
   // Custom checks run in this process when the definitions are linted; an
@@ -166,7 +207,13 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
     const outDir = join(workDir, String(build));
     const previous = siteDir;
     try {
-      await generateSite({ inputDir, outDir, runtimeDir, repository });
+      const { site, forms } = await generateSite({
+        inputDir,
+        outDir,
+        runtimeDir,
+        repository,
+      });
+      menu = menuMap(site, forms);
       siteDir = outDir;
       error = undefined;
       log(`Regenerated the form site (build ${build}).`);
@@ -218,10 +265,48 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
   // 127.0.0.1.
   let hosts: Set<string> = new Set();
 
+  // An agent acts on a comment, so only the preview's own pages may leave one: a
+  // browser names the page's origin in every such request.
+  function receiveComment(
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): void {
+    if (request.headers.origin !== `http://${request.headers.host}`) {
+      response.writeHead(403).end();
+      return;
+    }
+    let text = "";
+    request.setEncoding("utf8");
+    request.on("data", (part: string) => {
+      text += part;
+      if (text.length > MAX_COMMENT_LENGTH) request.destroy();
+    });
+    request.on("end", () => {
+      const comment = parseComment(text);
+      if (comment === undefined || addComment === undefined) {
+        response.writeHead(400).end();
+        return;
+      }
+      try {
+        log(`Comment: ${addComment(comment)}`);
+        response.writeHead(204).end();
+      } catch (caught) {
+        log(
+          `Could not write to ${comments}: ${caught instanceof Error ? caught.message : caught}`,
+        );
+        response.writeHead(500).end();
+      }
+    });
+  }
+
   function handle(request: IncomingMessage, response: ServerResponse): void {
     response.setHeader("Cache-Control", "no-store");
     if (!hosts.has(request.headers.host ?? "")) {
       response.writeHead(403).end();
+      return;
+    }
+    if (request.url === COMMENTS_PATH && request.method === "POST") {
+      receiveComment(request, response);
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -243,8 +328,19 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
       request.on("close", () => clients.delete(response));
       return;
     }
-    const additions = previewAdditions(repository, build);
-    if (siteDir === undefined && pathname === ERROR_PAGE_STYLES) {
+    const pageFile = PAGE_FILES[pathname];
+    if (pageFile !== undefined) {
+      const type = CONTENT_TYPES[extname(pageFile)];
+      const contents = readFileSync(join(runtimeDir, pageFile));
+      response.writeHead(200, { "Content-Type": type }).end(contents);
+      return;
+    }
+    const additions = previewAdditions(
+      repository,
+      build,
+      addComment !== undefined,
+    );
+    if (siteDir === undefined && pathname === SITE_STYLES) {
       let styles: Buffer;
       try {
         styles = readFileSync(join(runtimeDir, RUNTIME_STYLES));
@@ -261,6 +357,12 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
       response
         .writeHead(500, { "Content-Type": CONTENT_TYPES[".html"] })
         .end(addToPage(errorPage(error ?? ""), additions));
+      return;
+    }
+    if (pathname === MENU_MAP_PATH && menu !== undefined) {
+      response
+        .writeHead(200, { "Content-Type": CONTENT_TYPES[".html"] })
+        .end(addToPage(menuMapPage(menu), additions));
       return;
     }
     const file = resolve(siteDir, `.${pathname}`);

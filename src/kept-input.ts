@@ -15,7 +15,7 @@ interface Input {
 }
 
 export interface KeptInput {
-  // Whether the form was filled in with kept input.
+  // Whether the form was filled in with input kept from the same version.
   restored: boolean;
   // Stores the input the form has now, as every change does by itself.
   keep: () => void;
@@ -23,7 +23,9 @@ export interface KeptInput {
 }
 
 // Fills the form in with the input stored under the key, if there is any from
-// the same version of the form, and stores every later change.
+// the same version of the form, and stores every later change. With
+// `otherVersions`, input from another version is used as well, except the
+// values that the form no longer takes.
 //
 // The store may be missing, full, or refuse access: the form works without it.
 export function keepInput(
@@ -31,6 +33,7 @@ export function keepInput(
   store: () => Store,
   key: string,
   version: string,
+  otherVersions = false,
 ): KeptInput {
   const attempt = <T>(use: (store: Store) => T): T | undefined => {
     try {
@@ -58,6 +61,13 @@ export function keepInput(
   const kept = text === undefined ? undefined : read(text);
   const restored = kept?.version === version;
   if (restored) restore(model, kept);
+  else if (otherVersions && kept !== undefined) {
+    restore(model, kept);
+    // Choices that a changed field no longer has.
+    for (const question of model.getAllQuestions() as Question[])
+      question.clearIncorrectValues();
+    keep();
+  }
   model.onValueChanged.add(keep);
   model.onCurrentPageChanged.add(keep);
   return { restored, keep, forget };

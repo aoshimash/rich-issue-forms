@@ -1582,6 +1582,41 @@ On the same day, copies of the three other repositories were moved as site-defin
 
 **Revisit if** menus grow so that the page files are hard to survey, or a form has to belong to more than one page.
 
+## 64. The local preview shows the menu as a tree, and takes comments that the agent reads from a file
+
+Agreed by the maintainer on 2026-12-23. The details below were not discussed one by one and are proposed with this change.
+
+The local preview (decision 11) adds to the pages it serves:
+
+- *A menu map*, at `/_preview/menu`: the navigation pages and the forms as one tree. A form with choices on several navigation pages stands at each of them and names the others; a form without a choice is listed below the tree.
+- *Comments.* With `--comments <file>`, the form author selects a part of a page (a field, the title, a choice, a node of the menu map) and writes what should change. The preview appends the comment to the file as one line of JSON, with the form ID, the field's name, or the navigation page's path. It also prints the line.
+- *Marks on the fields whose definition changed* since the tab showed the form before.
+- *The input stays while the form changes.* Input from another version of the form, which decision 60 drops for a requester, is used in the preview, except choices that no longer exist.
+
+**Why.**
+
+- *Describing a form in text alone is hard for its author.* Saying which part of a page is meant takes a sentence, and the agent can misread it. *Occurrences:* not measured; reported by the maintainer.
+- *A file, not a feature of an agent product.* The maintainer requires that this does not depend on one product (decision 11). Every coding agent can read a file, also when the form author runs the preview in their own terminal. Several products let the user select an element in a browser of their own, each in its own way, and only the preview knows which field of the definition an element is.
+- *Not a request to the preview, and not an MCP server.* An agent's sandbox can refuse connections, also to its own machine, and an MCP server would have to be set up in each product.
+- *Only with `--comments`.* Without a file, nobody would read the comment, so the page does not offer to write one.
+- *Comments from the preview's own pages only.* An agent acts on a comment, so another web page must not be able to write one. The preview refuses a comment whose `Origin` is not its own, in addition to the check of `Host` in decision 11.
+- *A tree that repeats a form*, not a graph with one node for each form: the lines of a graph cross as soon as a few forms are shared. The map takes its labels from the choices, because they are what the requester reads in the menu.
+- *A script of its own* (`preview-page.js`, 11 KB), next to the form site runtime and copied into no form site. In the runtime, every requester would load it.
+- *The page does not reload while a comment is being written*, which would lose the comment.
+
+**Considered and left out.**
+
+- *SurveyJS Creator*, the visual editor of the form library's maker. It needs a paid license for each developer, and its [license page](https://surveyjs.io/Licenses) (read 2026-12-23) does not permit distributing it as part of open-source software.
+- *[Agentation](https://github.com/benjitaylor/agentation)*, a toolbar for comments on a page. Its license is PolyForm Shield 1.0.0, not an open-source license, and it needs React.
+- *Waiting for a comment, so that the agent acts at once.* Products limit how long a command may run, and a loop costs tokens while nothing happens. The form author tells the agent instead.
+- *A page that a remote browser can open*, for an agent that runs in the cloud. While commenting, the parts of a page are numbered, so that a screenshot can stand in for it.
+
+**Verified** on 2026-12-23 in headless Chromium on Linux with Node.js 26, on the sample definitions: selecting a node of the map opens the form, and the form's values are still there; comments on a field, a title, a choice, and a node of the map were in the file with the right names; a definition changed while a comment was being written did not reload the page until the comment was sent; after a `dropdown` became a `radiogroup`, the page showed the change with a mark, and kept the values and the page of the form; and the error page offers neither the map nor comments. A test compares the files of a generated site, which contain none of this.
+
+**Unverified:** an agent following the skill's new instructions, with any product; Safari and Firefox; Windows; an agent whose sandbox keeps a temporary directory of its own, which the form author's terminal does not share.
+
+**Revisit if** agents do not read the comments without being told each time, or the agent products agree on a way to pass on a selected element.
+
 ## 65. The public versions start at 0.1.0
 
 Decided by the maintainer on 2026-12-23: "Start from 0.1.0." The way to number versions that start with 0, and the removal of the code for earlier versions, are proposed with this change.

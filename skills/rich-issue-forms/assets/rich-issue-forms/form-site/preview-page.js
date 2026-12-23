@@ -1,0 +1,303 @@
+// src/changed-fields.ts
+function e({ pages: e }) {
+	return Object.fromEntries(e.flatMap(({ elements: e }) => e.map((e) => [e.name, JSON.stringify(e)])));
+}
+function t(e, t) {
+	return Object.entries(t).filter(([t, n]) => e[t] !== n).map(([t]) => ({
+		name: t,
+		change: Object.hasOwn(e, t) ? "changed" : "added"
+	}));
+}
+// src/locale.ts
+function n(e) {
+	let t = e.indexOf("-");
+	return t > 0 ? e.slice(0, t) : e;
+}
+function r(e, t, r) {
+	return typeof e == "string" || t === r ? typeof e == "string" ? e : e.default : e[t] ?? e[n(t)] ?? e.default;
+}
+function i(e, t, r) {
+	let i = new Map(t.map((e) => [e.toLowerCase(), e]));
+	for (let t of e) {
+		let e = i.get(t.toLowerCase()) ?? i.get(n(t).toLowerCase());
+		if (e !== void 0) return e;
+	}
+	return r;
+}
+function a() {
+	try {
+		return localStorage.getItem("rich-issue-forms:locale");
+	} catch {
+		return null;
+	}
+}
+function o(e, t) {
+	let n = a();
+	return n !== null && e.includes(n) ? n : i(navigator.languages, e, t);
+}
+// src/html.ts
+function s(e) {
+	return e.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;");
+}
+// src/preview-messages.ts
+var c = {
+	menuMap: {
+		default: "Menu map",
+		ja: "メニューの全体図"
+	},
+	menuMapIntro: {
+		default: "Every page and form of the form site. Select one to open it.",
+		ja: "フォームサイトのすべてのページとフォームです。選ぶと開きます。"
+	},
+	alsoIn: {
+		default: "Also in:",
+		ja: "ここからも開けます:"
+	},
+	unlisted: {
+		default: "Forms that are not in the menu",
+		ja: "メニューにないフォーム"
+	},
+	startCommenting: {
+		default: "Comment",
+		ja: "コメントする"
+	},
+	stopCommenting: {
+		default: "Stop commenting",
+		ja: "コメントを終える"
+	},
+	howToComment: {
+		default: "Select the part you want to change.",
+		ja: "直したいところを選んでください。"
+	},
+	comment: {
+		default: "What should change?",
+		ja: "どう直しますか？"
+	},
+	send: {
+		default: "Send",
+		ja: "送る"
+	},
+	cancel: {
+		default: "Cancel",
+		ja: "やめる"
+	},
+	sent: {
+		default: "Sent. Tell your agent to read the comments.",
+		ja: "送りました。エージェントに、コメントを読むよう伝えてください。"
+	},
+	notSent: {
+		default: "Not sent. Is the preview still running?",
+		ja: "送れませんでした。プレビューが動いているか確認してください。"
+	},
+	changed: {
+		default: "Changed",
+		ja: "変更"
+	},
+	added: {
+		default: "New",
+		ja: "追加"
+	}
+};
+function l(e, t) {
+	return r(c[e], t, "en");
+}
+// src/menu-map.ts
+function u({ defaultLocale: e, top: t, unlisted: n }, i, a) {
+	let o = (t) => s(r(t, i, e)), c = (e) => s(l(e, i)), u = (e, t) => {
+		let n = e.href === a ? " aria-current=\"page\"" : "", r = (t, r) => `<a class="rifp-node rifp-node-${e.kind}" href="${s(e.href)}"${n} ${t}><span class="rifp-node-label">${o(e.label)}</span>${r}</a>`;
+		if (e.kind === "page") {
+			let t = e.choices.map((t) => `<li>${u(t, e)}</li>`).join("");
+			return r(`data-part="page" data-menu-page="${s(e.href)}"`, `<span class="rifp-node-detail">${s(e.href)}</span>`) + (t === "" ? "" : `<ul>${t}</ul>`);
+		}
+		let i = e.alsoIn.length === 0 ? "" : `<span class="rifp-node-also">${c("alsoIn")} ${e.alsoIn.map(o).join(", ")}</span>`;
+		return r(`${t === void 0 ? "data-part=\"page\"" : `data-part="choice" data-menu-page="${s(t.href)}"`} data-form="${s(e.formId)}"`, `<span class="rifp-node-detail">${s(e.formId)}</span>${i}`);
+	}, d = n.length === 0 ? "" : `<h2>${c("unlisted")}</h2><ul class="rifp-unlisted">${n.map((e) => `<li>${u(e)}</li>`).join("")}</ul>`;
+	return `<h1>${c("menuMap")}</h1><p>${c("menuMapIntro")}</p><ul class="rifp-tree"><li>${u(t)}</li></ul>${d}`;
+}
+// src/preview-notice.ts
+var d = "/_preview/events", f = "/_preview/comments", p = "/_preview/menu", m = "rich-issue-forms-preview", h = "rich-issue-forms-menu-map", g = document.getElementById(m), _ = g?.dataset.build, v = g?.dataset.takesComments !== void 0, y = (e) => l(e, document.documentElement.lang);
+function b(e) {
+	let t = document.getElementById(e)?.textContent;
+	return t ? JSON.parse(t) : void 0;
+}
+function x(e, t) {
+	let n = document.createElement("button");
+	return n.type = "button", n.className = e, n.addEventListener("click", t), n;
+}
+var S = _, C;
+function w() {
+	S !== _ && C === void 0 && location.reload();
+}
+new EventSource(d).onmessage = (e) => {
+	S = e.data, w();
+};
+var T = b(h);
+if (T !== void 0) {
+	let e = o(T.locales, T.defaultLocale);
+	document.documentElement.lang = e, document.title = l("menuMap", e);
+	let t = new URLSearchParams(location.search).get("from"), n = document.querySelector(".rifp-menu-map");
+	n !== null && (n.innerHTML = u(T, e, t));
+}
+var E = b("form-site-data"), D = E?.kind === "form" ? E.definition : void 0;
+function O(n) {
+	let r = `rich-issue-forms:preview-fields:${location.pathname}`, i = sessionStorage.getItem(r), a = e(n);
+	if (sessionStorage.setItem(r, JSON.stringify(a)), i === null) return;
+	let o = t(JSON.parse(i), a);
+	if (o.length === 0) return;
+	let s = (e) => `[data-name=${CSS.escape(e)}]`, c = document.createElement("style");
+	document.head.append(c);
+	let l = () => {
+		c.textContent = o.map(({ name: e, change: t }) => `${s(e)} {
+  position: relative;
+  border-radius: var(--rif-radius);
+  box-shadow: 0 0 0 4px var(--rifp-changed-tint);
+}
+${s(e)}::after {
+  position: absolute;
+  top: -0.75rem;
+  inset-inline-end: 0.5rem;
+  padding: 0 0.5rem;
+  font: 600 var(--rif-text-sm) / 1.5rem var(--rif-font);
+  color: var(--rif-on-accent);
+  border-radius: 0.75rem;
+  background: var(--rifp-changed);
+  content: ${JSON.stringify(y(t))};
+}`).join("\n");
+	};
+	l(), k(l);
+	let u = o.map(({ name: e }) => s(e)).join(", "), d = () => {
+		let [e] = document.querySelectorAll(u);
+		return e?.scrollIntoView({ block: "center" }), document.querySelector("[data-name]") !== null;
+	};
+	if (d()) return;
+	let f = new MutationObserver(() => {
+		d() && f.disconnect();
+	});
+	f.observe(document.body, {
+		childList: !0,
+		subtree: !0
+	});
+}
+function k(e) {
+	new MutationObserver(e).observe(document.documentElement, { attributeFilter: ["lang"] });
+}
+D !== void 0 && O(D);
+var A = "rifp-commenting", j = "rich-issue-forms:preview-commenting", M = ".rif-title, .rif-choice, [data-name], .rifp-node";
+function N(e) {
+	return e?.textContent.trim() ?? "";
+}
+function P(e) {
+	let t = document.querySelector("[data-name]"), n = e.pages.find(({ elements: e }) => e.some(({ name: e }) => e === t?.dataset.name));
+	return typeof n?.name == "string" ? n.name : void 0;
+}
+function F(e) {
+	let t = location.pathname, { name: n, part: r, form: i, menuPage: a } = e.dataset;
+	if (e.matches(".rifp-node")) {
+		let n = N(e.querySelector(".rifp-node-label"));
+		return {
+			path: t,
+			part: r === "choice" ? r : "page",
+			label: n,
+			form: i,
+			menuPage: a
+		};
+	}
+	if (e.matches(".rif-choice")) return {
+		path: t,
+		part: "choice",
+		label: N(e.querySelector(".rif-choice-label")),
+		form: /\/forms\/([^/]+)\/$/.exec(new URL(e.href).pathname)?.[1],
+		menuPage: t
+	};
+	if (D === void 0) return {
+		path: t,
+		part: "page",
+		label: N(e),
+		menuPage: t
+	};
+	let o = P(D), s = {
+		path: t,
+		form: D.formId,
+		formPage: o
+	};
+	if (n === void 0) return {
+		...s,
+		part: "page",
+		label: N(e)
+	};
+	let c = e.querySelector(".sv-string-viewer");
+	return {
+		...s,
+		part: "field",
+		field: n,
+		label: N(c) || n
+	};
+}
+var I = document.createElement("div");
+I.className = "rifp-bar";
+var L = document.createElement("span");
+L.className = "rifp-status", L.setAttribute("role", "status");
+var R, z = document.createElement("a");
+z.className = "rifp-button", z.href = `${p}?from=${encodeURIComponent(location.pathname)}`;
+var B = v && sessionStorage.getItem(j) === "on", V = x("rifp-button", () => {
+	B = !B, sessionStorage.setItem(j, B ? "on" : "off"), R = void 0, U(), H();
+});
+function H() {
+	document.documentElement.classList.toggle(A, B);
+	let e = R ?? (B ? "howToComment" : void 0);
+	L.textContent = e === void 0 ? "" : y(e), z.textContent = y("menuMap"), V.textContent = y(B ? "stopCommenting" : "startCommenting");
+}
+function U() {
+	C?.remove(), C = void 0, document.querySelector(".rifp-target")?.classList.remove("rifp-target"), w();
+}
+async function W(e) {
+	try {
+		let { ok: t } = await fetch(f, {
+			method: "POST",
+			body: JSON.stringify(e)
+		});
+		return t;
+	} catch {
+		return !1;
+	}
+}
+function G(e) {
+	C?.remove(), document.querySelector(".rifp-target")?.classList.remove("rifp-target"), e.classList.add("rifp-target");
+	let t = F(e), n = document.createElement("form");
+	n.className = "rifp-box";
+	let r = document.createElement("label"), i = document.createElement("strong");
+	i.textContent = t.label;
+	let a = document.createElement("textarea");
+	a.required = !0, a.rows = 3, a.maxLength = 4e3, a.placeholder = y("comment"), r.append(i, a);
+	let o = document.createElement("button");
+	o.className = "rifp-button rifp-button-primary", o.textContent = y("send");
+	let s = x("rifp-button", U);
+	s.textContent = y("cancel"), n.append(r, o, s), n.addEventListener("keydown", ({ key: e }) => {
+		e === "Escape" && U();
+	}), n.addEventListener("submit", async (e) => {
+		if (e.preventDefault(), a.value.trim() === "") return;
+		o.disabled = !0;
+		let n = await W({
+			...t,
+			comment: a.value.trim()
+		});
+		o.disabled = !1, R = n ? "sent" : "notSent", H(), n && U();
+	});
+	let c = e.getBoundingClientRect();
+	document.body.append(n);
+	let l = Math.min(c.left, innerWidth - n.offsetWidth - 16);
+	n.style.left = `${Math.max(l, 0) + scrollX}px`, n.style.top = `${c.bottom + scrollY + 8}px`, C = n, n.scrollIntoView({ block: "nearest" }), a.focus({ preventScroll: !0 });
+}
+function K(e) {
+	if (!B || !(e.target instanceof Element) || e.target.closest(".rifp-bar, .rifp-box") !== null) return;
+	let t = e.target.closest(M);
+	t !== null && (e.preventDefault(), e.stopPropagation(), e.type === "click" && G(t));
+}
+if (E !== void 0 || T !== void 0) {
+	I.append(L), T === void 0 && I.append(z), v && I.append(V), document.body.append(I), H(), k(H);
+	for (let e of [
+		"pointerdown",
+		"mousedown",
+		"click"
+	]) document.addEventListener(e, K, !0);
+}
