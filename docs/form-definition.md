@@ -486,7 +486,7 @@ A sequence of validators. Each has `type`, an optional `text` ([localizable stri
 
 - **SPEC 6.1:** client-side validation; cross-field validation (`expression`, which can refer to any field).
 - **Issue body:** nothing of its own.
-- **Issue check:** evaluated by the form library on the given values, except on a field that is hidden or read-only under them. The given values are those read from the issue, so a text value is the one normalized by [SPEC 6.3](../SPEC.md#63-issue-body-format) (line breaks as LF, leading and trailing white space removed). The form site evaluates the value as typed while the requester edits it, and the normalized value on completion ([decision 27](decisions.md#27-on-completion-the-form-site-evaluates-rules-on-the-normalized-text-values)). A validator SHOULD NOT depend on leading or trailing white space or on CR, or it can pass in the form site and fail in the issue check.
+- **Issue check:** evaluated by the form library on the given values, except on a field that is hidden or read-only under them. The given values are those read from the issue, so a text value is the one normalized by [SPEC 6.3](../SPEC.md#63-issue-body-format) (line breaks as LF, leading and trailing white space removed). The form site evaluates the value as typed while the requester edits it, and the normalized value once they leave the field and on completion ([decision 27](decisions.md#27-on-completion-the-form-site-evaluates-rules-on-the-normalized-text-values)). A validator SHOULD NOT depend on leading or trailing white space or on CR, or it can pass in the form site and fail in the issue check.
 - **Issue template output:** dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
 
 ### `visibleIf` on a field or a page
@@ -495,7 +495,7 @@ A condition under which the field, or every field of the page, is shown.
 
 - **SPEC 6.1:** conditional visibility of fields and pages; skip logic (on a page).
 - **Issue body:** a field that is hidden under the final values, or on a page that is, is not an included field and appears in neither part ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Included fields").
-- **Issue check:** **applied only in the UI:** a hidden field takes no input, and on completion the library removes the value of every hidden field (in a [record form](#record-forms), as soon as the field is hidden), but the library's validation accepts a value for a hidden field and does not validate it. The issue check MUST reject a value for a field that is hidden under the given values (a member in the data block, or a section with a value that is not empty), and MUST NOT apply a hidden field's other rules.
+- **Issue check:** **applied only in the UI:** a hidden field takes no input, and the form site removes its value as soon as it is hidden, but the library's validation accepts a value for a hidden field and does not validate it. The issue check MUST reject a value for a field that is hidden under the given values (a member in the data block, or a section with a value that is not empty), and MUST NOT apply a hidden field's other rules.
 - **Issue template output:** dropped; the field is always emitted, and not required ([SPEC 6.5](../SPEC.md#65-issue-template-output); [`isRequired`](#isrequired-and-requiredif)).
 
 A field that depends on another field of its page SHOULD have a `visibleIf` that hides it until that field is answered: see [Dependent fields](#dependent-fields).
@@ -615,7 +615,7 @@ The rule is about direct dependencies. In a chain, where C depends on B and B de
 
 Any other condition is reported, including one that happens to be false while `a` is empty, such as `{a} > 0`, `{a} != 'x'`, `!({a} empty)`, a comparison with another field, or `iif`. Prefix it with `{a} notempty and`.
 
-**When the field appears.** When the field becomes visible, its `defaultValueExpression` is applied, and recomputed while its dependencies change, until the requester edits the field. Hidden again, the field is not an included field; a value the requester entered is kept while the form is open and is removed on completion if the field is still hidden. In a [record form](#record-forms), the value is removed when the field is hidden. (Verified with `survey-core` 3.2.7 without a browser and in a browser; pinned in [`src/supported-subset.test.ts`](../src/supported-subset.test.ts).)
+**When the field appears.** When the field becomes visible, its `defaultValueExpression` is applied, and recomputed while its dependencies change, until the requester edits the field. Hidden again, the field is not an included field and holds no value: a condition or an expression that refers to it reads an empty value. When it is shown again, it has the value that the requester entered, except in a [record form](#record-forms) and after a reload of the page. (Verified with `survey-core` 3.2.7 without a browser and in a browser; pinned in [`src/form-to-check.test.ts`](../src/form-to-check.test.ts) and [`src/supported-subset.test.ts`](../src/supported-subset.test.ts).)
 
 **Consequences.** A field that follows the rule has `visibleIf`, so everything stated for [`visibleIf`](#visibleif-on-a-field-or-a-page) applies: it is not an included field while hidden, its rules are not applied while hidden, the issue check rejects a value for it when the given values hide it, and in an emitted issue form it is not required ([issue-template-output.md](issue-template-output.md#what-an-emitted-issue-form-drops)).
 
@@ -707,7 +707,7 @@ These library settings are set by the form site and the browserless evaluation, 
 | --- | --- | --- |
 | `checkErrorsMode` | `onValueChanged` | [Decision 21](decisions.md#21-the-form-site-not-the-definition-sets-when-rules-are-evaluated) |
 | `textUpdateMode` | `onTyping` | [Decision 21](decisions.md#21-the-form-site-not-the-definition-sets-when-rules-are-evaluated) |
-| `clearInvisibleValues` | `onComplete` (the library's default): hidden fields' values are removed on completion. In a [record form](#record-forms), `onHiddenContainer`: a field's value is removed when the field or its page is hidden | [Decision 24](decisions.md#24-supported-field-types-and-features) |
+| `clearInvisibleValues` | `onHiddenContainer` in the form site: a field's value is removed when the field or its page is hidden. The browserless evaluation has `onComplete`, the library's default, so that it can report a value given for a hidden field | [Decision 68](decisions.md#68-a-hidden-field-holds-no-value-while-the-form-is-filled-in) |
 | `clearDisabledChoices` | `true`: a selected choice is removed when it becomes disabled. It is not a definition property in the library | [Decision 24](decisions.md#24-supported-field-types-and-features) |
 
 ## Not supported

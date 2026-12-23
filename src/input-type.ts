@@ -2,6 +2,7 @@
 // time", and "Number"). The form library and a browser's Date both read more
 // than the notations below, such as 2026-02-31, so every value is checked
 // here.
+import type { Question } from "survey-core";
 import { type FormDefinition, fieldElements } from "./definition";
 
 export const INPUT_TYPES = ["date", "datetime-local", "number"] as const;
@@ -34,10 +35,17 @@ function exists(minute: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(minute);
 }
 
-// A date and time as the form's control holds it, and as the form's rules
-// read it: without the UTC offset.
+// A date and time as the form's control holds it: without the UTC offset.
 export function localPart(dateTime: string): string {
   return dateTime.slice(0, "2026-12-24T14:30".length);
+}
+
+// The value of a field as the conditions and rules of its form read it. The
+// form site's control has no UTC offset, so neither have they.
+export function ruleValue(question: Question, value: unknown): unknown {
+  return question.inputType === "datetime-local" && typeof value === "string"
+    ? localPart(value)
+    : value;
 }
 
 // The number that a text states, such as one that the requester typed into

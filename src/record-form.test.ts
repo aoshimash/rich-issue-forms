@@ -12,11 +12,11 @@ import {
   isSingleChoice,
 } from "./definition";
 import { evaluate } from "./evaluate";
-import { createForm } from "./form";
 import { readBody } from "./issue-body";
 import { checkBody, checkDraft } from "./issue-check";
+import { openForm } from "./live-form";
 import { withCurrentValues } from "./record";
-import { RecordForm } from "./record-form";
+import type { RecordForm } from "./record-form";
 
 type Element = Record<string, unknown>;
 
@@ -131,8 +131,8 @@ interface Session {
 }
 
 function open(definition: FormDefinition): Session {
-  const model = createForm(definition);
-  const record = new RecordForm(model, definition);
+  const { model, record } = openForm(definition);
+  if (record === undefined) throw new Error("not a record form");
   let outcome = "blocked";
   writeOnCompletion(model, definition, { owner: "o", name: "r" }, record, {
     written: (handover) => {
@@ -926,6 +926,29 @@ describe("any record form", () => {
       expect(completed).toBeGreaterThan(5);
     },
   );
+});
+
+it("a condition on a date and time shows the same field in the form and in the issue", () => {
+  const definition = recordForm(
+    [
+      { type: "text", name: "start", title: "S", inputType: "datetime-local" },
+      {
+        type: "text",
+        name: "note",
+        title: "N",
+        currentValue: "noteNow",
+        visibleIf: "{start} = '2026-12-24T14:30'",
+      },
+    ],
+    [{ value: "a", noteNow: "Old" }],
+  );
+  const { model, complete } = select("a", definition);
+  model.setValue("start", "2026-12-24T14:30");
+  expect(model.getValue("note")).toBe("Old");
+  model.setValue("note", "New");
+  const body = complete();
+  expect(fieldsIn(body)).toMatchObject({ note: "New" });
+  expect(check(body, definition)).toEqual([]);
 });
 
 describe("a number and a date with a current value", () => {

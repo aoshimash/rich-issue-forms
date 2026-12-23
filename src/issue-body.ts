@@ -9,6 +9,7 @@
 // `inputType`), single choice (`dropdown`, `radiogroup`), and multiple choice
 // (`checkbox`, `tagbox`).
 import type { Question } from "survey-core";
+import { assignValues, type HeldValue } from "./assign-values";
 import {
   ATTACHMENTS_COMMENT,
   isAttachments,
@@ -371,11 +372,6 @@ function includedValues(
 // its field becomes visible again (`clearInvisibleQuestionValues` in
 // survey-core 3.2.7). This does the same, so values that have already been
 // through the library's completion come out unchanged.
-//
-// Assigning data to a new model fills a field that has no value from its
-// `defaultValueExpression`; assigning the same data again removes that value
-// (observed with survey-core 3.2.7; src/evaluate.ts relies on the same), so
-// the conditions see exactly the given values.
 function completion(
   definition: FormDefinition,
   names: string[],
@@ -387,12 +383,11 @@ function completion(
   // `kept` only shrinks, so this ends within names.length + 1 rounds.
   for (;;) {
     const form = createForm(definition);
-    const data: Record<string, unknown> = Object.create(null);
+    const held = new Map<string, HeldValue>();
     for (const [name, value] of values) {
-      if (value !== null && kept.has(name)) data[name] = value;
+      if (value !== null && kept.has(name)) held.set(name, value);
     }
-    form.data = data;
-    form.data = data;
+    assignValues(form, held);
     const included = new Set(
       (form.getAllQuestions() as Question[])
         .filter(isIncluded)

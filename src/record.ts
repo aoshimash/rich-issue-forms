@@ -11,7 +11,7 @@ import {
 } from "./definition";
 import { createForm } from "./form";
 import { isIncluded } from "./included";
-import { parseNumber } from "./input-type";
+import { parseNumber, ruleValue } from "./input-type";
 import type { Row } from "./reference-data";
 import { normalizeText } from "./text";
 
@@ -162,7 +162,7 @@ function fill(
       if (Object.hasOwn(values, name)) {
         // Set again when the library removed it because a choice was not
         // offered before another field was filled.
-        value = fieldValue(values[name]);
+        value = ruleValue(question, fieldValue(values[name]));
       } else {
         delete state[name];
         unavailable.delete(name);
