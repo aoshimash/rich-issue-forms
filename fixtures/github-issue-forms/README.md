@@ -99,7 +99,16 @@ Checked on 2026-11-22 in the same repository, in Chrome, by opening each URL bel
 | `?template=form-id-candidates.yml&form-id-input=other-form&form-id-textarea=other-form&form-id-code=other-form` | The issue form, with `other-form` in the three text fields instead of their `value` |
 | `?body=Body+from+query` | The blank issue form ("Blank issue"), with `Body from query` in the description |
 
-A Markdown issue template (not an issue form) was not tried.
+### With a Markdown issue template
+
+Captured on 2026-12-23 in the same repository. The templates in [metadata-template/](metadata-template/) were committed to `.github/ISSUE_TEMPLATE/`. The repository owner opened, for each, `/issues/new?template=<file>&title=<title>&body=<body>`, where the body is [every-field-filled.md](../sample-form-bodies/every-field-filled.md), and created the issue without changing anything. The issues were read with `GET /repos/{owner}/{repo}/issues/{number}`.
+
+| Template | Result | What the issue had |
+| --- | --- | --- |
+| [metadata-with-body.md](metadata-template/metadata-with-body.md) | [.metadata.json](metadata-template/metadata-with-body.metadata.json) | The title and the body of the URL, unchanged. The template's own text was not in it. The labels, assignee, and type of the template |
+| [metadata-empty-body.md](metadata-template/metadata-empty-body.md) | [.metadata.json](metadata-template/metadata-empty-body.metadata.json) | The same |
+
+A requester without permission to set labels was not tried.
 
 ## Issue template output
 

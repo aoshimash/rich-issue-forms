@@ -1,6 +1,6 @@
 # Issue template output
 
-How a form emits a GitHub issue form ([SPEC 6.5](../SPEC.md#65-issue-template-output)), so that the same request can also be created from GitHub's new-issue page: how a form opts in, which file is written, how it is kept in step with the form definition, and everything the emitted issue form drops. Readers: form authors, and the skill, which shows the [list of losses](#what-an-emitted-issue-form-drops) to the form author when the option is enabled. What each field type and feature becomes is stated with each entry of [form-definition.md](form-definition.md) under "Issue template output". The reasons are in [docs/decisions.md](decisions.md), entry 35.
+How a form emits files for GitHub's new-issue page: a GitHub issue form ([SPEC 6.5](../SPEC.md#65-issue-template-output)), so that the same request can also be created there, and a [metadata template](#the-metadata-template), which sets labels, assignees, and a type on the issues created from the form site. It states how a form opts in, which file is written, how it is kept in step with the form definition, and everything the emitted issue form drops. Readers: form authors, and the skill, which shows the [list of losses](#what-an-emitted-issue-form-drops) to the form author when the option is enabled. What each field type and feature becomes is stated with each entry of [form-definition.md](form-definition.md) under "Issue template output". The reasons are in [docs/decisions.md](decisions.md), entries 35 and 52.
 
 The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described in RFC 2119. Terms are used as defined in [SPEC section 4](../SPEC.md#4-terminology).
 
@@ -24,7 +24,7 @@ description: Tell us what the environment is for and what it needs.
 # Form ID: new-environment. Written by: generate-site.js --issue-forms rich-issue-forms
 ```
 
-It has the top-level keys `name`, `description`, `title`, and `body`, and no other. `labels`, `assignees`, `projects`, and `type` are never written ([SPEC 8](../SPEC.md#8-trust-and-visibility)). Every string is written double-quoted.
+It has the top-level keys `name`, `description`, `title`, and `body`, and, for a form with [`issueMetadata`](form-definition.md#issue-metadata), those of `labels`, `assignees`, and `type` that it sets. It has no other: `projects` is never written ([SPEC 6.5](../SPEC.md#65-issue-template-output)). Every string is written double-quoted.
 
 | Key | Value |
 | --- | --- |
@@ -58,21 +58,38 @@ The last element names the form, so that a created issue ends with the form ID s
 
 The emitted issue form of the sample form is [`.github/ISSUE_TEMPLATE/rich-issue-forms-new-environment.yml`](../.github/ISSUE_TEMPLATE/rich-issue-forms-new-environment.yml).
 
+## The metadata template
+
+A form with [`issueMetadata`](form-definition.md#issue-metadata) emits a second kind of file, `.github/ISSUE_TEMPLATE/rich-issue-forms-<form-id>.md`, whether or not it has `emitIssueForm: true`. It is a Markdown issue template. The form site names it in the `template` parameter of the new-issue URL, and GitHub then sets its labels, assignees, and type on the issue. The body comes from the form site: the template has none.
+
+That of the bug report sample is [`.github/ISSUE_TEMPLATE/rich-issue-forms-bug-report.md`](../.github/ISSUE_TEMPLATE/rich-issue-forms-bug-report.md). After the two comments, its front matter has these keys:
+
+| Key | Value |
+| --- | --- |
+| `name` | `rich-issue-forms: <form-id>` |
+| `about` | A fixed English sentence that sends a requester to the form site |
+| `labels`, `assignees` | The names, joined by `, `. Absent if the form does not set them |
+| `type` | The type. Absent if the form does not set it |
+
+- **It is listed in GitHub's template chooser**, with its `name` and `about`, next to the repository's other templates. GitHub documents no way to hide it. A requester who chooses it there gets an empty issue with the metadata.
+- **It has to be on the default branch**, where GitHub reads issue templates. A form completed in the local preview before that names a template GitHub does not have; what the new-issue page then shows was not tried.
+- **For a requester with only read permission**, it was not tried whether GitHub applies the metadata ([SPEC 12](../SPEC.md#12-open-questions)).
+
 ## Writing it
 
 ```sh
 node generate-site.js --issue-forms rich-issue-forms
 ```
 
-Run it from the root of the repository. It writes the emitted file of every form with `emitIssueForm: true`, removes the emitted files of forms that no longer have it, and prints each file it wrote, removed, or left unchanged. The form author commits the result with the form definition. If a definition has a lint error, or a file it did not write is at the path of an emitted file, it writes and removes nothing and exits with status 1.
+Run it from the root of the repository. It writes the issue form of every form with `emitIssueForm: true` and the metadata template of every form with `issueMetadata`, removes the emitted files that no form emits any more, and prints each file it wrote, removed, or left unchanged. The form author commits the result with the form definition. If a definition has a lint error, or a file it did not write is at the path of an emitted file, it writes and removes nothing and exits with status 1.
 
 ## Which files are emitted
 
-A file is an emitted file if and only if its name starts with `rich-issue-forms-` and its first line is the marker line above. The command never writes over, and never removes, any other file of `.github/ISSUE_TEMPLATE/`, including the repository's own issue templates, its `config.yml`, and a file with the prefix but without the marker.
+A file is an emitted file if and only if its name starts with `rich-issue-forms-` and its first line is the marker line above; in a metadata template, the marker is the second line, after the `---` that starts the front matter. The command never writes over, and never removes, any other file of `.github/ISSUE_TEMPLATE/`, including the repository's own issue templates, its `config.yml`, and a file with the prefix but without the marker.
 
 ## Keeping it in step
 
-The linter ([lint-rules.md](lint-rules.md#emitted-issue-forms)) compares the emitted files with the form definitions and reports a form whose emitted file is missing or differs from what the command writes now, a file in the way, and an emitted file for which no form opts in. Running the command fixes each of them except a file in the way, which the form author renames or removes.
+The linter ([lint-rules.md](lint-rules.md#emitted-issue-forms-and-metadata-templates)) compares the emitted files with the form definitions and reports a form whose emitted file is missing or differs from what the command writes now, a file in the way, and an emitted file that no form emits. Running the command fixes each of them except a file in the way, which the form author renames or removes.
 
 The site generator does not compare them: an outdated emitted file does not stop the deploy of the form site.
 
@@ -82,7 +99,7 @@ That the emitted issue form and the form site write the same sections for the sa
 node check-issue.js --parity rich-issue-forms rich-issue-forms/cases
 ```
 
-A change to a form definition that changes its emitted issue form (a label, a choice, a description, `isRequired`, `visibleIf`, the title, the issue title) therefore needs the command to be run again and its output committed. A new version of the site generator can change the emitted file too, so the command is run again after an update.
+A change to a form definition that changes an emitted file (a label, a choice, a description, `isRequired`, `visibleIf`, the title, the issue title, `issueMetadata`) therefore needs the command to be run again and its output committed. A new version of the site generator can change the emitted file too, so the command is run again after an update.
 
 ## Restrictions
 

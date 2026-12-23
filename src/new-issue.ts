@@ -1,5 +1,5 @@
 // The new-issue URL that the form site opens on completion (SPEC 6.1,
-// decisions 4 and 22), and the repository it belongs to (decision 29).
+// decisions 4, 22, and 52), and the repository it belongs to (decision 29).
 import type { WrittenIssue } from "./issue-body";
 
 // The repository whose new-issue page the form site opens.
@@ -59,16 +59,20 @@ export function repositoryFromRemote(url: string): Repository {
 // page, 8,192 do not (decision 22). The limit counts the whole URL.
 export const MAX_URL_BYTES = 8191;
 
-// The new-issue URL with `title` and `body` when given, and no other query
-// parameter (SPEC 8). Every character of the result is ASCII, so its length is
+// The new-issue URL with `template`, `title`, and `body` when given, and no
+// other query parameter (SPEC 8). `template` names a Markdown issue template;
+// `body` replaces its text (decision 52). Every character of the result is ASCII, so its length is
 // its size in bytes. Throws URIError for text with a lone UTF-16 surrogate,
 // which has no UTF-8 encoding.
 export function newIssueUrl(
   repository: Repository,
   title?: string,
   body?: string,
+  template?: string,
 ): string {
   const query: string[] = [];
+  if (template !== undefined)
+    query.push(`template=${encodeURIComponent(template)}`);
   if (title !== undefined) query.push(`title=${encodeURIComponent(title)}`);
   if (body !== undefined) query.push(`body=${encodeURIComponent(body)}`);
   const base = `https://github.com/${repository.owner}/${repository.name}/issues/new`;
@@ -79,7 +83,8 @@ export function newIssueUrl(
 // URL with the body would be longer than the limit, through the clipboard
 // with the URL carrying the title only (decision 22). When even the URL with
 // the title only would be longer than the limit, the URL carries neither, and
-// the title is handed over with the body.
+// the title is handed over with the body. Every URL names the template, if the
+// form has one.
 export type Handover =
   | { kind: "prefilled"; url: string }
   | { kind: "clipboard"; url: string; body: string; title?: string };
@@ -87,16 +92,17 @@ export type Handover =
 export function handover(
   repository: Repository,
   issue: WrittenIssue,
+  template?: string,
 ): Handover {
-  const url = newIssueUrl(repository, issue.title, issue.body);
+  const url = newIssueUrl(repository, issue.title, issue.body, template);
   if (url.length <= MAX_URL_BYTES) return { kind: "prefilled", url };
-  const titleOnly = newIssueUrl(repository, issue.title);
+  const titleOnly = newIssueUrl(repository, issue.title, undefined, template);
   if (titleOnly.length <= MAX_URL_BYTES) {
     return { kind: "clipboard", url: titleOnly, body: issue.body };
   }
   return {
     kind: "clipboard",
-    url: newIssueUrl(repository),
+    url: newIssueUrl(repository, undefined, undefined, template),
     body: issue.body,
     title: issue.title,
   };

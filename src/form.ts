@@ -19,6 +19,7 @@ for (const name of [
   "defaultLocale",
   "issueTitle",
   "fixedValues",
+  "issueMetadata",
   "emitIssueForm",
   "recordField",
 ]) {

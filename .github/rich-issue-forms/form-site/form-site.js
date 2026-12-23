@@ -80686,6 +80686,7 @@ for (let e of [
 	"defaultLocale",
 	"issueTitle",
 	"fixedValues",
+	"issueMetadata",
 	"emitIssueForm",
 	"recordField"
 ]) S.findProperty("survey", e) || S.addProperty("survey", {
@@ -81017,38 +81018,46 @@ function oT(e, t, n) {
 	}
 	return i.trim();
 }
-function sT(e, t, n) {
-	let r = [];
-	t !== void 0 && r.push(`title=${encodeURIComponent(t)}`), n !== void 0 && r.push(`body=${encodeURIComponent(n)}`);
-	let i = `https://github.com/${e.owner}/${e.name}/issues/new`;
-	return r.length === 0 ? i : `${i}?${r.join("&")}`;
+// src/issue-metadata.ts
+var sT = "rich-issue-forms-";
+function cT(e) {
+	return `${sT}${e}.md`;
 }
-function cT(e, t) {
-	let n = sT(e, t.title, t.body);
-	if (n.length <= 8191) return {
+function lT(e) {
+	return e.issueMetadata === void 0 ? void 0 : cT(e.formId);
+}
+function uT(e, t, n, r) {
+	let i = [];
+	r !== void 0 && i.push(`template=${encodeURIComponent(r)}`), t !== void 0 && i.push(`title=${encodeURIComponent(t)}`), n !== void 0 && i.push(`body=${encodeURIComponent(n)}`);
+	let a = `https://github.com/${e.owner}/${e.name}/issues/new`;
+	return i.length === 0 ? a : `${a}?${i.join("&")}`;
+}
+function dT(e, t, n) {
+	let r = uT(e, t.title, t.body, n);
+	if (r.length <= 8191) return {
 		kind: "prefilled",
-		url: n
+		url: r
 	};
-	let r = sT(e, t.title);
-	return r.length <= 8191 ? {
+	let i = uT(e, t.title, void 0, n);
+	return i.length <= 8191 ? {
 		kind: "clipboard",
-		url: r,
+		url: i,
 		body: t.body
 	} : {
 		kind: "clipboard",
-		url: sT(e),
+		url: uT(e, void 0, void 0, n),
 		body: t.body,
 		title: t.title
 	};
 }
 // src/completion.ts
-function lT(e, t, n, r, i) {
+function fT(e, t, n, r, i) {
 	let a;
 	e.onCompleting.add((e, o) => {
 		if (a = void 0, o.allow) {
 			if (r?.isUnchanged) o.allow = !1, i.noChange();
 			else try {
-				a = cT(n, Xw(t, r?.requestedValues() ?? e.data));
+				a = dT(n, Xw(t, r?.requestedValues() ?? e.data), lT(t));
 			} catch (e) {
 				o.allow = !1, i.failed(e);
 			}
@@ -81057,19 +81066,19 @@ function lT(e, t, n, r, i) {
 		a !== void 0 && i.written(a);
 	});
 }
-function uT(e) {
+function pT(e) {
 	e.clear(!1, !1);
 }
 // src/html.ts
-function dT(e) {
+function mT(e) {
 	return e.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;");
 }
 // src/description.ts
-var fT = /^(#{1,3})\s+(\S.*)$/, pT = /^[-*]\s+(\S.*)$/, mT = /^\\(?=[#*-])/;
-function hT(e) {
+var hT = /^(#{1,3})\s+(\S.*)$/, gT = /^[-*]\s+(\S.*)$/, _T = /^\\(?=[#*-])/;
+function vT(e) {
 	let t = [], n = !1;
 	for (let r of e.split(/\r\n?|\n/).map((e) => e.trim())) {
-		let e = t.at(-1), i = fT.exec(r), a = pT.exec(r)?.[1];
+		let e = t.at(-1), i = hT.exec(r), a = gT.exec(r)?.[1];
 		if (r === "") n = !1;
 		else if (i !== null) {
 			let [, e = "", r = ""] = i;
@@ -81083,7 +81092,7 @@ function hT(e) {
 			items: [a]
 		}), n = !0;
 		else {
-			let i = r.replace(mT, "");
+			let i = r.replace(_T, "");
 			n && e?.kind === "list" ? e.items.push(`${e.items.pop()}\n${i}`) : n && e?.kind === "paragraph" ? e.text += `\n${i}` : (t.push({
 				kind: "paragraph",
 				text: i
@@ -81092,18 +81101,18 @@ function hT(e) {
 	}
 	return t;
 }
-function gT(e) {
+function yT(e) {
 	switch (e.kind) {
-		case "heading": return `<h${e.level}>${dT(e.text)}</h${e.level}>`;
-		case "paragraph": return `<p>${dT(e.text)}</p>`;
-		case "list": return `<ul>${e.items.map((e) => `<li>${dT(e)}</li>`).join("")}</ul>`;
+		case "heading": return `<h${e.level}>${mT(e.text)}</h${e.level}>`;
+		case "paragraph": return `<p>${mT(e.text)}</p>`;
+		case "list": return `<ul>${e.items.map((e) => `<li>${mT(e)}</li>`).join("")}</ul>`;
 	}
 }
-function _T(e) {
-	return `<div class="rif-description">${hT(e).map(gT).join("")}</div>`;
+function bT(e) {
+	return `<div class="rif-description">${vT(e).map(yT).join("")}</div>`;
 }
 // src/form-steps.ts
-function vT(e, t) {
+function xT(e, t) {
 	let n = e.visiblePages, r = e.state === "completed", i = r ? n.length : e.currentPageNo, a = n.map((e, r) => {
 		let a = e.locTitle.renderedHtml.trim(), o = n.length === 1 ? Cw("fillIn", t) : Cw("step", t).replace("{number}", String(r + 1));
 		return {
@@ -81117,7 +81126,7 @@ function vT(e, t) {
 		state: r ? "current" : "next"
 	}), a;
 }
-function yT(e, t, n) {
+function ST(e, t, n) {
 	let r = document.createElement("nav");
 	r.className = "rif-steps";
 	let i = document.createElement("ol");
@@ -81134,7 +81143,7 @@ function yT(e, t, n) {
 		} else o = document.createElement("span");
 		return o.className = "rif-step-label", o.textContent = e, t === "current" && (o.setAttribute("aria-current", "step"), o.tabIndex = -1), i.append(o), i;
 	}, s = () => {
-		r.setAttribute("aria-label", Cw("steps", t())), i.replaceChildren(...vT(e, t()).map(o));
+		r.setAttribute("aria-label", Cw("steps", t())), i.replaceChildren(...xT(e, t()).map(o));
 	};
 	return e.onCurrentPageChanged.add(s), e.onPageVisibleChanged.add(s), e.onComplete.add(s), s(), {
 		element: r,
@@ -81143,16 +81152,16 @@ function yT(e, t, n) {
 	};
 }
 // src/page-header.ts
-function bT(e, t, n) {
+function CT(e, t, n) {
 	if (e === void 0) return "";
 	let r = e.pages.map(({ title: t, href: r }) => {
 		let i = nw(t, n, e.defaultLocale);
-		return `<li><a href="${dT(r)}">${dT(i)}</a></li>`;
+		return `<li><a href="${mT(r)}">${mT(i)}</a></li>`;
 	});
-	return `<nav class="rif-trail" aria-label="${dT(Cw("trail", n))}"><ol>${r.join("")}<li><span aria-current="page">${dT(t)}</span></li></ol></nav>`;
+	return `<nav class="rif-trail" aria-label="${mT(Cw("trail", n))}"><ol>${r.join("")}<li><span aria-current="page">${mT(t)}</span></li></ol></nav>`;
 }
 // src/record-form.ts
-var xT = class {
+var wT = class {
 	model;
 	definition;
 	tracked;
@@ -81223,7 +81232,7 @@ var xT = class {
 				let { recordField: e } = this.definition, t = this.model.getValue(e);
 				if (t !== this.selected) {
 					this.selected = t, this.currentValues = jw(this.definition, t), this.shown.clear(), this.unavailable.clear(), this.starting.clear();
-					for (let e of this.tracked) ST(e, null);
+					for (let e of this.tracked) TT(e, null);
 				}
 				for (let e = 0; e <= this.tracked.length; e++) if (!this.syncOnce()) return;
 			} finally {
@@ -81237,23 +81246,23 @@ var xT = class {
 			let { name: n } = t;
 			if (this.currentValues === void 0 || !ow(t)) {
 				if (!this.shown.delete(n)) continue;
-				this.unavailable.delete(n), this.starting.delete(t), ST(t, null), e = !0;
+				this.unavailable.delete(n), this.starting.delete(t), TT(t, null), e = !0;
 				continue;
 			}
 			this.shown.has(n) || (this.shown.add(n), this.starting.add(t));
 			let r = this.isUnavailable(n), i = this.currentOf(n) ?? null;
 			i === null || Vw(t, i) ? (r && this.starting.add(t), this.unavailable.delete(n)) : this.unavailable.add(n);
 			let a = this.startOf(n);
-			this.starting.has(t) && Nw(t.value) !== a && (ST(t, a), e = !0);
+			this.starting.has(t) && Nw(t.value) !== a && (TT(t, a), e = !0);
 		}
 		return e;
 	}
 };
-function ST(e, t) {
+function TT(e, t) {
 	e.value = t ?? void 0, e.clearErrors();
 }
 // src/record-notes.ts
-function CT(e, t, n) {
+function ET(e, t, n) {
 	let r = /* @__PURE__ */ new Map(), i = (e) => {
 		let { name: i } = e, a = r.get(i);
 		if (a === void 0) return;
@@ -81263,7 +81272,7 @@ function CT(e, t, n) {
 			return;
 		}
 		let l = document.createElement("button");
-		l.type = "button", l.className = "rif-record-note-text", l.textContent = Cw(c ? "changedFrom" : "unavailable", n()).replace("{value}", () => wT(e, t, n()));
+		l.type = "button", l.className = "rif-record-note-text", l.textContent = Cw(c ? "changedFrom" : "unavailable", n()).replace("{value}", () => DT(e, t, n()));
 		let u = s.classList.contains("rif-record-note-open");
 		if (l.setAttribute("aria-expanded", String(u)), l.addEventListener("click", () => {
 			s.classList.toggle("rif-record-note-open"), l.setAttribute("aria-expanded", String(s.classList.contains("rif-record-note-open")));
@@ -81284,12 +81293,12 @@ function CT(e, t, n) {
 		}), i(n);
 	}), e.onValueChanged.add(a), a;
 }
-function wT(e, t, n) {
+function DT(e, t, n) {
 	let r = t.currentOf(e.name) ?? null;
 	return r === null ? Cw("emptyValue", n) : e.getType() === "dropdown" ? e.choices.find((e) => e.value === r)?.text ?? r : r;
 }
 // src/theme.ts
-var TT = {
+var OT = {
 	themeName: "rich-issue-forms",
 	colorPalette: "light",
 	isPanelless: !0,
@@ -81354,68 +81363,68 @@ var TT = {
 		"--sjs2-layout-component-survey-box-gap-vertical": "var(--rif-space-6)",
 		"--sjs2-layout-component-page-box-gap-vertical": "var(--rif-space-4)"
 	}
-}, ET = "rich-issue-forms:locale";
-function DT() {
+}, kT = "rich-issue-forms:locale";
+function AT() {
 	try {
-		return localStorage.getItem(ET);
+		return localStorage.getItem(kT);
 	} catch {
 		return null;
 	}
 }
-function OT(e) {
+function jT(e) {
 	try {
-		localStorage.setItem(ET, e);
+		localStorage.setItem(kT, e);
 	} catch {}
 }
-function kT(e, t) {
-	let n = DT();
+function MT(e, t) {
+	let n = AT();
 	return n !== null && e.includes(n) ? n : rw(navigator.languages, e, t);
 }
 function $(e, t, n) {
 	let r = document.createElement(e);
 	return r.className = t, n !== void 0 && (r.textContent = n), r;
 }
-function AT(e) {
+function NT(e) {
 	let t = document.createElement("template");
 	return t.innerHTML = e, [...t.content.childNodes];
 }
-function jT(e) {
+function PT(e) {
 	try {
 		return new Intl.DisplayNames([e], { type: "language" }).of(e) ?? e;
 	} catch {
 		return e;
 	}
 }
-function MT(e, t, n) {
+function FT(e, t, n) {
 	let r = $("div", "rif-locale"), i = $("select", "rif-locale-select");
 	i.setAttribute("aria-label", "Language");
 	for (let n of e) {
 		let e = document.createElement("option");
-		e.value = n, e.textContent = jT(n), e.selected = n === t, i.append(e);
+		e.value = n, e.textContent = PT(n), e.selected = n === t, i.append(e);
 	}
 	return i.addEventListener("change", () => {
-		OT(i.value), n(i.value);
+		jT(i.value), n(i.value);
 	}), r.append(i), r;
 }
-function NT(e, t, n) {
+function IT(e, t, n) {
 	let r = $("div", "rif-guide");
 	r.append(...t);
 	let i = $("div", "rif-work");
 	i.append(...n), e.replaceChildren(r, i);
 }
-function PT(e) {
+function LT(e) {
 	let t = Te.localeDirections;
 	return t[e] ?? t[tw(e)] ?? "ltr";
 }
-function FT(e) {
-	document.documentElement.lang = e, document.documentElement.dir = PT(e);
+function RT(e) {
+	document.documentElement.lang = e, document.documentElement.dir = LT(e);
 }
-function IT(e, t) {
+function zT(e, t) {
 	let n = (r) => {
 		let i = (e) => nw(e, r, t.defaultLocale);
-		FT(r), document.title = i(t.title);
+		RT(r), document.title = i(t.title);
 		let a = $("header", "rif-header");
-		a.append($("h1", "rif-title", i(t.title))), t.locales.length > 1 && a.append(MT(t.locales, r, n));
+		a.append($("h1", "rif-title", i(t.title))), t.locales.length > 1 && a.append(FT(t.locales, r, n));
 		let o = $("ul", "rif-choices");
 		for (let e of t.choices) {
 			let t = $("a", "rif-choice");
@@ -81423,44 +81432,44 @@ function IT(e, t) {
 			let n = document.createElement("li");
 			n.append(t), o.append(n);
 		}
-		NT(e, [
-			...AT(bT(t.trail, i(t.title), r)),
+		IT(e, [
+			...NT(CT(t.trail, i(t.title), r)),
 			a,
-			...AT(_T(i(t.description)))
+			...NT(bT(i(t.description)))
 		], [o]);
 	};
-	n(kT(t.locales, t.defaultLocale));
+	n(MT(t.locales, t.defaultLocale));
 }
-function LT(e) {
+function BT(e) {
 	try {
 		return navigator.clipboard.writeText(e).then(() => !0, () => !1);
 	} catch {
 		return Promise.resolve(!1);
 	}
 }
-function RT(e) {
+function VT(e) {
 	e.select();
 	try {
 		if (document.execCommand("copy")) return Promise.resolve(!0);
 	} catch {}
-	return LT(e.value);
+	return BT(e.value);
 }
-var zT = 0;
-function BT(e, t, n, r, i) {
-	let a = `rif-outcome-text-${++zT}`, o = $("label", "rif-outcome-label", e);
+var HT = 0;
+function UT(e, t, n, r, i) {
+	let a = `rif-outcome-text-${++HT}`, o = $("label", "rif-outcome-label", e);
 	o.htmlFor = a;
 	let s;
 	r ? (s = $("textarea", "rif-outcome-body"), s.rows = 12) : s = $("input", "rif-outcome-title"), s.id = a, s.readOnly = !0, s.value = n;
 	let c = $("button", "rif-button rif-outcome-copy", t);
 	return c.type = "button", c.addEventListener("click", () => {
-		RT(s).then((e) => i?.(e));
+		VT(s).then((e) => i?.(e));
 	}), [
 		o,
 		s,
 		c
 	];
 }
-function VT(e, t, n, r) {
+function WT(e, t, n, r) {
 	let i = (e) => Cw(e, t), a = $("section", "rif-outcome");
 	if (e.kind !== "written") return a.classList.add("rif-outcome-failed"), a.setAttribute("role", "alert"), e.kind === "failed" ? a.append($("p", "rif-outcome-text", i("failed")), $("pre", "rif-outcome-detail", e.detail)) : a.append($("p", "rif-outcome-text", i(e.kind))), a;
 	a.setAttribute("role", "status");
@@ -81475,13 +81484,13 @@ function VT(e, t, n, r) {
 	let d = (t) => {
 		e.copied = t, u.isConnected ? u.textContent = i(t ? "copied" : "notCopied") : n();
 	};
-	return o.title !== void 0 && a.append($("p", "rif-outcome-text", i("titleTooLong")), ...BT(i("title"), i("copyTitle"), o.title, !1)), a.append(u, ...BT(i("body"), i("copy"), o.body, !0, d)), a;
+	return o.title !== void 0 && a.append($("p", "rif-outcome-text", i("titleTooLong")), ...UT(i("title"), i("copyTitle"), o.title, !1)), a.append(u, ...UT(i("body"), i("copy"), o.body, !0, d)), a;
 }
-function HT(e, t) {
+function GT(e, t) {
 	let n = Ew(t.definition);
 	_w(n);
-	let r = t.definition.recordField === void 0 ? void 0 : new xT(n, t.definition);
-	n.showCompletedPage = !1, n.showTitle = !1, n.widthMode = "responsive", n.questionErrorLocation = "bottom", n.fitToContainer = !1, n.applyTheme(TT), n.onUpdateQuestionCssClasses.add((e, { question: t, cssClasses: n }) => {
+	let r = t.definition.recordField === void 0 ? void 0 : new wT(n, t.definition);
+	n.showCompletedPage = !1, n.showTitle = !1, n.widthMode = "responsive", n.questionErrorLocation = "bottom", n.fitToContainer = !1, n.applyTheme(OT), n.onUpdateQuestionCssClasses.add((e, { question: t, cssClasses: n }) => {
 		t.getType() === "tagbox" && (n.controlValue += " rif-tags", n.tagItem += " rif-tag", n.cleanItem += " rif-tag-remove");
 	});
 	let { prev: i, next: a, complete: o } = n.css.navigation;
@@ -81490,30 +81499,30 @@ function HT(e, t) {
 		next: `${a} rif-button rif-button-primary`,
 		complete: `${o} rif-button rif-button-primary`
 	} };
-	let s = $("div", "rif-trail-area"), c = $("h1", "rif-title"), l = $("div", "rif-description-area"), u = t.definition.defaultLocale, d = [u, ...n.getUsedLocales().filter((e) => e !== u)], f = $("div", "rif-outcome-area"), p, m = kT(d, u), h = () => {
-		f.replaceChildren(...p === void 0 ? [] : [VT(p, m, h, () => {
+	let s = $("div", "rif-trail-area"), c = $("h1", "rif-title"), l = $("div", "rif-description-area"), u = t.definition.defaultLocale, d = [u, ...n.getUsedLocales().filter((e) => e !== u)], f = $("div", "rif-outcome-area"), p, m = MT(d, u), h = () => {
+		f.replaceChildren(...p === void 0 ? [] : [WT(p, m, h, () => {
 			g(), _.focusCurrent();
 		})]);
 	}, g = (e) => {
-		n.state === "completed" && (p = void 0, h(), uT(n)), e !== void 0 && (n.currentPage = e), _.redraw();
-	}, _ = yT(n, () => m, g), v = r === void 0 ? void 0 : CT(n, r, () => m);
+		n.state === "completed" && (p = void 0, h(), pT(n)), e !== void 0 && (n.currentPage = e), _.redraw();
+	}, _ = ST(n, () => m, g), v = r === void 0 ? void 0 : ET(n, r, () => m);
 	fw((e) => (console.error(e), Cw("checkFault", m)));
 	let ee = (e) => {
-		m = e, n.locale = e, ww(e) && (n.completeText = Cw("complete", e)), FT(e);
+		m = e, n.locale = e, ww(e) && (n.completeText = Cw("complete", e)), RT(e);
 		let r = n.locTitle.renderedHtml;
-		document.title = r.trim() === "" ? t.definition.formId : r, s.replaceChildren(...AT(bT(t.trail, document.title, e))), c.textContent = document.title;
+		document.title = r.trim() === "" ? t.definition.formId : r, s.replaceChildren(...NT(CT(t.trail, document.title, e))), c.textContent = document.title;
 		let i = n.locDescription.renderedHtml;
-		l.replaceChildren(...i.trim() === "" ? [] : AT(_T(i))), h(), _.redraw(), v?.();
+		l.replaceChildren(...i.trim() === "" ? [] : NT(bT(i))), h(), _.redraw(), v?.();
 	};
 	ee(m), n.onCompleting.add(() => {
 		p = void 0, h();
-	}), lT(n, t.definition, t.repository, r, {
+	}), fT(n, t.definition, t.repository, r, {
 		written(e) {
 			let t = {
 				kind: "written",
 				handover: e
 			};
-			p = t, e.kind === "clipboard" && LT(e.body).then((e) => {
+			p = t, e.kind === "clipboard" && BT(e.body).then((e) => {
 				p === t && t.copied === void 0 && (t.copied = e, h());
 			}), window.open(e.url, "_blank", "noopener"), h();
 		},
@@ -81528,16 +81537,16 @@ function HT(e, t) {
 		}
 	});
 	let te = $("header", "rif-header");
-	te.append(c), d.length > 1 && te.append(MT(d, m, ee));
+	te.append(c), d.length > 1 && te.append(FT(d, m, ee));
 	let ne = $("div", "rif-form");
-	NT(e, [
+	IT(e, [
 		s,
 		te,
 		l,
 		_.element
 	], [f, ne]), JC(n, ne);
 }
-async function UT(e) {
+async function KT(e) {
 	for (let { name: t, url: n } of e) {
 		let e = await import(
 			/* @vite-ignore */
@@ -81547,23 +81556,23 @@ async function UT(e) {
 		lw(t, e.default);
 	}
 }
-function WT(e, t, n) {
+function qT(e, t, n) {
 	console.error(n);
-	let r = kT([
+	let r = MT([
 		t.definition.defaultLocale,
 		"en",
 		"ja"
 	], t.definition.defaultLocale);
-	FT(r);
+	RT(r);
 	let i = $("section", "rif-outcome rif-outcome-failed");
 	i.setAttribute("role", "alert"), i.append($("p", "rif-outcome-text", Cw("loadFailed", r)), $("pre", "rif-outcome-detail", n instanceof Error ? n.message : String(n)));
 	let { defaultLocale: a } = t.definition;
-	for (let t of e.querySelectorAll(".rif-trail, .rif-header, .rif-description")) t.lang = a, t.dir = PT(a);
+	for (let t of e.querySelectorAll(".rif-trail, .rif-header, .rif-description")) t.lang = a, t.dir = LT(a);
 	let o = e.querySelector(".rif-form");
 	o === null ? e.replaceChildren(i) : o.replaceWith(i);
 }
-var GT = document.getElementById("form-site"), KT = document.getElementById("form-site-data");
-if (GT !== null && KT?.textContent) {
-	let e = JSON.parse(KT.textContent);
-	e.kind === "navigation" ? IT(GT, e) : UT(e.checks).then(() => HT(GT, e), (t) => WT(GT, e, t));
+var JT = document.getElementById("form-site"), YT = document.getElementById("form-site-data");
+if (JT !== null && YT?.textContent) {
+	let e = JSON.parse(YT.textContent);
+	e.kind === "navigation" ? zT(JT, e) : KT(e.checks).then(() => GT(JT, e), (t) => qT(JT, e, t));
 }

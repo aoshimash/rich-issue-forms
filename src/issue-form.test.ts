@@ -15,7 +15,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
 import type { FormDefinition } from "./definition";
 import { emitIssueForms } from "./emit-issue-forms";
-import { EMIT_COMMAND, MARKER, writeIssueForm } from "./issue-form";
+import {
+  EMIT_COMMAND,
+  MARKER,
+  writeIssueForm,
+  writeMetadataTemplate,
+} from "./issue-form";
 import { lintDefinitions } from "./lint";
 
 // One of every supported field type and of every feature, so that each
@@ -164,7 +169,18 @@ describe("writeIssueForm", () => {
     );
   });
 
-  it("sets no permission-gated key", async () => {
+  it("sets the form's issue metadata", () => {
+    const issueMetadata = {
+      labels: ["bug", "needs triage"],
+      assignees: ["octocat"],
+      type: "Bug",
+    };
+    expect(
+      parse(writeIssueForm({ ...definition, issueMetadata })),
+    ).toMatchObject(issueMetadata);
+  });
+
+  it("sets no other key without issue metadata", () => {
     expect(Object.keys(parse(writeIssueForm(definition)))).toEqual([
       "name",
       "description",
@@ -241,6 +257,48 @@ describe("writeIssueForm", () => {
       expect(form.body).toHaveLength(2);
       expect(form.body[0].attributes.label).toBe("key: value");
       expect(form.body[0].attributes.options).toEqual(hostile.slice(1));
+    }
+  });
+});
+
+describe("writeMetadataTemplate", () => {
+  // The front matter as GitHub reads it, and the text after it.
+  const read = (template: string) => {
+    const [, frontMatter, text] =
+      /^---\n(.*?)\n---\n(.*)$/s.exec(template) ?? [];
+    return { frontMatter: parse(frontMatter ?? "", { version: "1.1" }), text };
+  };
+
+  it("carries the metadata in the front matter and has no text", () => {
+    const { frontMatter, text } = read(
+      writeMetadataTemplate("bug-report", {
+        labels: ["bug", "needs triage"],
+        assignees: ["octocat", "hubot"],
+        type: "Bug",
+      }),
+    );
+    expect(frontMatter).toEqual({
+      name: "rich-issue-forms: bug-report",
+      about: expect.any(String),
+      labels: "bug, needs triage",
+      assignees: "octocat, hubot",
+      type: "Bug",
+    });
+    expect(text).toBe("");
+  });
+
+  it("leaves out what the form does not set", () => {
+    const { frontMatter } = read(writeMetadataTemplate("f", { type: "Bug" }));
+    expect(Object.keys(frontMatter)).toEqual(["name", "about", "type"]);
+  });
+
+  it("keeps a value a string, whatever it contains", () => {
+    for (const label of ["on", "1.0", "---", "# x", 'a": b', "日本語"]) {
+      const { frontMatter, text } = read(
+        writeMetadataTemplate("f", { labels: [label], type: label }),
+      );
+      expect(frontMatter).toMatchObject({ labels: label, type: label });
+      expect(text).toBe("");
     }
   });
 });
@@ -379,6 +437,47 @@ describe("emitIssueForms", () => {
     expect((await emitIssueForms(input)).removed).toEqual([emitted()]);
     expect(existsSync(emitted())).toBe(false);
     expect(await lintRules()).toEqual([]);
+  });
+
+  it("writes, checks, and removes the metadata template on its own", async () => {
+    const template = join(templates, "rich-issue-forms-every-feature.md");
+    const file = join(input, "forms", "every-feature.yaml");
+    const only = (labels: string[]) =>
+      form({ emitIssueForm: false, issueMetadata: { labels } });
+
+    writeFileSync(file, only(["bug"]));
+    expect(await lintRules()).toEqual(["issue-form-missing"]);
+    expect((await emitIssueForms(input)).written).toEqual([template]);
+    expect(await lintRules()).toEqual([]);
+
+    writeFileSync(file, only(["support"]));
+    const { findings } = await lintDefinitions(input, { issueForms: true });
+    expect(findings).toMatchObject([
+      { rule: "issue-form-outdated", path: "issueMetadata", file },
+    ]);
+    expect((await emitIssueForms(input)).written).toEqual([template]);
+
+    writeFileSync(file, form());
+    expect(await lintRules()).toEqual([
+      "issue-form-missing",
+      "issue-form-orphaned",
+    ]);
+    const result = await emitIssueForms(input);
+    expect(result.written).toEqual([emitted()]);
+    expect(result.removed).toEqual([template]);
+  });
+
+  it("refuses to write a metadata template over a file it did not write", async () => {
+    const template = join(templates, "rich-issue-forms-every-feature.md");
+    const own = "---\nname: Mine\nabout: Mine\n---\n";
+    writeFileSync(template, own);
+    writeFileSync(
+      join(input, "forms", "every-feature.yaml"),
+      form({ issueMetadata: { type: "Bug" } }),
+    );
+    await expect(emitIssueForms(input)).rejects.toThrow(/not written by/);
+    expect(readFileSync(template, "utf8")).toBe(own);
+    expect(existsSync(emitted())).toBe(false);
   });
 
   it("does not report an issue form as orphaned while its reference data has an error", async () => {

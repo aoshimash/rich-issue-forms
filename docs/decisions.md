@@ -40,7 +40,7 @@ Same structure as the library's JSON definition, written as YAML.
 
 ## 6. Form identity is a fixed value, not a label
 
-**Why.** Repositories use labels for their own purposes. In addition, a prefilled URL with `labels` returns 404 for requesters without permission to add labels (GitHub documentation, read 2026-11-22).
+**Why.** Repositories use labels for their own purposes. In addition, a prefilled URL with `labels` returns 404 for requesters without permission to add labels (GitHub documentation, read 2026-11-22). A form can set labels through a template instead ([decision 52](#52-a-form-sets-labels-assignees-and-a-type-through-a-markdown-issue-template-that-the-new-issue-url-names)); they do not identify the form.
 
 ## 7. Two-part issue body; disagreement is a violation
 
@@ -740,6 +740,8 @@ Since custom checks can end the command early, the workflow also counts exit sta
 
 ## 35. An emitted issue form is a committed file, written by a command and checked by the linter
 
+**Changed** by [decision 52](#52-a-form-sets-labels-assignees-and-a-type-through-a-markdown-issue-template-that-the-new-issue-url-names): a form can also emit a metadata template, written and checked in the same way, and its issue form sets the same labels, assignees, and type.
+
 **Changed** by [decision 51](#51-a-repository-runs-the-actions-of-a-release-instead-of-copied-files): the emitted file and the linter name the command without its directory.
 
 Agreed by the maintainer on 2026-11-22.
@@ -1257,3 +1259,27 @@ A repository's workflows call `aoshimash/rich-issue-forms/actions/<name>@v<versi
 **Unverified:** a pull request by Dependabot, with this repository private or public; a repository of another owner.
 
 **Revisit if** a repository that cannot depend on this project wants to use it, or the templates change often enough that maintainers have to edit their workflows.
+
+## 52. A form sets labels, assignees, and a type through a Markdown issue template that the new-issue URL names
+
+Agreed by the maintainer on 2026-12-23, who asked for it for issues created from the form site, and only if GitHub applies them when the issue is created.
+
+A form definition can declare `issueMetadata` with `labels`, `assignees`, and `type`. `generate-site.js --issue-forms` writes `.github/ISSUE_TEMPLATE/rich-issue-forms-<form-id>.md`, a Markdown issue template with these in its front matter and no text, and the form site adds `template=<that file>` to the new-issue URL. A form that emits an issue form sets the same three there. The linter checks the file as it checks an emitted issue form (decision 35).
+
+**Why.**
+
+- *A template, not the `labels` and `assignees` parameters.* "You must have the proper permissions for any action to use the equivalent query parameter", and without them "the URL will return a `404 Not Found` error page" (GitHub Docs, "Creating an issue", read 2026-12-23). A requester with the Read role can open issues but not label or assign them (GitHub Docs, "Repository roles for an organization", read 2026-12-23), and would lose the way to the new-issue page after filling in the form. The `template` parameter needs no permission. The documentation also lists no `type` parameter.
+- *A Markdown template, not the emitted issue form.* With an issue form in `template`, GitHub ignores `body` (SPEC 10), so the form site could not hand over the issue.
+- *When the issue is created, not by a workflow afterward.* A workflow could set values that depend on the answers, and would need `issues: write`. The project ends when the issue exists (SPEC 9), and the maintainer decided against it.
+- *Three keys.* These are what a Markdown template can set besides the title (GitHub Docs, "Configuring issue templates for your repository", read 2026-12-23). `projects` exists for issue forms only, and "The person opening the issue must have write permissions for the specified projects" (GitHub Docs, "Syntax for issue forms", read 2026-12-23). No template has a key for a milestone.
+- *The same command and the same linter rules as emitted issue forms.* It is the same kind of file: derived from the definition, read by GitHub from the default branch, committed by the form author. A second command would be one more to forget. The rule identifiers keep their names, which adopters may already know.
+- *A name made from the form ID.* The new-issue page tells GitHub the template's `name`, not its file (`fixtures/github-issue-forms/form-id/issue-type.request.json`), so two templates with one name could be confused. The form's title is already the name of the emitted issue form.
+- *No text in the template.* A body in the URL replaces the text, but when the issue goes through the clipboard (decision 22) the URL has no body, and the requester would have to delete the text before pasting.
+
+**Cost.** Each form with `issueMetadata` adds an entry to the repository's template chooser that is of no use there. Its `about` sends the requester to the form site. The `template` parameter takes 30 bytes of the URL's 8,191, and the length of the form ID.
+
+**Verified** on 2026-12-23 in a private test repository owned by a personal account, by its owner (`fixtures/github-issue-forms/README.md`, With a Markdown issue template): the created issues had the title and the body of the URL, unchanged, and the labels, assignee, and type of the template, whether or not the template had text. The issue check passed both.
+
+**Unverified:** a requester with only the Read role. GitHub's documentation says that the labels "will automatically be added to issues created with this template" and states a permission requirement for `projects` alone (GitHub Docs, "Syntax for issue forms", read 2026-12-23), so they are expected to be applied; if they are not, the issue is expected to be created without them. Also not tried: what the new-issue page shows when `template` names a file that is not on the default branch, or when the template has a label or a type that does not exist.
+
+**Revisit if** GitHub does not apply the metadata for requesters with the Read role, or documents a way to keep a template out of the chooser.

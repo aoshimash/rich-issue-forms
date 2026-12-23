@@ -48,6 +48,13 @@ fixedValues:
   - name: queue
     value: support
 
+# Set on the issue when it is created, through
+# .github/ISSUE_TEMPLATE/rich-issue-forms-bug-report.md.
+issueMetadata:
+  labels:
+    - bug
+  type: Bug
+
 title:
   default: Report a bug
   ja: バグの報告
@@ -56,7 +63,7 @@ description:
   ja: 何が起きたか、どうすれば再現できるかを教えてください。
 ```
 
-The description can also have headings, paragraphs, and lists ([Descriptions](../site-definition.md#descriptions)). The form ID is also the form's URL path, `forms/bug-report/`. The issue title is written from the field `summary`. The fixed value `queue` is written into every issue from this form, for automation that routes on it ([Issue title](../form-definition.md#issue-title), [Fixed values](../form-definition.md#fixed-values)).
+The description can also have headings, paragraphs, and lists ([Descriptions](../site-definition.md#descriptions)). The form ID is also the form's URL path, `forms/bug-report/`. The issue title is written from the field `summary`. The fixed value `queue` is written into every issue from this form, for automation that routes on it ([Issue title](../form-definition.md#issue-title), [Fixed values](../form-definition.md#fixed-values)). Every issue from this form gets the label `bug` and the type `Bug` ([Set labels, assignees, and a type](#set-labels-assignees-and-a-type)).
 
 ## What a form can do
 
@@ -169,6 +176,14 @@ Some changes affect what already exists:
 - **Changing a form ID** or a navigation page's `id` changes its URL, and breaks every link to it. Changing labels, descriptions, translations, or the order of choices does not ([URLs](../site-definition.md#urls)).
 
 The agent tells you which of these a change does before writing it.
+
+## Set labels, assignees, and a type
+
+A form can give every issue created from it the same labels, assignees, and issue type, with [`issueMetadata`](../form-definition.md#issue-metadata). They cannot depend on what the requester enters.
+
+- The labels and the type have to exist, and the assignees need access to the repository. The linter cannot check this.
+- The values reach GitHub through an issue template that a command writes ([The metadata template](../issue-template-output.md#the-metadata-template)). Commit it with the form definition. It also appears in GitHub's list of templates, with a note that sends requesters to the form.
+- A requester who may edit labels, assignees, or the type can change them before creating the issue. Automation that has to know which form an issue came from reads the form ID in the body instead.
 
 ## Offer a form on GitHub's new-issue page
 

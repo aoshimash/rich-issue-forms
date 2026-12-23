@@ -73,6 +73,14 @@ describe("completing a form", () => {
     ]);
   });
 
+  it("names the form's metadata template, which carries what the form sets on the issue", () => {
+    const definition = { ...sample, issueMetadata: { labels: ["request"] } };
+    const { written } = complete(definition, validProduction);
+    const query = new URL(written[0]?.url ?? "").searchParams;
+    expect([...query.keys()]).toEqual(["template", "title", "body"]);
+    expect(query.get("template")).toBe("rich-issue-forms-new-environment.md");
+  });
+
   it("normalizes text values before validating and writing", () => {
     const { form, written } = complete(sample, {
       ...validProduction,

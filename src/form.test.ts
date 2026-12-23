@@ -12,6 +12,7 @@ const ADDED = [
   "defaultLocale",
   "issueTitle",
   "fixedValues",
+  "issueMetadata",
   "emitIssueForm",
   "recordField",
 ];
@@ -24,6 +25,7 @@ const definition: FormDefinition = {
     { name: "queue", value: "infrastructure" },
     { name: "2", value: "second" },
   ],
+  issueMetadata: { labels: ["bug"] },
   emitIssueForm: true,
   recordField: "account",
   pages: [{ name: "p0", elements: [{ type: "text", name: "name" }] }],
@@ -45,12 +47,18 @@ describe("added survey properties", () => {
       { name: "queue", value: "infrastructure" },
       { name: "2", value: "second" },
     ]);
+    expect(json.issueMetadata).toEqual({ labels: ["bug"] });
     expect(json.emitIssueForm).toBe(true);
   });
 
   it("would be reported as unknown without registration", () => {
     // The reason they are registered. Removed for this test, then restored.
-    for (const name of ["issueTitle", "fixedValues", "emitIssueForm"]) {
+    for (const name of [
+      "issueTitle",
+      "fixedValues",
+      "issueMetadata",
+      "emitIssueForm",
+    ]) {
       Serializer.removeProperty("survey", name);
     }
     try {
@@ -60,10 +68,16 @@ describe("added survey properties", () => {
       expect(messages).toEqual([
         "Unknown property in class 'survey': 'issueTitle'.",
         "Unknown property in class 'survey': 'fixedValues'.",
+        "Unknown property in class 'survey': 'issueMetadata'.",
         "Unknown property in class 'survey': 'emitIssueForm'.",
       ]);
     } finally {
-      for (const name of ["issueTitle", "fixedValues", "emitIssueForm"]) {
+      for (const name of [
+        "issueTitle",
+        "fixedValues",
+        "issueMetadata",
+        "emitIssueForm",
+      ]) {
         Serializer.addProperty("survey", { name, visible: false });
       }
     }

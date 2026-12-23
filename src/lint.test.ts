@@ -331,7 +331,9 @@ const ROW = (index: number) => `choices[${index}]`;
 
 // Each case: the finding it must produce, in which file and at which path,
 // and the change to the valid definitions that triggers it.
-const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
+type Case = [string, RuleId, string, string, (d: Definitions) => void];
+
+const cases: Case[] = [
   // Any file
   [
     "broken YAML",
@@ -412,6 +414,91 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
     "fixedValues[0].name",
     (d) => {
       form(d).fixedValues[0].name = "";
+    },
+  ],
+  [
+    "an issueMetadata that is a sequence",
+    "invalid-type",
+    FORM,
+    "issueMetadata",
+    (d) => {
+      form(d).issueMetadata = ["bug"];
+    },
+  ],
+  [
+    "an issueMetadata with nothing in it",
+    "invalid-issue-metadata",
+    FORM,
+    "issueMetadata",
+    (d) => {
+      form(d).issueMetadata = {};
+    },
+  ],
+  [
+    "an issueMetadata property that GitHub gates by permission",
+    "unsupported-property",
+    FORM,
+    "issueMetadata.projects",
+    (d) => {
+      form(d).issueMetadata = { type: "Bug", projects: ["octo-org/1"] };
+    },
+  ],
+  [
+    "issue labels written as a string",
+    "invalid-type",
+    FORM,
+    "issueMetadata.labels",
+    (d) => {
+      form(d).issueMetadata = { labels: "bug, triage" };
+    },
+  ],
+  [
+    "an empty sequence of assignees",
+    "empty-sequence",
+    FORM,
+    "issueMetadata.assignees",
+    (d) => {
+      form(d).issueMetadata = { assignees: [] };
+    },
+  ],
+  ...["", " bug", "bug, triage", "bug\ntriage"].map(
+    (label): Case => [
+      `the issue label ${JSON.stringify(label)}`,
+      "invalid-issue-metadata",
+      FORM,
+      "issueMetadata.labels[1]",
+      (d) => {
+        form(d).issueMetadata = { labels: ["ok", label] };
+      },
+    ],
+  ),
+  [
+    "an issue label listed twice, in another case",
+    "invalid-issue-metadata",
+    FORM,
+    "issueMetadata.labels[1]",
+    (d) => {
+      form(d).issueMetadata = { labels: ["bug", "Bug"] };
+    },
+  ],
+  ...["@octocat", "octo cat", "octo,cat", ""].map(
+    (login): Case => [
+      `the assignee ${JSON.stringify(login)}`,
+      "invalid-issue-metadata",
+      FORM,
+      "issueMetadata.assignees[0]",
+      (d) => {
+        form(d).issueMetadata = { assignees: [login] };
+      },
+    ],
+  ),
+  [
+    "a blank issue type",
+    "invalid-issue-metadata",
+    FORM,
+    "issueMetadata.type",
+    (d) => {
+      form(d).issueMetadata = { type: " " };
     },
   ],
   [
@@ -2356,7 +2443,7 @@ describe("supported properties", () => {
 
   it.each(
     Object.entries(SUPPORTED_PROPERTIES).filter(
-      ([place]) => place !== "fixedValue",
+      ([place]) => place !== "fixedValue" && place !== "issueMetadata",
     ),
   )("of %s are properties of the form library", (place, properties) => {
     expect(Serializer.findClass(place)).toBeTruthy();

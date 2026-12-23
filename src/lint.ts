@@ -7,10 +7,10 @@ import { isMap, isScalar, isSeq, LineCounter, type Node } from "yaml";
 import type { CheckFunction } from "./custom-check";
 import { type FormDefinition, fieldElements } from "./definition";
 import {
-  compareIssueForms,
+  compareEmittedFiles,
   EMIT_COMMAND,
-  emittedIssueForms,
-  type IssueFormDifference,
+  type EmittedFileDifference,
+  emittedFiles,
 } from "./issue-form";
 import {
   checkFormAgainstSchema,
@@ -618,9 +618,9 @@ export function lintLoaded(
   ];
   if (options.issueForms) {
     const allRead = formsChecked && resolved.size === declared.size;
-    const differences = compareIssueForms(
+    const differences = compareEmittedFiles(
       inputDir,
-      emittedIssueForms(resolved),
+      emittedFiles(resolved),
       allRead,
     );
     for (const difference of differences) {
@@ -642,27 +642,33 @@ const DIFFERENCE_RULES = {
   outdated: "issue-form-outdated",
   "not-emitted": "issue-form-not-emitted",
   orphaned: "issue-form-orphaned",
-} as const satisfies Record<IssueFormDifference["kind"], RuleId>;
+} as const satisfies Record<EmittedFileDifference["kind"], RuleId>;
 
-// A difference in the emitted issue forms, reported in the form definition at
-// `emitIssueForm`, or in the file itself when no form emits it.
+// A difference in the emitted files, reported in the form definition at the
+// property that makes the form emit the file, or in the file itself when no
+// form emits it.
 function issueFormFinding(
-  { kind, file, formId }: IssueFormDifference,
+  { kind, file, emitted }: EmittedFileDifference,
   declared: ReadonlyMap<string, { source: SourceFile }>,
 ): Finding {
   const rule = DIFFERENCE_RULES[kind];
   const command = `run: ${EMIT_COMMAND}`;
+  const what =
+    emitted?.property === "issueMetadata"
+      ? "a metadata template"
+      : "an issue form";
   const messages = {
-    missing: `the form emits an issue form, and ${file} does not exist; ${command}`,
-    outdated: `${file} is not the issue form this definition emits; ${command}`,
-    "not-emitted": `${file} was not written by rich-issue-forms, so the issue form cannot be emitted there; rename or remove it`,
-    orphaned: `no form emits this issue form; ${command} to remove it`,
+    missing: `the form emits ${what}, and ${file} does not exist; ${command}`,
+    outdated: `${file} is not what this definition emits; ${command}`,
+    "not-emitted": `${file} was not written by rich-issue-forms, so the form cannot emit ${what} there; rename or remove it`,
+    orphaned: `no form emits this file; ${command} to remove it`,
   };
-  const declaration = formId === undefined ? undefined : declared.get(formId);
-  if (declaration === undefined) return finding(file, rule, messages[kind]);
+  const declaration = emitted && declared.get(emitted.formId);
+  if (emitted === undefined || declaration === undefined)
+    return finding(file, rule, messages[kind]);
   return declaration.source.place({
     rule,
-    path: ["emitIssueForm"],
+    path: [emitted.property],
     message: messages[kind],
   });
 }
