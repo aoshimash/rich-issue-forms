@@ -120,6 +120,7 @@ updates:
 ```
 
 - The workflow "Check forms" runs the new version on your forms in that pull request.
+- The version number tells what to expect: only a new major version can stop a form that works, or need changes in your definitions or workflows ([Which number to raise](../../RELEASING.md#which-number-to-raise)). Read its release notes before you merge it.
 - If it reports `issue-form-outdated`, the new version writes an emitted issue form differently: ask the agent to write the emitted issue forms again on that branch.
 - While rich-issue-forms is private, Dependabot needs access to it: an organization grants it in its settings, and a personal account gives Dependabot a token ([private registries for Dependabot](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/configure-access-to-private-registries)). This has not been tried yet.
 
