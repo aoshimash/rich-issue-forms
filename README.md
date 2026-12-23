@@ -6,7 +6,7 @@ Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue For
 
 [Try it](#try-it-in-a-few-minutes) in your browser, or [set it up](#get-started) in your repository.
 
-> **Status: 0.1.0, the first public version.** While the version starts with 0, a release that raises the second number can need changes in your repository ([RELEASING.md](RELEASING.md#which-number-to-raise)). Every feature of [SPEC.md](SPEC.md) section 6 is implemented, and every flow of its section 7 passed the acceptance ([docs/acceptance/v1.md](docs/acceptance/v1.md)). What has not been tried is listed in the acceptance record and in [SPEC.md](SPEC.md#12-open-questions).
+> **Status: 0.1.0, the first public version.** While the version starts with 0, a release that raises the second number can need changes in your repository ([RELEASING.md](RELEASING.md#which-number-to-raise)). What has not been tried is listed in [SPEC.md](SPEC.md#12-open-questions).
 
 ## What it is
 
@@ -15,6 +15,31 @@ Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue For
 - The issue body has a human-readable part in the format GitHub Issue Forms produce, plus the same input as JSON in a collapsed block.
 - An optional issue check tells whether an issue violates its form's rules, as a command or as a workflow that runs when an issue is opened or edited and shows the result in the run's summary ([docs/issue-check.md](docs/issue-check.md#the-issue-check-workflow)).
 - Each form is one definition file.
+
+## A form is one file
+
+This is a complete form. The question for a reason appears only when "Admin" is chosen, and then needs an answer:
+
+```yaml
+defaultLocale: en
+title: Request access
+issueTitle: "Access: {level}"
+pages:
+  - name: request
+    elements:
+      - type: dropdown
+        name: level
+        title: Access level
+        isRequired: true
+        choices: [Read, Write, Admin]
+      - type: comment
+        name: reason
+        title: Why do you need admin access?
+        visibleIf: "{level} = 'Admin'"
+        isRequired: true
+```
+
+The file goes into `rich-issue-forms/site/` of your repository, and [a page file](docs/site-definition.md) next to it puts it on the menu. You can write both by hand, or [ask a coding agent](#get-started). [docs/form-definition.md](docs/form-definition.md) describes everything a form can contain.
 
 ## Try it in a few minutes
 
@@ -33,9 +58,20 @@ The forms are the files under `rich-issue-forms/sample/rich-issue-forms/`. Chang
 
 To see the issues arrive on GitHub, name a repository of your own: `node rich-issue-forms/try.mjs <owner>/<name>`. The forms then open its new-issue page, and an issue is created only when you submit it there.
 
+## When it fits
+
+It fits when people with GitHub accounts file requests as issues, and what to ask depends on earlier answers, or the answers have to follow rules that are worth checking before the issue exists. It helps most when a program or an agent reads the issues afterward.
+
+It does not fit when:
+
+- a few independent questions are enough. GitHub Issue Forms do that with less to set up;
+- the questions themselves are confidential, and your form site would be public;
+- choices have to come from a live system while the requester types. They come from files in the repository;
+- something has to happen after the issue is created. That is up to your own automation.
+
 ## Good to know
 
-- **No server receives the input.** A form site is static files. What the requester types stays in their browser tab until they continue to GitHub, and then goes to GitHub only: the new-issue page is opened with the issue in its address. The form site loads nothing from other sites, and has no analytics. The exception is a [custom check](docs/custom-checks.md) that your repository adds, which is your own code.
+- **No server receives the input.** A form site is static files. What the requester types stays in their browser tab until they continue to GitHub, and then goes to GitHub only: the new-issue page is opened with the issue in its address. The browser keeps that address in its history, so do not ask for passwords or other secrets. The form site loads nothing from other sites, and has no analytics. The exception is a [custom check](docs/custom-checks.md) that your repository adds, which is your own code.
 - **No token or app.** The requester needs a GitHub account that can open issues in the repository, and creates the issue as themselves.
 - **The definitions are public.** Form definitions and reference data are published with the site, also from a private repository, unless your organization publishes Pages privately (GitHub Enterprise Cloud). Keep internal information out of them.
 - **Long issues need one paste.** GitHub opens a new-issue address of up to 8,191 bytes. That was about 2,500 characters of English in the free-text field of one sample form, and about 390 of Japanese. When an issue is longer, the form copies it, and the requester pastes it on GitHub ([decision 22](docs/decisions.md#22-input-too-long-for-a-prefilled-url-is-handed-over-through-the-clipboard)).
@@ -98,63 +134,13 @@ The guides explain the rest:
 
 Setting up and writing forms are verified with Claude Code on macOS. Other agent products and other operating systems have not been tried ([decision 36](docs/decisions.md#36-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form), [decision 39](docs/decisions.md#39-the-skill-carries-a-byte-identical-copy-of-the-format-references-and-authoring-runs-the-vendored-commands)).
 
-## Work with the sample
-
-The sample definitions are in [sample/](sample), which is laid out as the root of a repository that uses rich-issue-forms. A pull request to this repository runs the actions in [actions/](actions) on them. The actions run the prebuilt files, which are committed in [.github/rich-issue-forms/](.github/rich-issue-forms). To work on them, with Node.js 26:
-
-```sh
-npm ci
-npm run build        # the form site runtime, the site generator, the linter, and the issue check, into .github/rich-issue-forms/
-npm run lint-sample  # lint the sample definitions (docs/lint-rules.md)
-npm run check-sample # check a sample issue body (docs/issue-check.md)
-npm run sample       # the sample form site, into dist/sample-site/
-```
-
-The forms open the new-issue page of the repository given as `<owner>/<name>`, by default the GitHub repository of the `origin` remote. To send them to another repository, such as a test repository of your own:
-
-```sh
-npm run sample -- <owner>/<name>
-```
-
-Serve `dist/sample-site/` with any static file server, at the root or under a sub-path, for example `python3 -m http.server -d dist/sample-site`.
-
-### Preview while editing
-
-```sh
-npm run preview-sample
-```
-
-This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints. When the site definition, a form definition, reference data, or a custom check under `sample/rich-issue-forms/` changes, it regenerates the site and the open page reloads. The form keeps what you have entered, and marks the fields that changed. "Menu map" shows every page and form as one tree. A definition error is shown in the terminal and in the page until it is fixed. Press Ctrl+C to stop.
-
-- Completing a form opens the real new-issue page of the repository the preview prints. Nothing is created unless you submit the issue there.
-- To see the issue on a page of the preview instead, with nothing sent to GitHub: `npm run preview-sample -- --show-issue`.
-- To choose the port: `npm run preview-sample -- --port 8000`. To choose the repository: `npm run preview-sample -- <owner>/<name>`.
-- To comment on the pages, add `--comments <file>`. Each comment is added to the file as one line of JSON, for a coding agent to read.
-- For other definitions, run the site generator directly: `node .github/rich-issue-forms/generate-site.js --preview <input-dir> [<owner>/<name>]`.
-
-## Changing the source
-
-A new input type, or a setting that changes how an input looks, also goes into [What each input type looks like](docs/guide/field-types.md):
-
-1. Add a field to [field-types.yaml](sample/rich-issue-forms/site/field-types.yaml).
-2. Add what the requester has done in the picture to `actions` in [scripts/field-images.ts](scripts/field-images.ts).
-3. Run `npm run build`, and then `npm run field-images -- <name>` with the field's `name`. It needs the Chromium of the pinned Playwright version (`npx playwright-core install chromium`).
-4. Add a section with the picture to the guide.
-
-`npm test` fails when a field type, a picture, or a section is missing. It does not compare the pictures with the form site: after a change to the design, run `npm run field-images` for all of them.
-
-The files in `.github/rich-issue-forms/` are build output and are committed. After changing anything under `src/` or the build configuration, run `npm run build` and commit the result; CI fails a pull request whose committed files differ from a build of its source.
-
-`npm test` does not show whether an agent understands the skill's instructions. After changing them, run the [test cases of the skill](evals/README.md) with an agent.
-
-The skill's assets and references change only in a release. [RELEASING.md](RELEASING.md) says how to make one and how to choose its version number.
-
 ## Documents
 
 - [docs/guide/](docs/guide): how to set up, write forms, and read issues
 - The format references in [docs/](docs), such as [docs/form-definition.md](docs/form-definition.md): what each file may contain, and what each command reports. The skill carries a copy of them from its release
 - [SPEC.md](SPEC.md): what the project provides, for whom, and where it stops
 - [docs/decisions.md](docs/decisions.md): technology choices and their reasons
+- [DEVELOPMENT.md](DEVELOPMENT.md): how to build and test this repository, and work on the sample forms
 - [RELEASING.md](RELEASING.md): which changes make a major, minor, or patch version, and how to release
 - [AGENTS.md](AGENTS.md): rules for agents and maintainers working in this repository
 
@@ -164,4 +150,4 @@ The skill's assets and references change only in a release. [RELEASING.md](RELEA
 
 ## License
 
-[MIT](LICENSE). The prebuilt files and every form site include [SurveyJS Form Library](https://github.com/surveyjs/survey-library) and other software, whose licenses are in [public/licenses.txt](public/licenses.txt); a form site carries that file as `_assets/licenses.txt`. When you add or upgrade a dependency, check the license of the new version and of what it includes, and update the file.
+[MIT](LICENSE). The prebuilt files and every form site include [SurveyJS Form Library](https://github.com/surveyjs/survey-library) and other software, whose licenses are in [public/licenses.txt](public/licenses.txt); a form site carries that file as `_assets/licenses.txt`.
