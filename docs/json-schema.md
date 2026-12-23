@@ -71,6 +71,8 @@ For each keyword:
 | `minLength`, `maxLength` | A value outside the bounds fails (rule `length`) | Every choice MUST be within them | Through `items`: every choice MUST be within them | The value MUST be within them |
 | `enum` | Not supported on these field types; use a `dropdown` or a `radiogroup` | Every choice MUST be in `enum`. The form MAY offer fewer | Through `items`: every choice MUST be in `enum` | The value MUST be in `enum` |
 
+A field with [`allowCustomChoices`](form-definition.md#custom-entries) also takes values that are not choices. `pattern`, `minLength`, and `maxLength` then apply to those values as they do to a `text` field, and `enum` MUST NOT be set, because it leaves no room for them.
+
 "Every choice" means each choice of `choices`, or each row of the field's reference data. The form offers only its choices, and the issue check rejects any other value ([`dropdown`](form-definition.md#dropdown), [`radiogroup`](form-definition.md#radiogroup), [`checkbox`](form-definition.md#checkbox), [`tagbox`](form-definition.md#tagbox)), so a choice field that passes the linter accepts only values the schema allows. A field the schema requires MUST NOT have `requiredIf` or `isRequired: false`, which would make it optional.
 
 On a field with `inputType` `number` or `datetime-local`, `enum`, `pattern`, `minLength`, and `maxLength` are not supported.

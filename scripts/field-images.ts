@@ -43,6 +43,21 @@ const actions: Record<string, (field: Locator, page: Page) => Promise<void>> = {
   number: (field) => field.locator("input").fill("12"),
   dropdown: (field) => openList(field),
   radiogroup: (field) => field.getByText("Sometimes").click(),
+  "dropdown-custom": async (field, page) => {
+    await openList(field);
+    await page.keyboard.type("Lynx");
+  },
+  "radiogroup-custom": async (field) => {
+    await field.getByText("Other").click();
+    await field.getByRole("textbox").fill("Desktop app");
+  },
+  "tagbox-custom": async (field, page) => {
+    await openList(field);
+    for (const name of ["web-1", "web-2", "db-1"]) {
+      await page.keyboard.type(name);
+      await page.keyboard.press("Enter");
+    }
+  },
   checkbox: async (field) => {
     await field.getByText("Windows").click();
     await field.getByText("macOS").click();

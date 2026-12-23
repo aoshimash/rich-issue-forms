@@ -10,6 +10,14 @@
 // (`checkbox`, `tagbox`).
 import type { Question } from "survey-core";
 import {
+  areCustomEntries,
+  ENTRY_SEPARATOR,
+  type NamedChoice,
+  readEntries,
+  readEntry,
+} from "./custom-choice";
+import {
+  type ChoiceFieldType,
   type FieldType,
   type FormDefinition,
   fieldElements,
@@ -36,17 +44,14 @@ import { FENCE, normalizeFieldText } from "./text";
 // ---------------------------------------------------------------------------
 // The fields of a definition
 
-export interface Choice {
-  value: string;
-  label: string;
-}
-
 export interface Field {
   name: string;
   type: FieldType;
   // In the form's default locale.
   label: string;
-  choices: Choice[];
+  choices: NamedChoice[];
+  // Whether an entry that is not among the choices is a value too.
+  custom: boolean;
   // Of a code field.
   codeLanguage?: string;
   // Of a date, date and time, or number field.
@@ -66,7 +71,7 @@ export function fieldsOf(definition: FormDefinition): Field[] {
       throw new Error(`field "${name}": declared twice`);
     }
     const label = labelText(field.title, name);
-    const choices = (field.choices ?? []).map((choice): Choice => {
+    const choices = (field.choices ?? []).map((choice): NamedChoice => {
       if (typeof choice === "string") return { value: choice, label: choice };
       const { value, text } = choice;
       return {
@@ -85,6 +90,7 @@ export function fieldsOf(definition: FormDefinition): Field[] {
       type,
       label,
       choices,
+      custom: field.allowCustomChoices === true,
       ...(codeLanguage !== undefined && { codeLanguage }),
       ...(inputType !== undefined && { inputType }),
     });
@@ -109,8 +115,8 @@ export type DataValue = null | string | number | string[];
 
 // A value the writer cannot write: of the wrong JSON type for its field, a
 // date or a date and time in another notation or that does not exist, a
-// line break in a `text` value, a choice the field does not have, or a
-// repeated choice.
+// line break in a `text` value, a choice the field does not have, an entry
+// that the field cannot take, or a repeated choice.
 export class UnwritableValueError extends Error {
   constructor(
     readonly field: string,
@@ -153,9 +159,7 @@ function dataValue(field: Field, value: unknown): DataValue {
       if (typeof value !== "string") {
         throw new UnwritableValueError(field.name, "not a string");
       }
-      if (!field.choices.some((choice) => choice.value === value)) {
-        throw new UnwritableValueError(field.name, `no choice "${value}"`);
-      }
+      requireEntries(field, field.type, [value]);
       return value;
     }
     case "checkbox":
@@ -169,24 +173,41 @@ function dataValue(field: Field, value: unknown): DataValue {
       if (new Set(value).size !== value.length) {
         throw new UnwritableValueError(field.name, "a repeated choice");
       }
-      for (const item of value) {
-        if (!field.choices.some((choice) => choice.value === item)) {
-          throw new UnwritableValueError(field.name, `no choice "${item}"`);
-        }
-      }
+      requireEntries(field, field.type, value);
       if (value.length === 0) return null;
-      // In the order of the choice list.
-      return field.choices
-        .map((choice) => choice.value)
-        .filter((choice) => value.includes(choice));
+      return inOrder(field, value);
     }
   }
 }
 
+function requireEntries(
+  { name, choices, custom }: Field,
+  type: ChoiceFieldType,
+  values: readonly string[],
+): void {
+  if (custom && areCustomEntries(values, type, choices)) return;
+  for (const value of values) {
+    if (!choices.some((choice) => choice.value === value)) {
+      throw new UnwritableValueError(name, `no choice "${value}"`);
+    }
+  }
+}
+
+// The chosen choices in the order of the choice list, then the other entries
+// in the order given.
+function inOrder({ choices }: Field, chosen: readonly string[]): string[] {
+  const values = choices.map((choice) => choice.value);
+  return [
+    ...values.filter((value) => chosen.includes(value)),
+    ...chosen.filter((value) => !values.includes(value)),
+  ];
+}
+
 function labelOf(field: Field, value: string): string {
   const choice = field.choices.find((item) => item.value === value);
-  if (choice === undefined) throw new Error(`no choice "${value}"`);
-  return choice.label;
+  if (choice !== undefined) return choice.label;
+  if (field.custom) return value;
+  throw new Error(`no choice "${value}"`);
 }
 
 // The rendered value of SPEC 6.3, "Human-readable part".
@@ -203,13 +224,23 @@ function renderedValue(field: Field, value: DataValue): string {
         : ((value as string | null) ?? NO_RESPONSE);
     case "dropdown":
     case "radiogroup":
-      return value === null ? NONE : labelOf(field, value as string);
+      return value === null
+        ? emptyValue(field)
+        : labelOf(field, value as string);
     case "checkbox":
     case "tagbox":
       return value === null
         ? NO_RESPONSE
-        : (value as string[]).map((item) => labelOf(field, item)).join(", ");
+        : (value as string[])
+            .map((item) => labelOf(field, item))
+            .join(ENTRY_SEPARATOR);
   }
+}
+
+// GitHub writes the last for every element but a single-selection dropdown. A
+// field that takes other entries has the layout of an `input`.
+function emptyValue(field: Field): string {
+  return isSingleChoice(field.type) && !field.custom ? NONE : NO_RESPONSE;
 }
 
 // SPEC 6.3, "Code". An empty value leaves an empty line between the fences.
@@ -263,7 +294,7 @@ export function writeIssue(
 export interface WrittenSection {
   field: Field;
   // As the data block holds it: `null` for an empty value, choice values in
-  // the order of the choice list.
+  // the order of the choice list, then other entries.
   value: DataValue;
   // `### <label>`, an empty line, and the rendered value.
   text: string;
@@ -804,12 +835,12 @@ function readSection(field: Field, text: string): Section {
       field.inputType === "number" ? (parseNumber(value) ?? value) : value;
     return { name, text, value: read };
   }
+  if (field.custom) return readCustomSection(field, text);
   // The empty line after the heading and the one before the next section.
   const rendered = withoutLineBreaksAtEnds(text);
   const single = isSingleChoice(field.type);
-  const empty = single ? NONE : NO_RESPONSE;
-  if (rendered === empty) return { name, text, value: null };
-  const labels = single ? [rendered] : rendered.split(", ");
+  if (rendered === emptyValue(field)) return { name, text, value: null };
+  const labels = single ? [rendered] : rendered.split(ENTRY_SEPARATOR);
   if (new Set(labels).size !== labels.length) {
     return { name, text, problem: "repeated-label" };
   }
@@ -820,14 +851,28 @@ function readSection(field: Field, text: string): Section {
     chosen.push(choice.value);
   }
   if (single) return { name, text, value: chosen[0] ?? null };
-  // Labels in any order (SPEC 6.3); the value is in the order of the choice list.
-  return {
-    name,
-    text,
-    value: field.choices
-      .map((item) => item.value)
-      .filter((value) => chosen.includes(value)),
-  };
+  // Labels in any order (SPEC 6.3).
+  return { name, text, value: inOrder(field, chosen) };
+}
+
+// The section of a field that takes entries outside its choices: typed into
+// an `input`, so with white space at either end, and with a choice's label as
+// the requester spells it. The issue check decides whether an entry is one
+// that the field can take.
+function readCustomSection(field: Field, text: string): Section {
+  const { name } = field;
+  const rendered = text.trim();
+  if (rendered === "" || rendered === NO_RESPONSE) {
+    return { name, text, value: null };
+  }
+  if (isSingleChoice(field.type)) {
+    return { name, text, value: readEntry(rendered, field.choices) };
+  }
+  const entries = readEntries(rendered, field.choices);
+  if (new Set(entries).size !== entries.length) {
+    return { name, text, problem: "repeated-label" };
+  }
+  return { name, text, value: inOrder(field, entries) };
 }
 
 // The text between the lines that start and end the code block of a rendered

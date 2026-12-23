@@ -100,6 +100,17 @@ pages:
           ja: 1 つ選びます。入力すると候補が絞り込まれます。
         referenceData: teams
 
+      - type: dropdown
+        name: dropdown-custom
+        title:
+          default: Browser
+          ja: ブラウザ
+        description:
+          default: Choose one, or type one that is not in the list.
+          ja: 1 つ選びます。一覧にないものは入力できます。
+        allowCustomChoices: true
+        choices: [Chrome, Edge, Firefox, Safari]
+
       - type: radiogroup
         name: radiogroup
         title:
@@ -121,6 +132,25 @@ pages:
             text:
               default: It happened once
               ja: 1 回だけ起きた
+
+      - type: radiogroup
+        name: radiogroup-custom
+        title:
+          default: Where did you see it?
+          ja: どこで見ましたか?
+        description:
+          default: Choose one, or write your own.
+          ja: 1 つ選ぶか、自分で入力します。
+        allowCustomChoices: true
+        choices:
+          - value: web
+            text:
+              default: Web app
+              ja: Web アプリ
+          - value: mobile
+            text:
+              default: Mobile app
+              ja: モバイルアプリ
 
       - type: checkbox
         name: checkbox
@@ -152,3 +182,19 @@ pages:
           default: Add as many as you need. Type part of a name to find it.
           ja: 必要なだけ追加します。名前の一部を入力すると見つかります。
         referenceData: systems
+
+      - type: tagbox
+        name: tagbox-custom
+        title:
+          default: Host names
+          ja: ホスト名
+        description:
+          default: Type each one. There is no list to choose from.
+          ja: 1 件ずつ入力します。選択肢の一覧はありません。
+        allowCustomChoices: true
+        validators:
+          - type: regex
+            regex: "^[a-z0-9.-]+$"
+            text:
+              default: Use lowercase letters, digits, dots, and hyphens.
+              ja: 英小文字、数字、ドット、ハイフンで入力してください。

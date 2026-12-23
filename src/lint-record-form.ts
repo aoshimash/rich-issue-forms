@@ -40,6 +40,9 @@ function checkRecordField(
     problem = "is not the name of a field of the form";
   } else if (!isSingleChoice(field.type) || field.referenceData === undefined) {
     problem = "is not a dropdown or radiogroup with referenceData";
+  } else if (field.custom) {
+    problem =
+      "has allowCustomChoices, and an entry of its own selects no record";
   } else if (!field.required) {
     problem = "does not have isRequired: true";
   }
@@ -64,10 +67,12 @@ function checkRecordField(
 
 // Whether the field can hold a current value.
 function holds(field: OutlinedField, value: string): boolean {
-  if (isSingleChoice(field.type)) return field.choiceValues?.has(value) ?? true;
+  if (isSingleChoice(field.type) && !field.custom) {
+    return field.choiceValues?.has(value) ?? true;
+  }
   if (field.inputType === "date") return isDate(value);
   if (field.inputType === "number") return parseNumber(value) !== undefined;
-  return field.type !== "text" || !value.includes("\n");
+  return field.type === "comment" || !value.includes("\n");
 }
 
 function checkCurrentValue(
@@ -120,8 +125,9 @@ function checkCurrentValue(
   reporter.report(
     "invalid-current-value",
     path,
-    isSingleChoice(field.type) || field.inputType !== undefined
+    (isSingleChoice(field.type) && !field.custom) ||
+      field.inputType !== undefined
       ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which ${field.inputType === undefined ? `is not a choice of "${field.name}"` : `the ${field.inputType} field "${field.name}" cannot hold`}`
-      : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${field.name}" cannot hold; use a comment field`,
+      : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the ${field.type} field "${field.name}" cannot hold; use a comment field`,
   );
 }

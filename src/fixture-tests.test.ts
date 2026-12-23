@@ -60,7 +60,7 @@ const problem = (path: string, reason: string) => ({
 describe("the sample form's cases", () => {
   it("all give the expected result", async () => {
     const result = await runIssueCheck(["--cases", sampleDir, sampleCases]);
-    expect(result.output).toEqual({ result: "pass", cases: 46, findings: [] });
+    expect(result.output).toEqual({ result: "pass", cases: 48, findings: [] });
     expect(result.status).toBe(exitStatus.pass);
   });
 });

@@ -99,8 +99,8 @@ export function writeIssueForm(definition: FormDefinition): string {
       attributes.placeholder = "2026-12-24T14:30+09:00";
     if (field.codeLanguage !== undefined)
       attributes.render = field.codeLanguage;
-    if (isMultipleChoice(field.type)) attributes.multiple = true;
-    if (isChoiceType(field.type)) {
+    if (isChoiceType(field.type) && !field.custom) {
+      if (isMultipleChoice(field.type)) attributes.multiple = true;
       attributes.options = field.choices.map((choice) => choice.label);
     }
     // A field is emitted as required only if it is required and nothing can
@@ -112,7 +112,9 @@ export function writeIssueForm(definition: FormDefinition): string {
       page.visibleIf === undefined &&
       element.visibleIf === undefined;
     return {
-      type: TYPES[field.type],
+      // A dropdown takes only its options, so a field that takes other entries
+      // becomes the element whose sections have the same layout.
+      type: field.custom ? "input" : TYPES[field.type],
       id: field.name,
       attributes,
       ...(required && { validations: { required: true } }),

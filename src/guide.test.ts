@@ -224,6 +224,6 @@ describe("docs/guide/field-types.md", () => {
 
   it("has no picture of a field that is gone", () => {
     const pictures = readdirSync(join(root, "docs/images/field-types"));
-    expect(pictures.sort()).toEqual(names.map((name) => `${name}.png`));
+    expect(pictures.sort()).toEqual(names.map((name) => `${name}.png`).sort());
   });
 });

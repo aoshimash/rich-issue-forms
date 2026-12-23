@@ -1,4 +1,4 @@
-import { A as currentValuesIn, C as fieldsOf, D as writeIssue, E as readSections, F as isDate, H as isRecord, I as isDateTime, J as CheckValidator, L as localPart, M as trackedFields, N as withCurrentValues, O as writeSections, P as withoutChanges, Q as isIncluded, R as createForm, S as compareParts, T as readFormIdSection, W as IDENTIFIER, X as registerCheck, Z as normalizeFieldText, a as parseYamlDocument, b as UnwritableValueError, ct as require_dist, d as observedErrors, i as lintDefinitions, it as isMultipleChoice, j as fieldNames, k as parseStrictJson, l as installGuard, m as untilIdle, p as ticks, q as formatPath, r as formatFinding, rt as isChoiceType, tt as fieldElements, u as isLoading, v as issueFormDir, w as readBody, x as codeBlock, y as issueFormFileName, z as SchemaValidator } from "./shared.js";
+import { $ as areCustomEntries, A as currentValuesIn, B as SchemaValidator, C as fieldsOf, D as writeIssue, E as readSections, F as isDate, G as IDENTIFIER, I as isDateTime, J as formatPath, L as localPart, M as trackedFields, N as withCurrentValues, O as writeSections, P as withoutChanges, Q as isIncluded, R as createForm, S as compareParts, T as readFormIdSection, U as isRecord, Y as CheckValidator, Z as registerCheck, a as parseYamlDocument, at as isChoiceType, b as UnwritableValueError, d as observedErrors, et as normalizeFieldText, i as lintDefinitions, j as fieldNames, k as parseStrictJson, l as installGuard, m as untilIdle, ot as isMultipleChoice, p as ticks, r as formatFinding, rt as fieldElements, u as isLoading, ut as require_dist, v as issueFormDir, w as readBody, x as codeBlock, y as issueFormFileName, z as namedChoices } from "./shared.js";
 import { parseArgs } from "node:util";
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -12,6 +12,7 @@ var rules = [
 	"invalid-date",
 	"line-break",
 	"not-a-choice",
+	"invalid-custom-choice",
 	"hidden-choice",
 	"disabled-choice",
 	"repeated-choice",
@@ -180,19 +181,21 @@ function checkChoices(question, value, found) {
 	const name = question.name;
 	const elements = typeof value === "string" ? [value] : value;
 	const visible = question.visibleChoices;
+	const custom = question.allowCustomChoices === true;
 	for (const element of elements) {
-		const choice = visible.find((item) => item.value === element);
-		if (choice === void 0) {
-			const declared = question.choices.some((item) => item.value === element);
-			found.add(name, declared ? "hidden-choice" : "not-a-choice");
-		} else if (!choice.isEnabled) found.add(name, "disabled-choice");
+		const declared = question.choices.find((item) => item.value === element);
+		if (declared === void 0) {
+			if (!custom) found.add(name, "not-a-choice");
+		} else if (!visible.includes(declared)) found.add(name, "hidden-choice");
+		else if (!declared.isEnabled) found.add(name, "disabled-choice");
 	}
+	if (custom && !areCustomEntries(elements, question.getType(), namedChoices(question))) found.add(name, "invalid-custom-choice");
 	if (new Set(elements).size !== elements.length) found.add(name, "repeated-choice");
 	if (elements.some((element) => visible.find((item) => item.value === element)?.isExclusive === true) && new Set(elements).size > 1) found.add(name, "exclusive-choice");
 }
 function checkRules(question, found) {
 	question.validate(true);
-	const errors = question.errors;
+	const errors = question.errors.filter((error) => error.getErrorType() !== "otherempty");
 	if (errors.length === 0) return;
 	if (errors.some((error) => error.getErrorType() === "required")) {
 		found.add(question.name, "required");
@@ -220,6 +223,7 @@ function ruleOf(validator) {
 	if (type === "regexvalidator") return "regex";
 	if (type === "expressionvalidator") return "expression";
 	if (type === "checkvalidator") return "check";
+	if (type === "customentryvalidator") return "invalid-custom-choice";
 	if (validator instanceof SchemaValidator) return validator.rule;
 	throw new Error(`unsupported validator "${type}"`);
 }

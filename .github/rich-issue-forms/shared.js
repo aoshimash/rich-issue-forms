@@ -6703,6 +6703,33 @@ function descriptionSummary(description) {
 	if (block === void 0) return "";
 	return (block.kind === "list" ? block.items[0] ?? "" : block.text).replaceAll("\n", " ");
 }
+// src/text.ts
+function normalizeText(value) {
+	return value.replace(/\r\n?/g, "\n").trim();
+}
+function normalizeFieldText(value, codeLanguage) {
+	return normalizeText(codeLanguage ? value.replaceAll("```", "") : value);
+}
+var OTHER_VALUE = "other";
+function hasOtherChoice(type) {
+	return type === "radiogroup" || type === "checkbox";
+}
+function choiceNamed(text, choices) {
+	const folded = text.toLowerCase();
+	return choices.find(({ value }) => value === text) ?? choices.find(({ label }) => label === text) ?? choices.find(({ value, label }) => value.toLowerCase() === folded || label.toLowerCase() === folded);
+}
+function areCustomEntries(values, type, choices) {
+	const entries = values.filter((value) => !choices.some((choice) => choice.value === value));
+	if (type === "checkbox" && entries.length > 1) return false;
+	return entries.every((entry) => entry !== "" && entry === normalizeText(entry) && !/[\n\r]/.test(entry) && !((type === "checkbox" || type === "tagbox") && entry.includes(", ")) && !(hasOtherChoice(type) && entry === "other") && choiceNamed(entry, choices) === void 0);
+}
+function readEntry(text, choices) {
+	const entry = normalizeText(text);
+	return choiceNamed(entry, choices)?.value ?? entry;
+}
+function readEntries(text, choices) {
+	return text.split(", ").map((part) => readEntry(part, choices)).filter((entry) => entry !== "");
+}
 // node_modules/survey-core/fesm/survey-core.mjs
 /*!
 * surveyjs - Survey JavaScript library v3.2.7
@@ -90294,13 +90321,6 @@ function addIconsToThemeSet(name, iconsData) {
 function isIncluded(question) {
 	return question.isVisible && question.isParentVisible;
 }
-// src/text.ts
-function normalizeText(value) {
-	return value.replace(/\r\n?/g, "\n").trim();
-}
-function normalizeFieldText(value, codeLanguage) {
-	return normalizeText(codeLanguage ? value.replaceAll("```", "") : value);
-}
 // src/custom-check.ts
 var registry = /* @__PURE__ */ new Map();
 function registerCheck(name, check) {
@@ -90406,6 +90426,14 @@ function checksOf(definition) {
 	for (const { field } of fieldElements(definition)) for (const validator of field.validators ?? []) if (validator.type === "check") names.add(validator.check);
 	return [...names];
 }
+// src/regex-validator.ts
+var EntryRegexValidator = class extends RegexValidator {
+	validate(value, name, properties) {
+		if (!Array.isArray(value)) return super.validate(value, name, properties);
+		return value.map((entry) => super.validate(entry, name, properties)).find((result) => result);
+	}
+};
+Serializer.overrideClassCreator("regexvalidator", () => new EntryRegexValidator());
 // src/lint-rules.ts
 var rules = {
 	"yaml-syntax": "error",
@@ -90438,6 +90466,7 @@ var rules = {
 	"duplicate-field-label": "error",
 	"label-line-break": "error",
 	"choices-or-reference-data": "error",
+	"reserved-choice-value": "error",
 	"missing-reference-data": "error",
 	"reference-data-locale": "error",
 	"unknown-attribute": "error",
@@ -90918,6 +90947,10 @@ function checkFieldRules(field, rules, path, resolved, reporter) {
 	if (Object.hasOwn(field, "patternText") && rules.pattern === void 0) reporter.report("pattern-text-without-pattern", [...path, "patternText"], `the schema's property "${name}" has no pattern`, "key");
 	if (!isChoiceType(type)) return;
 	const choiceRules = array ? rules.items ?? {} : rules;
+	if (field.allowCustomChoices === true && choiceRules.enum !== void 0) {
+		reporter.report("schema-field-mismatch", [...path, "allowCustomChoices"], `the schema's property "${name}" has ${array ? "items with enum" : "enum"}, so its field cannot take entries outside the choices`, "key");
+		return;
+	}
 	const fromData = field.referenceData !== void 0;
 	resolved?.choices?.forEach((choice, index) => {
 		const value = typeof choice === "string" ? choice : choice.value;
@@ -90945,9 +90978,10 @@ function mergeSchema(resolved, schema) {
 		const patternText = field.patternText;
 		delete field.patternText;
 		if (schema.required.includes(name)) field.isRequired = true;
-		const rules = schema.properties.get(name);
+		const property = schema.properties.get(name);
+		const rules = isMultipleChoice(field.type) ? property?.items : property;
 		if (rules === void 0) continue;
-		if (field.type !== "text" && field.type !== "comment") continue;
+		if (isChoiceType(field.type) && field.allowCustomChoices !== true) continue;
 		const added = [];
 		if (rules.pattern !== void 0) added.push({
 			type: "schema",
@@ -91024,6 +91058,26 @@ var MESSAGES = {
 	noChange: {
 		default: "The form was not completed, because no value was changed. Change at least one value, then complete the form.",
 		ja: "変更された項目がなかったため、完了しませんでした。1 つ以上の値を変更してから完了してください。"
+	},
+	otherSeparator: {
+		default: "Write one entry on one line, without a comma followed by a space.",
+		ja: "1 つの項目を 1 行で書いてください。カンマの後に空白は入れられません。"
+	},
+	otherUnavailable: {
+		default: "This choice is not available with your other answers.",
+		ja: "この選択肢は、ほかの回答との組み合わせでは選べません。"
+	},
+	selectOrType: {
+		default: "Select, or type your own...",
+		ja: "選択するか、入力してください"
+	},
+	addEntry: {
+		default: "Add “{0}”",
+		ja: "「{0}」を追加"
+	},
+	typeEntry: {
+		default: "Type an entry to add it...",
+		ja: "1 件ずつ入力して追加"
 	},
 	changedFrom: {
 		default: "Changed from: {value}",
@@ -91124,16 +91178,14 @@ var SchemaValidator = class extends SurveyValidator {
 		return this.pattern === void 0 ? "length" : "pattern";
 	}
 	validate(value, name) {
-		if (typeof value !== "string" || value === "") return null;
-		const pattern = this.pattern;
-		let passes;
-		if (pattern !== void 0) passes = compilePattern(pattern).test(value);
-		else {
-			const length = lengthOf(value);
-			passes = (this.minLength === void 0 || length >= this.minLength) && (this.maxLength === void 0 || length <= this.maxLength);
-		}
-		if (passes) return null;
+		if ((Array.isArray(value) ? value : [value]).every((item) => this.passes(item))) return null;
 		return new ValidatorResult(value, new CustomError(this.getErrorText(name ?? ""), this.errorOwner));
+	}
+	passes(value) {
+		if (typeof value !== "string" || value === "") return true;
+		if (this.pattern !== void 0) return compilePattern(this.pattern).test(value);
+		const length = lengthOf(value);
+		return (this.minLength === void 0 || length >= this.minLength) && (this.maxLength === void 0 || length <= this.maxLength);
 	}
 	getDefaultErrorText() {
 		const locale = this.getLocale() || surveyLocalization.defaultLocale;
@@ -91149,6 +91201,96 @@ if (!Serializer.findClass("schemavalidator")) Serializer.addClass("schemavalidat
 	{ name: "minLength:number" },
 	{ name: "maxLength:number" }
 ], () => new SchemaValidator(), "surveyvalidator");
+// src/custom-entries.ts
+function showEntries(field) {
+	const custom = [field.value ?? []].flat().filter((entry) => !field.choices.some((item) => item.value === entry));
+	const shown = field.customChoices.map((item) => item.value);
+	if (JSON.stringify(shown) === JSON.stringify(custom)) return;
+	field.customChoices = custom.map((entry) => new ItemValue(entry));
+}
+function takesCustomEntries(question) {
+	return question.allowCustomChoices === true;
+}
+function namedChoices(question) {
+	return question.choices.map(({ value, locText }) => ({
+		value,
+		label: locText.getLocaleText("") || value
+	}));
+}
+function isAvailable(question, value) {
+	const choice = question.choices.find((item) => item.value === value);
+	return choice === void 0 || question.visibleChoices.includes(choice) && choice.isEnabled;
+}
+function supportCustomEntries(model) {
+	const fields = model.getAllQuestions().filter(takesCustomEntries);
+	if (fields.length === 0) return { normalizeOthers: () => {} };
+	const others = fields.filter((field) => hasOtherChoice(field.getType()));
+	const lists = fields.filter((field) => !others.includes(field));
+	model.storeOthersAsComment = false;
+	for (const field of others) {
+		field.showOtherItem = true;
+		field.validators = [...field.validators, new CustomEntryValidator()];
+	}
+	model.onValueChanging.add((_, options) => {
+		const field = lists.find((item) => item === options.question);
+		if (field === void 0) return;
+		const choices = namedChoices(field);
+		const declared = new Set(choices.map(({ value }) => value));
+		if (Array.isArray(options.value)) {
+			const entries = options.value.flatMap((value) => declared.has(value) ? [value] : readEntries(value, choices));
+			options.value = [...new Set(entries)].filter((entry) => isAvailable(field, entry));
+		} else if (typeof options.value === "string" && !declared.has(options.value)) {
+			const entry = readEntry(options.value, choices);
+			options.value = entry !== "" && isAvailable(field, entry) ? entry : void 0;
+		}
+	});
+	model.onValueChanged.add(() => {
+		for (const field of lists) {
+			const { value } = field;
+			if (Array.isArray(value)) {
+				const left = value.filter((entry) => isAvailable(field, entry));
+				if (left.length < value.length) field.value = left;
+			} else if (typeof value === "string" && !isAvailable(field, value)) field.clearValue();
+			showEntries(field);
+		}
+	});
+	return { normalizeOthers: () => {
+		for (const field of others) {
+			if (!field.isOtherSelected) continue;
+			const text = field.otherValue;
+			const entry = normalizeText(text);
+			const choice = choiceNamed(entry, namedChoices(field));
+			if (choice === void 0 || !isAvailable(field, choice.value)) {
+				if (entry !== text) field.otherValue = entry;
+			} else if (isSingleChoice(field.getType())) field.value = choice.value;
+			else field.value = [...field.value.filter((value) => value !== text && value !== choice.value), choice.value];
+		}
+	} };
+}
+var CustomEntryValidator = class extends SurveyValidator {
+	getType() {
+		return "customentryvalidator";
+	}
+	validate(value) {
+		const problem = this.problemOf(value);
+		if (problem === void 0) return null;
+		return new ValidatorResult(value, new CustomError(message(problem, this.getLocale() || surveyLocalization.defaultLocale), this.errorOwner));
+	}
+	problemOf(value) {
+		const field = this.errorOwner;
+		const choices = namedChoices(field);
+		const multiple = Array.isArray(value);
+		for (const item of multiple ? value : [value]) {
+			if (typeof item !== "string") continue;
+			if (choices.some((choice) => choice.value === item)) continue;
+			const entry = normalizeText(item);
+			if (entry.includes("\n") || multiple && entry.includes(", ")) return "otherSeparator";
+			const choice = choiceNamed(entry, choices);
+			if (choice !== void 0 && !isAvailable(field, choice.value)) return "otherUnavailable";
+		}
+	}
+};
+if (!Serializer.findClass("customentryvalidator")) Serializer.addClass("customentryvalidator", [], () => new CustomEntryValidator(), "surveyvalidator");
 // src/form.ts
 for (const name of [
 	"formId",
@@ -91171,6 +91313,10 @@ for (const type of [
 	name: "currentValue",
 	visible: false
 });
+for (const type of ["radiogroup", "checkbox"]) if (!Serializer.findProperty(type, "allowCustomChoices")) Serializer.addProperty(type, {
+	name: "allowCustomChoices:boolean",
+	visible: false
+});
 if (!Serializer.findProperty("comment", "codeLanguage")) Serializer.addProperty("comment", {
 	name: "codeLanguage",
 	visible: false
@@ -91185,7 +91331,9 @@ function createForm(definition) {
 	model.clearInvisibleValues = "onComplete";
 	model.clearDisabledChoices = true;
 	for (const question of model.getAllQuestions()) if (question.getType() === "text" && question.inputType === "date") nameBounds(question);
+	const { normalizeOthers } = supportCustomEntries(model);
 	model.onCompleting.add((sender, options) => {
+		normalizeOthers();
 		for (const question of sender.getAllQuestions()) {
 			const type = question.getType();
 			if (type !== "text" && type !== "comment") continue;
@@ -91392,7 +91540,10 @@ function emptied(value) {
 }
 function isSelectable(question, value) {
 	if (!isSingleChoice(question.getType())) return true;
-	return question.visibleChoices.some((choice) => choice.value === value && choice.isEnabled);
+	const { choices, visibleChoices, allowCustomChoices } = question;
+	const choice = choices.find((item) => item.value === value);
+	if (choice === void 0) return allowCustomChoices === true;
+	return visibleChoices.includes(choice) && choice.isEnabled;
 }
 // src/strict-json.ts
 var Invalid = class extends Error {};
@@ -91600,6 +91751,7 @@ function fieldsOf(definition) {
 			type,
 			label,
 			choices,
+			custom: field.allowCustomChoices === true,
 			...codeLanguage !== void 0 && { codeLanguage },
 			...inputType !== void 0 && { inputType }
 		});
@@ -91639,21 +91791,30 @@ function dataValue(field, value) {
 		case "dropdown":
 		case "radiogroup":
 			if (typeof value !== "string") throw new UnwritableValueError(field.name, "not a string");
-			if (!field.choices.some((choice) => choice.value === value)) throw new UnwritableValueError(field.name, `no choice "${value}"`);
+			requireEntries(field, field.type, [value]);
 			return value;
 		case "checkbox":
 		case "tagbox":
 			if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) throw new UnwritableValueError(field.name, "not an array of strings");
 			if (new Set(value).size !== value.length) throw new UnwritableValueError(field.name, "a repeated choice");
-			for (const item of value) if (!field.choices.some((choice) => choice.value === item)) throw new UnwritableValueError(field.name, `no choice "${item}"`);
+			requireEntries(field, field.type, value);
 			if (value.length === 0) return null;
-			return field.choices.map((choice) => choice.value).filter((choice) => value.includes(choice));
+			return inOrder(field, value);
 	}
+}
+function requireEntries({ name, choices, custom }, type, values) {
+	if (custom && areCustomEntries(values, type, choices)) return;
+	for (const value of values) if (!choices.some((choice) => choice.value === value)) throw new UnwritableValueError(name, `no choice "${value}"`);
+}
+function inOrder({ choices }, chosen) {
+	const values = choices.map((choice) => choice.value);
+	return [...values.filter((value) => chosen.includes(value)), ...chosen.filter((value) => !values.includes(value))];
 }
 function labelOf(field, value) {
 	const choice = field.choices.find((item) => item.value === value);
-	if (choice === void 0) throw new Error(`no choice "${value}"`);
-	return choice.label;
+	if (choice !== void 0) return choice.label;
+	if (field.custom) return value;
+	throw new Error(`no choice "${value}"`);
 }
 function renderedValue(field, value) {
 	switch (field.type) {
@@ -91662,10 +91823,13 @@ function renderedValue(field, value) {
 			if (field.codeLanguage !== void 0) return codeBlock(field.codeLanguage, value ?? "");
 			return typeof value === "number" ? JSON.stringify(value) : value ?? NO_RESPONSE;
 		case "dropdown":
-		case "radiogroup": return value === null ? NONE : labelOf(field, value);
+		case "radiogroup": return value === null ? emptyValue(field) : labelOf(field, value);
 		case "checkbox":
 		case "tagbox": return value === null ? NO_RESPONSE : value.map((item) => labelOf(field, item)).join(", ");
 	}
+}
+function emptyValue(field) {
+	return isSingleChoice(field.type) && !field.custom ? NONE : NO_RESPONSE;
 }
 function codeBlock(language, value) {
 	return `\`\`\`${language}\n${value}\n\`\`\``;
@@ -91961,9 +92125,10 @@ function readSection(field, text) {
 			value: field.inputType === "number" ? parseNumber(value) ?? value : value
 		};
 	}
+	if (field.custom) return readCustomSection(field, text);
 	const rendered = withoutLineBreaksAtEnds(text);
 	const single = isSingleChoice(field.type);
-	if (rendered === (single ? NONE : NO_RESPONSE)) return {
+	if (rendered === emptyValue(field)) return {
 		name,
 		text,
 		value: null
@@ -91992,7 +92157,32 @@ function readSection(field, text) {
 	return {
 		name,
 		text,
-		value: field.choices.map((item) => item.value).filter((value) => chosen.includes(value))
+		value: inOrder(field, chosen)
+	};
+}
+function readCustomSection(field, text) {
+	const { name } = field;
+	const rendered = text.trim();
+	if (rendered === "" || rendered === NO_RESPONSE) return {
+		name,
+		text,
+		value: null
+	};
+	if (isSingleChoice(field.type)) return {
+		name,
+		text,
+		value: readEntry(rendered, field.choices)
+	};
+	const entries = readEntries(rendered, field.choices);
+	if (new Set(entries).size !== entries.length) return {
+		name,
+		text,
+		problem: "repeated-label"
+	};
+	return {
+		name,
+		text,
+		value: inOrder(field, entries)
 	};
 }
 function withoutCodeBlock(language, text) {
@@ -92044,11 +92234,13 @@ function writeIssueForm(definition) {
 		if (field.inputType === "date") attributes.placeholder = "2026-12-24";
 		if (field.inputType === "datetime-local") attributes.placeholder = "2026-12-24T14:30+09:00";
 		if (field.codeLanguage !== void 0) attributes.render = field.codeLanguage;
-		if (isMultipleChoice(field.type)) attributes.multiple = true;
-		if (isChoiceType(field.type)) attributes.options = field.choices.map((choice) => choice.label);
+		if (isChoiceType(field.type) && !field.custom) {
+			if (isMultipleChoice(field.type)) attributes.multiple = true;
+			attributes.options = field.choices.map((choice) => choice.label);
+		}
 		const required = element.isRequired === true && page.visibleIf === void 0 && element.visibleIf === void 0;
 		return {
-			type: TYPES[field.type],
+			type: field.custom ? "input" : TYPES[field.type],
 			id: field.name,
 			attributes,
 			...required && { validations: { required: true } }
@@ -92311,7 +92503,7 @@ function checkTitleReference(name, fields, reporter) {
 		reporter.report("issue-title-reference", ISSUE_TITLE, `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, radiogroup, checkbox, and tagbox fields`);
 		return;
 	}
-	if (field.type === "text" && !field.bounded) reporter.report("issue-title-unbounded", ISSUE_TITLE, `{${name}} refers to a text field without a regex validator, or a pattern or maxLength in the form's JSON Schema; one should bound the length of its value`);
+	if ((field.type === "text" || field.custom) && !field.bounded) reporter.report("issue-title-unbounded", ISSUE_TITLE, `{${name}} refers to a ${field.type} field${field.custom ? " with allowCustomChoices" : ""} without a regex validator, or a pattern or maxLength in the form's JSON Schema; one should bound the length of its value`);
 }
 // src/lint-record-form.ts
 function checkRecordForm(outline, referenceData, reporter) {
@@ -92327,16 +92519,17 @@ function checkRecordField(name, outline, reporter) {
 	let problem;
 	if (field === void 0) problem = "is not the name of a field of the form";
 	else if (!isSingleChoice(field.type) || field.referenceData === void 0) problem = "is not a dropdown or radiogroup with referenceData";
+	else if (field.custom) problem = "has allowCustomChoices, and an entry of its own selects no record";
 	else if (!field.required) problem = "does not have isRequired: true";
 	if (problem !== void 0) reporter.report("invalid-record-field", path, `"${name}" ${problem}`);
 	if (![...outline.fields.values()].some(hasCurrentValue)) reporter.report("unused-record-field", path, "no field has a currentValue, so the form changes no record");
 	if (outline.emitsIssueForm) reporter.report("issue-form-record-field", path, "a form with emitIssueForm: true cannot have a recordField; a GitHub issue form cannot show the current values of a record");
 }
 function holds(field, value) {
-	if (isSingleChoice(field.type)) return field.choiceValues?.has(value) ?? true;
+	if (isSingleChoice(field.type) && !field.custom) return field.choiceValues?.has(value) ?? true;
 	if (field.inputType === "date") return isDate(value);
 	if (field.inputType === "number") return parseNumber(value) !== void 0;
-	return field.type !== "text" || !value.includes("\n");
+	return field.type === "comment" || !value.includes("\n");
 }
 function checkCurrentValue(field, { fields, recordField }, referenceData, reporter) {
 	const attribute = field.currentValue;
@@ -92369,7 +92562,7 @@ function checkCurrentValue(field, { fields, recordField }, referenceData, report
 	const [first] = invalid;
 	if (first === void 0) return;
 	const others = invalid.length === 1 ? "" : ` (and ${invalid.length - 1} more rows)`;
-	reporter.report("invalid-current-value", path, isSingleChoice(field.type) || field.inputType !== void 0 ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which ${field.inputType === void 0 ? `is not a choice of "${field.name}"` : `the ${field.inputType} field "${field.name}" cannot hold`}` : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${field.name}" cannot hold; use a comment field`);
+	reporter.report("invalid-current-value", path, isSingleChoice(field.type) && !field.custom || field.inputType !== void 0 ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which ${field.inputType === void 0 ? `is not a choice of "${field.name}"` : `the ${field.inputType} field "${field.name}" cannot hold`}` : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the ${field.type} field "${field.name}" cannot hold; use a comment field`);
 }
 // src/lint-references.ts
 var FUNCTIONS = ["iif"];
@@ -92435,7 +92628,8 @@ var CHOICE_FIELD_PROPERTIES = [
 	...FIELD_PROPERTIES,
 	"choices",
 	"referenceData",
-	"choicesVisibleIf"
+	"choicesVisibleIf",
+	"allowCustomChoices"
 ];
 var SUPPORTED_PROPERTIES = {
 	survey: [
@@ -92660,6 +92854,7 @@ var FormReader = class {
 			required: value.isRequired === true || typeof value.name === "string" && this.schemaRequired.has(value.name),
 			referenceData: typeof value.referenceData === "string" ? value.referenceData : void 0,
 			choiceValues: this.choiceValuesOf(value),
+			custom: value.allowCustomChoices === true,
 			dependencies: []
 		};
 		if (expectKey(value, "name", path, reporter) && this.checkName(value.name, [...path, "name"])) {
@@ -92811,7 +93006,13 @@ var FormReader = class {
 		const reporter = this.reporter;
 		const hasChoices = has(value, "choices");
 		const hasReferenceData = has(value, "referenceData");
-		if (hasChoices === hasReferenceData) reporter.report("choices-or-reference-data", path, `a ${type} must have exactly one of "choices" and "referenceData", found ${hasChoices ? "both" : "neither"}`);
+		const custom = value.allowCustomChoices === true;
+		if (has(value, "allowCustomChoices")) {
+			const customPath = [...path, "allowCustomChoices"];
+			if (typeof value.allowCustomChoices !== "boolean") reporter.report("invalid-type", customPath, `expected true or false, found ${describe(value.allowCustomChoices)}`);
+			if (custom && hasOtherChoice(type) && this.choiceValuesOf(value)?.has("other")) reporter.report("reserved-choice-value", customPath, `a choice has the value "${OTHER_VALUE}", which a ${type} with allowCustomChoices uses for its text field; the field already offers "Other", so remove the choice or give it another value`, "key");
+		}
+		if (hasChoices ? hasReferenceData : !hasReferenceData && !(custom && type === "tagbox")) reporter.report("choices-or-reference-data", path, `a ${type} must have exactly one of "choices" and "referenceData", found ${hasChoices ? "both" : "neither"}`);
 		const attributes = hasReferenceData ? this.checkReferenceData(value.referenceData, [...path, "referenceData"]) : void 0;
 		if (has(value, "choicesVisibleIf")) this.queueExpression(value.choicesVisibleIf, [...path, "choicesVisibleIf"], attributes === void 0 ? { item: true } : {
 			item: true,
@@ -93668,4 +93869,4 @@ function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;
 	return `${finding.file}${position}: ${finding.severity} ${finding.rule}: ${finding.message} (at ${finding.path})`;
 }
-export { descriptionHtml as $, currentValuesIn as A, message as B, fieldsOf as C, writeIssue as D, readSections as E, isDate as F, pagesLeadingToForm as G, isRecord as H, isDateTime as I, CheckValidator as J, placePages as K, localPart as L, trackedFields as M, withCurrentValues as N, writeSections as O, withoutChanges as P, isIncluded as Q, createForm as R, compareParts as S, readFormIdSection as T, DefinitionError as U, SCHEMAS_DIR as V, IDENTIFIER as W, registerCheck as X, checksOf as Y, normalizeFieldText as Z, emittedFiles as _, parseYamlDocument as a, defaultText as at, UnwritableValueError as b, guardExit as c, require_dist as ct, observedErrors as d, escapeHtml as et, onObservedError as f, compareEmittedFiles as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, isMultipleChoice as it, fieldNames as j, parseStrictJson as k, installGuard as l, untilIdle as m, SITE_FILE as n, formTitle as nt, DATA_DIR as o, localesOf as ot, ticks as p, formatPath as q, formatFinding as r, isChoiceType as rt, CHECKS_DIR as s, localize as st, FORMS_DIR as t, fieldElements as tt, isLoading as u, issueFormDir as v, readBody as w, codeBlock as x, issueFormFileName as y, SchemaValidator as z };
+export { areCustomEntries as $, currentValuesIn as A, SchemaValidator as B, fieldsOf as C, writeIssue as D, readSections as E, isDate as F, IDENTIFIER as G, SCHEMAS_DIR as H, isDateTime as I, formatPath as J, pagesLeadingToForm as K, localPart as L, trackedFields as M, withCurrentValues as N, writeSections as O, withoutChanges as P, isIncluded as Q, createForm as R, compareParts as S, readFormIdSection as T, isRecord as U, message as V, DefinitionError as W, checksOf as X, CheckValidator as Y, registerCheck as Z, emittedFiles as _, parseYamlDocument as a, isChoiceType as at, UnwritableValueError as b, guardExit as c, localesOf as ct, observedErrors as d, normalizeFieldText as et, onObservedError as f, compareEmittedFiles as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, formTitle as it, fieldNames as j, parseStrictJson as k, installGuard as l, localize as lt, untilIdle as m, SITE_FILE as n, escapeHtml as nt, DATA_DIR as o, isMultipleChoice as ot, ticks as p, placePages as q, formatFinding as r, fieldElements as rt, CHECKS_DIR as s, defaultText as st, FORMS_DIR as t, descriptionHtml as tt, isLoading as u, require_dist as ut, issueFormDir as v, readBody as w, codeBlock as x, issueFormFileName as y, namedChoices as z };

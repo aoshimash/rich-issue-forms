@@ -100,6 +100,8 @@ export interface FieldElement {
   // the latter with the former.
   choices?: ChoiceElement[];
   referenceData?: string;
+  // Whether a choice field also takes entries that are not among its choices.
+  allowCustomChoices?: boolean;
   validators?: { type: string; [property: string]: unknown }[];
   // `comment` only: the value is code in this language (SPEC 6.3, "Code").
   codeLanguage?: string;

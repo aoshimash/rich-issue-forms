@@ -46,6 +46,8 @@ export interface OutlinedField {
   referenceData: string | undefined;
   // The values of its choices; undefined when they cannot be read.
   choiceValues: ReadonlySet<string> | undefined;
+  // Whether it takes entries that are not among its choices.
+  custom: boolean;
   dependencies: Dependency[];
 }
 

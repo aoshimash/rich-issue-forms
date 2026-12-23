@@ -652,6 +652,14 @@ button.rif-step-label:hover {
   opacity: 1;
 }
 
+/* A tagbox without choices has no list to open: only the text typed so far is
+   offered as an entry. On a touch screen the list is a dialog with the text
+   field in it, and stays. */
+.rif-no-list .sd-editor-chevron-button,
+.rif-no-list .sv-popup--menu-popup:has(.sd-selectlist__empty-text) {
+  display: none;
+}
+
 /* The button that takes the choice of a radiogroup back: as quiet as the
    button that undoes a change (below), and no taller than the field's title. */
 #form-site .sd-action-title-bar {

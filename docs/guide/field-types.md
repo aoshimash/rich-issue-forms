@@ -54,6 +54,16 @@ The list opens when the requester selects the field, and typing filters it. Use 
 
 <img src="../images/field-types/dropdown.png" alt="A field named Team with its list open, showing five teams" width="600">
 
+### `dropdown` or `radiogroup` that also takes an own answer
+
+With [`allowCustomChoices: true`](../form-definition.md#custom-entries), the requester can also give an answer that is not in the list. In a `dropdown`, they type it into the field.
+
+<img src="../images/field-types/dropdown-custom.png" alt="A field named Browser with the typed text Lynx, and a list that offers to add it" width="600">
+
+A `radiogroup` has one more choice, "Other", with a text field. A `checkbox` has it too.
+
+<img src="../images/field-types/radiogroup-custom.png" alt="A field named Where did you see it? with the choice Other selected and Desktop app written below it" width="600">
+
 ## Several choices from a list
 
 ### [`checkbox`](../form-definition.md#checkbox)
@@ -67,3 +77,13 @@ Every choice is on the page from the start. Use it for a few choices. A choice s
 The field shows only what the requester has added. Typing part of a name lists the choices that match. Use it for a list too long to read.
 
 <img src="../images/field-types/tagbox.png" alt="A field named Systems with two entries added, and the typed text search listing the two systems that match" width="600">
+
+With [`allowCustomChoices: true`](../form-definition.md#custom-entries), the requester can also add entries that are not in the list.
+
+## Several entries without a list
+
+### [`tagbox`](../form-definition.md#custom-entries) without choices
+
+With `allowCustomChoices: true` and no choices, the requester types each entry. Use it for values that you cannot list, such as host names. A `regex` validator checks the format of every entry.
+
+<img src="../images/field-types/tagbox-custom.png" alt="A field named Host names with three entries added: web-1, web-2, and db-1" width="600">

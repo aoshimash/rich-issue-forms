@@ -11,9 +11,12 @@ cases:
       datetime: "2026-12-24T14:30+09:00"
       number: 12
       dropdown: "payments"
+      dropdown-custom: "Lynx"
       radiogroup: "sometimes"
+      radiogroup-custom: "デスクトップアプリ"
       checkbox: ["windows", "macos"]
       tagbox: ["billing-api", "payments-db"]
+      tagbox-custom: ["web-1.example.com", "db-1"]
     expect: pass
 
   - name: only the required field
@@ -47,3 +50,22 @@ cases:
     expect:
       - field: number
         rule: expression
+
+  - name: entries that are choices, not custom ones
+    values:
+      text: "Export button does nothing"
+      dropdown-custom: "firefox"
+      radiogroup-custom: "Web app"
+    expect:
+      - field: dropdown-custom
+        rule: invalid-custom-choice
+      - field: radiogroup-custom
+        rule: invalid-custom-choice
+
+  - name: a host name in the wrong format
+    values:
+      text: "Export button does nothing"
+      tagbox-custom: ["web-1", "DB 1"]
+    expect:
+      - field: tagbox-custom
+        rule: regex

@@ -159,7 +159,7 @@ Throughout this section, a line ends with LF (U+000A), the body contains no CR (
 
 A draft MAY give an empty value for a field whose current value cannot be selected. Such a field is a written field.
 
-**Kinds of value.** The value of every included field is of one of the kinds below. Which kind each supported field type yields is defined together with the enumeration of supported field types (6.2). A kind is defined here because a GitHub issue form produces it, or can hold it as the text of an `input`; no field type is required to yield it.
+**Kinds of value.** The value of every included field is of one of the kinds below. Which kind each supported field type yields is defined together with the enumeration of supported field types (6.2). A kind is defined here because a GitHub issue form produces it, or can hold it as the text of an `input`, as it does for the kinds of dates and numbers and for the two open choices; no field type is required to yield it.
 
 | Kind | Value |
 | --- | --- |
@@ -171,13 +171,17 @@ A draft MAY give an empty value for a field whose current value cannot be select
 | Number | A finite number that is a value of ECMAScript's Number type |
 | Single choice | At most one choice of a choice list |
 | Multiple choice | Zero or more choices of a choice list |
+| Open single choice | At most one entry: a choice of a choice list, or a text without line breaks |
+| Open multiple choice | Zero or more entries, each a choice of a choice list or a text without line breaks. The choice list may be empty |
 | Boolean set | For each option of a fixed list of options, checked or not checked |
 
 Before a text, multi-line text, or code value is written, every CR LF sequence and every remaining CR in it MUST be replaced by LF. Then, from a text or multi-line text value, the characters that ECMAScript's `String.prototype.trim` removes MUST be removed from its start and end. From a code value, every occurrence of ` ``` ` (three consecutive U+0060) MUST first be removed, as ECMAScript's `String.prototype.replaceAll` removes it when called with ` ``` ` and the empty string; then the characters that `String.prototype.trim` removes MUST be removed from its start and end.
 
 A date is written as `YYYY-MM-DD`, and a date and time as `YYYY-MM-DDThh:mm±hh:mm`, such as `2026-12-24T14:30+09:00`. The rules of a form are evaluated on a date and time without its offset, in the form site and in the issue check alike.
 
-A value is *empty* if it is a text, multi-line text, or code value that is the empty string after this normalization, a date, date and time, or number field without a value, a single choice or multiple choice with no choice, or a boolean set with no option checked.
+A text that is an entry of an open choice is normalized as a text value is. It MUST NOT be empty, name a choice of the choice list (by value or by its label in the default locale, whatever the letter case), or, in an open multiple choice, contain `, ` (comma, space).
+
+A value is *empty* if it is a text, multi-line text, or code value that is the empty string after this normalization, a date, date and time, or number field without a value, a single choice or multiple choice with no choice, an open choice with no entry, or a boolean set with no option checked.
 
 **Human-readable part.** For each written field, one section:
 
@@ -197,6 +201,8 @@ A value is *empty* if it is a text, multi-line text, or code value that is the e
 | Code | ` ``` ` followed by the language identifier, a line break, the value, a line break, and ` ``` ` | ` ``` ` followed by the language identifier, an empty line, and ` ``` ` | `textarea` with `render` |
 | Single choice | The choice's label | `None` | `dropdown` |
 | Multiple choice | The labels of the chosen choices, in the order of the choice list, joined by `, ` (comma, space) | `_No response_` | `dropdown` with `multiple` |
+| Open single choice | The choice's label, or the text | `_No response_` | `input` |
+| Open multiple choice | The labels of the chosen choices, in the order of the choice list, then the texts, in the order given, joined by `, ` | `_No response_` | `input` |
 | Boolean set | One line per option, in the order of the options: `- [x] ` followed by the option's label if checked, `- [ ] ` followed by the option's label if not | The same, every line beginning `- [ ] ` | `checkboxes` |
 
 Choice labels and option labels are in the form's default locale. Labels and values are written as they are after this normalization, without escaping.
@@ -233,6 +239,8 @@ The JSON text is a JSON object with these members, in this order:
    - number: the value, a number;
    - single choice: the choice's value as declared in the form definition;
    - multiple choice: an array of the chosen choices' values, in the order of the choice list;
+   - open single choice: the choice's value, or the text;
+   - open multiple choice: an array of the chosen choices' values, in the order of the choice list, and then the texts, in the order given;
    - boolean set: an array of the checked options' values, in the order of the options.
 3. `fixed`: an object with one member per fixed value, in the order in which the form definition declares them; the member name is the fixed value's name and the member value is the fixed value as declared in the form definition. This member is present only if the form definition declares at least one fixed value.
 
@@ -266,7 +274,7 @@ It is the section GitHub writes for a single-selection `dropdown` whose label is
 - In a body without a data block, the form ID section is the part of the body from the last line that is exactly `### Form ID` to the end of the body. Its value is the text after that line, after removing from its start and end the characters that `String.prototype.trim` removes. If that value is a form ID that a form definition declares, it is the body's form ID. A body without a data block that has no such line, or whose form ID section has any other value, has no form ID that a reader can determine. The sections of the fields are read from the human-readable part before the form ID section.
 - In a body with a data block, a reader MUST NOT read a form ID section. A line `### Form ID` in its human-readable part is compared with the written human-readable part like any other text.
 - In a body without a data block, a reader finds the sections by searching, for each field in the order in which the form definition declares the fields, for its heading line `### <label>` after the previous section's heading. A field whose section is not found has an empty value, or, if it has a current value, does not appear. Text other than white space before the first section that is found belongs to no field; the issue check MUST report it and MUST NOT report a pass for the body.
-- In a body without a data block, the rendered value of a section is its text between its heading line and the next section's heading line (or the end of the human-readable part), without the line breaks at its start and end. A reader MUST read the rendered value of a multiple choice as the labels of the chosen choices in any order, and MUST read the rendered value of a text or multi-line text after removing from its start and end the characters that `String.prototype.trim` removes; a value that is then the empty string or the empty rendered value MUST be read as empty. The rendered value of a date, a date and time, or a number is read as that of a text; a value that is then neither empty nor in the notation of its kind is a violation. For a number, the notation is an optional `-`, digits, and optionally a decimal point with digits and an exponent. A reader MUST read the rendered value of a code as the text between its first line, ` ``` ` and the language identifier, and its last line, ` ``` `, or, if it does not have these two lines, as the whole rendered value; the value is normalized as above; a value that is then the empty string or `_No response_` MUST be read as empty. The rendered value of a single choice or multiple choice MUST be the empty rendered value, or name only labels of the field's choices, each at most once; any other rendered value is a violation. An issue created from an emitted issue form writes chosen choices in the order of selection and does not remove white space (see above).
+- In a body without a data block, the rendered value of a section is its text between its heading line and the next section's heading line (or the end of the human-readable part), without the line breaks at its start and end. A reader MUST read the rendered value of a multiple choice as the labels of the chosen choices in any order, and MUST read the rendered value of a text or multi-line text after removing from its start and end the characters that `String.prototype.trim` removes; a value that is then the empty string or the empty rendered value MUST be read as empty. The rendered value of a date, a date and time, or a number is read as that of a text; a value that is then neither empty nor in the notation of its kind is a violation. For a number, the notation is an optional `-`, digits, and optionally a decimal point with digits and an exponent. A reader MUST read the rendered value of a code as the text between its first line, ` ``` ` and the language identifier, and its last line, ` ``` `, or, if it does not have these two lines, as the whole rendered value; the value is normalized as above; a value that is then the empty string or `_No response_` MUST be read as empty. The rendered value of a single choice or multiple choice MUST be the empty rendered value, or name only labels of the field's choices, each at most once; any other rendered value is a violation. A reader MUST read the rendered value of an open choice after removing white space at its ends, as one entry or, in an open multiple choice, as the entries that `, ` separates; an entry that names a choice, whatever the letter case, is that choice. An issue created from an emitted issue form writes chosen choices in the order of selection and does not remove white space (see above).
 - In a body without a data block, a section for a field that is not an included field, with the empty rendered value, is read as if it were absent. An issue created from an emitted issue form has such sections, because the emitted form has no conditional visibility. With a value that is not empty, such a section is a violation.
 
 ### 6.4 Issue check
