@@ -1,5 +1,5 @@
 // The pictures of docs/guide/field-types.md, one for each field of the sample
-// form rich-issue-forms/site/field-types.yaml:
+// form sample/rich-issue-forms/site/field-types.yaml:
 //
 //   npm run field-images             takes every picture
 //   npm run field-images -- <name>…  takes only those of the named fields
@@ -79,7 +79,7 @@ function startPreview(): Promise<{ url: string; stop: () => void }> {
     [
       ".github/rich-issue-forms/generate-site.js",
       "--preview",
-      "rich-issue-forms",
+      "sample/rich-issue-forms",
       "example/example",
     ],
     { cwd: root, stdio: ["ignore", "pipe", "inherit"] },

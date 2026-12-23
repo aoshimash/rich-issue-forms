@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { registeredAttributes } from "./form";
+import { newIssueUrl } from "./new-issue";
 import {
   isDefinitionChange,
   PAGE_FILES,
@@ -19,7 +20,12 @@ import {
   previewAdditions,
   startPreview,
 } from "./preview";
-import { COMMENTS_PATH, EVENTS_PATH, MENU_MAP_PATH } from "./preview-notice";
+import {
+  COMMENTS_PATH,
+  EVENTS_PATH,
+  MENU_MAP_PATH,
+  NEW_ISSUE_PATH,
+} from "./preview-notice";
 import {
   generateSite,
   RUNTIME_LICENSES,
@@ -28,7 +34,7 @@ import {
 } from "./site-generator";
 
 const sampleDir = fileURLToPath(
-  new URL("../rich-issue-forms", import.meta.url),
+  new URL("../sample/rich-issue-forms", import.meta.url),
 );
 const REPOSITORY = "octo-org/forms";
 const FORM = join("site", "infrastructure", "new-environment.yaml");
@@ -174,6 +180,29 @@ describe("startPreview", () => {
     const script = await fetch(new URL("_assets/form-site.js", url));
     expect(script.headers.get("content-type")).toMatch(/^text\/javascript/);
     expect(await script.text()).toBe("// runtime");
+  });
+
+  it("without a repository, hands the issue over to a page of its own", async () => {
+    preview = await startPreview({ inputDir, runtimeDir, port: 0, log() {} });
+    const { url } = preview;
+    const form = await (
+      await fetch(new URL("forms/new-environment/", url))
+    ).text();
+    expect(form).toContain("Nothing is sent to GitHub.");
+    expect(form).not.toContain("https://github.com");
+    const page = JSON.parse(
+      /id="form-site-data"[^>]*>([^<]*)</.exec(form)?.[1] ?? "",
+    );
+    const issue = await fetch(
+      new URL(newIssueUrl(page.repository, "New: web", "### A"), url),
+    );
+    expect(issue.status).toBe(200);
+    expect(await issue.text()).toContain("/_preview/page.js");
+  });
+
+  it("with a repository, has no page in place of GitHub's", async () => {
+    const { url } = await start();
+    expect((await fetch(new URL(NEW_ISSUE_PATH, url))).status).toBe(404);
   });
 
   it("does not add the preview additions to a generated site", async () => {

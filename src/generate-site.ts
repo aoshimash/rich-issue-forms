@@ -2,6 +2,7 @@
 //
 //   generate-site <input-dir> <output-dir> [<owner>/<name>]
 //   generate-site --preview [--port <port>] [--comments <file>] <input-dir> [<owner>/<name>]
+//   generate-site --preview --show-issue [--port <port>] [--comments <file>] <input-dir>
 //   generate-site --issue-forms <input-dir>
 //
 // The repository whose new-issue page the forms open is the last argument.
@@ -13,7 +14,9 @@
 // site on 127.0.0.1 and regenerates it when a definition changes, until it is
 // stopped (SPEC 6.6). Without `--port`, the operating system picks the port.
 // With `--comments`, the form author can comment on the pages, and each comment
-// is appended to the file as one line of JSON (src/preview-comments.ts).
+// is appended to the file as one line of JSON (src/preview-comments.ts). With
+// `--show-issue`, completing a form shows the issue on a page of the preview, and
+// nothing goes to GitHub (decision 66).
 //
 // With `--issue-forms`, it writes the issue form of every form that opts in
 // and the metadata template of every form with issue metadata into the
@@ -32,6 +35,7 @@ import { generateSite } from "./site-generator";
 
 const USAGE = `usage: generate-site <input-dir> <output-dir> [<owner>/<name>]
        generate-site --preview [--port <port>] [--comments <file>] <input-dir> [<owner>/<name>]
+       generate-site --preview --show-issue [--port <port>] [--comments <file>] <input-dir>
        generate-site --issue-forms <input-dir>`;
 
 function usage(): never {
@@ -47,6 +51,7 @@ function parse() {
       "issue-forms": { type: "boolean", default: false },
       port: { type: "string" },
       comments: { type: "string" },
+      "show-issue": { type: "boolean", default: false },
     },
     allowPositionals: true,
   });
@@ -90,6 +95,8 @@ function fail(error: unknown): never {
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 }
+
+if (values["show-issue"] && !values.preview) usage();
 
 if (values["issue-forms"]) {
   const [inputDir] = positionals;
@@ -145,7 +152,7 @@ if (values["issue-forms"]) {
   const port = values.port === undefined ? 0 : Number(values.port);
   if (
     inputDir === undefined ||
-    positionals.length > 2 ||
+    positionals.length > (values["show-issue"] ? 1 : 2) ||
     !Number.isInteger(port) ||
     port < 0 ||
     port > 65535
@@ -154,7 +161,9 @@ if (values["issue-forms"]) {
   }
   guard();
   try {
-    const repository = repositoryArg ?? originRepository(inputDir);
+    const repository = values["show-issue"]
+      ? undefined
+      : (repositoryArg ?? originRepository(inputDir));
     const preview = await startPreview({
       inputDir,
       runtimeDir,
@@ -168,7 +177,9 @@ if (values["issue-forms"]) {
     if (values.comments !== undefined)
       console.log(`Comments made on a page are added to ${values.comments}`);
     console.log(
-      `Completing a form opens the real new-issue page of ${repository} on GitHub; the issue is created only if you submit it there.`,
+      repository === undefined
+        ? "Completing a form shows the issue it writes. Nothing is sent to GitHub."
+        : `Completing a form opens the real new-issue page of ${repository} on GitHub; the issue is created only if you submit it there.`,
     );
     console.log("Press Ctrl+C to stop.");
     let stopping = false;

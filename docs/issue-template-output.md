@@ -56,13 +56,13 @@ The last element names the form, so that a created issue ends with the form ID s
       default: 0
 ```
 
-The emitted issue form of the sample form is [`.github/ISSUE_TEMPLATE/rich-issue-forms-new-environment.yml`](../.github/ISSUE_TEMPLATE/rich-issue-forms-new-environment.yml).
+The emitted issue form of the sample form is [`.github/ISSUE_TEMPLATE/rich-issue-forms-new-environment.yml`](../sample/.github/ISSUE_TEMPLATE/rich-issue-forms-new-environment.yml).
 
 ## The metadata template
 
 A form with [`issueMetadata`](form-definition.md#issue-metadata) emits a second kind of file, `.github/ISSUE_TEMPLATE/rich-issue-forms-<form-id>.md`, whether or not it has `emitIssueForm: true`. It is a Markdown issue template. The form site names it in the `template` parameter of the new-issue URL, and GitHub then sets its labels, assignees, and type on the issue. The body comes from the form site: the template has none.
 
-That of the bug report sample is [`.github/ISSUE_TEMPLATE/rich-issue-forms-bug-report.md`](../.github/ISSUE_TEMPLATE/rich-issue-forms-bug-report.md). After the two comments, its front matter has these keys:
+That of the bug report sample is [`.github/ISSUE_TEMPLATE/rich-issue-forms-bug-report.md`](../sample/.github/ISSUE_TEMPLATE/rich-issue-forms-bug-report.md). After the two comments, its front matter has these keys:
 
 | Key | Value |
 | --- | --- |

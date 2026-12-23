@@ -86,6 +86,15 @@ describe("repositoryFromRemote", () => {
 });
 
 describe("newIssueUrl", () => {
+  it("opens the page that stands in for GitHub's, with the same query", () => {
+    const page = "/_preview/new-issue";
+    const query = (url: string) => url.slice(url.indexOf("?"));
+    const url = newIssueUrl({ newIssuePage: page }, "New: web", "### A\n\nb");
+    expect(url).toBe(
+      page + query(newIssueUrl(repository, "New: web", "### A\n\nb")),
+    );
+  });
+
   it("opens the repository's new-issue page with title and body only", () => {
     const url = newIssueUrl(repository, "New: web", "### A\n\nb");
     expect(url).toBe(

@@ -81288,7 +81288,7 @@ function zT(e) {
 function BT(e, t, n, r) {
 	let i = [];
 	r !== void 0 && i.push(`template=${encodeURIComponent(r)}`), t !== void 0 && i.push(`title=${encodeURIComponent(t)}`), n !== void 0 && i.push(`body=${encodeURIComponent(n)}`);
-	let a = `https://github.com/${e.owner}/${e.name}/issues/new`;
+	let a = "newIssuePage" in e ? e.newIssuePage : `https://github.com/${e.owner}/${e.name}/issues/new`;
 	return i.length === 0 ? a : `${a}?${i.join("&")}`;
 }
 function VT(e, t, n) {
