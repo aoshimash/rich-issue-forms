@@ -281,6 +281,8 @@ Every value appears in both parts, so each character entered costs its percent-e
 
 The Safari and Firefox rows are the maintainer's report of a manual check of this repository's deployed form site on 2026-11-23 ([acceptance/v1.md](acceptance/v1.md#deferred-checks)); the browser versions were not recorded. Browsers other than Chrome are not checked further (decision 42).
 
+**Browser history, verified** on 2026-12-23 in headless Chromium on Linux: after a completion whose URL fits, the history database of the browser had the whole new-issue URL, with the text of the issue in it. github.com was replaced by a local answer. The guides therefore tell form authors not to ask for secrets.
+
 **Unverified:** in Chrome, a clipboard write that the browser itself refuses (the refusal was simulated); the limit for a repository whose owner and name have a different length.
 
 **Revisit if** a browser fails below 8,192 bytes (the threshold becomes the lowest limit measured), a major browser does not allow the clipboard write on completion, or GitHub changes the limit.
@@ -1665,7 +1667,7 @@ Decided by the maintainer on 2026-12-23: users get a way to try the forms on the
 - `git clone --depth 1 https://github.com/aoshimash/rich-issue-forms.git && node rich-issue-forms/try.mjs` starts the local preview (decision 11) of the sample forms from the prebuilt files.
 - Completing a form there opens a page of the preview with the title and the text of the issue. With `<owner>/<name>`, it opens that repository's new-issue page, as the preview does otherwise. `--show-issue` gives the same page for any definitions.
 - The sample definitions and their emitted issue templates are in `sample/`, laid out as the root of a repository that uses rich-issue-forms.
-- This repository's workflow still deploys the sample forms on every change to the default branch. The site is for the maintainer to debug with, so the documents do not link to it, and its forms open the new-issue page of the maintainer's private test repository.
+- This repository's workflow still deploys the sample forms on every change to the default branch. The site is for the maintainer to debug with, so the documents do not link to it, and its forms open the new-issue page of the maintainer's private test repository. Anybody can still open the site; whoever completes a form there without access to that repository gets GitHub's 404 page, and no issue is created.
 - The issue check workflow is removed here, because no issue written by a form arrives here.
 
 **Why.**

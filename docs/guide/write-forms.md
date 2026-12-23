@@ -30,6 +30,8 @@ If the agent runs on another machine, such as in the cloud, your browser cannot 
 
 Completing a form in the preview opens your repository's real new-issue page. Nothing is created unless you submit the issue there.
 
+Do not ask for passwords, tokens, or other secrets. The input ends up in an issue, and also in the history of the requester's browser, because the new-issue page is opened with the issue in its address.
+
 When you are satisfied, commit and push to the default branch. The deploy workflow publishes the form site.
 
 ## The files you edit
