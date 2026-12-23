@@ -727,6 +727,24 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
 
   // Form definitions
   [
+    "a form without a title",
+    "missing-form-title",
+    FORM,
+    "(root)",
+    (d) => {
+      delete form(d).title;
+    },
+  ],
+  [
+    "a form whose title in the default locale is blank",
+    "missing-form-title",
+    FORM,
+    "title",
+    (d) => {
+      form(d).title = { default: " ", ja: "依頼" };
+    },
+  ],
+  [
     "two forms with one form ID",
     "duplicate-form-id",
     "forms/g.yaml",
@@ -1979,6 +1997,44 @@ describe("lintDefinitions", () => {
       expect.objectContaining({ file, path, severity: rules[rule] }),
     ]);
   });
+
+  it.each([
+    ["absent", undefined, "missing-key"],
+    ["blank", " ", "issue-form-blank-text"],
+  ])(
+    "reports only the error for an %s title of a form that emits an issue form",
+    async (_, title, rule) => {
+      const d = valid();
+      form(d).emitIssueForm = true;
+      if (title === undefined) delete form(d).title;
+      else form(d).title = title;
+      const found = (await lintWithChecks(d)).map((f) => f.rule);
+      expect(found).toContain(rule);
+      expect(found).not.toContain("missing-form-title");
+    },
+  );
+
+  // The same finding for the other multiple-choice type, whose choices, and
+  // reference data, follow the same rules.
+  it.each(cases)(
+    "reports %s, with every checkbox a tagbox",
+    async (_name, rule, file, path, change) => {
+      const definitions = valid();
+      change(definitions);
+      for (const definition of Object.values(definitions.forms)) {
+        for (const page of definition?.pages ?? []) {
+          for (const element of page?.elements ?? []) {
+            if (element?.type === "checkbox") element.type = "tagbox";
+          }
+        }
+      }
+      expect(
+        (await lintWithChecks(definitions))
+          .filter((f) => f.rule === rule)
+          .map((f) => [f.file, f.path]),
+      ).toEqual([[file, path]]);
+    },
+  );
 
   it("accepts a label in another script with an ASCII value", async () => {
     const d = valid();

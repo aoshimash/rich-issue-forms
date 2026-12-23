@@ -14,11 +14,13 @@ import {
   revalidateDependents,
   setFaultPolicy,
 } from "./custom-check";
+import { descriptionHtml } from "./description";
 import { createForm } from "./form";
 import { baseLanguage, localize, pickLocale } from "./locale";
 import { type MessageKey, message } from "./messages";
 import type { Handover } from "./new-issue";
 import type { FormData, NavigationData, PageData } from "./page-data";
+import { trailHtml } from "./page-header";
 import { RecordForm } from "./record-form";
 import { drawRecordNotes } from "./record-notes";
 import { formTheme } from "./theme";
@@ -61,6 +63,14 @@ function element<K extends keyof HTMLElementTagNameMap>(
   node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+// The nodes of HTML that trailHtml or descriptionHtml wrote. Both escape every
+// text; nothing else may be passed here.
+function nodesOf(html: string): Node[] {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  return [...template.content.childNodes];
 }
 
 // The locale's name in its own language, or the code itself when the browser
@@ -140,8 +150,9 @@ function renderNavigation(root: HTMLElement, data: NavigationData): void {
     }
 
     root.replaceChildren(
+      ...nodesOf(trailHtml(data.trail, text(data.title), locale)),
       header,
-      element("p", "rif-description", text(data.description)),
+      ...nodesOf(descriptionHtml(text(data.description))),
       list,
     );
   };
@@ -296,8 +307,17 @@ function renderForm(root: HTMLElement, data: FormData): void {
   model.questionErrorLocation = "bottom";
   model.fitToContainer = false;
   model.applyTheme(formTheme);
+  // This project's own classes on the entries of a tagbox, which the library
+  // has no design tokens for (src/form-site.css, decision 49).
+  model.onUpdateQuestionCssClasses.add((_, { question, cssClasses }) => {
+    if (question.getType() !== "tagbox") return;
+    cssClasses.controlValue += " rif-tags";
+    cssClasses.tagItem += " rif-tag";
+    cssClasses.cleanItem += " rif-tag-remove";
+  });
+  const trail = element("div", "rif-trail-area");
   const title = element("h1", "rif-title");
-  const description = element("p", "rif-description");
+  const description = element("div", "rif-description-area");
   const defaultLocale = data.definition.defaultLocale;
   const available = [
     defaultLocale,
@@ -328,10 +348,17 @@ function renderForm(root: HTMLElement, data: FormData): void {
     current = locale;
     model.locale = locale;
     setDocumentLocale(locale);
-    document.title = model.locTitle.renderedHtml || data.definition.formId;
+    // As formTitle (src/definition.ts), in the display locale.
+    const shown = model.locTitle.renderedHtml;
+    document.title = shown.trim() === "" ? data.definition.formId : shown;
+    trail.replaceChildren(
+      ...nodesOf(trailHtml(data.trail, document.title, locale)),
+    );
     title.textContent = document.title;
-    description.textContent = model.locDescription.renderedHtml;
-    description.hidden = description.textContent === "";
+    const intro = model.locDescription.renderedHtml;
+    description.replaceChildren(
+      ...(intro.trim() === "" ? [] : nodesOf(descriptionHtml(intro))),
+    );
     drawOutcome();
     redrawNotes?.();
   };
@@ -387,7 +414,7 @@ function renderForm(root: HTMLElement, data: FormData): void {
   if (available.length > 1)
     header.append(localeSwitcher(available, current, apply));
   const container = element("div", "rif-form");
-  root.replaceChildren(header, description, outcomeArea, container);
+  root.replaceChildren(trail, header, description, outcomeArea, container);
   renderSurvey(model, container);
 }
 
@@ -435,7 +462,7 @@ function renderLoadFailure(
   // which stays in the default locale and is marked so.
   const { defaultLocale } = data.definition;
   for (const node of root.querySelectorAll<HTMLElement>(
-    ".rif-header, .rif-description",
+    ".rif-trail, .rif-header, .rif-description",
   )) {
     node.lang = defaultLocale;
     node.dir = localeDirection(defaultLocale);

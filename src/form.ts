@@ -2,6 +2,7 @@ import {
   Model,
   type Question,
   Serializer,
+  settings,
   surveyLocalization,
 } from "survey-core";
 // Registers the `check` and `schema` validator classes with the library.
@@ -31,6 +32,12 @@ for (const type of ["text", "comment", "dropdown"]) {
     Serializer.addProperty(type, { name: "currentValue", visible: false });
   }
 }
+
+// The list of a tagbox closes when an entry is added, and opens again on
+// typing. By default the library leaves it open with its first choice in
+// focus, and Tab, which selects the choice in focus, then adds an entry that
+// the requester did not ask for (decision 49).
+settings.tagboxCloseOnSelect = true;
 
 // Builds the model that both the form site and browserless evaluation use, so
 // that the rules behave the same in both.

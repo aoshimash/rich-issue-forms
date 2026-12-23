@@ -304,12 +304,12 @@ Byte counts are of the text after `encodeURIComponent`, which is what the prefil
 
 Agreed by the maintainer on 2026-11-22.
 
-A form definition may use four field types (`text`, `comment`, `dropdown`, `checkbox`) and the features listed in [form-definition.md](form-definition.md); anything else is unsupported. The form site clears a selected choice when it becomes disabled. A `checkbox` value is written as a multiple choice (SPEC 6.3: the chosen labels joined by `, `), so a choice label may contain neither `, ` nor be `None`, and field labels are distinct within a form.
+A form definition may use five field types (`text`, `comment`, `dropdown`, `checkbox`, and, since 2026-12-23, `tagbox`; decision 49) and the features listed in [form-definition.md](form-definition.md); anything else is unsupported. The form site clears a selected choice when it becomes disabled. A `checkbox` value is written as a multiple choice (SPEC 6.3: the chosen labels joined by `, `), so a choice label may contain neither `, ` nor be `None`, and field labels are distinct within a form.
 
 **Why.**
 
 - *Start from SPEC 6.1.* Decision 9 requires a subset because the issue body, the issue check, and the issue template output are defined per type and feature. Each feature in the list serves a "MUST support" item of SPEC 6.1; the coverage table in form-definition.md shows which. A feature no item needs is left out, because every supported feature costs a body representation, an issue check rule, and an issue template mapping, and because adding one later breaks nothing while removing one breaks existing forms.
-- *Four field types.* They yield the four kinds of value that GitHub issue forms also produce (single-line text, multi-line text, single choice, multiple choice), so each has a layout captured from GitHub (SPEC 10) and an issue form element for the issue template output (SPEC 6.5). Every SPEC 6.1 item can be met with them. `dropdown` alone meets type-ahead filtering, which is on by default.
+- *The first four field types.* They yield the four kinds of value that GitHub issue forms also produce (single-line text, multi-line text, single choice, multiple choice), so each has a layout captured from GitHub (SPEC 10) and an issue form element for the issue template output (SPEC 6.5). Every SPEC 6.1 item can be met with them. `dropdown` alone meets type-ahead filtering, which is on by default. `tagbox`, added later, yields no new kind of value: it is a second control for a multiple choice.
 - *Left out although a form author is likely to reach for it* (occurrences of a form that needed it: not measured; no form other than the sample exists):
   - `radiogroup`, `boolean`: a single choice that `dropdown` already yields; a second type would need the same body, check, and template rules again.
   - `text` with `inputType: number` and other input types: no SPEC item needs a typed value. A number is written as text checked by `regex`, and its JSON value is a string. Revisit if a consumer needs numbers in the data block.
@@ -926,7 +926,7 @@ Every page type of the form site has one design: navigation pages, form pages, t
 - `fitToContainer = false` on the model. The property is not in the 3.2.7 API reference. With its default, the library's root scrolls its own content (`overflow: auto`), which clips the hairline and the focus ring of anything at the column's edges once the paddings are zero. If a later version drops the property, those outer 1 to 2 pixels are clipped; nothing else changes.
 - `surveyLocalization.localeDirections` for the document's text direction. It is exported, and filled from the documented `rtl` flag of a locale, but not itself documented. If it disappears, every page is left to right; the form's own root still takes its direction from the library.
 
-No rule in the stylesheet targets a class name of the library.
+No rule in the stylesheet targets a class name of the library. Where a part has no design tokens (the entries of a `tagbox`, decision 49), the runtime gives it a class of this project through the documented event `onUpdateQuestionCssClasses`, and the stylesheet targets that class.
 
 **Verified** on 2026-11-22 with a local build in headless Chrome, in English and Japanese at 1280 and 360 px wide, and in Japanese at 320 px for navigation pages, the third form page, and the clipboard handover: navigation pages, every page of the sample form, validation errors, a choice that cannot be selected, the dropdown open and filtered, the completion outcome with a fitting URL and with the clipboard handover, the failure message, and the page shown when a custom check cannot be loaded; and, with Arabic strings added to a copy of the sample definitions, the same pages right to left. The pages requested nothing from another origin; the built stylesheet contains no `@import` or `url()`.
 
@@ -1082,7 +1082,7 @@ A form definition names the field that selects a record (`recordField`), and eac
 - *The issue check reports only what the request causes.* For a field that the issue leaves out, a violation that the record already has is not reported. Otherwise an issue would fail because of a field it does not mention, and would start to fail when someone else changes the record.
 - *A value equal to the current value is not itself a violation.* After a request has been applied, every requested value equals the current value, and the workflow checks an issue again when it is edited.
 - *A current value that cannot be selected starts the field empty and unchanged.* A retired choice, or one that contradicts the record's other values, would otherwise be cleared by the library and be written as a request to empty the field. Whether it can be selected is decided on the values of the form at that moment, because a field without a current value can decide which choices are offered, such as a service that filters both the records and the zones. The issue states those values, so the issue check decides the same. An empty field is a request to empty it only when the requester's own changes rule out a current value that could be selected without them; the form site and the issue check both compute that from the values, not from the order of the edits. The cost: the requester cannot ask in the form to empty such a field, only select another choice.
-- *No `checkbox`.* A reference data attribute is a string. *Occurrences:* not measured; no form has asked for it.
+- *No `checkbox`, and no `tagbox`.* A reference data attribute is a string. *Occurrences:* not measured; no form has asked for it.
 - *No issue template output.* An issue form cannot show a record's values, and every empty section of an issue created from one would read as a request to empty the field.
 
 **How it relates to earlier entries.**
@@ -1105,3 +1105,67 @@ A form definition names the field that selects a record (`recordField`), and eac
 - *Restoring a dependent field when the change that emptied it is undone.* The form site would have to remember which change emptied which field; the field's own undo button does the same in one click.
 
 **Revisit if** a form needs a multiple choice with a current value, or issue consumers need the values the requester saw.
+
+## 47. A page shows the pages that lead to it, from the site definition alone
+
+Every navigation page but the top page, and every form that a choice targets, has a breadcrumb trail above its title (#99): the pages that lead to it, from the top page down, each a link, then the page itself. A form that several choices target shows the top page only. A form that no choice targets shows no trail. The rule for each page is in [site-definition.md](site-definition.md#breadcrumb-trail).
+
+**Why.**
+
+- *A trail, not a back link.* Consecutive navigation pages look alike, so a requester could not tell whether a click had moved them forward or back. A trail answers both where the page is and how to leave it; a link to the parent answers only the second. *Occurrences:* reported by one user of a deployed form site; not measured.
+- *Derived, without a key.* The nesting of the site definition is the tree (decision 13), so the trail of a navigation page is always known and cannot be wrong.
+- *The top page only, for a form with several trails.* A form has one URL and one generated file (decision 19), so the page does not know which choice was followed. Showing one of its trails would tell some requesters that they came another way. Passing the way in the URL would give the form several URLs, which SPEC 6.1 excludes. Reading it from the browser's history or session storage would show different trails for one URL, and none to a requester who opens a link to the form.
+- *Written into the page, and drawn again by the same function.* The site generator and the runtime both take the trail's HTML from `src/page-header.ts`, so the title does not move when the runtime loads.
+- *On a form, the texts of the site definition in the form's display locale.* The two files can have different default locales, so the page data carries the site definition's, for the fallback of a title without a translation.
+
+**Verified** on 2026-12-23 in headless Chromium, with a site served under a sub-path, at 1280 px wide in English and at 320 px in Japanese and Arabic: every link opens the page it names, the trail of the generated page and that of the runtime are the same HTML in the default locale, the title's position does not change when the runtime loads (1280 px), the trail follows the display locale and runs right to left in Arabic, and no page scrolls sideways. A test resolves every link at the root of a site and under a sub-path.
+
+**Unverified:** reading by a screen reader.
+
+**Considered and left out.** Page transition animations, and progress inside a form with several pages.
+
+**Revisit if** form authors ask for a form with several trails to show more than the top page.
+
+## 48. A page's description is a small subset of Markdown, read by the project's own parser
+
+The description of a navigation page and of a form can have headings, paragraphs, and bulleted lists (#102). The syntax is in [site-definition.md](site-definition.md#descriptions). The descriptions of a field and of a choice stay plain text.
+
+**Why.**
+
+- *A subset of Markdown.* Form authors and agents know it, and a description stays one string per locale, as the form library's localizable strings are (decision 13). Structure in YAML would be a second way to write a localizable text. Paragraphs alone would not show a list as one. *Occurrences:* reported by one maintainer; not measured.
+- *Headings, paragraphs, and bulleted lists only.* Those are what the reported description needed. Links, emphasis, inline code, and numbered lists were not asked for; adding one later breaks only descriptions that already contain its characters, and without links there is no URL to check.
+- *Only the start of a line has a meaning.* The characters of the syntax have to be followed by a space, so `#general` or `-1` in an existing description stays text. An existing description with a line that starts with `- ` or `# ` changes; it was most likely meant that way, and a backslash gives the character back.
+- *The project's own parser.* Three rules about the start of a line are about 50 lines of code. A Markdown library would have to be bundled into the runtime and the generator, with everything but these rules, and raw HTML, turned off.
+- *Every text is escaped, and one function writes the HTML* for the site generator and the runtime (`src/description.ts`), so a description cannot add HTML to the page, and the page does not change when the runtime loads.
+- *`#` and `##` are the same heading.* The page's title is its only top heading. Authors write either for their first heading, and with both directly below the title neither skips a level.
+- *Not on a choice.* A choice's description is inside the link that the choice is, where a heading or a list would become part of the link's name. *Not on a field:* the library draws it, line breaks included, and nobody has asked for more. GitHub does show the `description` of an issue form's element as Markdown, so a field's help text with such characters looks different in an emitted issue form. It is passed on as written: escaping it would show backslashes wherever GitHub shows the text without Markdown (**Unverified**), and nobody has reported it.
+- *An emitted issue form gets the first paragraph.* GitHub documents the top-level `description` as the text of the template chooser (["Syntax for issue forms"](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms), read 2026-12-23), one line per template, and shows it as plain text on one line (below). A `markdown` element at the start of the form could hold the rest; it was left out because no form needs it yet.
+
+**Verified** on 2026-12-23 in headless Chromium with a site that has a heading of each level, two paragraphs, a list, and HTML in its descriptions: the generated page and the runtime show the same structure, the headings come after the title in the heading order, HTML is shown as text and no script runs, each translation shows its own structure, and at 320 px wide nothing scrolls sideways, in English, Japanese, and Arabic (right to left). A field's description shows its line breaks and shows Markdown and HTML as typed.
+
+**Verified** on 2026-12-23 on github.com, in the preview of an issue form file with Markdown in its descriptions (Chrome): the top-level `description` is shown as plain text, its line breaks as spaces and `**`, `##`, and `- ` as typed; an element's `description` is shown as Markdown, with a heading, a list, bold text, and line breaks, and `<b>` as bold. **Unverified:** the same text in the template chooser and in the form itself, which GitHub offers only for a file on the default branch.
+
+**Revisit if** a description needs a link, or a form that emits an issue form needs its whole description there.
+
+## 49. A list is built with `tagbox`, a second control for a multiple choice
+
+The field type `tagbox` lets a requester build a list one entry at a time (#101): typing lists the matching choices, selecting one adds it, and the field shows the entries added so far, each with a button that removes it. It has the properties, value, issue body, issue check, and issue template output of a `checkbox`. Only entries of the choice list can be added.
+
+**Why.**
+
+- *The library's own control.* The library's `tagbox` finds, adds, and removes entries, and was already in the built runtime. The rest of the project reads it as a `checkbox`, through one function (`isMultipleChoice` in `src/definition.ts`), so it costs no new body representation, rule, or mapping, which is what decision 24 limits field types for. *Occurrences:* a list typed as lines in a text area was reported by one maintainer; how often a mistake results is not measured.
+- *A field type of its own, not an option of `checkbox`.* It is one in the library, and a form definition is the library's format (decision 13). The two suit different lists: a few choices to compare, and a list too long to read.
+- *Not type-ahead filtering on `checkbox`.* The choices would still fill the page (about 10,800 px for 350 rows, measured in #101), and what is selected would be spread among them.
+- *Not text inputs with "add" and "remove".* That is the only way that accepts an entry outside a prepared list, but it needs a new kind of value, suggestions, and a mark for unknown entries. No form has asked for unlisted entries in a list whose entries are known.
+- *Text outside the list cannot be added*, rather than being added with a mark. The issue check then has one rule for every multiple choice, and a wrong name is noticed while it is typed: the list says that nothing matches. The text is cleared without a further message, because the entries that were added are in view.
+- *The list closes when an entry is added* (`settings.tagboxCloseOnSelect`, a documented setting), and opens again on typing. With the library's default it stays open with its first choice in focus, and Tab selects the choice in focus: a requester who typed a name, pressed Enter, and moved on with Tab got an entry they had not asked for, and after an exclusive choice, that entry replaced it.
+- *Entries drawn with this project's classes.* The library has no design tokens for them, and its defaults do not fit a control 32px tall (decision 40).
+- *No current value in a record form.* As for a `checkbox` (decision 46), and for the same reason. It can be added without breaking a form, once a form needs it and the way to write a list in an attribute is decided.
+
+**Verified** on 2026-12-23 in headless Chromium with 350 rows of reference data: the page is 716 px tall; an entry is found by part of its label, added, and removed by mouse, by keyboard, and by touch; text that matches nothing is not added; Tab after an entry adds nothing; an exclusive choice clears the others and the reverse; and in Japanese (touch) and Arabic (right to left) at 320 px wide nothing scrolls sideways. `src/tagbox.test.ts` compares the results of the issue check and the issue template output with those of a `checkbox`.
+
+**Known limitation.** The library's button that removes an entry can be focused and pressed with the keyboard, but it is a `div` without a role or a name. An entry can also be removed with Backspace in the field, the last one first, or by selecting it again in the list.
+
+**Unverified:** reading by a screen reader, and lists of thousands of rows.
+
+**Revisit if** a form needs entries that are not in a prepared list, or a list with a current value.

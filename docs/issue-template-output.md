@@ -29,7 +29,7 @@ It has the top-level keys `name`, `description`, `title`, and `body`, and no oth
 | Key | Value |
 | --- | --- |
 | `name` | The form's `title` in the default locale |
-| `description` | The form's `description` in the default locale |
+| `description` | The first paragraph of the form's `description` in the default locale, on one line; without a paragraph, its first heading or list item |
 | `title` | The [issue title](form-definition.md#issue-title) with every referenced field empty |
 | `body` | One element per field, in the order in which the form definition declares them across all pages, then the `Form ID` element |
 
@@ -40,7 +40,7 @@ Each field becomes one element, with the field's `name` as its `id`:
 | `text` | `input` |
 | `comment` | `textarea` without `render` |
 | `dropdown` | `dropdown`, `options` the choices' labels in the default locale, in order |
-| `checkbox` | `dropdown` with `multiple: true`, `options` as for `dropdown` |
+| `checkbox`, `tagbox` | `dropdown` with `multiple: true`, `options` as for `dropdown` |
 
 `attributes.label` is the field's label and `attributes.description` its `description`, both in the default locale; a `description` that is absent, empty, or only white space is left out. `validations: required: true` is written for a field with `isRequired: true` that has no `visibleIf` and is on a page without `visibleIf`.
 
@@ -104,6 +104,7 @@ An issue form can express much less than a form. Everything below is in the form
 | Dropped | In the emitted issue form |
 | --- | --- |
 | Pages and page titles | One page with every field, in declared order |
+| Headings, lists, and every paragraph after the first in the form's `description` | The first paragraph only |
 | Conditional visibility of a field or a page (`visibleIf`) | Every field is shown. A field the form would hide has a section in the created issue, which the issue check reads as absent when it is empty and reports when it is not |
 | Requiredness of a field that can be hidden | Not required, so that the requester is not made to fill in a field the form would hide. This includes every field hidden until the fields it depends on are answered ([Dependent fields](form-definition.md#dependent-fields)), such as a required field whose value is computed from other fields |
 | Conditional requiredness (`requiredIf`) | Not required |

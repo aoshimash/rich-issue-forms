@@ -26,6 +26,7 @@ export const rules = {
 
   // Form definitions
   "duplicate-form-id": "error",
+  "missing-form-title": "warning",
   "unsupported-property": "error",
   "unsupported-field-type": "error",
   "unsupported-validator-type": "error",

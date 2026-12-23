@@ -1,7 +1,8 @@
-// The form site's own texts: those shown after completion, and the messages
-// of JSON Schema rules that have no text of the form's (docs/json-schema.md). A form's display locale
-// comes from its definition, so a locale without texts here falls back by
-// base language, then to English.
+// The form site's own texts: the name of the breadcrumb trail, those shown
+// after completion, and the messages of JSON Schema rules that have no text of
+// the form's (docs/json-schema.md). A form's display locale comes from its
+// definition, so a locale without texts here falls back by base language, then
+// to English.
 import { type LocalizableString, localize } from "./locale";
 
 const MESSAGES = {
@@ -89,6 +90,11 @@ const MESSAGES = {
   unavailable: {
     default: "Current value, which cannot be selected: {value}",
     ja: "現在の値（選択できません）: {value}",
+  },
+  // The accessible name of the breadcrumb trail.
+  trail: {
+    default: "Breadcrumb",
+    ja: "パンくずリスト",
   },
   schemaPattern: {
     default: "The value is not in the expected format.",

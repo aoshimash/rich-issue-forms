@@ -6588,8 +6588,43 @@ var require_dist = /* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.visit = visit.visit;
 	exports.visitAsync = visit.visitAsync;
 }));
-// src/definition.ts
+// src/locale.ts
 var import_dist = require_dist();
+function defaultText(value) {
+	if (typeof value === "string") return value;
+	const text = value?.default;
+	return typeof text === "string" ? text : void 0;
+}
+function baseLanguage(locale) {
+	const index = locale.indexOf("-");
+	return index > 0 ? locale.slice(0, index) : locale;
+}
+function localize(text, locale, defaultLocale) {
+	if (typeof text === "string" || locale === defaultLocale) return typeof text === "string" ? text : text.default;
+	return text[locale] ?? text[baseLanguage(locale)] ?? text.default;
+}
+function localesOf(text, defaultLocale) {
+	if (typeof text === "string") return [defaultLocale];
+	return Object.keys(text).map((key) => key === "default" ? defaultLocale : key);
+}
+// src/definition.ts
+var FIELD_TYPES = [
+	"text",
+	"comment",
+	"dropdown",
+	"checkbox",
+	"tagbox"
+];
+function isMultipleChoice(type) {
+	return type === "checkbox" || type === "tagbox";
+}
+function isChoiceType(type) {
+	return type === "dropdown" || isMultipleChoice(type);
+}
+function formTitle(definition) {
+	const title = defaultText(definition.title) ?? "";
+	return title.trim() === "" ? definition.formId : title;
+}
 function fieldElements(definition) {
 	return definition.pages.flatMap((page, p) => page.elements.map((field, f) => ({
 		field,
@@ -6601,6 +6636,68 @@ function fieldElements(definition) {
 			f
 		]
 	})));
+}
+// src/html.ts
+function escapeHtml(text) {
+	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;");
+}
+// src/description.ts
+var HEADING = /^(#{1,3})\s+(\S.*)$/;
+var ITEM = /^[-*]\s+(\S.*)$/;
+var ESCAPE = /^\\(?=[#*-])/;
+function parseDescription(description) {
+	const blocks = [];
+	let open = false;
+	for (const line of description.split(/\r\n?|\n/).map((l) => l.trim())) {
+		const last = blocks.at(-1);
+		const heading = HEADING.exec(line);
+		const item = ITEM.exec(line)?.[1];
+		if (line === "") open = false;
+		else if (heading !== null) {
+			const [, marks = "", text = ""] = heading;
+			blocks.push({
+				kind: "heading",
+				level: marks.length === 3 ? 3 : 2,
+				text
+			});
+			open = false;
+		} else if (item !== void 0) {
+			if (last?.kind === "list") last.items.push(item);
+			else blocks.push({
+				kind: "list",
+				items: [item]
+			});
+			open = true;
+		} else {
+			const text = line.replace(ESCAPE, "");
+			if (open && last?.kind === "list") last.items.push(`${last.items.pop()}\n${text}`);
+			else if (open && last?.kind === "paragraph") last.text += `\n${text}`;
+			else {
+				blocks.push({
+					kind: "paragraph",
+					text
+				});
+				open = true;
+			}
+		}
+	}
+	return blocks;
+}
+function blockHtml(block) {
+	switch (block.kind) {
+		case "heading": return `<h${block.level}>${escapeHtml(block.text)}</h${block.level}>`;
+		case "paragraph": return `<p>${escapeHtml(block.text)}</p>`;
+		case "list": return `<ul>${block.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+	}
+}
+function descriptionHtml(description) {
+	return `<div class="rif-description">${parseDescription(description).map(blockHtml).join("")}</div>`;
+}
+function descriptionSummary(description) {
+	const blocks = parseDescription(description);
+	const block = blocks.find(({ kind }) => kind === "paragraph") ?? blocks[0];
+	if (block === void 0) return "";
+	return (block.kind === "list" ? block.items[0] ?? "" : block.text).replaceAll("\n", " ");
 }
 // node_modules/survey-core/fesm/survey-core.mjs
 /*!
@@ -90228,7 +90325,7 @@ function checkValueOf(question) {
 	if (!isIncluded(question)) return null;
 	const value = question.value;
 	const type = question.getType();
-	if (type === "checkbox") {
+	if (isMultipleChoice(type)) {
 		if (!Array.isArray(value)) return null;
 		const chosen = question.choices.map((choice) => choice.value).filter((choice, index, all) => typeof choice === "string" && value.includes(choice) && all.indexOf(choice) === index);
 		return chosen.length === 0 ? null : Object.freeze(chosen);
@@ -90319,6 +90416,7 @@ var rules = {
 	"missing-form": "error",
 	"untargeted-form": "warning",
 	"duplicate-form-id": "error",
+	"missing-form-title": "warning",
 	"unsupported-property": "error",
 	"unsupported-field-type": "error",
 	"unsupported-validator-type": "error",
@@ -90420,15 +90518,24 @@ function isLocaleCode(value) {
 }
 function placePages(site) {
 	const placed = [];
-	const visit = (page, path) => {
-		placed.push({
+	const visit = (page, path, ancestors) => {
+		const current = {
 			path,
-			page
-		});
-		for (const choice of page.choices) if (choice.page?.id !== void 0) visit(choice.page, [...path, choice.page.id]);
+			page,
+			ancestors
+		};
+		placed.push(current);
+		for (const choice of page.choices) if (choice.page?.id !== void 0) visit(choice.page, [...path, choice.page.id], [...ancestors, current]);
 	};
-	visit(site.top, []);
+	visit(site.top, [], []);
 	return placed;
+}
+function pagesLeadingToForm(placed, formId) {
+	const parents = placed.flatMap((place) => place.page.choices.filter((choice) => choice.form === formId).map(() => place));
+	const [parent] = parents;
+	if (parent === void 0) return [];
+	if (parents.length > 1) return placed.slice(0, 1);
+	return [...parent.ancestors, parent];
 }
 // src/lint-values.ts
 function isRecord(value) {
@@ -90762,18 +90869,18 @@ function checkFormAgainstSchema(definition, resolved, schema) {
 function checkFieldRules(field, rules, path, resolved, reporter) {
 	const { name, type } = field;
 	const mismatch = (message) => reporter.report("schema-field-mismatch", [...path, "type"], message);
-	const array = type === "checkbox";
+	const array = isMultipleChoice(type);
 	if (rules.types !== void 0 && !rules.types.has(array ? "array" : "string")) {
 		mismatch(`a ${type} field's value is ${array ? "an array of strings" : "a string"}, and the schema's property "${name}" does not allow ${array ? "an array" : "a string"}`);
 		return;
 	}
 	if (array) {
 		if (hasStringRule(rules)) {
-			mismatch(`a checkbox field's value is an array; put enum, pattern, minLength, and maxLength of the schema's property "${name}" under items`);
+			mismatch(`a ${type} field's value is an array; put enum, pattern, minLength, and maxLength of the schema's property "${name}" under items`);
 			return;
 		}
 		if (rules.items?.types !== void 0 && !rules.items.types.has("string")) {
-			mismatch(`the elements of a checkbox field's value are strings, and the items of the schema's property "${name}" are not`);
+			mismatch(`the elements of a ${type} field's value are strings, and the items of the schema's property "${name}" are not`);
 			return;
 		}
 	} else if (rules.items !== void 0) {
@@ -90785,7 +90892,7 @@ function checkFieldRules(field, rules, path, resolved, reporter) {
 		return;
 	}
 	if (Object.hasOwn(field, "patternText") && rules.pattern === void 0) reporter.report("pattern-text-without-pattern", [...path, "patternText"], `the schema's property "${name}" has no pattern`, "key");
-	if (type !== "dropdown" && type !== "checkbox") return;
+	if (!isChoiceType(type)) return;
 	const choiceRules = array ? rules.items ?? {} : rules;
 	const fromData = field.referenceData !== void 0;
 	resolved?.choices?.forEach((choice, index) => {
@@ -90831,24 +90938,6 @@ function mergeSchema(resolved, schema) {
 		if (added.length > 0) field.validators = [...field.validators ?? [], ...added];
 	}
 	return merged;
-}
-// src/locale.ts
-function defaultText(value) {
-	if (typeof value === "string") return value;
-	const text = value?.default;
-	return typeof text === "string" ? text : void 0;
-}
-function baseLanguage(locale) {
-	const index = locale.indexOf("-");
-	return index > 0 ? locale.slice(0, index) : locale;
-}
-function localize(text, locale, defaultLocale) {
-	if (typeof text === "string" || locale === defaultLocale) return typeof text === "string" ? text : text.default;
-	return text[locale] ?? text[baseLanguage(locale)] ?? text.default;
-}
-function localesOf(text, defaultLocale) {
-	if (typeof text === "string") return [defaultLocale];
-	return Object.keys(text).map((key) => key === "default" ? defaultLocale : key);
 }
 // src/messages.ts
 var MESSAGES = {
@@ -90927,6 +91016,10 @@ var MESSAGES = {
 	unavailable: {
 		default: "Current value, which cannot be selected: {value}",
 		ja: "現在の値（選択できません）: {value}"
+	},
+	trail: {
+		default: "Breadcrumb",
+		ja: "パンくずリスト"
 	},
 	schemaPattern: {
 		default: "The value is not in the expected format.",
@@ -91020,6 +91113,7 @@ for (const type of [
 	name: "currentValue",
 	visible: false
 });
+settings.tagboxCloseOnSelect = true;
 function createForm(definition) {
 	surveyLocalization.defaultLocale = definition.defaultLocale;
 	registerAttributes(definition);
@@ -91436,6 +91530,7 @@ function dataValue(field, value) {
 			if (!field.choices.some((choice) => choice.value === value)) throw new UnwritableValueError(field.name, `no choice "${value}"`);
 			return value;
 		case "checkbox":
+		case "tagbox":
 			if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) throw new UnwritableValueError(field.name, "not an array of strings");
 			if (new Set(value).size !== value.length) throw new UnwritableValueError(field.name, "a repeated choice");
 			for (const item of value) if (!field.choices.some((choice) => choice.value === item)) throw new UnwritableValueError(field.name, `no choice "${item}"`);
@@ -91453,7 +91548,8 @@ function renderedValue(field, value) {
 		case "text":
 		case "comment": return value ?? NO_RESPONSE;
 		case "dropdown": return value === null ? NONE : labelOf(field, value);
-		case "checkbox": return value === null ? NO_RESPONSE : value.map((item) => labelOf(field, item)).join(", ");
+		case "checkbox":
+		case "tagbox": return value === null ? NO_RESPONSE : value.map((item) => labelOf(field, item)).join(", ");
 	}
 }
 var NO_RESPONSE = "_No response_";
@@ -91573,7 +91669,7 @@ function issueTitle(definition, fields, written) {
 		if (part.kind !== "reference") throw new Error("issueTitle: a brace outside a reference");
 		const { name } = part;
 		const field = fields.find((item) => item.name === name);
-		if (field === void 0 || field.type === "comment") throw new Error(`issueTitle: "{${name}}" does not refer to a text, dropdown, or checkbox field`);
+		if (field === void 0 || field.type === "comment") throw new Error(`issueTitle: "{${name}}" does not refer to a text, dropdown, checkbox, or tagbox field`);
 		const value = written.get(name);
 		if (value !== void 0 && value !== null) title += renderedValue(field, value);
 	}
@@ -91803,7 +91899,7 @@ function nonBlank(text) {
 }
 function writeIssueForm(definition) {
 	const name = defaultText(definition.title);
-	const description = defaultText(definition.description);
+	const description = descriptionSummary(defaultText(definition.description) ?? "");
 	if (!nonBlank(name) || !nonBlank(description)) throw new Error("a form that emits an issue form needs a title and a description");
 	const placed = fieldElements(definition);
 	const body = fieldsOf(definition).map((field, index) => {
@@ -91812,8 +91908,8 @@ function writeIssueForm(definition) {
 		const attributes = { label: field.label };
 		const help = defaultText(element.description);
 		if (nonBlank(help)) attributes.description = help;
-		if (field.type === "checkbox") attributes.multiple = true;
-		if (field.type === "dropdown" || field.type === "checkbox") attributes.options = field.choices.map((choice) => choice.label);
+		if (isMultipleChoice(field.type)) attributes.multiple = true;
+		if (isChoiceType(field.type)) attributes.options = field.choices.map((choice) => choice.label);
 		const required = element.isRequired === true && page.visibleIf === void 0 && element.visibleIf === void 0;
 		return {
 			type: TYPES[field.type],
@@ -91848,7 +91944,8 @@ var TYPES = {
 	text: "input",
 	comment: "textarea",
 	dropdown: "dropdown",
-	checkbox: "dropdown"
+	checkbox: "dropdown",
+	tagbox: "dropdown"
 };
 function emittedIssueForms(forms) {
 	const emitted = /* @__PURE__ */ new Map();
@@ -92050,7 +92147,7 @@ function checkTitleReference(name, fields, reporter) {
 		return;
 	}
 	if (field.type === "comment") {
-		reporter.report("issue-title-reference", ISSUE_TITLE, `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, and checkbox fields`);
+		reporter.report("issue-title-reference", ISSUE_TITLE, `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, checkbox, and tagbox fields`);
 		return;
 	}
 	if (field.type === "text" && !field.bounded) reporter.report("issue-title-unbounded", ISSUE_TITLE, `{${name}} refers to a text field without a regex validator, or a pattern or maxLength in the form's JSON Schema; one should bound the length of its value`);
@@ -92196,6 +92293,7 @@ var SUPPORTED_PROPERTIES = {
 	comment: TEXT_FIELD_PROPERTIES,
 	dropdown: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
 	checkbox: CHOICE_FIELD_PROPERTIES,
+	tagbox: CHOICE_FIELD_PROPERTIES,
 	choiceitem: [
 		"value",
 		"text",
@@ -92227,12 +92325,6 @@ var SUPPORTED_PROPERTIES = {
 	],
 	fixedValue: ["name", "value"]
 };
-var FIELD_TYPES = [
-	"text",
-	"comment",
-	"dropdown",
-	"checkbox"
-];
 var VALIDATOR_CLASSES = {
 	regex: "regexvalidator",
 	expression: "expressionvalidator",
@@ -92285,6 +92377,7 @@ var FormReader = class {
 			checkLocalizable(value[key], [key], reporter);
 			this.checkIssueFormText(defaultText(value[key]), [key], `the form's ${key}`);
 		}
+		this.checkFormTitle(value);
 		if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
 		if (has(value, "schema")) checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter);
 		if (has(value, "recordField") && expectString(value.recordField, ["recordField"], reporter)) outline.recordField = value.recordField;
@@ -92292,6 +92385,11 @@ var FormReader = class {
 			this.checkPage(page, index);
 		});
 		return outline;
+	}
+	checkFormTitle(value) {
+		if (this.outline.emitsIssueForm) return;
+		if (!has(value, "title")) this.reporter.report("missing-form-title", [], "the form has no title; the form site shows its form ID instead");
+		else if (defaultText(value.title)?.trim() === "") this.reporter.report("missing-form-title", ["title"], "the form's title in the default locale is empty or only white space; the form site shows its form ID instead");
 	}
 	checkFixedValues(value) {
 		const reporter = this.reporter;
@@ -92387,11 +92485,11 @@ var FormReader = class {
 			"defaultValueExpression"
 		]) if (has(value, key)) this.queueExpression(value[key], [...path, key]);
 		if (has(value, "validators") && this.checkValidators(value.validators, [...path, "validators"], typeof value.name === "string" && value.name !== "" ? value.name : void 0)) field.bounded = true;
-		if (type === "dropdown" || type === "checkbox") this.checkChoiceField(value, type, path);
+		if (isChoiceType(type)) this.checkChoiceField(value, type, path);
 		if (outline.fields.get(field.name) !== field) return;
 		field.dependencies = dependenciesOf(value);
 		if (typeof value.visibleIf === "string") field.visibleIf = value.visibleIf;
-		if (has(value, "currentValue") && type !== "checkbox") {
+		if (has(value, "currentValue") && !isMultipleChoice(type)) {
 			const currentPath = [...path, "currentValue"];
 			if (!expectString(value.currentValue, currentPath, reporter)) return;
 			field.currentValue = value.currentValue;
@@ -92490,7 +92588,7 @@ var FormReader = class {
 				choiceValue = choice;
 				label = choice;
 			} else if (isRecord(choice)) {
-				checkProperties(choice, type === "checkbox" ? "checkboxitem" : "choiceitem", itemPath, reporter);
+				checkProperties(choice, isMultipleChoice(type) ? "checkboxitem" : "choiceitem", itemPath, reporter);
 				if (expectKey(choice, "value", itemPath, reporter) && expectString(choice.value, [...itemPath, "value"], reporter)) choiceValue = choice.value;
 				if (has(choice, "text")) {
 					checkLocalizable(choice.text, [...itemPath, "text"], reporter);
@@ -92498,7 +92596,7 @@ var FormReader = class {
 					labelPath = [...itemPath, "text"];
 				} else label = choiceValue;
 				for (const key of ["visibleIf", "enableIf"]) if (has(choice, key)) this.queueExpression(choice[key], [...itemPath, key]);
-				if (type === "checkbox" && has(choice, "isExclusive") && typeof choice.isExclusive !== "boolean") reporter.report("invalid-type", [...itemPath, "isExclusive"], `expected true or false, found ${describe(choice.isExclusive)}`);
+				if (isMultipleChoice(type) && has(choice, "isExclusive") && typeof choice.isExclusive !== "boolean") reporter.report("invalid-type", [...itemPath, "isExclusive"], `expected true or false, found ${describe(choice.isExclusive)}`);
 			} else {
 				reporter.report("invalid-type", itemPath, `expected a string or a mapping, found ${describe(choice)}; quote a value such as 1 or true`);
 				return;
@@ -93323,4 +93421,4 @@ function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;
 	return `${finding.file}${position}: ${finding.severity} ${finding.rule}: ${finding.message} (at ${finding.path})`;
 }
-export { fieldNames as A, isRecord as B, readBody as C, writeSections as D, writeIssue as E, SchemaValidator as F, CheckValidator as G, IDENTIFIER as H, defaultText as I, normalizeText as J, checksOf as K, localesOf as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, createForm as P, localize as R, fieldsOf as S, readSections as T, placePages as U, DefinitionError as V, formatPath as W, fieldElements as X, isIncluded as Y, require_dist as Z, emittedIssueForms as _, parseYamlDocument as a, UnwritableValueError as b, guardExit as c, observedErrors as d, onObservedError as f, compareIssueForms as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, trackedFields as j, currentValuesIn as k, installGuard as l, untilIdle as m, SITE_FILE as n, DATA_DIR as o, ticks as p, registerCheck as q, formatFinding as r, CHECKS_DIR as s, FORMS_DIR as t, isLoading as u, issueFormDir as v, readFormIdSection as w, compareParts as x, issueFormFileName as y, SCHEMAS_DIR as z };
+export { isChoiceType as $, fieldNames as A, IDENTIFIER as B, readBody as C, writeSections as D, writeIssue as E, SchemaValidator as F, checksOf as G, placePages as H, message as I, isIncluded as J, registerCheck as K, SCHEMAS_DIR as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, createForm as P, formTitle as Q, isRecord as R, fieldsOf as S, readSections as T, formatPath as U, pagesLeadingToForm as V, CheckValidator as W, escapeHtml as X, descriptionHtml as Y, fieldElements as Z, emittedIssueForms as _, parseYamlDocument as a, UnwritableValueError as b, guardExit as c, observedErrors as d, isMultipleChoice as et, onObservedError as f, compareIssueForms as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, require_dist as it, trackedFields as j, currentValuesIn as k, installGuard as l, untilIdle as m, SITE_FILE as n, localesOf as nt, DATA_DIR as o, ticks as p, normalizeText as q, formatFinding as r, localize as rt, CHECKS_DIR as s, FORMS_DIR as t, defaultText as tt, isLoading as u, issueFormDir as v, readFormIdSection as w, compareParts as x, issueFormFileName as y, DefinitionError as z };

@@ -68,6 +68,7 @@ body {
 
 /* Keyboard focus on this project's own controls; the form library draws the
    same ring on its controls (src/theme.ts). */
+.rif-trail a:focus-visible,
 .rif-locale:focus-visible,
 .rif-choice:focus-visible,
 .rif-outcome-link:focus-visible,
@@ -78,6 +79,43 @@ body {
 #rich-issue-forms-preview a:focus-visible {
   outline: 2px solid var(--rif-accent);
   outline-offset: 0;
+}
+
+/* The pages that lead to this one, above the title. */
+.rif-trail {
+  margin-bottom: var(--rif-space-2);
+}
+
+.rif-trail ol {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rif-trail li {
+  min-width: 0;
+  /* 24px tall, for touch. */
+  padding: 2px 0;
+  color: var(--rif-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* After its link, so that a wrapped line starts at the edge. Mirrored by the
+   browser in right-to-left text, and not read aloud. */
+.rif-trail li:not(:last-child)::after {
+  margin: 0 var(--rif-space-2);
+  content: "\203a" / "";
+}
+
+.rif-trail a {
+  color: var(--rif-accent);
+  text-decoration: none;
+}
+
+.rif-trail a:hover {
+  text-decoration: underline;
 }
 
 /* The title and the locale switcher, on every page type. */
@@ -112,6 +150,39 @@ body {
   padding-bottom: var(--rif-space-4);
   border-bottom: 1px solid var(--rif-hairline);
   color: var(--rif-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.rif-description > * {
+  margin: 0;
+}
+
+.rif-description > * + * {
+  margin-top: var(--rif-space-2);
+}
+
+.rif-description :is(h2, h3) {
+  font-size: var(--rif-text-lg);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--rif-text);
+}
+
+.rif-description h3 {
+  font-size: var(--rif-text-md);
+}
+
+.rif-description > * + :is(h2, h3) {
+  margin-top: var(--rif-space-4);
+}
+
+/* A heading belongs to what follows it. */
+.rif-description > :is(h2, h3) + * {
+  margin-top: var(--rif-space-1);
+}
+
+.rif-description ul {
+  padding-inline-start: var(--rif-space-5);
 }
 
 /* Navigation page choices: one bordered list, a row per choice. */
@@ -242,6 +313,28 @@ body {
 
 .rif-outcome-copy:focus-visible {
   outline-offset: 2px;
+}
+
+/* The entries of a tagbox, inside a control as tall as the others. The library
+   shows the button that removes an entry only under the pointer, over the
+   entry's text; here it is always there, next to the text. */
+.rif-tags:has(.rif-tag) {
+  padding-block: var(--rif-space-1);
+}
+
+.rif-tag {
+  max-width: 100%;
+  padding: 0;
+  padding-inline-start: var(--rif-space-1);
+}
+
+.rif-tag .rif-tag-remove {
+  position: static;
+  width: auto;
+  height: auto;
+  padding: 0;
+  background: none;
+  opacity: 1;
 }
 
 /* A field of a record form whose value differs from its current value

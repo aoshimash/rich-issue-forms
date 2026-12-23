@@ -6,7 +6,11 @@ import type {
   SurveyValidator,
 } from "survey-core";
 import { CheckValidator } from "./custom-check";
-import type { FormDefinition } from "./definition";
+import {
+  type FormDefinition,
+  isChoiceType,
+  isMultipleChoice,
+} from "./definition";
 import { createForm } from "./form";
 import { isIncluded } from "./included";
 import {
@@ -244,7 +248,7 @@ function hasValueType(
   question: Question,
   value: unknown,
 ): value is string | string[] {
-  if (question.getType() === "checkbox") {
+  if (isMultipleChoice(question.getType())) {
     return (
       Array.isArray(value) && value.every((item) => typeof item === "string")
     );
@@ -253,8 +257,7 @@ function hasValueType(
 }
 
 function isChoiceField(question: Question): question is QuestionSelectBase {
-  const type = question.getType();
-  return type === "dropdown" || type === "checkbox";
+  return isChoiceType(question.getType());
 }
 
 // Gives the values to the library so that it evaluates every condition on

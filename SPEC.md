@@ -74,11 +74,12 @@ A static site, served by GitHub Pages from the repository. It MUST render the na
 
 **Navigation.**
 
-- The navigation pages MUST form a tree rooted at the top page. A navigation page has a title, a description, and an ordered list of choices. Each choice has a label, an optional description, and exactly one target: a navigation page or a form.
+- The navigation pages MUST form a tree rooted at the top page. A navigation page has a title, a description, and an ordered list of choices. The description can be structured with headings, paragraphs, and bulleted lists, as can that of a form. Each choice has a label, an optional description, and exactly one target: a navigation page or a form.
 - A form MAY be the target of more than one choice.
 - Every navigation page MUST have its own URL, whose path reflects the page's position in the tree. Opening that URL MUST show that navigation page directly, so that a person can be pointed to a point partway through the navigation.
 - Every form MUST have one canonical URL, independent of the choices that lead to it.
 - These URLs MUST be stable: they are derived from identifiers declared in the site definition and form definitions, not from labels or display order, and do not depend on the display locale.
+- Every navigation page other than the top page, and every form that a choice targets, MUST show the pages that lead to it, from the top page down, each as a link, followed by the current page, marked as such. If more than one choice targets a form, its page MUST show only the top page before the current page. What is shown MUST NOT depend on how the requester arrived.
 - Navigation pages are localized in the same way as forms.
 - A choice made on a navigation page only determines the next page. It MUST NOT be written into the issue or passed to the form as a value.
 
@@ -91,7 +92,7 @@ A form MUST support:
 - **Client-side validation** evaluated on every value change, not only on completion. This includes cross-field validation (a rule over the values of two or more fields).
 - **Conditional logic** on fields, choices, and pages: conditional visibility, conditional enablement (a disabled choice or a read-only field), and conditional requiredness.
 - **Mutually exclusive choices** within a multi-select field.
-- **Choice lists populated from reference data**, with type-ahead filtering, and **dependent choices** (the choice list of one field filtered by the value of another).
+- **Choice lists populated from reference data**, with type-ahead filtering, in a field that holds one value and in one that holds several, and **dependent choices** (the choice list of one field filtered by the value of another).
 - **Computed default values**: a field's initial value derived from other fields' values. The requester can overwrite it.
 - **Changing a record.** A form definition MAY declare a record field and current values (6.2). In such a form:
   - When the requester selects a record, every shown field with a current value MUST start at it, or empty if the current value is a choice that cannot be selected. Selecting another record MUST replace the values of these fields and MUST NOT change the values of the other fields.

@@ -36,7 +36,7 @@ Everything a repository's forms are made of is under `rich-issue-forms/`. You ca
 
 The sample forms of this repository, in [rich-issue-forms/](../../rich-issue-forms), are complete examples of each, and are deployed at <https://aoshimash.github.io/rich-issue-forms/>.
 
-A form definition starts with the form's ID, its default locale, and what the issue gets besides the fields. From the bug report sample:
+A form definition starts with the form's ID, its default locale, what the issue gets besides the fields, and the title and description at the top of the form's page. From the bug report sample:
 
 ```yaml
 formId: bug-report
@@ -47,9 +47,16 @@ issueTitle: "Bug: {summary}"
 fixedValues:
   - name: queue
     value: support
+
+title:
+  default: Report a bug
+  ja: バグの報告
+description:
+  default: Tell us what went wrong and how to see it happen.
+  ja: 何が起きたか、どうすれば再現できるかを教えてください。
 ```
 
-The form ID is also the form's URL path, `forms/bug-report/`. The issue title is written from the field `summary`. The fixed value `queue` is written into every issue from this form, for automation that routes on it ([Issue title](../form-definition.md#issue-title), [Fixed values](../form-definition.md#fixed-values)).
+The description can also have headings, paragraphs, and lists ([Descriptions](../site-definition.md#descriptions)). The form ID is also the form's URL path, `forms/bug-report/`. The issue title is written from the field `summary`. The fixed value `queue` is written into every issue from this form, for automation that routes on it ([Issue title](../form-definition.md#issue-title), [Fixed values](../form-definition.md#fixed-values)).
 
 ## What a form can do
 
@@ -64,6 +71,7 @@ Each row names a sample that shows the feature, and the section of the format re
 | A choice that excludes the others | [bug-report](../../rich-issue-forms/forms/bug-report.yaml): "Every platform" | [Choice `isExclusive`](../form-definition.md#choice-isexclusive) |
 | A value filled in from other fields | [new-environment](../../rich-issue-forms/forms/new-environment.yaml): the environment name | [`defaultValueExpression`](../form-definition.md#defaultvalueexpression) |
 | Choices from a data file, filtered by another field | [access-request](../../rich-issue-forms/forms/access-request.yaml): the systems of the chosen team | [Reference data](../reference-data.md#a-field-that-takes-its-choices-from-reference-data), [dependent choices](../reference-data.md#dependent-choices) |
+| A list built one entry at a time, by typing part of a name | None. Example in the reference | [`tagbox`](../form-definition.md#tagbox) |
 | A change to something that exists: its current values filled in, only the changes in the issue | None. Example in the reference | [Record forms](../form-definition.md#record-forms) |
 | Several pages | [new-environment](../../rich-issue-forms/forms/new-environment.yaml): a page shown only for production | [Pages](../form-definition.md#pages) |
 | Translations, and a default language other than English | [dns-change](../../rich-issue-forms/forms/dns-change.yaml) | [Localizable strings](../form-definition.md#localizable-strings), [site translations](../site-definition.md#translations) |

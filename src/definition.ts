@@ -1,6 +1,6 @@
 // The shape of a form definition without lint errors, and the one walk over
 // its fields.
-import type { LocalizableString } from "./locale";
+import { defaultText, type LocalizableString } from "./locale";
 
 // A form definition is the form library's survey JSON with six properties
 // added: `formId`, `defaultLocale`, `issueTitle`, `fixedValues`,
@@ -40,7 +40,29 @@ export interface PageElement {
   [property: string]: unknown;
 }
 
-export type FieldType = "text" | "comment" | "dropdown" | "checkbox";
+export const FIELD_TYPES = [
+  "text",
+  "comment",
+  "dropdown",
+  "checkbox",
+  "tagbox",
+] as const;
+export type FieldType = (typeof FIELD_TYPES)[number];
+
+// The types that yield a multiple choice (SPEC 6.3). They differ in the control
+// alone (decision 49), so no other code tells them apart.
+export type MultipleChoiceType = "checkbox" | "tagbox";
+
+export function isMultipleChoice(type: string): type is MultipleChoiceType {
+  return type === "checkbox" || type === "tagbox";
+}
+
+// The types whose value comes from a choice list.
+export type ChoiceFieldType = "dropdown" | MultipleChoiceType;
+
+export function isChoiceType(type: string): type is ChoiceFieldType {
+  return type === "dropdown" || isMultipleChoice(type);
+}
 
 export interface FieldElement {
   type: FieldType;
@@ -51,7 +73,7 @@ export interface FieldElement {
   visibleIf?: string;
   // The attribute of the record that gives the field's current value.
   currentValue?: string;
-  // `choices` of a `dropdown` or `checkbox`. In a definition as written, a
+  // `choices` of a choice field. In a definition as written, a
   // field has either these or `referenceData`; src/reference-data.ts replaces
   // the latter with the former.
   choices?: ChoiceElement[];
@@ -64,6 +86,13 @@ export interface FieldElement {
 export type ChoiceElement =
   | string
   | { value: string; text?: LocalizableString; [property: string]: unknown };
+
+// The form's title in its default locale: the page heading. The form ID stands
+// in for a title that is absent or blank, which the linter warns about.
+export function formTitle(definition: FormDefinition): string {
+  const title = defaultText(definition.title) ?? "";
+  return title.trim() === "" ? definition.formId : title;
+}
 
 export interface PlacedField {
   field: FieldElement;

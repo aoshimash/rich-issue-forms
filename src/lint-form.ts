@@ -3,6 +3,13 @@
 import { Serializer } from "survey-core";
 // Registers the `check` validator class, whose properties are checked below.
 import "./custom-check";
+import {
+  type ChoiceFieldType,
+  FIELD_TYPES,
+  type FieldType,
+  isChoiceType,
+  isMultipleChoice,
+} from "./definition";
 import type {
   ExpressionScope,
   FormOutline,
@@ -85,6 +92,7 @@ export const SUPPORTED_PROPERTIES = {
   comment: TEXT_FIELD_PROPERTIES,
   dropdown: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
   checkbox: CHOICE_FIELD_PROPERTIES,
+  tagbox: CHOICE_FIELD_PROPERTIES,
   choiceitem: ["value", "text", "visibleIf", "enableIf"],
   checkboxitem: ["value", "text", "visibleIf", "enableIf", "isExclusive"],
   regexvalidator: ["type", "text", "regex"],
@@ -94,9 +102,6 @@ export const SUPPORTED_PROPERTIES = {
 } as const satisfies Record<string, readonly string[]>;
 
 type Place = keyof typeof SUPPORTED_PROPERTIES;
-
-const FIELD_TYPES = ["text", "comment", "dropdown", "checkbox"] as const;
-type FieldType = (typeof FIELD_TYPES)[number];
 
 const VALIDATOR_CLASSES = {
   regex: "regexvalidator",
@@ -186,6 +191,7 @@ class FormReader {
         `the form's ${key}`,
       );
     }
+    this.checkFormTitle(value);
     if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
     if (has(value, "schema"))
       checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter);
@@ -202,6 +208,26 @@ class FormReader {
       });
     }
     return outline;
+  }
+
+  // Without a title, the form site shows the form ID as the page heading. A
+  // form that emits an issue form has an error for it already, and so does a
+  // title that is not a localizable string.
+  private checkFormTitle(value: UnknownRecord): void {
+    if (this.outline.emitsIssueForm) return;
+    if (!has(value, "title")) {
+      this.reporter.report(
+        "missing-form-title",
+        [],
+        "the form has no title; the form site shows its form ID instead",
+      );
+    } else if (defaultText(value.title)?.trim() === "") {
+      this.reporter.report(
+        "missing-form-title",
+        ["title"],
+        "the form's title in the default locale is empty or only white space; the form site shows its form ID instead",
+      );
+    }
   }
 
   private checkFixedValues(value: unknown): void {
@@ -404,14 +430,13 @@ class FormReader {
       )
     )
       field.bounded = true;
-    if (type === "dropdown" || type === "checkbox")
-      this.checkChoiceField(value, type, path);
+    if (isChoiceType(type)) this.checkChoiceField(value, type, path);
     // The second phase looks at the fields of the outline, which has the first
     // field of a name.
     if (outline.fields.get(field.name) !== field) return;
     field.dependencies = dependenciesOf(value);
     if (typeof value.visibleIf === "string") field.visibleIf = value.visibleIf;
-    if (has(value, "currentValue") && type !== "checkbox") {
+    if (has(value, "currentValue") && !isMultipleChoice(type)) {
       const currentPath = [...path, "currentValue"];
       if (!expectString(value.currentValue, currentPath, reporter)) return;
       field.currentValue = value.currentValue;
@@ -559,7 +584,7 @@ class FormReader {
 
   private checkChoiceField(
     value: UnknownRecord,
-    type: "dropdown" | "checkbox",
+    type: ChoiceFieldType,
     path: Path,
   ): void {
     const reporter = this.reporter;
@@ -588,7 +613,7 @@ class FormReader {
 
   private checkChoices(
     value: unknown,
-    type: "dropdown" | "checkbox",
+    type: ChoiceFieldType,
     path: Path,
   ): void {
     const reporter = this.reporter;
@@ -607,7 +632,7 @@ class FormReader {
       } else if (isRecord(choice)) {
         checkProperties(
           choice,
-          type === "checkbox" ? "checkboxitem" : "choiceitem",
+          isMultipleChoice(type) ? "checkboxitem" : "choiceitem",
           itemPath,
           reporter,
         );
@@ -629,7 +654,7 @@ class FormReader {
             this.queueExpression(choice[key], [...itemPath, key]);
         }
         if (
-          type === "checkbox" &&
+          isMultipleChoice(type) &&
           has(choice, "isExclusive") &&
           typeof choice.isExclusive !== "boolean"
         ) {
