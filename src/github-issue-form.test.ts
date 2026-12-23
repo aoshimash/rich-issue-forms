@@ -2,8 +2,7 @@
 // (decision 38): each section it reproduces must equal the captured section
 // byte for byte. The values are those listed in
 // fixtures/github-issue-forms/README.md for each capture. A section of an
-// element the model does not reproduce (`textarea` with `render`,
-// `checkboxes`, `upload`) is skipped, and the next one is looked for after it.
+// element the model does not reproduce (`checkboxes`, `upload`) is skipped, and the next one is looked for after it.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
@@ -75,6 +74,7 @@ describe("the model reproduces the captures", () => {
       {
         "single-line": "Single line value",
         "multi-line": "First line\nSecond line",
+        "multi-line-rendered": "echo one\necho two",
         "single-choice": ["Beta"],
         "multiple-choice": ["Red", "Blue"],
       },
@@ -87,9 +87,17 @@ describe("the model reproduces the captures", () => {
       {
         "single-line": "  two spaces before and after  ",
         "multi-line": "\n\n  indented first line\nsecond line  \n\n",
+        "multi-line-rendered": "\n\n  echo one\necho two  \n\n",
       },
     ],
-    ["white-space-only", { "single-line": "   ", "multi-line": "\n \n" }],
+    [
+      "white-space-only",
+      {
+        "single-line": "   ",
+        "multi-line": "\n \n",
+        "multi-line-rendered": "  \n\n",
+      },
+    ],
     [
       "markdown-and-html",
       {
@@ -105,15 +113,31 @@ describe("the model reproduces the captures", () => {
           "<b>tag</b> &amp; &lt;entity&gt;",
           "<details><summary>Summary</summary>Hidden</details>",
         ].join("\n"),
+        "multi-line-rendered": [
+          "echo '<b>tag</b> &amp;'",
+          "```",
+          "# not a heading",
+        ].join("\n"),
       },
     ],
-    ["backticks-in-code", {}],
+    [
+      "backticks-in-code",
+      {
+        "multi-line-rendered": [
+          "before ``` after",
+          "````",
+          "~~~",
+          "  ```  ",
+          "end",
+        ].join("\n"),
+      },
+    ],
   ];
   it.each(captures)("bodies/%s.md", (name, inputs) => {
-    // Input, Textarea, Dropdown, Dropdown with multiple.
+    // Input, Textarea, Textarea with render, Dropdown, Dropdown with multiple.
     expect(
       compareWithCapture(everyElement, inputs, fixture(`bodies/${name}.md`)),
-    ).toBe(4);
+    ).toBe(5);
   });
 
   const candidates = readIssueForm(fixture("form-id/form-id-candidates.yml"));
@@ -122,22 +146,24 @@ describe("the model reproduces the captures", () => {
     const inputs = {
       "form-id-input": "sample-form",
       "form-id-textarea": "sample-form",
+      "form-id-code": "sample-form",
       "form-id-dropdown": ["sample-form"],
     };
     expect(
       compareWithCapture(candidates, inputs, fixture("form-id/untouched.md")),
-    ).toBe(4);
+    ).toBe(5);
   });
   it("form-id/untouched.md, every element at its initial state", () => {
     expect(
       compareWithCapture(candidates, {}, fixture("form-id/untouched.md")),
-    ).toBe(4);
+    ).toBe(5);
   });
   it("form-id/values-removed.md", () => {
     // Each text cleared; the dropdown clicked, which keeps its option.
     const inputs = {
       "form-id-input": "",
       "form-id-textarea": "",
+      "form-id-code": "",
       "form-id-dropdown": ["sample-form"],
     };
     expect(
@@ -146,7 +172,7 @@ describe("the model reproduces the captures", () => {
         inputs,
         fixture("form-id/values-removed.md"),
       ),
-    ).toBe(4);
+    ).toBe(5);
   });
   it("form-id/issue-type.md, whole", () => {
     const elements = readIssueForm(fixture("form-id/issue-type.yml"));
@@ -205,13 +231,6 @@ describe("what the model refuses", () => {
       );
     },
   );
-  it("a textarea with render", () => {
-    expect(
-      reason(() =>
-        githubSection(element({ type: "textarea", render: "sh" }), "x"),
-      ),
-    ).toBe("element-not-modeled");
-  });
   it.each<[string, Partial<IssueFormElement>, ElementInput]>([
     ["an option the dropdown lacks", { options: ["A"] }, ["B"]],
     ["two options in a single selection", { options: ["A", "B"] }, ["A", "B"]],

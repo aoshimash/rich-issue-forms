@@ -32,6 +32,12 @@ const actions: Record<string, (field: Locator, page: Page) => Promise<void>> = {
     field
       .getByRole("textbox")
       .fill("1. Open a report\n2. Select Export\n3. Nothing happens"),
+  code: (field) =>
+    field
+      .getByRole("textbox")
+      .fill(
+        "TypeError: report is undefined\n    at exportReport (report.js:42)\n    at onClick (toolbar.js:17)",
+      ),
   dropdown: (field) => openList(field),
   radiogroup: (field) => field.getByText("Sometimes").click(),
   checkbox: async (field) => {

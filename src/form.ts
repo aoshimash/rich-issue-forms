@@ -9,7 +9,7 @@ import {
 import "./custom-check";
 import "./schema-validator";
 import { type FormDefinition, fieldElements } from "./definition";
-import { normalizeText } from "./text";
+import { normalizeFieldText } from "./text";
 
 // The properties that a form definition adds to the library's (src/definition.ts).
 // They are registered so that the library reads them as known properties instead
@@ -32,6 +32,10 @@ for (const type of ["text", "comment", "dropdown", "radiogroup"]) {
   if (!Serializer.findProperty(type, "currentValue")) {
     Serializer.addProperty(type, { name: "currentValue", visible: false });
   }
+}
+
+if (!Serializer.findProperty("comment", "codeLanguage")) {
+  Serializer.addProperty("comment", { name: "codeLanguage", visible: false });
 }
 
 // The list of a tagbox closes when an entry is added, and opens again on
@@ -76,7 +80,10 @@ export function createForm(definition: FormDefinition): Model {
       if (type !== "text" && type !== "comment") continue;
       const value = question.value;
       if (typeof value !== "string") continue;
-      const normalized = normalizeText(value);
+      const normalized = normalizeFieldText(
+        value,
+        question.getPropertyValue("codeLanguage"),
+      );
       if (normalized !== value) question.value = normalized;
     }
     // Shows the errors and moves to the first page that has one.

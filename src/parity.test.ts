@@ -177,7 +177,7 @@ describe("a mismatch is reported with the field", () => {
         attributes: { label: "Notes" },
       });
       body.splice(3, 0, ...body.splice(0, 1));
-      element(body, "justification").attributes.render = "text";
+      element(body, "justification").type = "upload";
     });
     const result = await run();
     const elements = result.findings.filter((f) => f.type === "element");

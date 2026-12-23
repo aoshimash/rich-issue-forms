@@ -18,6 +18,12 @@ Text of several lines, such as steps or a reason.
 
 <img src="../images/field-types/comment.png" alt="A field named Steps to reproduce with three lines of text in a taller box" width="600">
 
+### [`comment` with `codeLanguage`](../form-definition.md#code)
+
+A log, an error message, or a configuration file. The field has a fixed-width font, and the issue shows the text in a code block, as it was pasted.
+
+<img src="../images/field-types/code.png" alt="A field named Error log with an error message and two indented lines in a fixed-width font" width="600">
+
 ## One choice from a list
 
 ### [`radiogroup`](../form-definition.md#radiogroup)

@@ -4,9 +4,9 @@
 // issue) both use this module, so that they write and read the same bytes.
 //
 // Only the kinds of value that the supported field types yield are handled
-// (docs/form-definition.md): text (`text`), multi-line text (`comment`),
-// single choice (`dropdown`, `radiogroup`), and multiple choice (`checkbox`,
-// `tagbox`).
+// (docs/form-definition.md): text (`text`), multi-line text (`comment`), code
+// (`comment` with `codeLanguage`), single choice (`dropdown`, `radiogroup`),
+// and multiple choice (`checkbox`, `tagbox`).
 import type { Question } from "survey-core";
 import {
   type FieldType,
@@ -29,7 +29,7 @@ import {
   type JsonValue,
   parseStrictJson,
 } from "./strict-json";
-import { normalizeText } from "./text";
+import { FENCE, normalizeFieldText } from "./text";
 
 // ---------------------------------------------------------------------------
 // The fields of a definition
@@ -45,6 +45,8 @@ export interface Field {
   // In the form's default locale.
   label: string;
   choices: Choice[];
+  // Of a code field.
+  codeLanguage?: string;
 }
 
 // The fields in the order in which the definition declares them, across all
@@ -55,7 +57,7 @@ export interface Field {
 export function fieldsOf(definition: FormDefinition): Field[] {
   const fields: Field[] = [];
   for (const { field } of fieldElements(definition)) {
-    const { type, name } = field;
+    const { type, name, codeLanguage } = field;
     if (fields.some((other) => other.name === name)) {
       throw new Error(`field "${name}": declared twice`);
     }
@@ -74,7 +76,13 @@ export function fieldsOf(definition: FormDefinition): Field[] {
         throw new Error(`field "${name}": a line break in a label`);
       }
     }
-    fields.push({ name, type, label, choices });
+    fields.push({
+      name,
+      type,
+      label,
+      choices,
+      ...(codeLanguage !== undefined && { codeLanguage }),
+    });
   }
   return fields;
 }
@@ -115,7 +123,7 @@ function dataValue(field: Field, value: unknown): DataValue {
       if (typeof value !== "string") {
         throw new UnwritableValueError(field.name, "not a string");
       }
-      const normalized = normalizeText(value);
+      const normalized = normalizeFieldText(value, field.codeLanguage);
       if (field.type === "text" && normalized.includes("\n")) {
         throw new UnwritableValueError(field.name, "a line break in a text");
       }
@@ -167,7 +175,9 @@ function renderedValue(field: Field, value: DataValue): string {
   switch (field.type) {
     case "text":
     case "comment":
-      return (value as string | null) ?? NO_RESPONSE;
+      return field.codeLanguage === undefined
+        ? ((value as string | null) ?? NO_RESPONSE)
+        : codeBlock(field.codeLanguage, (value as string | null) ?? "");
     case "dropdown":
     case "radiogroup":
       return value === null ? NONE : labelOf(field, value as string);
@@ -177,6 +187,11 @@ function renderedValue(field: Field, value: DataValue): string {
         ? NO_RESPONSE
         : (value as string[]).map((item) => labelOf(field, item)).join(", ");
   }
+}
+
+// SPEC 6.3, "Code". An empty value leaves an empty line between the fences.
+export function codeBlock(language: string, value: string): string {
+  return `${FENCE}${language}\n${value}\n${FENCE}`;
 }
 
 const NO_RESPONSE = "_No response_";
@@ -749,8 +764,15 @@ export function readSections(
 function readSection(field: Field, text: string): Section {
   const name = field.name;
   if (field.type === "text" || field.type === "comment") {
-    // SPEC 6.3: white space at either end is removed; GitHub keeps it.
-    const value = text.trim();
+    // SPEC 6.3: white space at either end is removed; GitHub keeps it, except
+    // in a code value.
+    const value =
+      field.codeLanguage === undefined
+        ? text.trim()
+        : normalizeFieldText(
+            withoutCodeBlock(field.codeLanguage, text),
+            field.codeLanguage,
+          );
     return {
       name,
       text,
@@ -781,6 +803,18 @@ function readSection(field: Field, text: string): Section {
       .map((item) => item.value)
       .filter((value) => chosen.includes(value)),
   };
+}
+
+// The text between the lines that start and end the code block of a rendered
+// code value, or the text as it is if it is not such a block, as in a body
+// written by hand.
+function withoutCodeBlock(language: string, text: string): string {
+  const lines = withoutLineBreaksAtEnds(text).split("\n");
+  return lines.length > 2 &&
+    lines[0] === `${FENCE}${language}` &&
+    lines[lines.length - 1] === FENCE
+    ? lines.slice(1, -1).join("\n")
+    : text;
 }
 
 // Removes LF at either end. A loop rather than a regular expression such as

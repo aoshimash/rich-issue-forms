@@ -93,6 +93,8 @@ export function writeIssueForm(definition: FormDefinition): string {
     const attributes: Record<string, unknown> = { label: field.label };
     const help = defaultText(element.description);
     if (nonBlank(help)) attributes.description = help;
+    if (field.codeLanguage !== undefined)
+      attributes.render = field.codeLanguage;
     if (isMultipleChoice(field.type)) attributes.multiple = true;
     if (isChoiceType(field.type)) {
       attributes.options = field.choices.map((choice) => choice.label);

@@ -625,6 +625,11 @@ button.rif-step-label:hover {
   margin: var(--rif-space-2) 0 var(--rif-space-4);
 }
 
+/* A code field: the text as its code block shows it. */
+#form-site .rif-code textarea {
+  font-family: var(--rif-font-mono);
+}
+
 /* The entries of a tagbox, inside a control as tall as the others. The library
    shows the button that removes an entry only under the pointer, over the
    entry's text; here it is always there, next to the text. */

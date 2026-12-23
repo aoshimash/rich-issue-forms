@@ -192,7 +192,7 @@ Every field has these properties, plus those of its type:
 
 and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf`, `enableIf`, and `defaultValueExpression`, described under [Features](#features). A `text` or `comment` field MAY also have `patternText`, the message for a rule of the form's JSON Schema ([json-schema.md](json-schema.md#messages)). A `text`, `comment`, `dropdown`, or `radiogroup` field MAY also have `currentValue` ([Record forms](#record-forms)).
 
-The issue body format ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Kinds of value") defines, for each kind of value, how it is normalized, how it is rendered in the human-readable part (empty or not), and how it is written in the data block, where an empty value is `null`. Below, each type states which of those kinds it yields, the JSON type of a non-empty value, and the GitHub issue form element whose layout it shares, citing the captured body in [`fixtures/github-issue-forms/bodies/`](../fixtures/github-issue-forms/bodies/) that shows it. No supported type yields the kinds *code* or *boolean set*.
+The issue body format ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Kinds of value") defines, for each kind of value, how it is normalized, how it is rendered in the human-readable part (empty or not), and how it is written in the data block, where an empty value is `null`. Below, each type states which of those kinds it yields, the JSON type of a non-empty value, and the GitHub issue form element whose layout it shares, citing the captured body in [`fixtures/github-issue-forms/bodies/`](../fixtures/github-issue-forms/bodies/) that shows it. No supported type yields the kind *boolean set*.
 
 A field's `name` MUST consist only of ASCII letters, digits, `-`, and `_`, in every form. These are the characters GitHub allows in an `id` ("Syntax for GitHub's form schema", read 2026-11-22). In a form with `emitIssueForm: true`, a field's `name` is its element's `id` in the emitted issue form, and MUST NOT be `form-id`, the `id` of the `Form ID` element. A field label in the default locale MUST NOT then be empty or only white space.
 
@@ -212,11 +212,37 @@ A single-line text field. `inputType` is not supported; the field is plain text.
 
 A multi-line text field.
 
+| Property | Required | Value |
+| --- | --- | --- |
+| `codeLanguage` | No | A language identifier: the value is [code](#code) |
+
 - **SPEC 6.1:** none on its own; it is the field for a multi-line value.
-- **Kind:** multi-line text. JSON string.
+- **Kind:** multi-line text, or code with `codeLanguage`. JSON string.
 - **Human-readable part:** the layout of a `textarea` element without `render`: the text, line breaks kept, as in `### Textarea` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md); empty, as in `### Textarea` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md).
 - **Issue check:** a value that is not a JSON string MUST be rejected (the library does not report one).
 - **Issue template output:** a `textarea` element without `render`, `id` from `name`, `label` from `title`.
+
+#### Code
+
+A `comment` with `codeLanguage` is for text that the issue should show as it was entered: a log, an error message, a configuration file. In any other `comment`, GitHub reads the value as Markdown: a line that starts with `#` becomes a heading, and indentation is lost.
+
+```yaml
+- type: comment
+  name: logs
+  title: Logs or error messages
+  codeLanguage: text
+```
+
+`codeLanguage` is the language identifier of the code block, by which GitHub colors the code: `text` for plain text, or, for example, `json`, `yaml`, or `shell`. It MUST consist of ASCII letters, digits, `+`, `#`, `.`, `_`, and `-`, and start with a letter or a digit. Whether GitHub knows the language is not checked. The form site shows the field in a fixed-width font.
+
+What differs from a `comment` without it:
+
+- **Normalization:** every ` ``` ` in the value is removed, so that a value cannot end its own code block, and then white space at either end, which includes the indentation of the first line. GitHub does the same.
+- **Human-readable part:** the layout of a `textarea` element with `render`: the value in a code block, as in `### Textarea with render` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md); empty, as in `### Textarea with render` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md).
+- **Issue template output:** the `textarea` element has `render`, with the same identifier.
+- **[Record forms](#record-forms):** the field MUST NOT have `currentValue`.
+
+Adding, changing, or removing `codeLanguage` changes how the issue body is written. The issue check then reports the two parts of an earlier issue as different when it checks that issue again.
 
 ### `dropdown`
 
@@ -534,7 +560,7 @@ Here `group` starts at `ops` and `remarks` starts empty when the requester selec
 **`currentValue`** is a property of a `text`, `comment`, `dropdown`, or `radiogroup` field. It names the attribute ([reference-data.md](reference-data.md#row)) of the records that holds the field's current value. An empty string means that the field is empty. A `checkbox` or `tagbox` field cannot have a current value ([decision 46](decisions.md#46-a-form-that-changes-a-record-starts-at-its-current-values-and-writes-only-the-changes)).
 
 - The form MUST have a `recordField`, and the field MUST NOT be the record field.
-- The field MUST NOT have `defaultValueExpression`.
+- The field MUST NOT have `defaultValueExpression` or `codeLanguage`.
 - Every record's value MUST be one the field can hold: for a `dropdown` or `radiogroup`, the `value` of one of its choices, from `choices` or `referenceData`, or the empty string; for a `text` field, without a line break.
 - Every record's values SHOULD satisfy the field's rules. The requester has to correct one that does not before completing the form.
 - Current values are compared after the normalization of [SPEC 6.3](../SPEC.md#63-issue-body-format), so white space at either end is not a change.

@@ -6,6 +6,7 @@ cases:
     values:
       text: "Export button does nothing"
       comment: "1. Open a report\n2. Select Export"
+      code: "TypeError: report is undefined\n    at exportReport (report.js:42)"
       dropdown: "payments"
       radiogroup: "sometimes"
       checkbox: ["windows", "macos"]

@@ -51,6 +51,7 @@ export const rules = {
   "non-ascii-value": "error",
   "duplicate-fixed-value": "error",
   "invalid-issue-metadata": "error",
+  "invalid-code-language": "error",
   "issue-title-line-break": "error",
   "issue-title-brace": "error",
   "issue-title-reference": "error",

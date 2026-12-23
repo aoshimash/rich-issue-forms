@@ -178,6 +178,7 @@ pages:
 
       - type: comment
         name: logs
+        codeLanguage: text
         title:
           default: Logs or error messages
           ja: ログやエラーメッセージ

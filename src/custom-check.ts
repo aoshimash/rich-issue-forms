@@ -17,7 +17,7 @@ import {
   isMultipleChoice,
 } from "./definition";
 import { isIncluded } from "./included";
-import { normalizeText } from "./text";
+import { normalizeFieldText } from "./text";
 
 // A value as the data block's `fields` member holds it (SPEC 6.3).
 export type CheckValue = null | string | readonly string[];
@@ -93,7 +93,9 @@ export function checkValueOf(question: Question): CheckValue {
   }
   if (typeof value !== "string") return null;
   const text =
-    type === "text" || type === "comment" ? normalizeText(value) : value;
+    type === "text" || type === "comment"
+      ? normalizeFieldText(value, question.getPropertyValue("codeLanguage"))
+      : value;
   return text === "" ? null : text;
 }
 

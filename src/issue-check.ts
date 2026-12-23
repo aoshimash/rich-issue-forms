@@ -18,7 +18,7 @@ import {
   writeIssue,
 } from "./issue-body";
 import { IDENTIFIER } from "./site-definition";
-import { normalizeText } from "./text";
+import { normalizeFieldText } from "./text";
 
 // Rules that src/evaluate.ts does not report: a `text` or `comment` value in
 // the data block that is not normalized (SPEC 6.3), which no writer writes;
@@ -237,7 +237,7 @@ function unnormalizedTexts(
     if (!Object.hasOwn(values, name)) continue;
     const value = values[name];
     if (typeof value !== "string") continue;
-    const normalized = normalizeText(value);
+    const normalized = normalizeFieldText(value, field.codeLanguage);
     if (normalized !== value) found.set(name, normalized);
   }
   return found;

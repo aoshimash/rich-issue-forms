@@ -38,7 +38,7 @@ Each field becomes one element, with the field's `name` as its `id`:
 | Field type | Element |
 | --- | --- |
 | `text` | `input` |
-| `comment` | `textarea` without `render` |
+| `comment` | `textarea`, with `render` if the field has `codeLanguage` |
 | `dropdown`, `radiogroup` | `dropdown`, `options` the choices' labels in the default locale, in order |
 | `checkbox`, `tagbox` | `dropdown` with `multiple: true`, `options` as for `dropdown` |
 

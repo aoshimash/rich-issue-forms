@@ -41,6 +41,16 @@ pages:
           default: As many lines as you need.
           ja: 必要なだけ改行できます。
 
+      - type: comment
+        name: code
+        codeLanguage: text
+        title:
+          default: Error log
+          ja: エラーログ
+        description:
+          default: Paste it as it is. The issue shows it as code.
+          ja: そのまま貼り付けます。Issue ではコードとして表示されます。
+
       - type: dropdown
         name: dropdown
         title:

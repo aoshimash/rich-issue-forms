@@ -357,6 +357,7 @@ function renderForm(root: HTMLElement, data: FormData): void {
   // This project's own classes on the entries of a tagbox, which the library
   // has no design tokens for (src/form-site.css, decision 49).
   model.onUpdateQuestionCssClasses.add((_, { question, cssClasses }) => {
+    if (question.codeLanguage) cssClasses.root += " rif-code";
     if (question.getType() !== "tagbox") return;
     cssClasses.controlValue += " rif-tags";
     cssClasses.tagItem += " rif-tag";
