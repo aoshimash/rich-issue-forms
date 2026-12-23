@@ -32,13 +32,22 @@ const definitionOf = (
 });
 
 // The page as it is loaded: the form with what the store holds.
-function load(definition: FormDefinition, store: Store, version = "1") {
+function load(
+  definition: FormDefinition,
+  store: Store,
+  version = "1",
+  otherVersions = false,
+) {
   const model = createForm(definition);
   const record =
     definition.recordField === undefined
       ? undefined
       : new RecordForm(model, definition);
-  return { model, record, ...keepInput(model, () => store, KEY, version) };
+  return {
+    model,
+    record,
+    ...keepInput(model, () => store, KEY, version, otherVersions),
+  };
 }
 
 const text = (name: string, more = {}) => ({
@@ -190,6 +199,12 @@ describe("keepInput", () => {
       ["a", "b", "c"].map((name) => after.record?.isChanged(name)),
     ).toEqual([true, true, false]);
     expect(after.record?.currentOf("a")).toBe("1");
+    // In the preview, also after the form has changed.
+    const changed = load(definition, store, "2", true);
+    expect(changed.model.data).toEqual(after.model.data);
+    expect(
+      ["a", "b", "c"].map((name) => changed.record?.isChanged(name)),
+    ).toEqual([true, true, false]);
   });
 
   it("shows no errors until the requester goes on", () => {
@@ -255,5 +270,77 @@ describe("versionOf", () => {
   it("differs for different texts", () => {
     const texts = ["", "a", "b", "ab", "ba", '{"a":1}', '{"a":2}'];
     expect(new Set(texts.map(versionOf)).size).toBe(texts.length);
+  });
+});
+
+describe("keepInput with input from other versions", () => {
+  const loadChanged = (
+    before: FormDefinition,
+    fill: (model: Model) => void,
+    now: FormDefinition,
+  ) => {
+    const store = memory();
+    fill(load(before, store).model);
+    const loadNow = () => load(now, store, "2", true);
+    return { ...loadNow(), again: loadNow };
+  };
+  const choice = (type: "dropdown" | "radiogroup" | "tagbox", more = {}) => ({
+    type,
+    name: "c",
+    title: "c",
+    choices: ["x", "y"],
+    ...more,
+  });
+
+  it("keeps the values and the page, and does not report them", () => {
+    const { model, restored, again } = loadChanged(
+      definitionOf([[text("a"), choice("dropdown")], [text("b")]]),
+      (before) => {
+        before.setValue("a", "one");
+        before.setValue("c", "y");
+        before.nextPage();
+      },
+      definitionOf([[text("a"), choice("radiogroup")], [text("b")]]),
+    );
+    expect(model.data).toEqual({ a: "one", c: "y" });
+    expect(model.currentPage.name).toBe("p1");
+    expect(restored).toBe(false);
+    // Stored for the new version, so a reload keeps it as for a requester.
+    expect(again().restored).toBe(true);
+  });
+
+  it("drops the values that the form no longer takes", () => {
+    const now = (field: Elements[number], value: unknown) =>
+      loadChanged(
+        definitionOf([
+          [
+            text("a"),
+            choice(Array.isArray(value) ? "tagbox" : "dropdown"),
+            text("gone"),
+          ],
+        ]),
+        (before) => {
+          before.setValue("a", "one");
+          before.setValue("c", value);
+          before.setValue("gone", "z");
+        },
+        definitionOf([[text("a"), field]]),
+      ).model.data;
+    const others = choice("dropdown", { choices: ["x", "z"] });
+    expect(now(others, "y")).toEqual({ a: "one" });
+    // The library makes a list of one choice, and one choice or a text of a list.
+    expect(now(choice("tagbox"), "y")).toEqual({ a: "one", c: ["y"] });
+    expect(now(choice("dropdown"), ["x", "y"])).toEqual({ a: "one", c: "x" });
+    expect(now(text("c"), ["x", "y"])).toEqual({ a: "one", c: "x, y" });
+  });
+
+  it("keeps an entry of the requester's own", () => {
+    const own = { allowCustomChoices: true };
+    const { model } = loadChanged(
+      definitionOf([[choice("tagbox", own)]]),
+      (before) => before.setValue("c", ["x", "mine"]),
+      definitionOf([[choice("tagbox", { ...own, title: "changed" })]]),
+    );
+    expect(model.data).toEqual({ c: ["x", "mine"] });
   });
 });

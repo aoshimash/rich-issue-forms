@@ -1,7 +1,7 @@
 // The site generator's command line:
 //
 //   generate-site <input-dir> <output-dir> [<owner>/<name>]
-//   generate-site --preview [--port <port>] <input-dir> [<owner>/<name>]
+//   generate-site --preview [--port <port>] [--comments <file>] <input-dir> [<owner>/<name>]
 //   generate-site --issue-forms <input-dir>
 //
 // The repository whose new-issue page the forms open is the last argument.
@@ -12,6 +12,8 @@
 // With `--preview`, it writes nothing into the repository: it serves the form
 // site on 127.0.0.1 and regenerates it when a definition changes, until it is
 // stopped (SPEC 6.6). Without `--port`, the operating system picks the port.
+// With `--comments`, the form author can comment on the pages, and each comment
+// is appended to the file as one line of JSON (src/preview-comments.ts).
 //
 // With `--issue-forms`, it writes the issue form of every form that opts in
 // and the metadata template of every form with issue metadata into the
@@ -25,10 +27,11 @@ import { emitIssueForms } from "./emit-issue-forms";
 import { guardExit, installGuard, untilIdle } from "./load-checks";
 import { repositoryFromRemote } from "./new-issue";
 import { startPreview } from "./preview";
+import { MENU_MAP_PATH } from "./preview-notice";
 import { generateSite } from "./site-generator";
 
 const USAGE = `usage: generate-site <input-dir> <output-dir> [<owner>/<name>]
-       generate-site --preview [--port <port>] <input-dir> [<owner>/<name>]
+       generate-site --preview [--port <port>] [--comments <file>] <input-dir> [<owner>/<name>]
        generate-site --issue-forms <input-dir>`;
 
 function usage(): never {
@@ -43,6 +46,7 @@ function parse() {
       preview: { type: "boolean", default: false },
       "issue-forms": { type: "boolean", default: false },
       port: { type: "string" },
+      comments: { type: "string" },
     },
     allowPositionals: true,
   });
@@ -93,7 +97,8 @@ if (values["issue-forms"]) {
     inputDir === undefined ||
     positionals.length !== 1 ||
     values.preview ||
-    values.port !== undefined
+    values.port !== undefined ||
+    values.comments !== undefined
   ) {
     usage();
   }
@@ -117,7 +122,8 @@ if (values["issue-forms"]) {
     inputDir === undefined ||
     outDir === undefined ||
     positionals.length > 3 ||
-    values.port !== undefined
+    values.port !== undefined ||
+    values.comments !== undefined
   ) {
     usage();
   }
@@ -154,9 +160,13 @@ if (values["issue-forms"]) {
       runtimeDir,
       repository,
       port,
+      comments: values.comments,
       log: (message) => console.log(message),
     });
     console.log(`Previewing ${inputDir} at ${preview.url}`);
+    console.log(`The menu map is at ${preview.url}${MENU_MAP_PATH.slice(1)}`);
+    if (values.comments !== undefined)
+      console.log(`Comments made on a page are added to ${values.comments}`);
     console.log(
       `Completing a form opens the real new-issue page of ${repository} on GitHub; the issue is created only if you submit it there.`,
     );
