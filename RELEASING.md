@@ -49,12 +49,13 @@ Before 0.1.0 the project had versions up to 2.0.0, which only its maintainer use
 ## Make a release
 
 1. List the changes since the last release with `git log --first-parent v<last version>..main`, and choose the version as above.
-2. Open a pull request that:
+2. If the skill's instructions changed (`SKILL.md` or `operations/`), run the [test cases of the skill](evals/README.md) on them and on those of the last release.
+3. Open a pull request that:
    - sets `version` in `package.json`;
    - sets the version in the `npx skills add` commands of the [README](README.md) and [the setup guide](docs/guide/set-up.md#install-the-skill) (`npm test` fails when they differ), and in the status lines of the README and [SPEC.md](SPEC.md);
    - runs `npm run build`, and then `npm run copy-release`, which copies the prebuilt files into `skills/rich-issue-forms/assets/` and the format references in `docs/` into `skills/rich-issue-forms/references/`;
    - has the release notes in its description, and says which kind of change decided the version.
-3. When it is merged, tag the merge commit `v<version>` and publish a GitHub Release from the tag with the release notes. The workflows that the skill writes name that tag, so the release works only once the tag exists. Never move a published tag or use its number again: repositories name it, and expect the same code. An agent creates the tag and the release only when the maintainer asks for it.
+4. When it is merged, tag the merge commit `v<version>` and publish a GitHub Release from the tag with the release notes. The workflows that the skill writes name that tag, so the release works only once the tag exists. Never move a published tag or use its number again: repositories name it, and expect the same code. An agent creates the tag and the release only when the maintainer asks for it.
 
 The skill's assets and references change only in a release. CI fails a pull request that changes them unless they are a copy of the prebuilt files and format references committed with them.
 
