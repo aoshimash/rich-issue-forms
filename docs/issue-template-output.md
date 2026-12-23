@@ -39,7 +39,7 @@ Each field becomes one element, with the field's `name` as its `id`:
 | --- | --- |
 | `text` | `input` |
 | `comment` | `textarea` without `render` |
-| `dropdown` | `dropdown`, `options` the choices' labels in the default locale, in order |
+| `dropdown`, `radiogroup` | `dropdown`, `options` the choices' labels in the default locale, in order |
 | `checkbox`, `tagbox` | `dropdown` with `multiple: true`, `options` as for `dropdown` |
 
 `attributes.label` is the field's label and `attributes.description` its `description`, both in the default locale; a `description` that is absent, empty, or only white space is left out. `validations: required: true` is written for a field with `isRequired: true` that has no `visibleIf` and is on a page without `visibleIf`.
@@ -142,6 +142,6 @@ An issue form can express much less than a form. Everything below is in the form
 
 Observed on 2026-11-22 with the sample's emitted issue form in a private test repository, in Chrome ([capture](../fixtures/github-issue-forms/README.md#issue-template-output)):
 
-- A required single-choice field (`dropdown` with `isRequired: true`) is shown with its first option already selected, not with "None". The requester can submit it without choosing.
+- A required single-choice field (`dropdown` or `radiogroup` with `isRequired: true`) is shown with its first option already selected, not with "None". The requester can submit it without choosing.
 - A single-choice field that is not required, and a multiple-choice field, are shown with "None". Left so, a single choice is written as `None` and a multiple choice as `_No response_`, as in the [captured bodies](../fixtures/github-issue-forms/bodies/all-empty.md).
 - The `Form ID` element is shown last, with the form ID selected.

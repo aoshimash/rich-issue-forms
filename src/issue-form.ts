@@ -164,6 +164,7 @@ const TYPES = {
   text: "input",
   comment: "textarea",
   dropdown: "dropdown",
+  radiogroup: "dropdown",
   checkbox: "dropdown",
   tagbox: "dropdown",
 } as const;

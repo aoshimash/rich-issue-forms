@@ -28,7 +28,7 @@ for (const name of [
   }
 }
 
-for (const type of ["text", "comment", "dropdown"]) {
+for (const type of ["text", "comment", "dropdown", "radiogroup"]) {
   if (!Serializer.findProperty(type, "currentValue")) {
     Serializer.addProperty(type, { name: "currentValue", visible: false });
   }

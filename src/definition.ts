@@ -54,10 +54,21 @@ export const FIELD_TYPES = [
   "text",
   "comment",
   "dropdown",
+  "radiogroup",
   "checkbox",
   "tagbox",
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
+
+// The types that yield a single choice (SPEC 6.3). They differ in the control
+// alone (decision 54), so no other code tells them apart.
+export type SingleChoiceType = "dropdown" | "radiogroup";
+
+export function isSingleChoice(
+  type: string | undefined,
+): type is SingleChoiceType {
+  return type === "dropdown" || type === "radiogroup";
+}
 
 // The types that yield a multiple choice (SPEC 6.3). They differ in the control
 // alone (decision 49), so no other code tells them apart.
@@ -68,10 +79,10 @@ export function isMultipleChoice(type: string): type is MultipleChoiceType {
 }
 
 // The types whose value comes from a choice list.
-export type ChoiceFieldType = "dropdown" | MultipleChoiceType;
+export type ChoiceFieldType = SingleChoiceType | MultipleChoiceType;
 
 export function isChoiceType(type: string): type is ChoiceFieldType {
-  return type === "dropdown" || isMultipleChoice(type);
+  return isSingleChoice(type) || isMultipleChoice(type);
 }
 
 export interface FieldElement {

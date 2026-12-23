@@ -15,16 +15,17 @@ A form definition MUST use only the properties listed in this document, at the p
 | [`text`](#text) | Field type | Yes: single line |
 | [`comment`](#comment) | Field type | No |
 | [`dropdown`](#dropdown) | Field type | Yes: value among the choices |
+| [`radiogroup`](#radiogroup) | Field type | Yes: value among the choices |
 | [`checkbox`](#checkbox) | Field type | Yes: values among the choices |
 | [`tagbox`](#tagbox) | Field type | Yes: values among the choices |
-| [`referenceData`](reference-data.md) | Field property (`dropdown`, `checkbox`, `tagbox`) | As for `choices`: see the field type |
+| [`referenceData`](reference-data.md) | Field property (`dropdown`, `radiogroup`, `checkbox`, `tagbox`) | As for `choices`: see the field type |
 | [`title`, `description`](#title-and-description-help-text) | Field properties | No |
 | [`isRequired`, `requiredIf`](#isrequired-and-requiredif) | Field properties | No |
 | [`validators`: `regex`, `expression`](#validators-regex-and-expression), [`check`](custom-checks.md#the-check-validator) | Field property | No |
 | [`visibleIf`](#visibleif-on-a-field-or-a-page) | Field and page property | Yes: no value while hidden |
 | [`enableIf`](#enableif-on-a-field) | Field property | Yes: no editing while read-only; no rule applies |
 | [`defaultValueExpression`](#defaultvalueexpression) | Field property | No |
-| [`recordField`, `currentValue`](#record-forms) | Survey property; field property (`text`, `comment`, `dropdown`) | Yes: at least one change |
+| [`recordField`, `currentValue`](#record-forms) | Survey property; field property (`text`, `comment`, `dropdown`, `radiogroup`) | Yes: at least one change |
 | [Choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) | Choice and field properties | Yes: hidden choice not selectable |
 | [Choice `enableIf`](#choice-enableif) | Choice property | Yes: disabled choice not selectable |
 | [Choice `isExclusive`](#choice-isexclusive) | Choice property (`checkbox`, `tagbox`) | Yes: excludes every other choice |
@@ -88,7 +89,7 @@ issueTitle: "New environment: {environmentName}"
 
 **Producing the issue title.** On completion, with the final values:
 
-1. Each reference is replaced by the referenced field's rendered value in the human-readable part ([SPEC 6.3](../SPEC.md#63-issue-body-format)) if the field is a written field and its value is not empty, and by the empty string otherwise. A reference to an unchanged field of a [record form](#record-forms) is therefore replaced by the empty string. The rendered value of a `text` field is the normalized text; of a `dropdown`, the chosen choice's label in the default locale; of a `checkbox`, the chosen choices' labels in the default locale, in the order of the choice list, joined by `, `.
+1. Each reference is replaced by the referenced field's rendered value in the human-readable part ([SPEC 6.3](../SPEC.md#63-issue-body-format)) if the field is a written field and its value is not empty, and by the empty string otherwise. A reference to an unchanged field of a [record form](#record-forms) is therefore replaced by the empty string. The rendered value of a `text` field is the normalized text; of a `dropdown` or a `radiogroup`, the chosen choice's label in the default locale; of a `checkbox`, the chosen choices' labels in the default locale, in the order of the choice list, joined by `, `.
 2. The characters that ECMAScript's `String.prototype.trim` removes are removed from the start and end of the result.
 
 With the definition above, `environmentName` = `web-production` gives `New environment: web-production`; an empty `environmentName` gives `New environment:`.
@@ -97,7 +98,7 @@ With the definition above, `environmentName` = `web-production` gives `New envir
 
 - MUST be a string and MUST NOT contain a line break (LF or CR).
 - MUST NOT contain `{` other than at the start of a reference, or `}` other than at the end of one. Braces cannot be written as text.
-- MUST refer only to fields of type `text`, `dropdown`, `checkbox`, or `tagbox`. A `comment` value can contain line breaks.
+- MUST refer only to fields of type `text`, `dropdown`, `radiogroup`, `checkbox`, or `tagbox`. A `comment` value can contain line breaks.
 - MUST contain a character outside its references that `String.prototype.trim` would not remove, so that the issue title is never empty.
 
 **Length.** The issue title is carried in the `title` query parameter of the new-issue URL and counts toward its limit ([decision 22](decisions.md#22-input-too-long-for-a-prefilled-url-is-handed-over-through-the-clipboard)); when the body is handed over through the clipboard, the issue title stays in the URL. A referenced `text` field SHOULD therefore have a `regex` validator that bounds its length. The maximum length of an issue title on GitHub is **Unverified**.
@@ -185,11 +186,11 @@ Every field has these properties, plus those of its type:
 
 | Property | Required | Value |
 | --- | --- | --- |
-| `type` | Yes | `text`, `comment`, `dropdown`, `checkbox`, or `tagbox` |
+| `type` | Yes | `text`, `comment`, `dropdown`, `radiogroup`, `checkbox`, or `tagbox` |
 | `name` | Yes | A non-empty string of ASCII letters, digits, `-`, and `_`: the field's name, unique within the form. It is the field's key in the data block ([SPEC 6.3](../SPEC.md#63-issue-body-format)) and how expressions refer to it (`{name}`) |
 | `title` | Yes | [Localizable string](#localizable-strings). The field's label |
 
-and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf`, `enableIf`, and `defaultValueExpression`, described under [Features](#features). A `text` or `comment` field MAY also have `patternText`, the message for a rule of the form's JSON Schema ([json-schema.md](json-schema.md#messages)). A `text`, `comment`, or `dropdown` field MAY also have `currentValue` ([Record forms](#record-forms)).
+and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf`, `enableIf`, and `defaultValueExpression`, described under [Features](#features). A `text` or `comment` field MAY also have `patternText`, the message for a rule of the form's JSON Schema ([json-schema.md](json-schema.md#messages)). A `text`, `comment`, `dropdown`, or `radiogroup` field MAY also have `currentValue` ([Record forms](#record-forms)).
 
 The issue body format ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Kinds of value") defines, for each kind of value, how it is normalized, how it is rendered in the human-readable part (empty or not), and how it is written in the data block, where an empty value is `null`. Below, each type states which of those kinds it yields, the JSON type of a non-empty value, and the GitHub issue form element whose layout it shares, citing the captured body in [`fixtures/github-issue-forms/bodies/`](../fixtures/github-issue-forms/bodies/) that shows it. No supported type yields the kinds *code* or *boolean set*.
 
@@ -233,6 +234,30 @@ A single-choice field over a list of choices, with type-ahead filtering (the lib
 - **Issue check:** **applied only in the UI:** the list offers only its choices, but the library's validation accepts any value. The issue check MUST reject a value that is not the `value` of one of the field's choices. (The library's `setData` reports it as `invalidChoiceValue`, and an array as `invalidValueType`.) Hidden and disabled choices: see their entries.
 - **Issue template output:** a `dropdown` element, `id` from `name`, `label` from `title`, `options` the choices' labels in the default locale, in order.
 
+### `radiogroup`
+
+A single-choice field over a list of choices, shown as radio buttons: every choice is on the page from the start, and one click selects it. In a field without `isRequired: true`, the requester can take the choice back with a button beside the field's title.
+
+A `radiogroup` is a `dropdown` with another control. Everything this document and the documents it refers to state about a `dropdown` applies to it: the properties, the kind of value, the issue body, the issue check, and the issue template output. The exception is type-ahead filtering, which it does not have.
+
+```yaml
+- type: radiogroup
+  name: reproducible
+  title: Can you make it happen again?
+  isRequired: true
+  choices:
+    - value: always
+      text: Every time
+    - value: sometimes
+      text: Sometimes
+    - value: once
+      text: It happened once
+```
+
+- **SPEC 6.1:** what a `dropdown` serves, except type-ahead filtering.
+
+See [Choosing a type for a choice list](#choosing-a-type-for-a-choice-list).
+
 ### `checkbox`
 
 A multiple-choice field over a list of choices.
@@ -257,11 +282,20 @@ A `tagbox` is a `checkbox` with another control. Everything this document and th
 
 - **SPEC 6.1:** choice lists with type-ahead filtering in a field that holds several values, and what a `checkbox` serves.
 
-Use a `checkbox` for a few choices, which the requester can compare at a glance, and a `tagbox` for a list too long to read. For an entry that is not in a prepared list, use a separate `text` or `comment` field.
+See [Choosing a type for a choice list](#choosing-a-type-for-a-choice-list). For an entry that is not in a prepared list, use a separate `text` or `comment` field.
+
+### Choosing a type for a choice list
+
+| The requester selects | A few choices, all in view | A long list, filtered while typing |
+| --- | --- | --- |
+| One | [`radiogroup`](#radiogroup) | [`dropdown`](#dropdown) |
+| Several | [`checkbox`](#checkbox) | [`tagbox`](#tagbox) |
+
+Choices in view can be compared without opening a list, and each takes one click. They also make the page longer: up to about five choices are few. A list that is expected to grow SHOULD have a type of the right column from the start. Changing a field between the two types of a row changes neither its issues nor how existing issues are read.
 
 ### Choices
 
-A choice of a `dropdown`, a `checkbox`, or a `tagbox` is either a string, which is both its value and its label, or a mapping. A field with `referenceData` has the rows of its reference data file as choices instead ([reference-data.md](reference-data.md#row)); the rules below apply to them too.
+A choice of a `dropdown`, a `radiogroup`, a `checkbox`, or a `tagbox` is either a string, which is both its value and its label, or a mapping. A field with `referenceData` has the rows of its reference data file as choices instead ([reference-data.md](reference-data.md#row)); the rules below apply to them too.
 
 | Property | Required | Value |
 | --- | --- | --- |
@@ -306,7 +340,7 @@ choices:
 
 - **SPEC 6.1:** client-side validation; conditional requiredness (`requiredIf`).
 - **Issue body:** nothing of its own.
-- **Issue check:** evaluated by the form library on the given values: an absent value, an empty array, and text of only white space fail. A required `dropdown`, `checkbox`, or `tagbox` whose value has no element that is a choice it offers fails too, so a value outside the choices or a hidden choice on such a field is also reported as required (corrected on 2026-11-22; pinned in [`src/supported-subset.test.ts`](../src/supported-subset.test.ts)). Like every rule, it does not apply to a field that is hidden ([`visibleIf`](#visibleif-on-a-field-or-a-page)) or read-only ([`enableIf`](#enableif-on-a-field)) under the values.
+- **Issue check:** evaluated by the form library on the given values: an absent value, an empty array, and text of only white space fail. A required `dropdown`, `radiogroup`, `checkbox`, or `tagbox` whose value has no element that is a choice it offers fails too, so a value outside the choices or a hidden choice on such a field is also reported as required (corrected on 2026-11-22; pinned in [`src/supported-subset.test.ts`](../src/supported-subset.test.ts)). Like every rule, it does not apply to a field that is hidden ([`visibleIf`](#visibleif-on-a-field-or-a-page)) or read-only ([`enableIf`](#enableif-on-a-field)) under the values.
 - **Issue template output:** `isRequired: true` becomes `validations: required: true`, which GitHub applies only in public repositories ("Syntax for GitHub's form schema", read 2026-11-22), unless the field or its page has `visibleIf`: such a field is not required in the issue form, because the issue form shows it always, and requiring it would make the requester enter a value that the issue check rejects when the form would hide the field. `requiredIf` is dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
 
 ### `validators`: `regex` and `expression`
@@ -495,13 +529,13 @@ choices:
 
 Here `group` starts at `ops` and `remarks` starts empty when the requester selects "Web administrator". `reason` has no current value and behaves as in any other form.
 
-**`recordField`** is a property of the form. It MUST be the `name` of a `dropdown` with `referenceData` that is required, by `isRequired: true` or by the form's JSON Schema. The file's rows are the records. At least one field of the form MUST have `currentValue`.
+**`recordField`** is a property of the form. It MUST be the `name` of a `dropdown` or `radiogroup` with `referenceData` that is required, by `isRequired: true` or by the form's JSON Schema. The file's rows are the records. At least one field of the form MUST have `currentValue`.
 
-**`currentValue`** is a property of a `text`, `comment`, or `dropdown` field. It names the attribute ([reference-data.md](reference-data.md#row)) of the records that holds the field's current value. An empty string means that the field is empty. A `checkbox` or `tagbox` field cannot have a current value ([decision 46](decisions.md#46-a-form-that-changes-a-record-starts-at-its-current-values-and-writes-only-the-changes)).
+**`currentValue`** is a property of a `text`, `comment`, `dropdown`, or `radiogroup` field. It names the attribute ([reference-data.md](reference-data.md#row)) of the records that holds the field's current value. An empty string means that the field is empty. A `checkbox` or `tagbox` field cannot have a current value ([decision 46](decisions.md#46-a-form-that-changes-a-record-starts-at-its-current-values-and-writes-only-the-changes)).
 
 - The form MUST have a `recordField`, and the field MUST NOT be the record field.
 - The field MUST NOT have `defaultValueExpression`.
-- Every record's value MUST be one the field can hold: for a `dropdown`, the `value` of one of its choices, from `choices` or `referenceData`, or the empty string; for a `text` field, without a line break.
+- Every record's value MUST be one the field can hold: for a `dropdown` or `radiogroup`, the `value` of one of its choices, from `choices` or `referenceData`, or the empty string; for a `text` field, without a line break.
 - Every record's values SHOULD satisfy the field's rules. The requester has to correct one that does not before completing the form.
 - Current values are compared after the normalization of [SPEC 6.3](../SPEC.md#63-issue-body-format), so white space at either end is not a change.
 
@@ -549,8 +583,7 @@ Everything not listed above is unsupported. Common ones a form author may reach 
 
 | Library feature | Instead |
 | --- | --- |
-| `radiogroup` | `dropdown` |
-| `boolean` | `dropdown` with two choices |
+| `boolean` | `radiogroup` or `dropdown` with two choices |
 | `rating`, `ranking`, `imagepicker`, `matrix`, `multipletext`, `signaturepad`, `slider` | Not available |
 | `text` with `inputType` (`number`, `date`, `email`, …) | `text` with a `regex` validator. The value is a string |
 | `maxLength`, `min`, `max`, `minLength` | `regex` or `expression` validator; `minLength` and `maxLength` in the form's JSON Schema ([json-schema.md](json-schema.md)) |

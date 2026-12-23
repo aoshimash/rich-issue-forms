@@ -5,7 +5,12 @@ import type { Model } from "survey-core";
 import { describe, expect, it } from "vitest";
 import { reopen, writeOnCompletion } from "./completion";
 import { registerCheck, setFaultPolicy } from "./custom-check";
-import type { ChoiceElement, FieldElement, FormDefinition } from "./definition";
+import {
+  type ChoiceElement,
+  type FieldElement,
+  type FormDefinition,
+  isSingleChoice,
+} from "./definition";
 import { evaluate } from "./evaluate";
 import { createForm } from "./form";
 import { readBody } from "./issue-body";
@@ -813,10 +818,10 @@ describe("any record form", () => {
     const count = 3 + random(3);
     for (let index = 0; index < count; index++) {
       const name = `f${index}`;
-      const type = pick(["text", "comment", "dropdown", "dropdown"]);
+      const type = pick(["text", "comment", "dropdown", "radiogroup"]);
       const element: Element = { type, name, title: name.toUpperCase() };
       if (index === 0 || random(4) > 0) element.currentValue = `${name}Now`;
-      if (type === "dropdown") {
+      if (isSingleChoice(type)) {
         element.choices = VALUES.map((value) =>
           random(3) > 0
             ? { value }
@@ -848,7 +853,7 @@ describe("any record form", () => {
     const rows = ["A", "B"].map((value) => {
       const row: Element = { value };
       for (const { name, type } of elements) {
-        const text = type === "dropdown" ? "" : " a ";
+        const text = isSingleChoice(type as string) ? "" : " a ";
         row[`${name}Now`] = pick([...VALUES, "", text]);
       }
       return row;
@@ -892,7 +897,7 @@ describe("any record form", () => {
             | undefined;
           if (
             value !== undefined &&
-            question.getType() === "dropdown" &&
+            isSingleChoice(question.getType()) &&
             !choices?.some((item) => item.value === value && item.isEnabled)
           ) {
             continue;

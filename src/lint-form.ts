@@ -93,6 +93,7 @@ export const SUPPORTED_PROPERTIES = {
   text: TEXT_FIELD_PROPERTIES,
   comment: TEXT_FIELD_PROPERTIES,
   dropdown: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
+  radiogroup: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
   checkbox: CHOICE_FIELD_PROPERTIES,
   tagbox: CHOICE_FIELD_PROPERTIES,
   choiceitem: ["value", "text", "visibleIf", "enableIf"],

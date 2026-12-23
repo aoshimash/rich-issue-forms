@@ -5,12 +5,14 @@
 //
 // Only the kinds of value that the supported field types yield are handled
 // (docs/form-definition.md): text (`text`), multi-line text (`comment`),
-// single choice (`dropdown`), and multiple choice (`checkbox`, `tagbox`).
+// single choice (`dropdown`, `radiogroup`), and multiple choice (`checkbox`,
+// `tagbox`).
 import type { Question } from "survey-core";
 import {
   type FieldType,
   type FormDefinition,
   fieldElements,
+  isSingleChoice,
 } from "./definition";
 import { createForm } from "./form";
 import { isIncluded } from "./included";
@@ -119,7 +121,8 @@ function dataValue(field: Field, value: unknown): DataValue {
       }
       return normalized === "" ? null : normalized;
     }
-    case "dropdown": {
+    case "dropdown":
+    case "radiogroup": {
       if (typeof value !== "string") {
         throw new UnwritableValueError(field.name, "not a string");
       }
@@ -166,6 +169,7 @@ function renderedValue(field: Field, value: DataValue): string {
     case "comment":
       return (value as string | null) ?? NO_RESPONSE;
     case "dropdown":
+    case "radiogroup":
       return value === null ? NONE : labelOf(field, value as string);
     case "checkbox":
     case "tagbox":
@@ -189,8 +193,8 @@ export interface WrittenIssue {
 // Writes the issue title and the issue body for the values of a completed
 // form. `values` has the shape of the library's survey data: one member per
 // field name, absent, `undefined`, or `null` for no value, a string for
-// `text`, `comment`, and `dropdown`, an array of strings for `checkbox` and
-// `tagbox`.
+// `text`, `comment`, `dropdown`, and `radiogroup`, an array of strings for
+// `checkbox` and `tagbox`.
 //
 // Fields that are not included fields under the values (SPEC 6.3) are left
 // out, whatever their value, and so are names that are not fields. Inclusion
@@ -417,7 +421,7 @@ function issueTitle(
     const field = fields.find((item) => item.name === name);
     if (field === undefined || field.type === "comment") {
       throw new Error(
-        `issueTitle: "{${name}}" does not refer to a text, dropdown, checkbox, or tagbox field`,
+        `issueTitle: "{${name}}" does not refer to a text, dropdown, radiogroup, checkbox, or tagbox field`,
       );
     }
     const value = written.get(name);
@@ -755,9 +759,10 @@ function readSection(field: Field, text: string): Section {
   }
   // The empty line after the heading and the one before the next section.
   const rendered = withoutLineBreaksAtEnds(text);
-  const empty = field.type === "dropdown" ? NONE : NO_RESPONSE;
+  const single = isSingleChoice(field.type);
+  const empty = single ? NONE : NO_RESPONSE;
   if (rendered === empty) return { name, text, value: null };
-  const labels = field.type === "dropdown" ? [rendered] : rendered.split(", ");
+  const labels = single ? [rendered] : rendered.split(", ");
   if (new Set(labels).size !== labels.length) {
     return { name, text, problem: "repeated-label" };
   }
@@ -767,8 +772,7 @@ function readSection(field: Field, text: string): Section {
     if (choice === undefined) return { name, text, problem: "unknown-label" };
     chosen.push(choice.value);
   }
-  if (field.type === "dropdown")
-    return { name, text, value: chosen[0] ?? null };
+  if (single) return { name, text, value: chosen[0] ?? null };
   // Labels in any order (SPEC 6.3); the value is in the order of the choice list.
   return {
     name,

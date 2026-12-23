@@ -362,6 +362,13 @@ function renderForm(root: HTMLElement, data: FormData): void {
     cssClasses.tagItem += " rif-tag";
     cssClasses.cleanItem += " rif-tag-remove";
   });
+  // Unlike a dropdown, a radiogroup has no way to take a choice back unless it
+  // is allowed one, which a field that may stay empty needs (decision 54).
+  for (const question of model.getAllQuestions()) {
+    if (question.getType() === "radiogroup" && !question.isRequired) {
+      question.allowClear = true;
+    }
+  }
   // This project's own look for the library's navigation buttons, whose design
   // tokens do not tell the previous button from the next one.
   const { prev, next, complete } = model.css.navigation;

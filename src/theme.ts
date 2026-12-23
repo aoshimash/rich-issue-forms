@@ -59,6 +59,9 @@ export const formTheme: ITheme = {
       "var(--rif-fill-disabled)",
     "--sjs2-color-component-checkbox-false-readonly-border":
       "var(--rif-hairline)",
+    "--sjs2-color-component-radio-false-readonly-bg":
+      "var(--rif-fill-disabled)",
+    "--sjs2-color-component-radio-false-readonly-border": "var(--rif-hairline)",
 
     // Errors.
     "--sjs2-color-bg-alert-primary": "var(--rif-danger)",
@@ -78,6 +81,7 @@ export const formTheme: ITheme = {
     "--sjs2-color-component-formbox-invalid-bg": "var(--rif-surface)",
     "--sjs2-color-component-formbox-focused-bg": "var(--rif-surface)",
     "--sjs2-size-component-checkbox-box": "1.125rem",
+    "--sjs2-size-component-radio-box": "1.125rem",
     "--sjs2-layout-component-input-medium-content-padding-vertical":
       "var(--rif-control-padding-y)",
     "--sjs2-layout-component-input-medium-content-padding-horizontal":
