@@ -19,16 +19,16 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      # The committed vendored files are the build of this source, and the
-      # version record lists them and the vendored workflows (decision 31).
-      - name: Compare the vendored files with the build
+      # The committed prebuilt files are the build of this source, and the
+      # version record lists them (decision 31).
+      - name: Compare the prebuilt files with the build
         run: |
           git status --porcelain --untracked-files=all -- .github/rich-issue-forms
           test -z "$(git status --porcelain --untracked-files=all -- .github/rich-issue-forms)"
       # A pull request that changes the skill's assets or references is a
-      # release: they must be a copy of the vendored files and the format
+      # release: they must be a copy of the prebuilt files and the format
       # references committed with them (decisions 31 and 39).
-      - name: Compare a release with the vendored files
+      - name: Compare a release with the prebuilt files
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -40,5 +40,5 @@ jobs:
           fi
       - run: npm run lint-sample
       - run: npm run check-sample
-      - run: npm run test-sample-cases
-      - run: npm run test-sample-parity
+      # The action of this commit, as repositories run it on a pull request.
+      - uses: $/actions/check-definitions

@@ -1,0 +1,93 @@
+// The prebuilt Node.js programs run from a directory that holds only the
+// prebuilt files, on a repository that holds only the definitions, with
+// nothing to install (decisions 14 and 51).
+import { spawnSync } from "node:child_process";
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+
+let programs: string;
+let repository: string;
+
+beforeAll(() => {
+  programs = mkdtempSync(join(tmpdir(), "prebuilt-programs-"));
+  cpSync(join(root, ".github/rich-issue-forms"), programs, { recursive: true });
+  repository = mkdtempSync(join(tmpdir(), "prebuilt-programs-repository-"));
+  for (const path of [".github/ISSUE_TEMPLATE", "rich-issue-forms"]) {
+    cpSync(join(root, path), join(repository, path), { recursive: true });
+  }
+});
+
+afterAll(() => {
+  rmSync(programs, { recursive: true, force: true });
+  rmSync(repository, { recursive: true, force: true });
+});
+
+function run(program: string, args: string[]) {
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [join(programs, program), ...args],
+    { cwd: repository, encoding: "utf8", timeout: 20_000 },
+  );
+  return { status, stdout, stderr };
+}
+
+describe("a repository with only the definitions", () => {
+  it("runs the linter", () => {
+    const { status, stderr } = run("lint-definitions.js", ["rich-issue-forms"]);
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+  });
+
+  it("runs the issue check", () => {
+    const { status } = run("check-issue.js", [
+      "rich-issue-forms",
+      join(root, "fixtures/sample-form-bodies/every-field-filled.md"),
+    ]);
+    expect(status).toBe(0);
+  });
+
+  it("runs the site generator, which copies the form site runtime", () => {
+    const { status } = run("generate-site.js", [
+      "rich-issue-forms",
+      "site",
+      "octo-org/forms",
+    ]);
+    expect(status).toBe(0);
+    expect(existsSync(join(repository, "site/_assets/form-site.js"))).toBe(
+      true,
+    );
+  });
+
+  it("allows warnings, and not errors, with --allow-warnings", () => {
+    // A reference data file that no form uses is a warning.
+    writeFileSync(
+      join(repository, "rich-issue-forms/data/unused.yaml"),
+      "choices:\n  - value: a\n    text: A\n",
+    );
+    const lint = (...args: string[]) =>
+      run("lint-definitions.js", [...args, "rich-issue-forms"]);
+    expect(lint().status).toBe(1);
+    const allowed = lint("--allow-warnings");
+    expect(allowed.stdout).toContain("0 error(s), 1 warning(s)");
+    expect(allowed.status).toBe(0);
+
+    appendFileSync(
+      join(repository, "rich-issue-forms/forms/bug-report.yaml"),
+      "\nnotAProperty: 1\n",
+    );
+    expect(lint("--allow-warnings").status).toBe(1);
+    expect(lint("--no-such-option").status).toBe(2);
+  });
+});

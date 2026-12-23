@@ -1,9 +1,14 @@
-name: Check an issue against its rich-issue-forms form
-description: Runs the issue check on the issue of the event, against rich-issue-forms/ of the checked-out repository, and writes the job summary.
-inputs:
-  body-file:
-    description: Trial only. A file to check instead of the body of the issue of the event.
-    default: ""
+# Runs the issue check of this version of rich-issue-forms on the issue of the
+# event, against the definitions in rich-issue-forms/ of the checked-out
+# repository, and shows the result in the run's job summary. It only reports:
+# it does not comment on, label, close, or change the issue, and needs no
+# permission but reading the repository.
+#
+# The issue is untrusted input. Its body is read from the event payload file
+# as data; no expression puts an issue-controlled string into a script, and
+# workflow commands are stopped while the issue check prints.
+name: Check an issue with rich-issue-forms
+description: Checks the issue of the event against the rules of its form and shows the result in the job summary
 runs:
   using: composite
   steps:
@@ -16,11 +21,8 @@ runs:
         node -e '
           const { readFileSync, writeFileSync } = require("node:fs");
           const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
-          const { BODY_FILE } = process.env;
-          writeFileSync(process.argv[1], BODY_FILE ? readFileSync(BODY_FILE, "utf8") : (event.issue.body ?? ""));
+          writeFileSync(process.argv[1], event.issue.body ?? "");
         ' "$RUNNER_TEMP/issue-body.md"
-      env:
-        BODY_FILE: ${{ inputs.body-file }}
     # Exit statuses: 0 pass, 1 fail, 2 could not run, 3 unidentified form.
     # A fail and could not run fail the run; an unidentified form, which
     # every issue without a data block is, does not. The job summary shows

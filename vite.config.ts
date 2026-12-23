@@ -1,8 +1,8 @@
 import { defineConfig } from "vitest/config";
 
-// The vendored files are built into this directory and committed
+// The prebuilt files are built into this directory and committed
 // (decision 31).
-const VENDORED_DIR = ".github/rich-issue-forms";
+const PREBUILT_DIR = ".github/rich-issue-forms";
 
 // `vite build` builds the form site runtime for the browser into
 // .github/rich-issue-forms/form-site/. `vite build --mode node` builds the
@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) =>
     ? {
         build: {
           ssr: true,
-          outDir: VENDORED_DIR,
+          outDir: PREBUILT_DIR,
           emptyOutDir: false,
           target: "node26",
           rolldownOptions: {
@@ -41,7 +41,7 @@ export default defineConfig(({ mode }) =>
         // Preview serves only files that exist, as a static host does.
         appType: "mpa",
         build: {
-          outDir: `${VENDORED_DIR}/form-site`,
+          outDir: `${PREBUILT_DIR}/form-site`,
           lib: {
             entry: "src/form-site.ts",
             formats: ["es"],

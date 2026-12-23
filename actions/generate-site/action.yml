@@ -1,8 +1,12 @@
-name: Generate the rich-issue-forms site
-description: Generates the static form site from the definitions in rich-issue-forms/ of the checked-out repository.
+# Generates the form site with this version of rich-issue-forms from the
+# definitions in rich-issue-forms/ of the checked-out repository. The forms
+# open the new-issue page of the repository the workflow runs in. Nothing is
+# installed from a package registry.
+name: Generate a rich-issue-forms site
+description: Generates the static form site from the definitions in rich-issue-forms/
 inputs:
   output:
-    description: The directory to write the site to. It must not exist or be empty.
+    description: The directory to write the site to. If it exists, it must be empty.
     required: true
 runs:
   using: composite
@@ -10,7 +14,8 @@ runs:
     - uses: actions/setup-node@v7
       with:
         node-version: "26"
-    - shell: bash
+    - name: Generate the site
+      shell: bash
       run: node "$GITHUB_ACTION_PATH/../../.github/rich-issue-forms/generate-site.js" rich-issue-forms "$OUTPUT" "$GITHUB_REPOSITORY"
       env:
         OUTPUT: ${{ inputs.output }}

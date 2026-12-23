@@ -1,13 +1,15 @@
-// The vendored issue check workflow (.github/workflows/rich-issue-forms-
-// issue-check.yml, docs/issue-check.md, "The issue check workflow"): what it
-// is allowed to do, and its two scripts run as the runner runs them, with
-// bash, on event payloads whose issue body is hostile. The scripts run the
-// committed check-issue.js, which CI compares with a build of the source.
+// The actions that repositories run (actions/), and the workflows that call
+// them: the skill's templates and this repository's own. What the workflows
+// are allowed to do, and the scripts of the issue check action run as the
+// runner runs them, with bash, on event payloads whose issue body is hostile.
+// The scripts run the committed prebuilt files, which CI compares with a build
+// of the source.
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -19,21 +21,22 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const workflowPath = join(
-  root,
-  ".github/workflows/rich-issue-forms-issue-check.yml",
-);
-const source = readFileSync(workflowPath, "utf8");
+const TEMPLATES = "skills/rich-issue-forms/templates/workflows";
+
+function read(path: string): string {
+  return readFileSync(join(root, path), "utf8");
+}
 
 interface Step {
   name?: string;
   uses?: string;
   run?: string;
+  shell?: string;
   with?: Record<string, unknown>;
-  env?: unknown;
+  env?: Record<string, string>;
 }
 interface Workflow {
-  "run-name": string;
+  "run-name"?: string;
   on: unknown;
   permissions: unknown;
   jobs: Record<
@@ -41,70 +44,139 @@ interface Workflow {
     { permissions: unknown; steps: Step[]; [key: string]: unknown }
   >;
 }
-const workflow = parse(source) as Workflow;
-const steps = Object.values(workflow.jobs).flatMap((job) => job.steps);
+interface Action {
+  inputs?: Record<string, unknown>;
+  runs: { using: string; steps: Step[] };
+}
 
-function fixture(name: string): string {
-  return readFileSync(
-    join(root, `fixtures/sample-form-bodies/${name}.md`),
-    "utf8",
+const actions = readdirSync(join(root, "actions"));
+const action = (name: string) =>
+  parse(read(`actions/${name}/action.yml`)) as Action;
+const template = (name: string) =>
+  read(`${TEMPLATES}/rich-issue-forms-${name}.yml`);
+
+function expressions(source: string): string[] {
+  return [...source.matchAll(/\$\{\{(.*?)\}\}/g)].map((match) =>
+    (match[1] ?? "").trim(),
   );
 }
 
-describe("the workflow file", () => {
-  it("starts with the vendored-file comment", () => {
-    expect(source.startsWith("# Vendored from rich-issue-forms.")).toBe(true);
+function fixture(name: string): string {
+  return read(`fixtures/sample-form-bodies/${name}.md`);
+}
+
+describe.each(actions)("the action %s", (name) => {
+  const { runs } = action(name);
+
+  it("runs only prebuilt files that exist, on the Node.js version they are built for", () => {
+    expect(runs.using).toBe("composite");
+    expect(runs.steps[0]).toEqual({
+      uses: "actions/setup-node@v7",
+      with: { "node-version": "26" },
+    });
+    const source = read(`actions/${name}/action.yml`);
+    const programs = [
+      ...source.matchAll(/"\$GITHUB_ACTION_PATH\/\.\.\/\.\.\/([^"]+)"/g),
+    ].map((match) => match[1] ?? "");
+    expect(programs.length).toBeGreaterThan(0);
+    for (const program of programs) {
+      expect(existsSync(join(root, program)), program).toBe(true);
+    }
   });
+
+  it("uses no secret, and no expression inside a script", () => {
+    const source = read(`actions/${name}/action.yml`);
+    expect(source).not.toMatch(/secrets\.|github\.token/);
+    for (const step of runs.steps) {
+      expect(step.run ?? "").not.toContain("${{");
+    }
+  });
+});
+
+describe("the skill's workflows", () => {
+  const names = readdirSync(join(root, TEMPLATES));
+
+  it.each(names)(
+    "%s calls an action of a release, in a job that can only read the repository",
+    (name) => {
+      const workflow = parse(read(`${TEMPLATES}/${name}`)) as Workflow;
+      expect(workflow.permissions).toEqual({});
+      const calling = Object.values(workflow.jobs).filter((job) =>
+        job.steps.some((step) =>
+          step.uses?.startsWith("aoshimash/rich-issue-forms/"),
+        ),
+      );
+      expect(calling).toHaveLength(1);
+      expect(calling[0]?.permissions).toEqual({ contents: "read" });
+      for (const step of calling[0]?.steps ?? []) {
+        const own = /^aoshimash\/rich-issue-forms\/actions\/(.+)@VERSION$/.exec(
+          step.uses ?? "",
+        );
+        if (own !== null) {
+          expect(actions).toContain(own[1]);
+          // Every input the workflow passes is one the action has.
+          const inputs = Object.keys(action(own[1] ?? "").inputs ?? {});
+          expect(inputs).toEqual(Object.keys(step.with ?? {}));
+        } else {
+          expect(step.uses).toMatch(/^actions\/[a-z-]+@v\d+$/);
+        }
+      }
+      expect(calling[0]?.steps[0]).toEqual({
+        uses: "actions/checkout@v7",
+        with: { "persist-credentials": false },
+      });
+    },
+  );
+
+  it("are the ones this repository runs, with the actions of its own commit", () => {
+    const ofThisCommit = (source: string) =>
+      source.replace(
+        /aoshimash\/rich-issue-forms(\/actions\/[a-z-]+)@VERSION/g,
+        "$$$1",
+      );
+    expect(read(".github/workflows/rich-issue-forms-issue-check.yml")).toBe(
+      ofThisCommit(template("issue-check")),
+    );
+    // The deploy workflow also runs when the generator itself changes.
+    const own = parse(
+      read(".github/workflows/rich-issue-forms-deploy.yml"),
+    ) as { on: { push: { paths: string[] } } };
+    own.on.push.paths = own.on.push.paths.filter(
+      (path) =>
+        path !== ".github/rich-issue-forms/**" &&
+        path !== "actions/generate-site/**",
+    );
+    expect(own).toEqual(parse(ofThisCommit(template("deploy"))));
+  });
+});
+
+describe("the issue check workflow", () => {
+  const source = template("issue-check");
+  const workflow = parse(source) as Workflow;
 
   it("runs on an issue being opened or edited, and on nothing else", () => {
     expect(workflow.on).toEqual({ issues: { types: ["opened", "edited"] } });
   });
 
-  it("has no permission but reading the repository's contents", () => {
-    expect(workflow.permissions).toEqual({});
-    for (const job of Object.values(workflow.jobs)) {
-      expect(job.permissions).toEqual({ contents: "read" });
-    }
-  });
-
-  it("uses no secret and passes no issue-controlled string through an expression", () => {
-    const expressions = [...source.matchAll(/\$\{\{(.*?)\}\}/g)].map((match) =>
-      (match[1] ?? "").trim(),
-    );
+  it("passes no issue-controlled string through an expression", () => {
     // The issue number is an integer from GitHub, not from the issue author.
-    expect(expressions).toEqual(["github.event.issue.number"]);
+    expect(expressions(source)).toEqual(["github.event.issue.number"]);
     expect(workflow["run-name"]).toContain(`\${{ github.event.issue.number }}`);
-    for (const step of steps) {
-      expect(step.env).toBeUndefined();
-      expect(step.run ?? "").not.toContain("${{");
-    }
-    expect(source).not.toMatch(/secrets\./);
-  });
-
-  it("uses the actions at the major versions the deploy workflow uses, without credentials", () => {
-    const deploy = readFileSync(
-      join(root, ".github/workflows/rich-issue-forms-deploy.yml"),
-      "utf8",
-    );
-    const uses = steps.flatMap((step) => (step.uses ? [step.uses] : []));
-    expect(uses).toEqual(["actions/checkout@v7", "actions/setup-node@v7"]);
-    for (const action of uses) {
-      expect(deploy).toContain(`uses: ${action}`);
-    }
-    expect(steps[0]?.with).toEqual({ "persist-credentials": false });
+    expect(expressions(read("actions/check-issue/action.yml"))).toEqual([]);
   });
 });
 
-describe("the workflow's scripts", () => {
+describe("the scripts of the issue check action", () => {
+  const { steps } = action("check-issue").runs;
   let work: string;
   beforeEach(() => {
     work = mkdtempSync(join(tmpdir(), "issue-check-workflow-"));
     return () => rmSync(work, { recursive: true, force: true });
   });
 
-  // Runs every `run:` step in order, as the runner does with its default
-  // shell for ubuntu-latest (`bash -e {0}`), in `cwd` (the repository root by
-  // default), with the issue body in the event payload file. Returns the last
+  // Runs every `run:` step in order, as the runner does with `shell: bash`
+  // (`bash --noprofile --norc -eo pipefail {0}`), in `cwd` (the repository
+  // root by default), with the issue body in the event payload file. Returns the last
   // step's exit status, its output with standard error merged as the runner
   // logs it, and the job summary.
   function runSteps(body: string | null, cwd = root) {
@@ -118,16 +190,21 @@ describe("the workflow's scripts", () => {
       const script = join(work, `step-${index}.sh`);
       writeFileSync(script, step.run);
       // Both streams into one, in the order written, as the runner logs them.
-      const run = spawnSync("bash", ["-c", 'exec bash -e "$0" 2>&1', script], {
-        cwd,
-        encoding: "utf8",
-        env: {
-          PATH: process.env.PATH,
-          GITHUB_EVENT_PATH: event,
-          GITHUB_STEP_SUMMARY: summary,
-          RUNNER_TEMP: work,
+      const run = spawnSync(
+        "bash",
+        ["-c", 'exec bash --noprofile --norc -eo pipefail "$0" 2>&1', script],
+        {
+          cwd,
+          encoding: "utf8",
+          env: {
+            PATH: process.env.PATH,
+            GITHUB_ACTION_PATH: join(root, "actions/check-issue"),
+            GITHUB_EVENT_PATH: event,
+            GITHUB_STEP_SUMMARY: summary,
+            RUNNER_TEMP: work,
+          },
         },
-      });
+      );
       result = { status: run.status ?? -1, output: run.stdout + run.stderr };
       if (result.status !== 0) break;
     }
@@ -201,17 +278,11 @@ describe("the workflow's scripts", () => {
   });
 
   it("fails the run with status 2 when the definitions do not lint clean", () => {
-    // A checkout whose vendored files are this repository's and whose form
-    // definition uses an unsupported field type.
+    // A checkout whose form definition uses an unsupported field type.
     const checkout = join(work, "checkout");
     cpSync(join(root, "rich-issue-forms"), join(checkout, "rich-issue-forms"), {
       recursive: true,
     });
-    cpSync(
-      join(root, ".github/rich-issue-forms"),
-      join(checkout, ".github/rich-issue-forms"),
-      { recursive: true },
-    );
     const form = join(checkout, "rich-issue-forms/forms/new-environment.yaml");
     writeFileSync(
       form,
@@ -232,11 +303,6 @@ describe("the workflow's scripts", () => {
     cpSync(join(root, "rich-issue-forms"), join(checkout, "rich-issue-forms"), {
       recursive: true,
     });
-    cpSync(
-      join(root, ".github/rich-issue-forms"),
-      join(checkout, ".github/rich-issue-forms"),
-      { recursive: true },
-    );
     writeFileSync(
       join(checkout, "rich-issue-forms/checks/network-range.mjs"),
       'export default function () { process.stdout.write("{\\"result\\":\\"fail\\"}\\n"); process.reallyExit(0); }\n',
