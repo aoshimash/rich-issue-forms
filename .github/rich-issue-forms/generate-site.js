@@ -1,4 +1,4 @@
-import { $ as defaultText, G as checksOf, H as placePages, I as message, Q as formTitle, V as pagesLeadingToForm, X as escapeHtml, Y as descriptionHtml, _ as emittedIssueForms, c as guardExit, et as localesOf, f as onObservedError, g as compareIssueForms, i as lintDefinitions, l as installGuard, m as untilIdle, r as formatFinding, tt as localize, v as issueFormDir, y as issueFormFileName, z as DefinitionError } from "./shared.js";
+import { G as checksOf, H as placePages, I as message, Q as formTitle, V as pagesLeadingToForm, X as escapeHtml, Y as descriptionHtml, _ as emittedIssueForms, c as guardExit, f as onObservedError, g as compareIssueForms, i as lintDefinitions, l as installGuard, m as untilIdle, nt as localesOf, r as formatFinding, rt as localize, tt as defaultText, v as issueFormDir, y as issueFormFileName, z as DefinitionError } from "./shared.js";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";

@@ -307,6 +307,14 @@ function renderForm(root: HTMLElement, data: FormData): void {
   model.questionErrorLocation = "bottom";
   model.fitToContainer = false;
   model.applyTheme(formTheme);
+  // This project's own classes on the entries of a tagbox, which the library
+  // has no design tokens for (src/form-site.css, decision 49).
+  model.onUpdateQuestionCssClasses.add((_, { question, cssClasses }) => {
+    if (question.getType() !== "tagbox") return;
+    cssClasses.controlValue += " rif-tags";
+    cssClasses.tagItem += " rif-tag";
+    cssClasses.cleanItem += " rif-tag-remove";
+  });
   const trail = element("div", "rif-trail-area");
   const title = element("h1", "rif-title");
   const description = element("div", "rif-description-area");

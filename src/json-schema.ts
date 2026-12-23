@@ -10,6 +10,8 @@ import {
   type FieldElement,
   type FormDefinition,
   fieldElements,
+  isChoiceType,
+  isMultipleChoice,
 } from "./definition";
 import { type Issue, type Path, Reporter } from "./lint-rules";
 import { isRecord } from "./lint-values";
@@ -540,7 +542,7 @@ function checkFieldRules(
   const { name, type } = field;
   const mismatch = (message: string) =>
     reporter.report("schema-field-mismatch", [...path, "type"], message);
-  const array = type === "checkbox";
+  const array = isMultipleChoice(type);
   if (
     rules.types !== undefined &&
     !rules.types.has(array ? "array" : "string")
@@ -553,13 +555,13 @@ function checkFieldRules(
   if (array) {
     if (hasStringRule(rules)) {
       mismatch(
-        `a checkbox field's value is an array; put enum, pattern, minLength, and maxLength of the schema's property "${name}" under items`,
+        `a ${type} field's value is an array; put enum, pattern, minLength, and maxLength of the schema's property "${name}" under items`,
       );
       return;
     }
     if (rules.items?.types !== undefined && !rules.items.types.has("string")) {
       mismatch(
-        `the elements of a checkbox field's value are strings, and the items of the schema's property "${name}" are not`,
+        `the elements of a ${type} field's value are strings, and the items of the schema's property "${name}" are not`,
       );
       return;
     }
@@ -584,7 +586,7 @@ function checkFieldRules(
       "key",
     );
   }
-  if (type !== "dropdown" && type !== "checkbox") return;
+  if (!isChoiceType(type)) return;
   // The choices: every one must satisfy the rules, which the issue check then
   // enforces by rejecting any value that is not a choice.
   const choiceRules = array ? (rules.items ?? {}) : rules;
@@ -611,7 +613,7 @@ function checkFieldRules(
 // (docs/json-schema.md): `required` makes a field required, and `pattern`,
 // `minLength`, and `maxLength` of a `text` or `comment` field become
 // validators of the internal type `schema`, which a form definition cannot
-// declare itself. A `dropdown` or `checkbox` gets nothing: the linter has
+// declare itself. A choice field gets nothing: the linter has
 // checked that each of its choices satisfies the rules, and a value that is
 // not a choice is already rejected. `schema` and `patternText` are removed.
 // Without a schema, `resolved` is returned as it is.

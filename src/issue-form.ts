@@ -9,6 +9,8 @@ import { stringify } from "yaml";
 import {
   type FormDefinition,
   fieldElements,
+  isChoiceType,
+  isMultipleChoice,
   type PlacedField,
 } from "./definition";
 import { descriptionSummary } from "./description";
@@ -85,8 +87,8 @@ export function writeIssueForm(definition: FormDefinition): string {
     const attributes: Record<string, unknown> = { label: field.label };
     const help = defaultText(element.description);
     if (nonBlank(help)) attributes.description = help;
-    if (field.type === "checkbox") attributes.multiple = true;
-    if (field.type === "dropdown" || field.type === "checkbox") {
+    if (isMultipleChoice(field.type)) attributes.multiple = true;
+    if (isChoiceType(field.type)) {
       attributes.options = field.choices.map((choice) => choice.label);
     }
     // A field is emitted as required only if it is required and nothing can
@@ -132,6 +134,7 @@ const TYPES = {
   comment: "textarea",
   dropdown: "dropdown",
   checkbox: "dropdown",
+  tagbox: "dropdown",
 } as const;
 
 // The forms that emit an issue form, by form ID, and the text of each.

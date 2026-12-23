@@ -6608,6 +6608,19 @@ function localesOf(text, defaultLocale) {
 	return Object.keys(text).map((key) => key === "default" ? defaultLocale : key);
 }
 // src/definition.ts
+var FIELD_TYPES = [
+	"text",
+	"comment",
+	"dropdown",
+	"checkbox",
+	"tagbox"
+];
+function isMultipleChoice(type) {
+	return type === "checkbox" || type === "tagbox";
+}
+function isChoiceType(type) {
+	return type === "dropdown" || isMultipleChoice(type);
+}
 function formTitle(definition) {
 	const title = defaultText(definition.title) ?? "";
 	return title.trim() === "" ? definition.formId : title;
@@ -90312,7 +90325,7 @@ function checkValueOf(question) {
 	if (!isIncluded(question)) return null;
 	const value = question.value;
 	const type = question.getType();
-	if (type === "checkbox") {
+	if (isMultipleChoice(type)) {
 		if (!Array.isArray(value)) return null;
 		const chosen = question.choices.map((choice) => choice.value).filter((choice, index, all) => typeof choice === "string" && value.includes(choice) && all.indexOf(choice) === index);
 		return chosen.length === 0 ? null : Object.freeze(chosen);
@@ -90856,18 +90869,18 @@ function checkFormAgainstSchema(definition, resolved, schema) {
 function checkFieldRules(field, rules, path, resolved, reporter) {
 	const { name, type } = field;
 	const mismatch = (message) => reporter.report("schema-field-mismatch", [...path, "type"], message);
-	const array = type === "checkbox";
+	const array = isMultipleChoice(type);
 	if (rules.types !== void 0 && !rules.types.has(array ? "array" : "string")) {
 		mismatch(`a ${type} field's value is ${array ? "an array of strings" : "a string"}, and the schema's property "${name}" does not allow ${array ? "an array" : "a string"}`);
 		return;
 	}
 	if (array) {
 		if (hasStringRule(rules)) {
-			mismatch(`a checkbox field's value is an array; put enum, pattern, minLength, and maxLength of the schema's property "${name}" under items`);
+			mismatch(`a ${type} field's value is an array; put enum, pattern, minLength, and maxLength of the schema's property "${name}" under items`);
 			return;
 		}
 		if (rules.items?.types !== void 0 && !rules.items.types.has("string")) {
-			mismatch(`the elements of a checkbox field's value are strings, and the items of the schema's property "${name}" are not`);
+			mismatch(`the elements of a ${type} field's value are strings, and the items of the schema's property "${name}" are not`);
 			return;
 		}
 	} else if (rules.items !== void 0) {
@@ -90879,7 +90892,7 @@ function checkFieldRules(field, rules, path, resolved, reporter) {
 		return;
 	}
 	if (Object.hasOwn(field, "patternText") && rules.pattern === void 0) reporter.report("pattern-text-without-pattern", [...path, "patternText"], `the schema's property "${name}" has no pattern`, "key");
-	if (type !== "dropdown" && type !== "checkbox") return;
+	if (!isChoiceType(type)) return;
 	const choiceRules = array ? rules.items ?? {} : rules;
 	const fromData = field.referenceData !== void 0;
 	resolved?.choices?.forEach((choice, index) => {
@@ -91100,6 +91113,7 @@ for (const type of [
 	name: "currentValue",
 	visible: false
 });
+settings.tagboxCloseOnSelect = true;
 function createForm(definition) {
 	surveyLocalization.defaultLocale = definition.defaultLocale;
 	registerAttributes(definition);
@@ -91516,6 +91530,7 @@ function dataValue(field, value) {
 			if (!field.choices.some((choice) => choice.value === value)) throw new UnwritableValueError(field.name, `no choice "${value}"`);
 			return value;
 		case "checkbox":
+		case "tagbox":
 			if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) throw new UnwritableValueError(field.name, "not an array of strings");
 			if (new Set(value).size !== value.length) throw new UnwritableValueError(field.name, "a repeated choice");
 			for (const item of value) if (!field.choices.some((choice) => choice.value === item)) throw new UnwritableValueError(field.name, `no choice "${item}"`);
@@ -91533,7 +91548,8 @@ function renderedValue(field, value) {
 		case "text":
 		case "comment": return value ?? NO_RESPONSE;
 		case "dropdown": return value === null ? NONE : labelOf(field, value);
-		case "checkbox": return value === null ? NO_RESPONSE : value.map((item) => labelOf(field, item)).join(", ");
+		case "checkbox":
+		case "tagbox": return value === null ? NO_RESPONSE : value.map((item) => labelOf(field, item)).join(", ");
 	}
 }
 var NO_RESPONSE = "_No response_";
@@ -91653,7 +91669,7 @@ function issueTitle(definition, fields, written) {
 		if (part.kind !== "reference") throw new Error("issueTitle: a brace outside a reference");
 		const { name } = part;
 		const field = fields.find((item) => item.name === name);
-		if (field === void 0 || field.type === "comment") throw new Error(`issueTitle: "{${name}}" does not refer to a text, dropdown, or checkbox field`);
+		if (field === void 0 || field.type === "comment") throw new Error(`issueTitle: "{${name}}" does not refer to a text, dropdown, checkbox, or tagbox field`);
 		const value = written.get(name);
 		if (value !== void 0 && value !== null) title += renderedValue(field, value);
 	}
@@ -91892,8 +91908,8 @@ function writeIssueForm(definition) {
 		const attributes = { label: field.label };
 		const help = defaultText(element.description);
 		if (nonBlank(help)) attributes.description = help;
-		if (field.type === "checkbox") attributes.multiple = true;
-		if (field.type === "dropdown" || field.type === "checkbox") attributes.options = field.choices.map((choice) => choice.label);
+		if (isMultipleChoice(field.type)) attributes.multiple = true;
+		if (isChoiceType(field.type)) attributes.options = field.choices.map((choice) => choice.label);
 		const required = element.isRequired === true && page.visibleIf === void 0 && element.visibleIf === void 0;
 		return {
 			type: TYPES[field.type],
@@ -91928,7 +91944,8 @@ var TYPES = {
 	text: "input",
 	comment: "textarea",
 	dropdown: "dropdown",
-	checkbox: "dropdown"
+	checkbox: "dropdown",
+	tagbox: "dropdown"
 };
 function emittedIssueForms(forms) {
 	const emitted = /* @__PURE__ */ new Map();
@@ -92130,7 +92147,7 @@ function checkTitleReference(name, fields, reporter) {
 		return;
 	}
 	if (field.type === "comment") {
-		reporter.report("issue-title-reference", ISSUE_TITLE, `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, and checkbox fields`);
+		reporter.report("issue-title-reference", ISSUE_TITLE, `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, checkbox, and tagbox fields`);
 		return;
 	}
 	if (field.type === "text" && !field.bounded) reporter.report("issue-title-unbounded", ISSUE_TITLE, `{${name}} refers to a text field without a regex validator, or a pattern or maxLength in the form's JSON Schema; one should bound the length of its value`);
@@ -92276,6 +92293,7 @@ var SUPPORTED_PROPERTIES = {
 	comment: TEXT_FIELD_PROPERTIES,
 	dropdown: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
 	checkbox: CHOICE_FIELD_PROPERTIES,
+	tagbox: CHOICE_FIELD_PROPERTIES,
 	choiceitem: [
 		"value",
 		"text",
@@ -92307,12 +92325,6 @@ var SUPPORTED_PROPERTIES = {
 	],
 	fixedValue: ["name", "value"]
 };
-var FIELD_TYPES = [
-	"text",
-	"comment",
-	"dropdown",
-	"checkbox"
-];
 var VALIDATOR_CLASSES = {
 	regex: "regexvalidator",
 	expression: "expressionvalidator",
@@ -92473,11 +92485,11 @@ var FormReader = class {
 			"defaultValueExpression"
 		]) if (has(value, key)) this.queueExpression(value[key], [...path, key]);
 		if (has(value, "validators") && this.checkValidators(value.validators, [...path, "validators"], typeof value.name === "string" && value.name !== "" ? value.name : void 0)) field.bounded = true;
-		if (type === "dropdown" || type === "checkbox") this.checkChoiceField(value, type, path);
+		if (isChoiceType(type)) this.checkChoiceField(value, type, path);
 		if (outline.fields.get(field.name) !== field) return;
 		field.dependencies = dependenciesOf(value);
 		if (typeof value.visibleIf === "string") field.visibleIf = value.visibleIf;
-		if (has(value, "currentValue") && type !== "checkbox") {
+		if (has(value, "currentValue") && !isMultipleChoice(type)) {
 			const currentPath = [...path, "currentValue"];
 			if (!expectString(value.currentValue, currentPath, reporter)) return;
 			field.currentValue = value.currentValue;
@@ -92576,7 +92588,7 @@ var FormReader = class {
 				choiceValue = choice;
 				label = choice;
 			} else if (isRecord(choice)) {
-				checkProperties(choice, type === "checkbox" ? "checkboxitem" : "choiceitem", itemPath, reporter);
+				checkProperties(choice, isMultipleChoice(type) ? "checkboxitem" : "choiceitem", itemPath, reporter);
 				if (expectKey(choice, "value", itemPath, reporter) && expectString(choice.value, [...itemPath, "value"], reporter)) choiceValue = choice.value;
 				if (has(choice, "text")) {
 					checkLocalizable(choice.text, [...itemPath, "text"], reporter);
@@ -92584,7 +92596,7 @@ var FormReader = class {
 					labelPath = [...itemPath, "text"];
 				} else label = choiceValue;
 				for (const key of ["visibleIf", "enableIf"]) if (has(choice, key)) this.queueExpression(choice[key], [...itemPath, key]);
-				if (type === "checkbox" && has(choice, "isExclusive") && typeof choice.isExclusive !== "boolean") reporter.report("invalid-type", [...itemPath, "isExclusive"], `expected true or false, found ${describe(choice.isExclusive)}`);
+				if (isMultipleChoice(type) && has(choice, "isExclusive") && typeof choice.isExclusive !== "boolean") reporter.report("invalid-type", [...itemPath, "isExclusive"], `expected true or false, found ${describe(choice.isExclusive)}`);
 			} else {
 				reporter.report("invalid-type", itemPath, `expected a string or a mapping, found ${describe(choice)}; quote a value such as 1 or true`);
 				return;
@@ -93409,4 +93421,4 @@ function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;
 	return `${finding.file}${position}: ${finding.severity} ${finding.rule}: ${finding.message} (at ${finding.path})`;
 }
-export { defaultText as $, fieldNames as A, IDENTIFIER as B, readBody as C, writeSections as D, writeIssue as E, SchemaValidator as F, checksOf as G, placePages as H, message as I, isIncluded as J, registerCheck as K, SCHEMAS_DIR as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, createForm as P, formTitle as Q, isRecord as R, fieldsOf as S, readSections as T, formatPath as U, pagesLeadingToForm as V, CheckValidator as W, escapeHtml as X, descriptionHtml as Y, fieldElements as Z, emittedIssueForms as _, parseYamlDocument as a, UnwritableValueError as b, guardExit as c, observedErrors as d, localesOf as et, onObservedError as f, compareIssueForms as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, trackedFields as j, currentValuesIn as k, installGuard as l, untilIdle as m, SITE_FILE as n, require_dist as nt, DATA_DIR as o, ticks as p, normalizeText as q, formatFinding as r, CHECKS_DIR as s, FORMS_DIR as t, localize as tt, isLoading as u, issueFormDir as v, readFormIdSection as w, compareParts as x, issueFormFileName as y, DefinitionError as z };
+export { isChoiceType as $, fieldNames as A, IDENTIFIER as B, readBody as C, writeSections as D, writeIssue as E, SchemaValidator as F, checksOf as G, placePages as H, message as I, isIncluded as J, registerCheck as K, SCHEMAS_DIR as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, createForm as P, formTitle as Q, isRecord as R, fieldsOf as S, readSections as T, formatPath as U, pagesLeadingToForm as V, CheckValidator as W, escapeHtml as X, descriptionHtml as Y, fieldElements as Z, emittedIssueForms as _, parseYamlDocument as a, UnwritableValueError as b, guardExit as c, observedErrors as d, isMultipleChoice as et, onObservedError as f, compareIssueForms as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, require_dist as it, trackedFields as j, currentValuesIn as k, installGuard as l, untilIdle as m, SITE_FILE as n, localesOf as nt, DATA_DIR as o, ticks as p, normalizeText as q, formatFinding as r, localize as rt, CHECKS_DIR as s, FORMS_DIR as t, defaultText as tt, isLoading as u, issueFormDir as v, readFormIdSection as w, compareParts as x, issueFormFileName as y, DefinitionError as z };

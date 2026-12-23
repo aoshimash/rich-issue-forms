@@ -92,7 +92,7 @@ A form MUST support:
 - **Client-side validation** evaluated on every value change, not only on completion. This includes cross-field validation (a rule over the values of two or more fields).
 - **Conditional logic** on fields, choices, and pages: conditional visibility, conditional enablement (a disabled choice or a read-only field), and conditional requiredness.
 - **Mutually exclusive choices** within a multi-select field.
-- **Choice lists populated from reference data**, with type-ahead filtering, and **dependent choices** (the choice list of one field filtered by the value of another).
+- **Choice lists populated from reference data**, with type-ahead filtering, in a field that holds one value and in one that holds several, and **dependent choices** (the choice list of one field filtered by the value of another).
 - **Computed default values**: a field's initial value derived from other fields' values. The requester can overwrite it.
 - **Changing a record.** A form definition MAY declare a record field and current values (6.2). In such a form:
   - When the requester selects a record, every shown field with a current value MUST start at it, or empty if the current value is a choice that cannot be selected. Selecting another record MUST replace the values of these fields and MUST NOT change the values of the other fields.

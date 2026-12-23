@@ -16,7 +16,8 @@ A form definition MUST use only the properties listed in this document, at the p
 | [`comment`](#comment) | Field type | No |
 | [`dropdown`](#dropdown) | Field type | Yes: value among the choices |
 | [`checkbox`](#checkbox) | Field type | Yes: values among the choices |
-| [`referenceData`](reference-data.md) | Field property (`dropdown`, `checkbox`) | As for `choices`: see the field type |
+| [`tagbox`](#tagbox) | Field type | Yes: values among the choices |
+| [`referenceData`](reference-data.md) | Field property (`dropdown`, `checkbox`, `tagbox`) | As for `choices`: see the field type |
 | [`title`, `description`](#title-and-description-help-text) | Field properties | No |
 | [`isRequired`, `requiredIf`](#isrequired-and-requiredif) | Field properties | No |
 | [`validators`: `regex`, `expression`](#validators-regex-and-expression), [`check`](custom-checks.md#the-check-validator) | Field property | No |
@@ -26,7 +27,7 @@ A form definition MUST use only the properties listed in this document, at the p
 | [`recordField`, `currentValue`](#record-forms) | Survey property; field property (`text`, `comment`, `dropdown`) | Yes: at least one change |
 | [Choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) | Choice and field properties | Yes: hidden choice not selectable |
 | [Choice `enableIf`](#choice-enableif) | Choice property | Yes: disabled choice not selectable |
-| [Choice `isExclusive`](#choice-isexclusive) | Choice property (`checkbox`) | Yes: excludes every other choice |
+| [Choice `isExclusive`](#choice-isexclusive) | Choice property (`checkbox`, `tagbox`) | Yes: excludes every other choice |
 | [`pages`](#pages) | Form structure | No |
 | [Localizable strings](#localizable-strings) | Text properties | No |
 | [Expressions](#expressions) | Language of every condition and expression | No |
@@ -44,8 +45,8 @@ Every item a form MUST support ([SPEC 6.1](../SPEC.md#61-form-site), Forms) and 
 | Conditional logic: visibility | [`visibleIf`](#visibleif-on-a-field-or-a-page) on a field or a page; [choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) |
 | Conditional logic: enablement (a disabled choice or a read-only field) | [Choice `enableIf`](#choice-enableif); [`enableIf`](#enableif-on-a-field) on a field |
 | Conditional logic: requiredness | [`requiredIf`](#isrequired-and-requiredif) |
-| Mutually exclusive choices within a multi-select field | [Choice `isExclusive`](#choice-isexclusive) on a [`checkbox`](#checkbox) |
-| Choice lists from reference data, with type-ahead filtering | [`dropdown`](#dropdown) (type-ahead filtering is on by default) with `referenceData` ([reference-data.md](reference-data.md)) |
+| Mutually exclusive choices within a multi-select field | [Choice `isExclusive`](#choice-isexclusive) on a [`checkbox`](#checkbox) or a [`tagbox`](#tagbox) |
+| Choice lists from reference data, with type-ahead filtering | [`dropdown`](#dropdown), for one value, and [`tagbox`](#tagbox), for several (type-ahead filtering is on by default), with `referenceData` ([reference-data.md](reference-data.md)) |
 | Dependent choices | [`choicesVisibleIf`, choice `visibleIf`](#choice-visibleif-and-choicesvisibleif) referring to another field; over reference data, with `{$item.<attribute>}` ([reference-data.md](reference-data.md#dependent-choices)) |
 | Computed default values | [`defaultValueExpression`](#defaultvalueexpression) |
 | Changing a record | [`recordField`, `currentValue`](#record-forms) |
@@ -94,7 +95,7 @@ With the definition above, `environmentName` = `web-production` gives `New envir
 
 - MUST be a string and MUST NOT contain a line break (LF or CR).
 - MUST NOT contain `{` other than at the start of a reference, or `}` other than at the end of one. Braces cannot be written as text.
-- MUST refer only to fields of type `text`, `dropdown`, or `checkbox`. A `comment` value can contain line breaks.
+- MUST refer only to fields of type `text`, `dropdown`, `checkbox`, or `tagbox`. A `comment` value can contain line breaks.
 - MUST contain a character outside its references that `String.prototype.trim` would not remove, so that the issue title is never empty.
 
 **Length.** The issue title is carried in the `title` query parameter of the new-issue URL and counts toward its limit ([decision 22](decisions.md#22-input-too-long-for-a-prefilled-url-is-handed-over-through-the-clipboard)); when the body is handed over through the clipboard, the issue title stays in the URL. A referenced `text` field SHOULD therefore have a `regex` validator that bounds its length. The maximum length of an issue title on GitHub is **Unverified**.
@@ -148,7 +149,7 @@ Every field has these properties, plus those of its type:
 
 | Property | Required | Value |
 | --- | --- | --- |
-| `type` | Yes | `text`, `comment`, `dropdown`, or `checkbox` |
+| `type` | Yes | `text`, `comment`, `dropdown`, `checkbox`, or `tagbox` |
 | `name` | Yes | A non-empty string of ASCII letters, digits, `-`, and `_`: the field's name, unique within the form. It is the field's key in the data block ([SPEC 6.3](../SPEC.md#63-issue-body-format)) and how expressions refer to it (`{name}`) |
 | `title` | Yes | [Localizable string](#localizable-strings). The field's label |
 
@@ -212,9 +213,19 @@ A multiple-choice field over a list of choices.
 - **Issue check:** **applied only in the UI:** the list offers only its choices, but the library's validation accepts any value, and `setData` accepts a string where an array is expected and a repeated choice. The issue check MUST reject a value that is not a JSON array of strings, an element that is not the `value` of one of the field's choices, and a repeated element. Hidden, disabled, and exclusive choices: see their entries.
 - **Issue template output:** a `dropdown` element with `multiple: true`, `id` from `name`, `label` from `title`, `options` the choices' labels in the default locale, in order.
 
+### `tagbox`
+
+A multiple-choice field over a list of choices, with type-ahead filtering: the requester builds a list one entry at a time. The field shows the entries added so far and no other choices. Typing lists the choices whose labels contain the text, in the display locale; selecting one adds it and closes the list. Text that matches no choice cannot be added: the list says that nothing matches, and the text is cleared when the requester presses Enter or leaves the field.
+
+A `tagbox` is a `checkbox` with another control. Everything this document and the documents it refers to state about a `checkbox` applies to it: the properties, the kind of value, the issue body, the issue check, and the issue template output.
+
+- **SPEC 6.1:** choice lists with type-ahead filtering in a field that holds several values, and what a `checkbox` serves.
+
+Use a `checkbox` for a few choices, which the requester can compare at a glance, and a `tagbox` for a list too long to read. For an entry that is not in a prepared list, use a separate `text` or `comment` field.
+
 ### Choices
 
-A choice of a `dropdown` or a `checkbox` is either a string, which is both its value and its label, or a mapping. A field with `referenceData` has the rows of its reference data file as choices instead ([reference-data.md](reference-data.md#row)); the rules below apply to them too.
+A choice of a `dropdown`, a `checkbox`, or a `tagbox` is either a string, which is both its value and its label, or a mapping. A field with `referenceData` has the rows of its reference data file as choices instead ([reference-data.md](reference-data.md#row)); the rules below apply to them too.
 
 | Property | Required | Value |
 | --- | --- | --- |
@@ -222,7 +233,7 @@ A choice of a `dropdown` or a `checkbox` is either a string, which is both its v
 | `text` | No | [Localizable string](#localizable-strings). The choice's label. If absent, the label is `value` |
 | `visibleIf` | No | See [choice `visibleIf`](#choice-visibleif-and-choicesvisibleif) |
 | `enableIf` | No | See [choice `enableIf`](#choice-enableif) |
-| `isExclusive` | No, `checkbox` only | See [choice `isExclusive`](#choice-isexclusive) |
+| `isExclusive` | No, `checkbox` and `tagbox` only | See [choice `isExclusive`](#choice-isexclusive) |
 
 A choice's label in the default locale:
 
@@ -246,7 +257,7 @@ choices:
 
 ### `title` and `description` (help text)
 
-`title` is the field's label; `description` is its help text, shown with the field. The help text is plain text: a line break is shown as one, and Markdown and HTML are shown as typed. It does not have the syntax of a form's description.
+`title` is the field's label; `description` is its help text, shown with the field. The help text is plain text: a line break is shown as one, and Markdown and HTML are shown as typed. It does not have the syntax of a form's description. An emitted issue form is different: GitHub shows an element's `description` as Markdown, so there `- ` at the start of a line becomes a list item.
 
 - **SPEC 6.1:** help text per field (`description`).
 - **Issue body:** the label in the default locale is the field's heading in the human-readable part ([SPEC 6.3](../SPEC.md#63-issue-body-format)). `description` does not appear.
@@ -259,7 +270,7 @@ choices:
 
 - **SPEC 6.1:** client-side validation; conditional requiredness (`requiredIf`).
 - **Issue body:** nothing of its own.
-- **Issue check:** evaluated by the form library on the given values: an absent value, an empty array, and text of only white space fail. A required `dropdown` or `checkbox` whose value has no element that is a choice it offers fails too, so a value outside the choices or a hidden choice on such a field is also reported as required (corrected on 2026-11-22; pinned in [`src/supported-subset.test.ts`](../src/supported-subset.test.ts)). Like every rule, it does not apply to a field that is hidden ([`visibleIf`](#visibleif-on-a-field-or-a-page)) or read-only ([`enableIf`](#enableif-on-a-field)) under the values.
+- **Issue check:** evaluated by the form library on the given values: an absent value, an empty array, and text of only white space fail. A required `dropdown`, `checkbox`, or `tagbox` whose value has no element that is a choice it offers fails too, so a value outside the choices or a hidden choice on such a field is also reported as required (corrected on 2026-11-22; pinned in [`src/supported-subset.test.ts`](../src/supported-subset.test.ts)). Like every rule, it does not apply to a field that is hidden ([`visibleIf`](#visibleif-on-a-field-or-a-page)) or read-only ([`enableIf`](#enableif-on-a-field)) under the values.
 - **Issue template output:** `isRequired: true` becomes `validations: required: true`, which GitHub applies only in public repositories ("Syntax for GitHub's form schema", read 2026-11-22), unless the field or its page has `visibleIf`: such a field is not required in the issue form, because the issue form shows it always, and requiring it would make the requester enter a value that the issue check rejects when the form would hide the field. `requiredIf` is dropped ([SPEC 6.5](../SPEC.md#65-issue-template-output)).
 
 ### `validators`: `regex` and `expression`
@@ -326,7 +337,7 @@ A condition under which the choice can be selected; otherwise it is shown disabl
 
 ### Choice `isExclusive`
 
-On a choice of a `checkbox`: selecting it clears every other choice, and selecting another choice clears it. `isExclusive` MUST be `true` or `false`.
+On a choice of a `checkbox` or a `tagbox`: selecting it clears every other choice, and selecting another choice clears it. `isExclusive` MUST be `true` or `false`.
 
 - **SPEC 6.1:** mutually exclusive choices within a multi-select field.
 - **Issue body:** nothing of its own.
@@ -450,7 +461,7 @@ Here `group` starts at `ops` and `remarks` starts empty when the requester selec
 
 **`recordField`** is a property of the form. It MUST be the `name` of a `dropdown` with `referenceData` that is required, by `isRequired: true` or by the form's JSON Schema. The file's rows are the records. At least one field of the form MUST have `currentValue`.
 
-**`currentValue`** is a property of a `text`, `comment`, or `dropdown` field. It names the attribute ([reference-data.md](reference-data.md#row)) of the records that holds the field's current value. An empty string means that the field is empty.
+**`currentValue`** is a property of a `text`, `comment`, or `dropdown` field. It names the attribute ([reference-data.md](reference-data.md#row)) of the records that holds the field's current value. An empty string means that the field is empty. A `checkbox` or `tagbox` field cannot have a current value ([decision 46](decisions.md#46-a-form-that-changes-a-record-starts-at-its-current-values-and-writes-only-the-changes)).
 
 - The form MUST have a `recordField`, and the field MUST NOT be the record field.
 - The field MUST NOT have `defaultValueExpression`.
@@ -504,7 +515,6 @@ Everything not listed above is unsupported. Common ones a form author may reach 
 | --- | --- |
 | `radiogroup` | `dropdown` |
 | `boolean` | `dropdown` with two choices |
-| `tagbox` | `checkbox` |
 | `rating`, `ranking`, `imagepicker`, `matrix`, `multipletext`, `signaturepad`, `slider` | Not available |
 | `text` with `inputType` (`number`, `date`, `email`, …) | `text` with a `regex` validator. The value is a string |
 | `maxLength`, `min`, `max`, `minLength` | `regex` or `expression` validator; `minLength` and `maxLength` in the form's JSON Schema ([json-schema.md](json-schema.md)) |

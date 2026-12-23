@@ -11,7 +11,11 @@ import {
   SurveyValidator,
   ValidatorResult,
 } from "survey-core";
-import { type FormDefinition, fieldElements } from "./definition";
+import {
+  type FormDefinition,
+  fieldElements,
+  isMultipleChoice,
+} from "./definition";
 import { isIncluded } from "./included";
 import { normalizeText } from "./text";
 
@@ -75,7 +79,7 @@ export function checkValueOf(question: Question): CheckValue {
   if (!isIncluded(question)) return null;
   const value: unknown = question.value;
   const type = question.getType();
-  if (type === "checkbox") {
+  if (isMultipleChoice(type)) {
     if (!Array.isArray(value)) return null;
     const chosen = question.choices
       .map((choice: ItemValue) => choice.value)

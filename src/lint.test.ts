@@ -2014,6 +2014,28 @@ describe("lintDefinitions", () => {
     },
   );
 
+  // The same finding for the other multiple-choice type, whose choices, and
+  // reference data, follow the same rules.
+  it.each(cases)(
+    "reports %s, with every checkbox a tagbox",
+    async (_name, rule, file, path, change) => {
+      const definitions = valid();
+      change(definitions);
+      for (const definition of Object.values(definitions.forms)) {
+        for (const page of definition?.pages ?? []) {
+          for (const element of page?.elements ?? []) {
+            if (element?.type === "checkbox") element.type = "tagbox";
+          }
+        }
+      }
+      expect(
+        (await lintWithChecks(definitions))
+          .filter((f) => f.rule === rule)
+          .map((f) => [f.file, f.path]),
+      ).toEqual([[file, path]]);
+    },
+  );
+
   it("accepts a label in another script with an ASCII value", async () => {
     const d = valid();
     field(d, 1).choices[0] = { value: "production", text: { default: "本番" } };

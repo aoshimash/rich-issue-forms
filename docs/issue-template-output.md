@@ -40,7 +40,7 @@ Each field becomes one element, with the field's `name` as its `id`:
 | `text` | `input` |
 | `comment` | `textarea` without `render` |
 | `dropdown` | `dropdown`, `options` the choices' labels in the default locale, in order |
-| `checkbox` | `dropdown` with `multiple: true`, `options` as for `dropdown` |
+| `checkbox`, `tagbox` | `dropdown` with `multiple: true`, `options` as for `dropdown` |
 
 `attributes.label` is the field's label and `attributes.description` its `description`, both in the default locale; a `description` that is absent, empty, or only white space is left out. `validations: required: true` is written for a field with `isRequired: true` that has no `visibleIf` and is on a page without `visibleIf`.
 

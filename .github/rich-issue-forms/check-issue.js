@@ -1,4 +1,4 @@
-import { A as fieldNames, B as IDENTIFIER, C as readBody, D as writeSections, E as writeIssue, F as SchemaValidator, J as isIncluded, K as registerCheck, M as withCurrentValues, N as withoutChanges, O as parseStrictJson, P as createForm, R as isRecord, S as fieldsOf, T as readSections, U as formatPath, W as CheckValidator, Z as fieldElements, a as parseYamlDocument, b as UnwritableValueError, d as observedErrors, i as lintDefinitions, j as trackedFields, k as currentValuesIn, l as installGuard, m as untilIdle, nt as require_dist, p as ticks, q as normalizeText, r as formatFinding, u as isLoading, v as issueFormDir, w as readFormIdSection, x as compareParts, y as issueFormFileName } from "./shared.js";
+import { $ as isChoiceType, A as fieldNames, B as IDENTIFIER, C as readBody, D as writeSections, E as writeIssue, F as SchemaValidator, J as isIncluded, K as registerCheck, M as withCurrentValues, N as withoutChanges, O as parseStrictJson, P as createForm, R as isRecord, S as fieldsOf, T as readSections, U as formatPath, W as CheckValidator, Z as fieldElements, a as parseYamlDocument, b as UnwritableValueError, d as observedErrors, et as isMultipleChoice, i as lintDefinitions, it as require_dist, j as trackedFields, k as currentValuesIn, l as installGuard, m as untilIdle, p as ticks, q as normalizeText, r as formatFinding, u as isLoading, v as issueFormDir, w as readFormIdSection, x as compareParts, y as issueFormFileName } from "./shared.js";
 import { parseArgs } from "node:util";
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -137,12 +137,11 @@ var Violations = class {
 	}
 };
 function hasValueType(question, value) {
-	if (question.getType() === "checkbox") return Array.isArray(value) && value.every((item) => typeof item === "string");
+	if (isMultipleChoice(question.getType())) return Array.isArray(value) && value.every((item) => typeof item === "string");
 	return typeof value === "string";
 }
 function isChoiceField(question) {
-	const type = question.getType();
-	return type === "dropdown" || type === "checkbox";
+	return isChoiceType(question.getType());
 }
 function assign(form, names, values) {
 	const data = Object.create(null);
