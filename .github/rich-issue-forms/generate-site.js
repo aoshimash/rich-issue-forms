@@ -88,8 +88,12 @@ function pageHtml(root, lang, title, description, data) {
 <script type="module" src="${root}${ASSETS_DIR}/${RUNTIME_SCRIPT}"><\/script>
 </head>
 <body>
-<main id="form-site">${trail === "" ? "" : `\n${trail}`}
-<header class="rif-header"><h1 class="rif-title">${escapeHtml(title)}</h1></header>${intro}${formArea}
+<main id="form-site">
+<div class="rif-guide">${trail === "" ? "" : `\n${trail}`}
+<header class="rif-header"><h1 class="rif-title">${escapeHtml(title)}</h1></header>${intro}
+</div>
+<div class="rif-work">${formArea}
+</div>
 </main>
 <script type="application/json" id="form-site-data">${json}<\/script>
 </body>
@@ -235,9 +239,13 @@ function errorPage(error) {
 </head>
 <body>
 <main id="form-site">
+<div class="rif-guide">
 <header class="rif-header"><h1 class="rif-title">The form site cannot be generated</h1></header>
 <p class="rif-description">Fix these definition errors; this page reloads when the definitions change.</p>
+</div>
+<div class="rif-work">
 <section class="rif-outcome rif-outcome-failed" role="alert"><pre class="rif-outcome-detail">${escapeHtml(error)}</pre></section>
+</div>
 </main>
 </body>
 </html>

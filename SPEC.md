@@ -102,11 +102,14 @@ A form MUST support:
   - The rules apply to unchanged fields too.
   - A form in which every field with a current value is unchanged MUST NOT be completable.
 - **Multi-page forms** with conditional page visibility (skip logic).
+  - The form site MUST show the visible pages of a form in order, which of them is the current page, and that the issue is still to be created on GitHub after the last one.
 - **Localization.** The display locale is selected from the browser's preferred languages and can be switched manually. If no translation matches, the default locale is used.
 - **Help text** per field.
 - **Completion gating.** A form MUST NOT be completable while any validation error remains.
 
 When the requester completes a form, the site MUST open the repository's new-issue URL with the `title` and `body` query parameters set. The requester reviews the prefilled issue on GitHub and creates it with their own account.
+
+After completion, the requester MUST be able to return to the form with the values it was completed with, and to complete it again.
 
 The site MUST NOT require a server-side component, and MUST NOT obtain, store, or transmit any access token.
 

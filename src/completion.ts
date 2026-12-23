@@ -57,3 +57,9 @@ export function writeOnCompletion(
     if (written !== undefined) handlers.written(written);
   });
 }
+
+// Shows a completed form again with the values it was completed with, on the
+// page it was completed on.
+export function reopen(model: Model): void {
+  model.clear(false, false);
+}
