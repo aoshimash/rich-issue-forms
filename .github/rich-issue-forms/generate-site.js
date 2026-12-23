@@ -1,4 +1,4 @@
-import { B as placePages, J as formTitle, R as DefinitionError, U as checksOf, X as localesOf, Y as defaultText, Z as localize, _ as emittedIssueForms, c as guardExit, f as onObservedError, g as compareIssueForms, i as lintDefinitions, l as installGuard, m as untilIdle, r as formatFinding, v as issueFormDir, y as issueFormFileName } from "./shared.js";
+import { $ as localize, G as checksOf, H as placePages, I as message, Q as localesOf, V as pagesLeadingToForm, X as formTitle, Z as defaultText, _ as emittedIssueForms, c as guardExit, f as onObservedError, g as compareIssueForms, i as lintDefinitions, l as installGuard, m as untilIdle, r as formatFinding, v as issueFormDir, y as issueFormFileName, z as DefinitionError } from "./shared.js";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -63,6 +63,15 @@ function repositoryFromRemote(url) {
 function escapeHtml(text) {
 	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;");
 }
+// src/page-header.ts
+function trailHtml(trail, current, locale) {
+	if (trail === void 0) return "";
+	const links = trail.pages.map(({ title, href }) => {
+		const text = localize(title, locale, trail.defaultLocale);
+		return `<li><a href="${escapeHtml(href)}">${escapeHtml(text)}</a></li>`;
+	});
+	return `<nav class="rif-trail" aria-label="${escapeHtml(message("trail", locale))}"><ol>${links.join("")}<li><span aria-current="page">${escapeHtml(current)}</span></li></ol></nav>`;
+}
 // src/site-generator.ts
 var ASSETS_DIR = "_assets";
 var RUNTIME_SCRIPT = "form-site.js";
@@ -71,6 +80,7 @@ var CHECKS_ASSETS_DIR = "checks";
 function pageHtml(root, lang, title, description, data) {
 	const json = JSON.stringify(data).replaceAll("<", "\\u003c");
 	const intro = description === void 0 ? "" : `\n<p class="rif-description">${escapeHtml(description)}</p>`;
+	const trail = trailHtml(data.trail, title, lang);
 	const formArea = data.kind === "form" ? `\n<div class="rif-form rif-loading" aria-busy="true"></div>` : "";
 	return `<!doctype html>
 <html lang="${escapeHtml(lang)}">
@@ -82,7 +92,7 @@ function pageHtml(root, lang, title, description, data) {
 <script type="module" src="${root}${ASSETS_DIR}/${RUNTIME_SCRIPT}"><\/script>
 </head>
 <body>
-<main id="form-site">
+<main id="form-site">${trail === "" ? "" : `\n${trail}`}
 <header class="rif-header"><h1 class="rif-title">${escapeHtml(title)}</h1></header>${intro}${formArea}
 </main>
 <script type="application/json" id="form-site-data">${json}<\/script>
@@ -109,10 +119,19 @@ async function generateSite({ inputDir, outDir, runtimeDir, repository: reposito
 	const others = new Set(strings.flatMap((text) => localesOf(text, site.defaultLocale)));
 	others.delete(site.defaultLocale);
 	const locales = [site.defaultLocale, ...[...others].sort()];
-	for (const { path, page } of placePages(site)) {
+	const trailOf = (root, leading) => leading.length === 0 ? void 0 : {
+		defaultLocale: site.defaultLocale,
+		pages: leading.map(({ path, page }) => ({
+			title: page.title,
+			href: `${root}${path.map((segment) => `${segment}/`).join("")}`
+		}))
+	};
+	const placed = placePages(site);
+	for (const { path, page, ancestors } of placed) {
 		const root = "../".repeat(path.length);
 		const data = {
 			kind: "navigation",
+			trail: trailOf(root, ancestors),
 			defaultLocale: site.defaultLocale,
 			locales,
 			title: page.title,
@@ -149,6 +168,7 @@ async function generateSite({ inputDir, outDir, runtimeDir, repository: reposito
 		});
 		const html = pageHtml("../../", definition.defaultLocale, formTitle(definition), defaultText(definition.description), {
 			kind: "form",
+			trail: trailOf("../../", pagesLeadingToForm(placed, formId)),
 			definition,
 			repository,
 			checks: used

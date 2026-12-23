@@ -19,6 +19,7 @@ import { baseLanguage, localize, pickLocale } from "./locale";
 import { type MessageKey, message } from "./messages";
 import type { Handover } from "./new-issue";
 import type { FormData, NavigationData, PageData } from "./page-data";
+import { trailHtml } from "./page-header";
 import { RecordForm } from "./record-form";
 import { drawRecordNotes } from "./record-notes";
 import { formTheme } from "./theme";
@@ -61,6 +62,13 @@ function element<K extends keyof HTMLElementTagNameMap>(
   node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+// The nodes of HTML that src/page-header.ts wrote, which escapes every text.
+function nodesOf(html: string): Node[] {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  return [...template.content.childNodes];
 }
 
 // The locale's name in its own language, or the code itself when the browser
@@ -140,6 +148,7 @@ function renderNavigation(root: HTMLElement, data: NavigationData): void {
     }
 
     root.replaceChildren(
+      ...nodesOf(trailHtml(data.trail, text(data.title), locale)),
       header,
       element("p", "rif-description", text(data.description)),
       list,
@@ -296,6 +305,7 @@ function renderForm(root: HTMLElement, data: FormData): void {
   model.questionErrorLocation = "bottom";
   model.fitToContainer = false;
   model.applyTheme(formTheme);
+  const trail = element("div", "rif-trail-area");
   const title = element("h1", "rif-title");
   const description = element("p", "rif-description");
   const defaultLocale = data.definition.defaultLocale;
@@ -331,6 +341,9 @@ function renderForm(root: HTMLElement, data: FormData): void {
     // As formTitle (src/definition.ts), in the display locale.
     const shown = model.locTitle.renderedHtml;
     document.title = shown.trim() === "" ? data.definition.formId : shown;
+    trail.replaceChildren(
+      ...nodesOf(trailHtml(data.trail, document.title, locale)),
+    );
     title.textContent = document.title;
     description.textContent = model.locDescription.renderedHtml;
     description.hidden = description.textContent === "";
@@ -389,7 +402,7 @@ function renderForm(root: HTMLElement, data: FormData): void {
   if (available.length > 1)
     header.append(localeSwitcher(available, current, apply));
   const container = element("div", "rif-form");
-  root.replaceChildren(header, description, outcomeArea, container);
+  root.replaceChildren(trail, header, description, outcomeArea, container);
   renderSurvey(model, container);
 }
 
@@ -437,7 +450,7 @@ function renderLoadFailure(
   // which stays in the default locale and is marked so.
   const { defaultLocale } = data.definition;
   for (const node of root.querySelectorAll<HTMLElement>(
-    ".rif-header, .rif-description",
+    ".rif-trail, .rif-header, .rif-description",
   )) {
     node.lang = defaultLocale;
     node.dir = localeDirection(defaultLocale);

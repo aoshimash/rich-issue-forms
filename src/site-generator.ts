@@ -17,10 +17,13 @@ import {
   localize,
 } from "./locale";
 import { parseRepository } from "./new-issue";
-import type { NavigationData, PageData } from "./page-data";
+import type { NavigationData, PageData, Trail } from "./page-data";
+import { trailHtml } from "./page-header";
 import {
   DefinitionError,
   type NavigationPage,
+  type PlacedPage,
+  pagesLeadingToForm,
   placePages,
 } from "./site-definition";
 
@@ -50,9 +53,9 @@ export interface GenerateOptions {
 
 // One page of the form site. `root` is the relative path from the page to the
 // form site's base, so the same output works at any base path (decision 19).
-// The header, title, and description are written in the default locale, so
-// the page is not empty while the runtime loads; the runtime redraws them in
-// the display locale. A form page also holds the empty form area.
+// The breadcrumb trail, header, title, and description are written in the
+// default locale, so the page is not empty while the runtime loads; the runtime
+// redraws them in the display locale. A form page also holds the empty form area.
 function pageHtml(
   root: string,
   lang: string,
@@ -66,6 +69,7 @@ function pageHtml(
     description === undefined
       ? ""
       : `\n<p class="rif-description">${escapeHtml(description)}</p>`;
+  const trail = trailHtml(data.trail, title, lang);
   const formArea =
     data.kind === "form"
       ? `\n<div class="rif-form rif-loading" aria-busy="true"></div>`
@@ -80,7 +84,7 @@ function pageHtml(
 <script type="module" src="${root}${ASSETS_DIR}/${RUNTIME_SCRIPT}"></script>
 </head>
 <body>
-<main id="form-site">
+<main id="form-site">${trail === "" ? "" : `\n${trail}`}
 <header class="rif-header"><h1 class="rif-title">${escapeHtml(title)}</h1></header>${intro}${formArea}
 </main>
 <script type="application/json" id="form-site-data">${json}</script>
@@ -131,10 +135,24 @@ export async function generateSite({
   others.delete(site.defaultLocale);
   const locales = [site.defaultLocale, ...[...others].sort()];
 
-  for (const { path, page } of placePages(site)) {
+  // The trail of a page whose relative path to the form site's base is `root`.
+  const trailOf = (root: string, leading: PlacedPage[]): Trail | undefined =>
+    leading.length === 0
+      ? undefined
+      : {
+          defaultLocale: site.defaultLocale,
+          pages: leading.map(({ path, page }) => ({
+            title: page.title,
+            href: `${root}${path.map((segment) => `${segment}/`).join("")}`,
+          })),
+        };
+
+  const placed = placePages(site);
+  for (const { path, page, ancestors } of placed) {
     const root = "../".repeat(path.length);
     const data: NavigationData = {
       kind: "navigation",
+      trail: trailOf(root, ancestors),
       defaultLocale: site.defaultLocale,
       locales,
       title: page.title,
@@ -183,7 +201,13 @@ export async function generateSite({
       definition.defaultLocale,
       formTitle(definition),
       defaultText(definition.description),
-      { kind: "form", definition, repository, checks: used },
+      {
+        kind: "form",
+        trail: trailOf("../../", pagesLeadingToForm(placed, formId)),
+        definition,
+        repository,
+        checks: used,
+      },
     );
     pages.push({ path: ["forms", formId], html });
   }

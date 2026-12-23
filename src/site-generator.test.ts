@@ -70,7 +70,24 @@ const PAGES = [
   "infrastructure/",
   "infrastructure/environments/",
   "forms/new-environment/",
+  "forms/dns-change/",
 ];
+
+// The breadcrumb trail as written in a page: each link's text and target
+// below the form site's base, and the current page.
+function trailIn(outDir: string, path: string) {
+  const html = readFileSync(join(outDir, path, "index.html"), "utf8");
+  const nav = /<nav class="rif-trail".*<\/nav>/.exec(html)?.[0];
+  if (nav === undefined) return undefined;
+  const base = "https://example.test/sub/";
+  return {
+    links: [...nav.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => [
+      m[2],
+      new URL(m[1] ?? "", new URL(path, base)).href.slice(base.length),
+    ]),
+    current: /aria-current="page">([^<]*)</.exec(nav)?.[1],
+  };
+}
 
 describe("generateSite", () => {
   it("writes every navigation page and form as the index of its URL path", async () => {
@@ -145,6 +162,52 @@ describe("generateSite", () => {
     expect(form).toContain(
       '<div class="rif-form rif-loading" aria-busy="true">',
     );
+  });
+
+  it("shows the pages that lead to a navigation page, and none on the top page", async () => {
+    const outDir = await generate();
+    expect(trailIn(outDir, "")).toBeUndefined();
+    expect(trailIn(outDir, "infrastructure/")).toEqual({
+      links: [["Requests", ""]],
+      current: "Infrastructure requests",
+    });
+    expect(trailIn(outDir, "infrastructure/environments/")).toEqual({
+      links: [
+        ["Requests", ""],
+        ["Infrastructure requests", "infrastructure/"],
+      ],
+      current: "Environment requests",
+    });
+  });
+
+  it("shows the pages that lead to a form, in the form's default locale", async () => {
+    // One choice targets this form, whose default locale is not the site's.
+    expect(trailIn(await generate(), "forms/dns-change/")).toEqual({
+      links: [
+        ["依頼", ""],
+        ["インフラの依頼", "infrastructure/"],
+      ],
+      current: "DNS レコードの変更依頼",
+    });
+  });
+
+  it("shows only the top page on a form that several choices target", async () => {
+    expect(trailIn(await generate(), "forms/new-environment/")).toEqual({
+      links: [["Requests", ""]],
+      current: "Request a new environment",
+    });
+  });
+
+  it("shows no trail on a form that no choice targets", async () => {
+    const inputDir = join(work, "input");
+    cpSync(sampleDir, inputDir, { recursive: true });
+    writeFileSync(
+      join(inputDir, "site.yaml"),
+      "defaultLocale: en\ntop:\n  title: t\n  description: d\n  choices:\n    - label: x\n      form: dns-change\n",
+    );
+    const outDir = await generate(inputDir);
+    expect(trailIn(outDir, "forms/bug-report/")).toBeUndefined();
+    expect(trailIn(outDir, "forms/dns-change/")?.links).toEqual([["t", ""]]);
   });
 
   it("copies each custom check a form uses byte for byte, and lists it in the form page", async () => {

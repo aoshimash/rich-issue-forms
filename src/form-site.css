@@ -68,6 +68,7 @@ body {
 
 /* Keyboard focus on this project's own controls; the form library draws the
    same ring on its controls (src/theme.ts). */
+.rif-trail a:focus-visible,
 .rif-locale:focus-visible,
 .rif-choice:focus-visible,
 .rif-outcome-link:focus-visible,
@@ -78,6 +79,43 @@ body {
 #rich-issue-forms-preview a:focus-visible {
   outline: 2px solid var(--rif-accent);
   outline-offset: 0;
+}
+
+/* The pages that lead to this one, above the title. */
+.rif-trail {
+  margin-bottom: var(--rif-space-2);
+}
+
+.rif-trail ol {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rif-trail li {
+  min-width: 0;
+  /* 24px tall, for touch. */
+  padding: 2px 0;
+  color: var(--rif-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* After its link, so that a wrapped line starts at the edge. Mirrored by the
+   browser in right-to-left text, and not read aloud. */
+.rif-trail li:not(:last-child)::after {
+  margin: 0 var(--rif-space-2);
+  content: "\203a" / "";
+}
+
+.rif-trail a {
+  color: var(--rif-accent);
+  text-decoration: none;
+}
+
+.rif-trail a:hover {
+  text-decoration: underline;
 }
 
 /* The title and the locale switcher, on every page type. */

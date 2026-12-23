@@ -1,6 +1,6 @@
 # Site definition format
 
-The structure of the site definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) and the rule that derives the form site's URLs from it. Readers: form authors who edit the file by hand, the skill that edits it, and whoever implements the form site and the linter. The reasons for this format are in [docs/decisions.md](decisions.md), entry 13.
+The structure of the site definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) and the rule that derives the form site's URLs from it. Readers: form authors who edit the file by hand, the skill that edits it, and whoever implements the form site and the linter. The reasons for this format are in [docs/decisions.md](decisions.md), entry 13; for the breadcrumb trail, entry 47.
 
 The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described in RFC 2119. Terms are used as defined in [SPEC section 4](../SPEC.md#4-terminology).
 
@@ -75,6 +75,20 @@ Every URL below is relative to the form site's base URL, written `<base>/`: the 
 - These paths cannot collide: a form path starts with `forms/`, which no child of the top page may use, and two navigation pages have the same path only if they have the same parent and the same identifier, which is not allowed. No URL path segment produced by this rule starts with `_` or contains `.`, so the form site MAY use such names for its own files.
 
 Changing an identifier or moving a navigation page to another parent changes its URL and breaks every link to it. Changing labels, descriptions, translations, or choice order does not.
+
+## Breadcrumb trail
+
+Above its title, a page shows the pages that lead to it, each as a link, and then its own title. The form site derives the trail from the nesting of the file; no key sets it.
+
+| Page | Shown before the page's own title |
+| --- | --- |
+| Top page | No trail |
+| Navigation page | Every page it is nested in, from the top page down |
+| Form that one choice targets | The page that holds the choice and every page that page is nested in, from the top page down |
+| Form that several choices target | The top page only |
+| Form that no choice targets | No trail |
+
+The texts are the pages' `title`s. A form shows them in its display locale, with the fallback described under [Translations](#translations).
 
 ## Consistency checks
 

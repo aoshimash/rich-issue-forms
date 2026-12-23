@@ -90443,15 +90443,24 @@ function isLocaleCode(value) {
 }
 function placePages(site) {
 	const placed = [];
-	const visit = (page, path) => {
-		placed.push({
+	const visit = (page, path, ancestors) => {
+		const current = {
 			path,
-			page
-		});
-		for (const choice of page.choices) if (choice.page?.id !== void 0) visit(choice.page, [...path, choice.page.id]);
+			page,
+			ancestors
+		};
+		placed.push(current);
+		for (const choice of page.choices) if (choice.page?.id !== void 0) visit(choice.page, [...path, choice.page.id], [...ancestors, current]);
 	};
-	visit(site.top, []);
+	visit(site.top, [], []);
 	return placed;
+}
+function pagesLeadingToForm(placed, formId) {
+	const parents = placed.flatMap((place) => place.page.choices.filter((choice) => choice.form === formId).map(() => place));
+	const [parent] = parents;
+	if (parent === void 0) return [];
+	if (parents.length > 1) return placed.slice(0, 1);
+	return [...parent.ancestors, parent];
 }
 // src/lint-values.ts
 function isRecord(value) {
@@ -90932,6 +90941,10 @@ var MESSAGES = {
 	unavailable: {
 		default: "Current value, which cannot be selected: {value}",
 		ja: "現在の値（選択できません）: {value}"
+	},
+	trail: {
+		default: "Breadcrumb",
+		ja: "パンくずリスト"
 	},
 	schemaPattern: {
 		default: "The value is not in the expected format.",
@@ -93334,4 +93347,4 @@ function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;
 	return `${finding.file}${position}: ${finding.severity} ${finding.rule}: ${finding.message} (at ${finding.path})`;
 }
-export { fieldNames as A, placePages as B, readBody as C, writeSections as D, writeIssue as E, SchemaValidator as F, normalizeText as G, CheckValidator as H, SCHEMAS_DIR as I, formTitle as J, isIncluded as K, isRecord as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, createForm as P, require_dist as Q, DefinitionError as R, fieldsOf as S, readSections as T, checksOf as U, formatPath as V, registerCheck as W, localesOf as X, defaultText as Y, localize as Z, emittedIssueForms as _, parseYamlDocument as a, UnwritableValueError as b, guardExit as c, observedErrors as d, onObservedError as f, compareIssueForms as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, trackedFields as j, currentValuesIn as k, installGuard as l, untilIdle as m, SITE_FILE as n, DATA_DIR as o, ticks as p, fieldElements as q, formatFinding as r, CHECKS_DIR as s, FORMS_DIR as t, isLoading as u, issueFormDir as v, readFormIdSection as w, compareParts as x, issueFormFileName as y, IDENTIFIER as z };
+export { localize as $, fieldNames as A, IDENTIFIER as B, readBody as C, writeSections as D, writeIssue as E, SchemaValidator as F, checksOf as G, placePages as H, message as I, isIncluded as J, registerCheck as K, SCHEMAS_DIR as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, createForm as P, localesOf as Q, isRecord as R, fieldsOf as S, readSections as T, formatPath as U, pagesLeadingToForm as V, CheckValidator as W, formTitle as X, fieldElements as Y, defaultText as Z, emittedIssueForms as _, parseYamlDocument as a, UnwritableValueError as b, guardExit as c, observedErrors as d, require_dist as et, onObservedError as f, compareIssueForms as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, trackedFields as j, currentValuesIn as k, installGuard as l, untilIdle as m, SITE_FILE as n, DATA_DIR as o, ticks as p, normalizeText as q, formatFinding as r, CHECKS_DIR as s, FORMS_DIR as t, isLoading as u, issueFormDir as v, readFormIdSection as w, compareParts as x, issueFormFileName as y, DefinitionError as z };

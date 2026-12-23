@@ -79,6 +79,7 @@ A static site, served by GitHub Pages from the repository. It MUST render the na
 - Every navigation page MUST have its own URL, whose path reflects the page's position in the tree. Opening that URL MUST show that navigation page directly, so that a person can be pointed to a point partway through the navigation.
 - Every form MUST have one canonical URL, independent of the choices that lead to it.
 - These URLs MUST be stable: they are derived from identifiers declared in the site definition and form definitions, not from labels or display order, and do not depend on the display locale.
+- Every navigation page other than the top page, and every form that a choice targets, MUST show the pages that lead to it, from the top page down, each as a link, followed by the current page, marked as such. If more than one choice targets a form, its page MUST show only the top page before the current page. What is shown MUST NOT depend on how the requester arrived.
 - Navigation pages are localized in the same way as forms.
 - A choice made on a navigation page only determines the next page. It MUST NOT be written into the issue or passed to the form as a value.
 

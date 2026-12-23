@@ -1105,3 +1105,23 @@ A form definition names the field that selects a record (`recordField`), and eac
 - *Restoring a dependent field when the change that emptied it is undone.* The form site would have to remember which change emptied which field; the field's own undo button does the same in one click.
 
 **Revisit if** a form needs a multiple choice with a current value, or issue consumers need the values the requester saw.
+
+## 47. A page shows the pages that lead to it, from the site definition alone
+
+Every navigation page but the top page, and every form that a choice targets, has a breadcrumb trail above its title (#99): the pages that lead to it, from the top page down, each a link, then the page itself. A form that several choices target shows the top page only. A form that no choice targets shows no trail. The rule for each page is in [site-definition.md](site-definition.md#breadcrumb-trail).
+
+**Why.**
+
+- *A trail, not a back link.* Consecutive navigation pages look alike, so a requester could not tell whether a click had moved them forward or back. A trail answers both where the page is and how to leave it; a link to the parent answers only the second. *Occurrences:* reported by one user of a deployed form site; not measured.
+- *Derived, without a key.* The nesting of the site definition is the tree (decision 13), so the trail of a navigation page is always known and cannot be wrong.
+- *The top page only, for a form with several trails.* A form has one URL and one generated file (decision 19), so the page does not know which choice was followed. Showing one of its trails would tell some requesters that they came another way. Passing the way in the URL would give the form several URLs, which SPEC 6.1 excludes. Reading it from the browser's history or session storage would show different trails for one URL, and none to a requester who opens a link to the form.
+- *Written into the page, and drawn again by the same function.* The site generator and the runtime both take the trail's HTML from `src/page-header.ts`, so the title does not move when the runtime loads.
+- *On a form, the texts of the site definition in the form's display locale.* The two files can have different default locales, so the page data carries the site definition's, for the fallback of a title without a translation.
+
+**Verified** on 2026-12-23 in headless Chromium, with a site served under a sub-path, at 1280 px wide in English and at 320 px in Japanese and Arabic: every link opens the page it names, the trail of the generated page and that of the runtime are the same HTML in the default locale, the title's position does not change when the runtime loads (1280 px), the trail follows the display locale and runs right to left in Arabic, and no page scrolls sideways. A test resolves every link at the root of a site and under a sub-path.
+
+**Unverified:** reading by a screen reader.
+
+**Considered and left out.** Page transition animations, and progress inside a form with several pages.
+
+**Revisit if** form authors ask for a form with several trails to show more than the top page.

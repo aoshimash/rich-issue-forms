@@ -80574,6 +80574,10 @@ var xw = {
 		default: "Current value, which cannot be selected: {value}",
 		ja: "現在の値（選択できません）: {value}"
 	},
+	trail: {
+		default: "Breadcrumb",
+		ja: "パンくずリスト"
+	},
 	schemaPattern: {
 		default: "The value is not in the expected format.",
 		ja: "入力の形式が正しくありません。"
@@ -81016,8 +81020,21 @@ function sT(e, t, n, r, i) {
 		a !== void 0 && i.written(a);
 	});
 }
+// src/html.ts
+function cT(e) {
+	return e.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;");
+}
+// src/page-header.ts
+function lT(e, t, n) {
+	if (e === void 0) return "";
+	let r = e.pages.map(({ title: t, href: r }) => {
+		let i = nw(t, n, e.defaultLocale);
+		return `<li><a href="${cT(r)}">${cT(i)}</a></li>`;
+	});
+	return `<nav class="rif-trail" aria-label="${cT(Sw("trail", n))}"><ol>${r.join("")}<li><span aria-current="page">${cT(t)}</span></li></ol></nav>`;
+}
 // src/record-form.ts
-var cT = class {
+var uT = class {
 	model;
 	definition;
 	tracked;
@@ -81088,7 +81105,7 @@ var cT = class {
 				let { recordField: e } = this.definition, t = this.model.getValue(e);
 				if (t !== this.selected) {
 					this.selected = t, this.currentValues = kw(this.definition, t), this.shown.clear(), this.unavailable.clear(), this.starting.clear();
-					for (let e of this.tracked) lT(e, null);
+					for (let e of this.tracked) dT(e, null);
 				}
 				for (let e = 0; e <= this.tracked.length; e++) if (!this.syncOnce()) return;
 			} finally {
@@ -81102,23 +81119,23 @@ var cT = class {
 			let { name: n } = t;
 			if (this.currentValues === void 0 || !aw(t)) {
 				if (!this.shown.delete(n)) continue;
-				this.unavailable.delete(n), this.starting.delete(t), lT(t, null), e = !0;
+				this.unavailable.delete(n), this.starting.delete(t), dT(t, null), e = !0;
 				continue;
 			}
 			this.shown.has(n) || (this.shown.add(n), this.starting.add(t));
 			let r = this.isUnavailable(n), i = this.currentOf(n) ?? null;
 			i === null || zw(t, i) ? (r && this.starting.add(t), this.unavailable.delete(n)) : this.unavailable.add(n);
 			let a = this.startOf(n);
-			this.starting.has(t) && jw(t.value) !== a && (lT(t, a), e = !0);
+			this.starting.has(t) && jw(t.value) !== a && (dT(t, a), e = !0);
 		}
 		return e;
 	}
 };
-function lT(e, t) {
+function dT(e, t) {
 	e.value = t ?? void 0, e.clearErrors();
 }
 // src/record-notes.ts
-function uT(e, t, n) {
+function fT(e, t, n) {
 	let r = /* @__PURE__ */ new Map(), i = (e) => {
 		let { name: i } = e, a = r.get(i);
 		if (a === void 0) return;
@@ -81128,7 +81145,7 @@ function uT(e, t, n) {
 			return;
 		}
 		let l = document.createElement("button");
-		l.type = "button", l.className = "rif-record-note-text", l.textContent = Sw(c ? "changedFrom" : "unavailable", n()).replace("{value}", () => dT(e, t, n()));
+		l.type = "button", l.className = "rif-record-note-text", l.textContent = Sw(c ? "changedFrom" : "unavailable", n()).replace("{value}", () => pT(e, t, n()));
 		let u = s.classList.contains("rif-record-note-open");
 		if (l.setAttribute("aria-expanded", String(u)), l.addEventListener("click", () => {
 			s.classList.toggle("rif-record-note-open"), l.setAttribute("aria-expanded", String(s.classList.contains("rif-record-note-open")));
@@ -81149,12 +81166,12 @@ function uT(e, t, n) {
 		}), i(n);
 	}), e.onValueChanged.add(a), a;
 }
-function dT(e, t, n) {
+function pT(e, t, n) {
 	let r = t.currentOf(e.name) ?? null;
 	return r === null ? Sw("emptyValue", n) : e.getType() === "dropdown" ? e.choices.find((e) => e.value === r)?.text ?? r : r;
 }
 // src/theme.ts
-var fT = {
+var mT = {
 	themeName: "rich-issue-forms",
 	colorPalette: "light",
 	isPanelless: !0,
@@ -81220,58 +81237,62 @@ var fT = {
 		"--sjs2-layout-component-survey-box-gap-vertical": "var(--rif-space-4)",
 		"--sjs2-layout-component-page-box-gap-vertical": "var(--rif-space-3)"
 	}
-}, pT = "rich-issue-forms:locale";
-function mT() {
+}, hT = "rich-issue-forms:locale";
+function gT() {
 	try {
-		return localStorage.getItem(pT);
+		return localStorage.getItem(hT);
 	} catch {
 		return null;
 	}
 }
-function hT(e) {
+function _T(e) {
 	try {
-		localStorage.setItem(pT, e);
+		localStorage.setItem(hT, e);
 	} catch {}
 }
-function gT(e, t) {
-	let n = mT();
+function vT(e, t) {
+	let n = gT();
 	return n !== null && e.includes(n) ? n : rw(navigator.languages, e, t);
 }
 function $(e, t, n) {
 	let r = document.createElement(e);
 	return r.className = t, n !== void 0 && (r.textContent = n), r;
 }
-function _T(e) {
+function yT(e) {
+	let t = document.createElement("template");
+	return t.innerHTML = e, [...t.content.childNodes];
+}
+function bT(e) {
 	try {
 		return new Intl.DisplayNames([e], { type: "language" }).of(e) ?? e;
 	} catch {
 		return e;
 	}
 }
-function vT(e, t, n) {
+function xT(e, t, n) {
 	let r = $("select", "rif-locale");
 	r.setAttribute("aria-label", "Language");
 	for (let n of e) {
 		let e = document.createElement("option");
-		e.value = n, e.textContent = _T(n), e.selected = n === t, r.append(e);
+		e.value = n, e.textContent = bT(n), e.selected = n === t, r.append(e);
 	}
 	return r.addEventListener("change", () => {
-		hT(r.value), n(r.value);
+		_T(r.value), n(r.value);
 	}), r;
 }
-function yT(e) {
+function ST(e) {
 	let t = Te.localeDirections;
 	return t[e] ?? t[tw(e)] ?? "ltr";
 }
-function bT(e) {
-	document.documentElement.lang = e, document.documentElement.dir = yT(e);
+function CT(e) {
+	document.documentElement.lang = e, document.documentElement.dir = ST(e);
 }
-function xT(e, t) {
+function wT(e, t) {
 	let n = (r) => {
 		let i = (e) => nw(e, r, t.defaultLocale);
-		bT(r), document.title = i(t.title);
+		CT(r), document.title = i(t.title);
 		let a = $("header", "rif-header");
-		a.append($("h1", "rif-title", i(t.title))), t.locales.length > 1 && a.append(vT(t.locales, r, n));
+		a.append($("h1", "rif-title", i(t.title))), t.locales.length > 1 && a.append(xT(t.locales, r, n));
 		let o = $("ul", "rif-choices");
 		for (let e of t.choices) {
 			let t = $("a", "rif-choice");
@@ -81279,40 +81300,40 @@ function xT(e, t) {
 			let n = document.createElement("li");
 			n.append(t), o.append(n);
 		}
-		e.replaceChildren(a, $("p", "rif-description", i(t.description)), o);
+		e.replaceChildren(...yT(lT(t.trail, i(t.title), r)), a, $("p", "rif-description", i(t.description)), o);
 	};
-	n(gT(t.locales, t.defaultLocale));
+	n(vT(t.locales, t.defaultLocale));
 }
-function ST(e) {
+function TT(e) {
 	try {
 		return navigator.clipboard.writeText(e).then(() => !0, () => !1);
 	} catch {
 		return Promise.resolve(!1);
 	}
 }
-function CT(e) {
+function ET(e) {
 	e.select();
 	try {
 		if (document.execCommand("copy")) return Promise.resolve(!0);
 	} catch {}
-	return ST(e.value);
+	return TT(e.value);
 }
-var wT = 0;
-function TT(e, t, n, r, i) {
-	let a = `rif-outcome-text-${++wT}`, o = $("label", "rif-outcome-label", e);
+var DT = 0;
+function OT(e, t, n, r, i) {
+	let a = `rif-outcome-text-${++DT}`, o = $("label", "rif-outcome-label", e);
 	o.htmlFor = a;
 	let s;
 	r ? (s = $("textarea", "rif-outcome-body"), s.rows = 12) : s = $("input", "rif-outcome-title"), s.id = a, s.readOnly = !0, s.value = n;
 	let c = $("button", "rif-outcome-copy", t);
 	return c.type = "button", c.addEventListener("click", () => {
-		CT(s).then((e) => i?.(e));
+		ET(s).then((e) => i?.(e));
 	}), [
 		o,
 		s,
 		c
 	];
 }
-function ET(e, t, n) {
+function kT(e, t, n) {
 	let r = (e) => Sw(e, t), i = $("section", "rif-outcome");
 	if (e.kind !== "written") return i.classList.add("rif-outcome-failed"), i.setAttribute("role", "alert"), e.kind === "failed" ? i.append($("p", "rif-outcome-text", r("failed")), $("pre", "rif-outcome-detail", e.detail)) : i.append($("p", "rif-outcome-text", r(e.kind))), i;
 	i.setAttribute("role", "status");
@@ -81325,50 +81346,50 @@ function ET(e, t, n) {
 	let c = (t) => {
 		e.copied = t, s.isConnected ? s.textContent = r(t ? "copied" : "notCopied") : n();
 	};
-	return a.title !== void 0 && i.append($("p", "rif-outcome-text", r("titleTooLong")), ...TT(r("title"), r("copyTitle"), a.title, !1)), i.append(s, ...TT(r("body"), r("copy"), a.body, !0, c)), i;
+	return a.title !== void 0 && i.append($("p", "rif-outcome-text", r("titleTooLong")), ...OT(r("title"), r("copyTitle"), a.title, !1)), i.append(s, ...OT(r("body"), r("copy"), a.body, !0, c)), i;
 }
-function DT(e, t) {
+function AT(e, t) {
 	let n = ww(t.definition);
 	gw(n);
-	let r = t.definition.recordField === void 0 ? void 0 : new cT(n, t.definition);
-	n.showCompletedPage = !1, n.showTitle = !1, n.widthMode = "responsive", n.questionErrorLocation = "bottom", n.fitToContainer = !1, n.applyTheme(fT);
-	let i = $("h1", "rif-title"), a = $("p", "rif-description"), o = t.definition.defaultLocale, s = [o, ...n.getUsedLocales().filter((e) => e !== o)], c = $("div", "rif-outcome-area"), l, u = gT(s, o), d = () => {
-		c.replaceChildren(...l === void 0 ? [] : [ET(l, u, d)]);
-	}, f = r === void 0 ? void 0 : uT(n, r, () => u);
-	dw((e) => (console.error(e), Sw("checkFault", u)));
-	let p = (e) => {
-		u = e, n.locale = e, bT(e);
+	let r = t.definition.recordField === void 0 ? void 0 : new uT(n, t.definition);
+	n.showCompletedPage = !1, n.showTitle = !1, n.widthMode = "responsive", n.questionErrorLocation = "bottom", n.fitToContainer = !1, n.applyTheme(mT);
+	let i = $("div", "rif-trail-area"), a = $("h1", "rif-title"), o = $("p", "rif-description"), s = t.definition.defaultLocale, c = [s, ...n.getUsedLocales().filter((e) => e !== s)], l = $("div", "rif-outcome-area"), u, d = vT(c, s), f = () => {
+		l.replaceChildren(...u === void 0 ? [] : [kT(u, d, f)]);
+	}, p = r === void 0 ? void 0 : fT(n, r, () => d);
+	dw((e) => (console.error(e), Sw("checkFault", d)));
+	let m = (e) => {
+		d = e, n.locale = e, CT(e);
 		let r = n.locTitle.renderedHtml;
-		document.title = r.trim() === "" ? t.definition.formId : r, i.textContent = document.title, a.textContent = n.locDescription.renderedHtml, a.hidden = a.textContent === "", d(), f?.();
+		document.title = r.trim() === "" ? t.definition.formId : r, i.replaceChildren(...yT(lT(t.trail, document.title, e))), a.textContent = document.title, o.textContent = n.locDescription.renderedHtml, o.hidden = o.textContent === "", f(), p?.();
 	};
-	p(u), n.onCompleting.add(() => {
-		l = void 0, d();
+	m(d), n.onCompleting.add(() => {
+		u = void 0, f();
 	}), sT(n, t.definition, t.repository, r, {
 		written(e) {
 			let t = {
 				kind: "written",
 				handover: e
 			};
-			l = t, e.kind === "clipboard" && ST(e.body).then((e) => {
-				l === t && t.copied === void 0 && (t.copied = e, d());
-			}), window.open(e.url, "_blank", "noopener"), d();
+			u = t, e.kind === "clipboard" && TT(e.body).then((e) => {
+				u === t && t.copied === void 0 && (t.copied = e, f());
+			}), window.open(e.url, "_blank", "noopener"), f();
 		},
 		noChange() {
-			l = { kind: "noChange" }, d(), c.scrollIntoView({ block: "center" });
+			u = { kind: "noChange" }, f(), l.scrollIntoView({ block: "center" });
 		},
 		failed(e) {
-			e instanceof URIError ? l = { kind: "unencodable" } : (console.error(e), l = {
+			e instanceof URIError ? u = { kind: "unencodable" } : (console.error(e), u = {
 				kind: "failed",
 				detail: e instanceof Error ? e.message : String(e)
-			}), d();
+			}), f();
 		}
 	});
-	let m = $("header", "rif-header");
-	m.append(i), s.length > 1 && m.append(vT(s, u, p));
-	let h = $("div", "rif-form");
-	e.replaceChildren(m, a, c, h), JC(n, h);
+	let h = $("header", "rif-header");
+	h.append(a), c.length > 1 && h.append(xT(c, d, m));
+	let g = $("div", "rif-form");
+	e.replaceChildren(i, h, o, l, g), JC(n, g);
 }
-async function OT(e) {
+async function jT(e) {
 	for (let { name: t, url: n } of e) {
 		let e = await import(
 			/* @vite-ignore */
@@ -81378,23 +81399,23 @@ async function OT(e) {
 		cw(t, e.default);
 	}
 }
-function kT(e, t, n) {
+function MT(e, t, n) {
 	console.error(n);
-	let r = gT([
+	let r = vT([
 		t.definition.defaultLocale,
 		"en",
 		"ja"
 	], t.definition.defaultLocale);
-	bT(r);
+	CT(r);
 	let i = $("section", "rif-outcome rif-outcome-failed");
 	i.setAttribute("role", "alert"), i.append($("p", "rif-outcome-text", Sw("loadFailed", r)), $("pre", "rif-outcome-detail", n instanceof Error ? n.message : String(n)));
 	let { defaultLocale: a } = t.definition;
-	for (let t of e.querySelectorAll(".rif-header, .rif-description")) t.lang = a, t.dir = yT(a);
+	for (let t of e.querySelectorAll(".rif-trail, .rif-header, .rif-description")) t.lang = a, t.dir = ST(a);
 	let o = e.querySelector(".rif-form");
 	o === null ? e.replaceChildren(i) : o.replaceWith(i);
 }
-var AT = document.getElementById("form-site"), jT = document.getElementById("form-site-data");
-if (AT !== null && jT?.textContent) {
-	let e = JSON.parse(jT.textContent);
-	e.kind === "navigation" ? xT(AT, e) : OT(e.checks).then(() => DT(AT, e), (t) => kT(AT, e, t));
+var NT = document.getElementById("form-site"), PT = document.getElementById("form-site-data");
+if (NT !== null && PT?.textContent) {
+	let e = JSON.parse(PT.textContent);
+	e.kind === "navigation" ? wT(NT, e) : jT(e.checks).then(() => AT(NT, e), (t) => MT(NT, e, t));
 }
