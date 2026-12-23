@@ -1,0 +1,16 @@
+name: Generate the rich-issue-forms site
+description: Generates the static form site from the definitions in rich-issue-forms/ of the checked-out repository.
+inputs:
+  output:
+    description: The directory to write the site to. It must not exist or be empty.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: "26"
+    - shell: bash
+      run: node "$GITHUB_ACTION_PATH/../../.github/rich-issue-forms/generate-site.js" rich-issue-forms "$OUTPUT" "$GITHUB_REPOSITORY"
+      env:
+        OUTPUT: ${{ inputs.output }}

@@ -1,0 +1,15 @@
+name: Check the rich-issue-forms definitions
+description: Runs the linter, and the cases if there are any, on rich-issue-forms/ of the checked-out repository.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: "26"
+    - shell: bash
+      run: node "$GITHUB_ACTION_PATH/../../.github/rich-issue-forms/lint-definitions.js" rich-issue-forms
+    - shell: bash
+      run: |
+        if [ -d rich-issue-forms/cases ]; then
+          node "$GITHUB_ACTION_PATH/../../.github/rich-issue-forms/check-issue.js" --cases rich-issue-forms rich-issue-forms/cases
+        fi
