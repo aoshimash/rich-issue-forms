@@ -6,7 +6,7 @@
 import { type FormDefinition, fieldElements } from "./definition";
 import type { LocalizableString } from "./locale";
 
-// The directory next to `forms` that holds the reference data files.
+// The directory next to `site` that holds the reference data files.
 export const DATA_DIR = "data";
 
 // A row: a choice in the form library's format, with string attributes.

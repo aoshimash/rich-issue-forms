@@ -10,13 +10,13 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 node lint-definitions.js [--allow-warnings] <input-dir>
 ```
 
-`<input-dir>` holds the site definition as `site.yaml`, the form definitions as `forms/*.yaml`, the reference data files as `data/*.yaml`, the custom checks as `checks/*.mjs`, and the JSON Schema files as `schemas/*.json`, the layout the site generator reads. The `data`, `checks`, and `schemas` directories MAY be absent. The linter reads every file, loads every custom check in Node.js, which runs its top-level code ([custom-checks.md](custom-checks.md#what-the-linter-reports)), and reports every finding of the run, one per line, once Node.js has nothing left to run:
+`<input-dir>` holds the site definition and the form definitions in the folders of `site/` ([site-definition.md](site-definition.md#structure)), the reference data files as `data/*.yaml`, the custom checks as `checks/*.mjs`, and the JSON Schema files as `schemas/*.json`, the layout the site generator reads. The `data`, `checks`, and `schemas` directories MAY be absent. The linter reads every file, loads every custom check in Node.js, which runs its top-level code ([custom-checks.md](custom-checks.md#what-the-linter-reports)), and reports every finding of the run, one per line, once Node.js has nothing left to run:
 
 ```text
 <file>:<line>:<column>: <severity> <identifier>: <message> (at <path>)
 ```
 
-- `<line>` and `<column>` are 1-based and point at the offending key or value. For a missing key, they point at the mapping that lacks it. A finding that has no place in a file (`missing-site-definition`, and every finding in a custom check file or a JSON Schema file) has neither.
+- `<line>` and `<column>` are 1-based and point at the offending key or value. For a missing key, they point at the mapping that lacks it. A finding that has no place in a file (one about a file or folder that is missing or misnamed, and every finding in a custom check file or a JSON Schema file) has neither.
 - `<path>` is where the value is within the document, such as `pages[0].elements[1].type`; `(root)` is the document itself.
 - `<severity>` is `error` for a rule stated with MUST and `warning` for a rule stated with SHOULD.
 
@@ -44,28 +44,33 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | `empty-sequence` | error | `choices`, `pages`, `elements`, or `fixedValues` that is an empty sequence, including the `choices` of a reference data file | The format references |
 | `localizable-missing-default` | error | A localizable string written as a mapping without the `default` key | [Translations](site-definition.md#translations), [Localizable strings](form-definition.md#localizable-strings) |
 | `invalid-locale` | error | A `defaultLocale`, or a key of a localizable-string mapping other than `default`, that is not a well-formed locale code | [Translations](site-definition.md#translations) |
-| `invalid-identifier` | error | A navigation page identifier, form ID, reference data name, JSON Schema name (`schema`), or the `check` of a `check` validator that does not match the pattern or is not a string. For a reference data file, the name is its file name without `.yaml`; the finding is at the file's root, and no field can refer to the file | [Identifiers](site-definition.md#identifiers), [Files](reference-data.md#files) |
+| `invalid-identifier` | error | A navigation page identifier, form ID, reference data name, JSON Schema name (`schema`), or the `check` of a `check` validator that does not match the pattern or is not a string. The name of a navigation page is its folder's, and that of a form or of reference data is its file's without `.yaml`; the finding is then at the folder or at the file's root | [Identifiers](site-definition.md#identifiers), [Files](reference-data.md#files) |
 
 ### Site definition
 
 | Identifier | Severity | Reported for | Defined in |
 | --- | --- | --- | --- |
-| `missing-site-definition` | error | An input directory without `site.yaml` | [SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions) |
-| `unknown-key` | error | A key not listed in site-definition.md, and a root key of a reference data file other than `defaultLocale` and `choices`. Keys of a localizable-string mapping are locale codes and are checked by `invalid-locale` instead | [Consistency checks](site-definition.md#consistency-checks) |
-| `top-page-id` | error | A top page with `id` | [Navigation page](site-definition.md#navigation-page) |
+| `outdated-layout` | error | A `site.yaml`, or form definitions in `forms/`, which releases up to 2.0.0 read. They are not checked | [Moving from an earlier layout](site-definition.md#moving-from-an-earlier-layout) |
+| `missing-site-definition` | error | An input directory without `site/`, or whose `site/` has no `_page.yaml` | [SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions) |
+| `missing-page-file` | error | A folder below `site/` without `_page.yaml` | [Structure](site-definition.md#structure) |
+| `invalid-site-file` | error | A file in `site/` or a folder in it that is neither `_page.yaml` nor named `<form-id>.yaml`, and a symbolic link to a directory. Not reported for a name that starts with `.` | [Structure](site-definition.md#structure) |
+| `unknown-key` | error | A key not listed in site-definition.md, including `defaultLocale` below the top page, and a root key of a reference data file other than `defaultLocale` and `choices`. Keys of a localizable-string mapping are locale codes and are checked by `invalid-locale` instead | [Page file](site-definition.md#page-file) |
 | `choice-target` | error | A choice with both or neither of `page` and `form` | [Choice](site-definition.md#choice) |
-| `duplicate-page-id` | error | Two children of the same page with the same identifier. Reported at the second | [Identifiers](site-definition.md#identifiers) |
+| `duplicate-page-id` | error | Two choices of a page with the same `page`. Reported at the second | [Choice](site-definition.md#choice) |
 | `reserved-page-id` | error | A child of the top page with the identifier `forms` | [Identifiers](site-definition.md#identifiers) |
-| `missing-form` | error | A choice whose `form` is not the form ID of any form definition. Not reported while a form definition is not valid YAML or has no valid `formId`, since that form's ID is not known | [SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions) |
-| `untargeted-form` | warning | A form ID that no choice targets. Reported in the form definition. Not reported while the site definition is missing or not valid YAML | [SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions) |
+| `missing-page` | error | A choice whose `page` is not a folder next to the page file | [Choice](site-definition.md#choice) |
+| `unlisted-page` | error | A folder that no choice of the page above it targets. Not reported while that page's file is missing or not valid YAML | [Choice](site-definition.md#choice) |
+| `missing-form` | error | A choice whose `form` is not the form ID of any form definition. Not reported while the name of a form definition is not a valid form ID | [SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions) |
+| `unlisted-form` | error | A form that choices on other pages target, and none on the page whose folder holds it. Reported in the form definition | [Choice](site-definition.md#choice) |
+| `untargeted-form` | warning | A form that no choice targets. Reported in the form definition. Not reported while a page file is missing or not valid YAML | [SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions) |
 
 ### Form definitions
 
 | Identifier | Severity | Reported for | Defined in |
 | --- | --- | --- | --- |
-| `duplicate-form-id` | error | A form ID that an earlier form definition, in file name order, already declares | [SPEC section 4](../SPEC.md#4-terminology), Form ID |
+| `duplicate-form-id` | error | A form definition with the same name as an earlier one in another folder. Earlier is a folder above, or one whose name sorts first | [SPEC section 4](../SPEC.md#4-terminology), Form ID |
 | `missing-form-title` | warning | A form without `title`, or whose `title` in the default locale is empty or only white space. Not reported for a form with `emitIssueForm: true`, which `missing-key` or `issue-form-blank-text` reports | [Form](form-definition.md#form) |
-| `unsupported-property` | error | A property not listed in form-definition.md at the place it appears, including a listed property at another place (`isExclusive` on a `dropdown` choice, `referenceData` on a `text`). The message says whether the form library has the property. Also a row of a reference data file with `visibleIf`, `enableIf`, or `isExclusive` | [Rule](form-definition.md#rule), [Row](reference-data.md#row) |
+| `unsupported-property` | error | A property not listed in form-definition.md at the place it appears, including a listed property at another place (`isExclusive` on a `dropdown` choice, `referenceData` on a `text`), and `formId`, which is the file's name. The message says whether the form library has the property. Also a row of a reference data file with `visibleIf`, `enableIf`, or `isExclusive` | [Rule](form-definition.md#rule), [Row](reference-data.md#row) |
 | `unsupported-field-type` | error | A field `type` other than `text`, `comment`, `dropdown`, `radiogroup`, `checkbox`, `tagbox`. The field's other properties are not checked | [Field types](form-definition.md#field-types) |
 | `unsupported-validator-type` | error | A validator `type` other than `regex`, `expression`, and `check` | [`validators`](form-definition.md#validators-regex-and-expression), [The `check` validator](custom-checks.md#the-check-validator) |
 | `unsupported-function` | error | A function other than `iif` in a condition or expression | [Expressions](form-definition.md#expressions) |
@@ -103,7 +108,7 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | `issue-form-field-id` | error | In a form with `emitIssueForm: true`, a field `name` that is `form-id`. A character other than ASCII letters, digits, `-`, and `_` is reported as `invalid-name` instead, in every form | [Field types](form-definition.md#field-types) |
 | `issue-form-blank-text` | error | In a form with `emitIssueForm: true`, a `title`, `description`, field label, choice label, or row label of the reference data a field refers to, whose text in the default locale is empty or only white space. A row is reported at the field's `referenceData` | [Form](form-definition.md#form), [Field types](form-definition.md#field-types) |
 | `issue-form-reserved-option` | error | In a form with `emitIssueForm: true`, a choice label or row label in the default locale, or the form ID, that is `none` in any letter case | [Choices](form-definition.md#choices), [Form](form-definition.md#form) |
-| `duplicate-issue-form-name` | error | Two forms with `emitIssueForm: true` whose `title` in the default locale is the same. Reported at the second, in file name order | [Form](form-definition.md#form) |
+| `duplicate-issue-form-name` | error | Two forms with `emitIssueForm: true` whose `title` in the default locale is the same. Reported at the second, in the order of `duplicate-form-id` | [Form](form-definition.md#form) |
 | `check-own-field` | error | A name in the `fields` of a `check` validator that is the `name` of the field the validator is on | [The `check` validator](custom-checks.md#the-check-validator) |
 | `duplicate-check-field` | error | A name listed twice in the `fields` of one `check` validator. Reported at the second | [The `check` validator](custom-checks.md#the-check-validator) |
 | `missing-check` | error | The `check` of a `check` validator that names no file `<check>.mjs` in the `checks` directory | [The `check` validator](custom-checks.md#the-check-validator) |

@@ -96,6 +96,8 @@ Form rules cover input values and reference data. They are not generated from, o
 
 ## 13. Site definition: one nested tree, URLs from identifiers
 
+**Changed** by [decision 63](#63-the-folders-of-the-site-definition-are-the-menu): the tree is written as folders with one page file each, not nested in one file, and a page's identifier is its folder's name. The tree, the URLs, the identifier pattern, and the localizable strings stand.
+
 The site definition nests each navigation page inside the choice that leads to it and refers to forms by form ID. A navigation page's URL path is the chain of page identifiers from the top page; a form's URL path is `forms/<form-id>/`. Navigation text uses the form library's localizable strings. The format and the URL rule are in [site-definition.md](site-definition.md).
 
 **Why.**
@@ -207,6 +209,8 @@ The site generator writes one HTML file for each navigation page and each form, 
 **Revisit if** the form site must be served by a host that does not serve directory index files.
 
 ## 20. A form definition declares its form ID and default locale as two added survey properties
+
+**Changed** by [decision 63](#63-the-folders-of-the-site-definition-are-the-menu): the form ID is the file's name, and `formId` is not written in the file. The linter adds it to the definition it hands on, so the library still knows the property.
 
 A form definition is the form library's survey object with two more top-level properties: `formId` (the form ID) and `defaultLocale` (the locale of every `default` text in the file). They are registered with the library's own property registry (`Serializer.addProperty`), so the library reads the definition without reporting them as unknown.
 
@@ -529,6 +533,8 @@ Safari and Firefox are not checked (decision 42).
 **Revisit if** a form needs a rule that depends on reference data inside a check, a check has to run asynchronously, or a check that did not return is observed.
 
 ## 31. Layout of a repository, and how the vendored files are packaged and released
+
+**Changed** by [decision 63](#63-the-folders-of-the-site-definition-are-the-menu): `site/` replaces `site.yaml` and `forms/`.
 
 **Changed** by [decision 51](#51-a-repository-runs-the-actions-of-a-release-instead-of-copied-files): a repository has the workflows and its definitions, and no `.github/rich-issue-forms/` or version record. The layout of the definitions, the build, and the release stand; the version record lists the prebuilt files only.
 
@@ -1130,6 +1136,8 @@ A form definition names the field that selects a record (`recordField`), and eac
 
 ## 47. A page shows the pages that lead to it, from the site definition alone
 
+**Changed** by [decision 63](#63-the-folders-of-the-site-definition-are-the-menu): a form shows the page whose folder holds it and the pages above that one, whichever and however many choices target it.
+
 Every navigation page but the top page, and every form that a choice targets, has a breadcrumb trail above its title (#99): the pages that lead to it, from the top page down, each a link, then the page itself. A form that several choices target shows the top page only. A form that no choice targets shows no trail. The rule for each page is in [site-definition.md](site-definition.md#breadcrumb-trail).
 
 **Why.**
@@ -1529,3 +1537,39 @@ The README and the setup guide give three ways: `npx skills add aoshimash/rich-i
 - *A plugin or package for each agent product.* One more thing to publish per product (decision 11).
 
 **Revisit if** `skills` can resolve the latest release, or `gh skill` leaves preview.
+
+## 63. The folders of the site definition are the menu
+
+Agreed by the maintainer on 2026-12-23.
+
+The site definition is the folder `site`. Each folder in it is a navigation page, with a page file `_page.yaml` that holds the title, the description, and the choices in their order. A form definition is in the folder of one page, the page the form belongs to, and its file name is the form ID. The format is in [site-definition.md](site-definition.md#structure). Releases up to 2.0.0 had one nested file, `site.yaml`, and every form definition in `forms/`.
+
+**Why.**
+
+- *The files show the site.* The maintainer asked for a structure that is as easy to understand as possible. With `site.yaml`, the tree was visible only by reading that file, and `forms/` said nothing about where a form is. Forms will mostly be written by agents, but people still review them in pull requests, where a path now says which page a change is on. *Occurrences:* not measured.
+- *One place for each fact.* The folders hold the tree, the identifiers, and which forms exist; the page files hold text and order. An identifier written in a file as well could differ from the name. Before, a form definition's file name could differ from its `formId`, and nothing reported it.
+- *A choice still names its target.* Order, label, and description need a place, and a choice can lead to a form of another page. The linter reports a folder or a form that its page does not lead to, so the menu and the folders cannot differ. That stays an error, except for a form that no choice targets at all: opening it only by its URL can be intended, as before.
+- *Every file is read or reported.* A form definition in a subfolder of `forms/` was silently ignored. Now a file with another name or extension is an error.
+- *`_page.yaml`.* An identifier cannot start with `_`, so the name cannot be a form ID, and it sorts before the forms.
+- *One home for a form that several pages lead to, and its trail.* The form still has one file and one URL. Decision 47 showed only the top page on it, because no one of the ways to it stood out. The folder now names one, and the trail follows the folders without an exception. Cost: a requester who came through another page sees a different way back; the trail links are still pages that exist.
+- *Form URLs stay `forms/<form-id>/`.* With the page's path in the URL, every existing link would break, and again whenever a form moves. As it is, moving a form breaks nothing.
+- *`data/`, `checks/`, `schemas/`, and `cases/` stay outside.* The first three are shared by forms and are not pages, and case files are not published.
+- *No support for both layouts.* The linter reports the earlier one as `outdated-layout`. A repository names an exact version (decision 51), so nothing changes for it before its update. Known repositories in the earlier layout besides this one: three, all of the maintainer.
+- *The move is instructions for the agent, not a program.* It is needed once per repository, and a program would stay in every later release. It is checked by the linter and the test cases.
+
+**Cost.** The whole menu is no longer in one file. In the sample, the 80 lines of `site.yaml` became three page files. Renaming a form's file now changes its form ID.
+
+**Verified** on 2026-12-23: the site generated from the sample definitions in the new layout is the same, byte for byte, as the one generated from the earlier layout by the release before, except for the trail of `new-environment`, the one form that two pages lead to.
+
+On the same day, copies of the three other repositories were moved as site-definition.md describes, by a script that follows its steps. Their pages were then the same as before, except for the trail of a form that two pages lead to; their 43 test cases passed; and the linter reported nothing about the site definition. In the local preview, in headless Chromium, the menu led to a form three pages down, and moving a form's file to another folder showed `unlisted-form` until it was moved back.
+
+**Unverified:** the move done by an agent that follows the skill; a deployment to GitHub Pages in the new layout.
+
+**Considered and left out.**
+
+- *`site.yaml` kept, with folders inside `forms/`.* The tree would be written twice.
+- *The file name checked against `formId`, and nothing else.* The folders would still not show the menu.
+- *Order as a number in the name (`01-infrastructure`).* The number would be in the URL, or a second name would have to be derived; inserting a page would rename others.
+- *Labels in the target's own file.* A form can have a different label on each page that leads to it, and the sample does.
+
+**Revisit if** menus grow so that the page files are hard to survey, or a form has to belong to more than one page.

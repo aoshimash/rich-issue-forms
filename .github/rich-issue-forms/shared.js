@@ -1,6 +1,6 @@
 import { createRequire, registerHooks } from "node:module";
 import { pathToFileURL } from "node:url";
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 // \0rolldown/runtime.js
 var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
@@ -90479,13 +90479,18 @@ var rules = {
 	"localizable-missing-default": "error",
 	"invalid-locale": "error",
 	"invalid-identifier": "error",
+	"outdated-layout": "error",
 	"missing-site-definition": "error",
+	"missing-page-file": "error",
+	"invalid-site-file": "error",
 	"unknown-key": "error",
-	"top-page-id": "error",
 	"choice-target": "error",
 	"duplicate-page-id": "error",
 	"reserved-page-id": "error",
+	"missing-page": "error",
+	"unlisted-page": "error",
 	"missing-form": "error",
+	"unlisted-form": "error",
 	"untargeted-form": "warning",
 	"duplicate-form-id": "error",
 	"missing-form-title": "warning",
@@ -90609,11 +90614,8 @@ function placePages(site) {
 	return placed;
 }
 function pagesLeadingToForm(placed, formId) {
-	const parents = placed.flatMap((place) => place.page.choices.filter((choice) => choice.form === formId).map(() => place));
-	const [parent] = parents;
-	if (parent === void 0) return [];
-	if (parents.length > 1) return placed.slice(0, 1);
-	return [...parent.ancestors, parent];
+	const home = placed.find(({ page }) => page.forms.includes(formId));
+	return home === void 0 ? [] : [...home.ancestors, home];
 }
 // src/lint-values.ts
 function isRecord(value) {
@@ -92769,7 +92771,6 @@ var CHOICE_FIELD_PROPERTIES = [
 ];
 var SUPPORTED_PROPERTIES = {
 	survey: [
-		"formId",
 		"defaultLocale",
 		"title",
 		"description",
@@ -92851,6 +92852,7 @@ function checkProperties(value, place, path, reporter) {
 		if (allowed.includes(key)) continue;
 		let message;
 		if (place === "fixedValue" || place === "issueMetadata") message = `"${key}" is not a property of ${place === "fixedValue" ? "a fixed value" : place}; allowed: ${allowed.join(", ")}`;
+		else if (place === "survey" && key === "formId") message = "the form ID is the file's name without .yaml, and is not written in the file";
 		else if (Serializer.findProperty(place, key)) message = `"${key}" is a form library property that form definitions do not support here`;
 		else message = `"${key}" is not a property of the form library's ${place}`;
 		reporter.report("unsupported-property", [...path, key], message, "key");
@@ -92880,7 +92882,6 @@ var FormReader = class {
 	read(value) {
 		const { outline, reporter } = this;
 		checkProperties(value, "survey", [], reporter);
-		if (expectKey(value, "formId", [], reporter) && checkIdentifier(value.formId, ["formId"], "a form ID", reporter)) outline.formId = value.formId;
 		if (expectKey(value, "defaultLocale", [], reporter) && checkLocale(value.defaultLocale, ["defaultLocale"], reporter)) outline.defaultLocale = value.defaultLocale;
 		if (has(value, "emitIssueForm")) {
 			if (typeof value.emitIssueForm === "boolean") outline.emitsIssueForm = value.emitIssueForm;
@@ -93337,44 +93338,9 @@ function quoteAll(names) {
 function checkKeys(value, allowed, path, what, reporter) {
 	for (const key of Object.keys(value)) if (!allowed.includes(key)) reporter.report("unknown-key", [...path, key], `"${key}" is not a key of ${what}; allowed: ${allowed.join(", ")}`, "key");
 }
-function checkPage(value, path, isTop, check) {
-	const { reporter } = check;
-	if (!expectRecord(value, path, reporter)) return;
-	checkKeys(value, [
-		"id",
-		"title",
-		"description",
-		"choices"
-	], path, "a navigation page", reporter);
-	if (isTop) {
-		if (has(value, "id")) reporter.report("top-page-id", [...path, "id"], "the top page must not have \"id\"", "key");
-	} else if (expectKey(value, "id", path, reporter)) checkIdentifier(value.id, [...path, "id"], "a page identifier", reporter);
-	for (const key of ["title", "description"]) if (expectKey(value, key, path, reporter)) checkLocalizable(value[key], [...path, key], reporter);
-	if (!expectKey(value, "choices", path, reporter)) return;
-	const choices = expectSequence(value.choices, [...path, "choices"], reporter);
-	if (choices === void 0) return;
-	const childIds = /* @__PURE__ */ new Set();
-	choices.forEach((choice, index) => {
-		const choicePath = [
-			...path,
-			"choices",
-			index
-		];
-		const childId = checkChoice(choice, choicePath, check);
-		if (childId === void 0) return;
-		const idPath = [
-			...choicePath,
-			"page",
-			"id"
-		];
-		if (childIds.has(childId)) reporter.report("duplicate-page-id", idPath, `another choice of this page leads to a page with the identifier "${childId}"`);
-		childIds.add(childId);
-		if (isTop && childId === "forms") reporter.report("reserved-page-id", idPath, "a child of the top page must not have the identifier \"forms\", the first segment of every form URL");
-	});
-}
 function checkChoice(value, path, check) {
 	const { reporter } = check;
-	if (!expectRecord(value, path, reporter)) return void 0;
+	if (!expectRecord(value, path, reporter)) return;
 	checkKeys(value, [
 		"label",
 		"description",
@@ -93388,28 +93354,41 @@ function checkChoice(value, path, check) {
 	if (hasPage === hasForm) reporter.report("choice-target", path, `a choice must have exactly one of "page" and "form", found ${hasPage ? "both" : "neither"}`);
 	if (hasForm) {
 		const formPath = [...path, "form"];
-		if (checkIdentifier(value.form, formPath, "a form ID", reporter)) check.targets.push({
-			formId: value.form,
+		if (checkIdentifier(value.form, formPath, "a form ID", reporter)) check.forms.push({
+			id: value.form,
 			path: formPath
 		});
 	}
 	if (hasPage) {
-		checkPage(value.page, [...path, "page"], false, check);
-		const page = value.page;
-		const id = typeof page === "object" && page !== null ? page.id : void 0;
-		if (typeof id === "string") return id;
+		const { page } = value;
+		const pagePath = [...path, "page"];
+		if (!checkIdentifier(page, pagePath, "a page identifier", reporter)) return;
+		if (check.pages.some(({ id }) => id === page)) reporter.report("duplicate-page-id", pagePath, `another choice of this page leads to a page with the identifier "${page}"`);
+		check.pages.push({
+			id: page,
+			path: pagePath
+		});
 	}
 }
-function checkSiteDefinition(value) {
+function checkPageFile(value, isTop) {
 	const check = {
 		reporter: new Reporter(),
-		targets: []
+		pages: [],
+		forms: []
 	};
 	const { reporter } = check;
 	if (!expectRecord(value, [], reporter)) return check;
-	checkKeys(value, ["defaultLocale", "top"], [], "the site definition", reporter);
-	if (expectKey(value, "defaultLocale", [], reporter)) checkLocale(value.defaultLocale, ["defaultLocale"], reporter);
-	if (expectKey(value, "top", [], reporter)) checkPage(value.top, ["top"], true, check);
+	checkKeys(value, [
+		...isTop ? ["defaultLocale"] : [],
+		"title",
+		"description",
+		"choices"
+	], [], isTop ? "the top page" : "a navigation page below the top page", reporter);
+	if (isTop && expectKey(value, "defaultLocale", [], reporter)) checkLocale(value.defaultLocale, ["defaultLocale"], reporter);
+	for (const key of ["title", "description"]) if (expectKey(value, key, [], reporter)) checkLocalizable(value[key], [key], reporter);
+	if (expectKey(value, "choices", [], reporter)) expectSequence(value.choices, ["choices"], reporter)?.forEach((choice, index) => {
+		checkChoice(choice, ["choices", index], check);
+	});
 	return check;
 }
 // src/load-checks.ts
@@ -93582,6 +93561,33 @@ function resolveReferenceData(definition, data) {
 	}
 	return resolved;
 }
+// src/site-folders.ts
+var SITE_DIR = "site";
+var PAGE_FILE = "_page.yaml";
+var FORM_EXTENSION = ".yaml";
+function readSiteFolder(path, name) {
+	const folder = {
+		path,
+		name,
+		hasPageFile: false,
+		forms: [],
+		folders: [],
+		others: []
+	};
+	const entries = readdirSync(path, { withFileTypes: true }).filter((entry) => !entry.name.startsWith(".")).sort((a, b) => a.name < b.name ? -1 : 1);
+	for (const entry of entries) {
+		const entryPath = join(path, entry.name);
+		if (entry.isDirectory()) folder.folders.push(readSiteFolder(entryPath, entry.name));
+		else if (!statSync(entryPath, { throwIfNoEntry: false })?.isFile()) folder.others.push(entryPath);
+		else if (entry.name === "_page.yaml") folder.hasPageFile = true;
+		else if (entry.name.endsWith(FORM_EXTENSION)) folder.forms.push({
+			path: entryPath,
+			name: entry.name.slice(0, -5)
+		});
+		else folder.others.push(entryPath);
+	}
+	return folder;
+}
 // src/yaml.ts
 function parseYamlDocument(source, lineCounter) {
 	return (0, import_dist.parseDocument)(source, {
@@ -93590,8 +93596,8 @@ function parseYamlDocument(source, lineCounter) {
 	});
 }
 // src/lint.ts
-var SITE_FILE = "site.yaml";
-var FORMS_DIR = "forms";
+var OUTDATED_SITE_FILE = "site.yaml";
+var OUTDATED_FORMS_DIR = "forms";
 var SourceFile = class {
 	file;
 	findings = [];
@@ -93692,6 +93698,7 @@ function finding(file, rule, message) {
 		message
 	};
 }
+var IDENTIFIER_RULE = "lowercase ASCII letters and digits in groups joined by single hyphens";
 function yamlFiles(dir) {
 	return existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".yaml") && statSync(join(dir, name)).isFile()).sort() : [];
 }
@@ -93734,7 +93741,7 @@ function lintReferenceData(inputDir) {
 			source.addIssue({
 				rule: "invalid-identifier",
 				path: [],
-				message: `reference data name "${dataName}" (the file name without .yaml) must be lowercase ASCII letters and digits in groups joined by single hyphens`
+				message: `reference data name "${dataName}" (the file name without .yaml) must be ${IDENTIFIER_RULE}`
 			});
 			continue;
 		}
@@ -93754,7 +93761,7 @@ function lintReferenceData(inputDir) {
 		sources
 	};
 }
-function lintForms(inputDir, data, loaded) {
+function lintForms(inputDir, pages, data, loaded) {
 	const lookup = new Map([...data].map(([name, { info }]) => [name, info]));
 	const schemas = /* @__PURE__ */ new Map();
 	const schemaOf = (value) => {
@@ -93767,57 +93774,121 @@ function lintForms(inputDir, data, loaded) {
 		}
 		return schema;
 	};
-	const formsDir = join(inputDir, FORMS_DIR);
-	return {
-		forms: yamlFiles(formsDir).map((name) => {
-			const source = new SourceFile(join(formsDir, name));
-			if (!source.parsed) return { source };
-			const schema = schemaOf(source.value);
-			const check = checkFormDefinition(source.value, lookup, schema?.info);
-			source.add(check.reporter.issues);
-			if (schema !== void 0 && !schema.exists) source.addIssue({
-				rule: "missing-schema",
-				path: ["schema"],
-				message: `no file ${schema.file}`
+	const lintFile = (page, file, name) => {
+		const source = new SourceFile(file);
+		const valid = IDENTIFIER.test(name);
+		if (!valid) source.addIssue({
+			rule: "invalid-identifier",
+			path: [],
+			message: `form ID "${name}" (the file name without .yaml) must be ${IDENTIFIER_RULE}`
+		});
+		const form = {
+			source,
+			page,
+			...valid && { formId: name }
+		};
+		if (!source.parsed) return form;
+		const schema = schemaOf(source.value);
+		const check = checkFormDefinition(source.value, lookup, schema?.info);
+		source.add(check.reporter.issues);
+		if (schema !== void 0 && !schema.exists) source.addIssue({
+			rule: "missing-schema",
+			path: ["schema"],
+			message: `no file ${schema.file}`
+		});
+		for (const use of check.checks) {
+			if (loaded.checks.has(use.name)) continue;
+			source.addIssue({
+				rule: "missing-check",
+				path: use.path,
+				message: `no file ${use.name}.mjs in ${loaded.dir}`
 			});
-			for (const use of check.checks) {
-				if (loaded.checks.has(use.name)) continue;
-				source.addIssue({
-					rule: "missing-check",
-					path: use.path,
-					message: `no file ${use.name}.mjs in ${loaded.dir}`
-				});
-			}
-			return {
-				source,
-				check,
-				...schema && { schema }
-			};
-		}),
+		}
+		return {
+			...form,
+			check,
+			...schema && { schema }
+		};
+	};
+	return {
+		forms: pages.flatMap((page) => page.folder.forms.map(({ path, name }) => lintFile(page, path, name))),
 		schemas: [...schemas.values()]
 	};
 }
 function lintSite(inputDir) {
-	const file = join(inputDir, SITE_FILE);
-	if (!existsSync(file)) return { findings: [finding(file, "missing-site-definition", "the input directory has no site definition")] };
-	const source = new SourceFile(file);
-	const { findings } = source;
-	if (!source.parsed) return {
+	const siteFile = join(inputDir, OUTDATED_SITE_FILE);
+	const formsDir = join(inputDir, OUTDATED_FORMS_DIR);
+	const outdated = [...existsSync(siteFile) ? [siteFile] : [], ...yamlFiles(formsDir).length > 0 ? [formsDir] : []];
+	const findings = outdated.map((path) => finding(path, "outdated-layout", `this is the layout of an earlier release, and is not read; move the definitions to ${SITE_DIR}/ as "Moving from an earlier layout" in site-definition.md of rich-issue-forms says`));
+	const site = {
 		findings,
-		source
+		outdated: outdated.length > 0,
+		pages: []
 	};
-	const { reporter, targets } = checkSiteDefinition(source.value);
-	source.add(reporter.issues);
+	const siteDir = join(inputDir, SITE_DIR);
+	if (lstatSync(siteDir, { throwIfNoEntry: false })?.isDirectory() === true) lintFolder(readSiteFolder(siteDir, SITE_DIR), 0, site);
+	else if (!site.outdated) findings.push(finding(siteDir, "missing-site-definition", "the input directory has no site definition"));
+	return site;
+}
+function lintFolder(folder, depth, site) {
+	const { findings } = site;
+	for (const path of folder.others) findings.push(finding(path, "invalid-site-file", `every file of the site definition is ${PAGE_FILE} or a form definition named <form ID>.yaml`));
+	const page = { folder };
+	site.pages.push(page);
+	if (folder.hasPageFile) {
+		page.source = new SourceFile(join(folder.path, PAGE_FILE));
+		if (page.source.parsed) {
+			page.check = checkPageFile(page.source.value, depth === 0);
+			page.source.add(page.check.reporter.issues);
+		}
+	} else findings.push(finding(join(folder.path, PAGE_FILE), depth === 0 ? "missing-site-definition" : "missing-page-file", `the folder has no ${PAGE_FILE}, which holds the page's title, description, and choices`));
+	for (const { id, path } of page.check?.pages ?? []) {
+		if (folder.folders.some(({ name }) => name === id)) continue;
+		page.source?.addIssue({
+			rule: "missing-page",
+			path,
+			message: `no folder "${id}" next to this file`
+		});
+	}
+	for (const child of folder.folders) {
+		if (!IDENTIFIER.test(child.name)) findings.push(finding(child.path, "invalid-identifier", `page identifier "${child.name}" (the folder's name) must be ${IDENTIFIER_RULE}`));
+		else if (depth === 0 && child.name === "forms") findings.push(finding(child.path, "reserved-page-id", "a child of the top page must not have the identifier \"forms\", the first segment of every form URL"));
+		else if (page.check?.pages.every(({ id }) => id !== child.name)) findings.push(finding(child.path, "unlisted-page", `no choice of ${page.source?.file} leads to this page`));
+		lintFolder(child, depth + 1, site);
+	}
+}
+function siteDefinition(pages) {
+	const byFolder = new Map(pages.map((page) => [page.folder, page]));
+	const fileOf = (folder) => byFolder.get(folder)?.source?.value;
+	const build = (folder) => {
+		const { title, description, choices } = fileOf(folder);
+		return {
+			title,
+			description,
+			choices: choices.map(({ page, ...choice }) => {
+				const child = folder.folders.find(({ name }) => name === page);
+				return child === void 0 ? choice : {
+					...choice,
+					page: {
+						id: child.name,
+						...build(child)
+					}
+				};
+			}),
+			forms: folder.forms.map(({ name }) => name)
+		};
+	};
+	const [top] = pages;
+	if (top === void 0) throw new Error("unreachable: no top page");
 	return {
-		findings,
-		source,
-		targets
+		defaultLocale: fileOf(top.folder).defaultLocale,
+		top: build(top.folder)
 	};
 }
 function declareForms(forms) {
 	const declared = /* @__PURE__ */ new Map();
 	for (const form of forms) {
-		const formId = form.check?.formId;
+		const { formId } = form;
 		if (formId === void 0) continue;
 		const first = declared.get(formId);
 		if (first === void 0) {
@@ -93826,8 +93897,8 @@ function declareForms(forms) {
 		}
 		form.source.addIssue({
 			rule: "duplicate-form-id",
-			path: ["formId"],
-			message: `form ID "${formId}" is already declared in ${first.source.file}`
+			path: [],
+			message: `form ID "${formId}" is already declared by ${first.source.file}`
 		});
 	}
 	return declared;
@@ -93836,7 +93907,7 @@ function checkIssueFormNames(declared) {
 	const names = /* @__PURE__ */ new Map();
 	for (const { source } of declared.values()) {
 		const definition = source.value;
-		if (definition.emitIssueForm !== true) continue;
+		if (!isRecord(definition) || definition.emitIssueForm !== true) continue;
 		const name = defaultText(definition.title);
 		if (name === void 0) continue;
 		const first = names.get(name);
@@ -93848,22 +93919,28 @@ function checkIssueFormNames(declared) {
 		else names.set(name, source);
 	}
 }
-function checkTargets({ source: site, targets }, forms, declared) {
-	if (site === void 0 || targets === void 0) return;
-	if (forms.every(({ check }) => check?.formId !== void 0)) for (const { formId, path } of targets) {
-		if (declared.has(formId)) continue;
-		site.addIssue({
+function checkTargets({ pages }, forms, declared) {
+	if (forms.every(({ formId }) => formId !== void 0)) for (const { source, check } of pages) for (const { id, path } of check?.forms ?? []) {
+		if (declared.has(id)) continue;
+		source?.addIssue({
 			rule: "missing-form",
 			path,
-			message: `no form definition declares the form ID "${formId}"`
+			message: `no form definition has the form ID "${id}"`
 		});
 	}
-	const targeted = new Set(targets.map(({ formId }) => formId));
-	for (const [formId, { source }] of declared) {
-		if (targeted.has(formId)) continue;
-		source.addIssue({
+	const targeted = new Set(pages.flatMap(({ check }) => check?.forms.map(({ id }) => id) ?? []));
+	const allRead = pages.every(({ check }) => check !== void 0);
+	for (const [formId, { source, page }] of declared) {
+		if (page.check === void 0) continue;
+		if (page.check.forms.some(({ id }) => id === formId)) continue;
+		if (targeted.has(formId)) source.addIssue({
+			rule: "unlisted-form",
+			path: [],
+			message: `other pages lead to the form "${formId}", and ${page.source?.file}, the page of its folder, does not; add a choice there, or move the file to the folder of a page that leads to it`
+		});
+		else if (allRead) source.addIssue({
 			rule: "untargeted-form",
-			path: ["formId"],
+			path: [],
 			message: `no choice of the site definition targets the form "${formId}"`
 		});
 	}
@@ -93898,7 +93975,10 @@ function resolveForms(declared, data, checks) {
 		if (![...check.references].every((name) => usable.has(name))) continue;
 		if (!check.checks.every(({ name }) => checks.has(name))) continue;
 		if (schema !== void 0 && schema.info === void 0) continue;
-		const definition = source.value;
+		const definition = {
+			formId,
+			...source.value
+		};
 		const resolved = resolveReferenceData(definition, usable);
 		if (definition.emitIssueForm === true) checkIssueFormOptions(definition, resolved, source);
 		if (schema?.info !== void 0) source.add(checkFormAgainstSchema(definition, resolved, schema.info));
@@ -93913,12 +93993,12 @@ async function lintDefinitions(inputDir, options = {}) {
 }
 function lintLoaded(inputDir, loaded, options = {}) {
 	const data = lintReferenceData(inputDir);
-	const { forms, schemas } = lintForms(inputDir, data.files, loaded);
 	const site = lintSite(inputDir);
+	const { forms, schemas } = lintForms(inputDir, site.pages, data.files, loaded);
 	const declared = declareForms(forms);
 	checkIssueFormNames(declared);
 	checkTargets(site, forms, declared);
-	const formsChecked = forms.every(({ source }) => !source.hasErrors);
+	const formsChecked = !site.outdated && forms.every(({ source }) => !source.hasErrors);
 	if (formsChecked) checkUnreferencedData(data.files, forms);
 	const checkFindings = customCheckFindings(loaded, formsChecked ? forms : void 0);
 	const checks = /* @__PURE__ */ new Map();
@@ -93927,8 +94007,9 @@ function lintLoaded(inputDir, loaded, options = {}) {
 		run: check.run
 	});
 	const resolved = resolveForms(declared, data.files, checks);
+	const siteFindings = [...site.findings, ...site.pages.flatMap(({ source }) => source?.findings ?? [])];
 	const findings = [
-		...site.findings,
+		...siteFindings,
 		...forms.flatMap(({ source }) => source.findings),
 		...data.sources.flatMap((source) => source.findings),
 		...schemas.flatMap((schema) => schema.findings),
@@ -93941,7 +94022,7 @@ function lintLoaded(inputDir, loaded, options = {}) {
 	}
 	return {
 		findings,
-		...site.source?.hasErrors === false && { site: site.source.value },
+		...!siteFindings.some(({ severity }) => severity === "error") && { site: siteDefinition(site.pages) },
 		forms: resolved,
 		checks
 	};
@@ -93974,7 +94055,7 @@ function checkIssueFormOptions(definition, resolved, source) {
 	const reserved = (text) => text.toLowerCase() === "none";
 	if (reserved(definition.formId)) source.addIssue({
 		rule: "issue-form-reserved-option",
-		path: ["formId"],
+		path: [],
 		message: `the form ID "${definition.formId}" is the only option of the issue form's Form ID element, and GitHub does not accept "None" in any case as an option`
 	});
 	const resolvedFields = fieldElements(resolved);
@@ -94011,4 +94092,4 @@ function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;
 	return `${finding.file}${position}: ${finding.severity} ${finding.rule}: ${finding.message} (at ${finding.path})`;
 }
-export { areCustomEntries as $, currentValuesIn as A, SchemaValidator as B, fieldsOf as C, writeIssue as D, readSections as E, isDate as F, IDENTIFIER as G, SCHEMAS_DIR as H, isDateTime as I, formatPath as J, pagesLeadingToForm as K, localPart as L, trackedFields as M, withCurrentValues as N, writeSections as O, withoutChanges as P, isIncluded as Q, createForm as R, compareParts as S, readFormIdSection as T, isRecord as U, message as V, DefinitionError as W, checksOf as X, CheckValidator as Y, registerCheck as Z, emittedFiles as _, parseYamlDocument as a, isChoiceType as at, UnwritableValueError as b, guardExit as c, localesOf as ct, observedErrors as d, normalizeFieldText as et, onObservedError as f, compareEmittedFiles as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, formTitle as it, fieldNames as j, parseStrictJson as k, installGuard as l, localize as lt, untilIdle as m, SITE_FILE as n, escapeHtml as nt, DATA_DIR as o, isMultipleChoice as ot, ticks as p, placePages as q, formatFinding as r, fieldElements as rt, CHECKS_DIR as s, defaultText as st, FORMS_DIR as t, descriptionHtml as tt, isLoading as u, require_dist as ut, issueFormDir as v, readBody as w, codeBlock as x, issueFormFileName as y, namedChoices as z };
+export { normalizeFieldText as $, fieldNames as A, message as B, readBody as C, writeSections as D, writeIssue as E, isDateTime as F, pagesLeadingToForm as G, isRecord as H, localPart as I, CheckValidator as J, placePages as K, createForm as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, isDate as P, areCustomEntries as Q, namedChoices as R, fieldsOf as S, readSections as T, DefinitionError as U, SCHEMAS_DIR as V, IDENTIFIER as W, registerCheck as X, checksOf as Y, isIncluded as Z, issueFormDir as _, DATA_DIR as a, isMultipleChoice as at, codeBlock as b, installGuard as c, localize as ct, onObservedError as d, descriptionHtml as et, ticks as f, emittedFiles as g, compareEmittedFiles as h, SITE_DIR as i, isChoiceType as it, trackedFields as j, currentValuesIn as k, isLoading as l, require_dist as lt, FORM_ID_ELEMENT_ID as m, lintDefinitions as n, fieldElements as nt, CHECKS_DIR as o, defaultText as ot, untilIdle as p, formatPath as q, parseYamlDocument as r, formTitle as rt, guardExit as s, localesOf as st, formatFinding as t, escapeHtml as tt, observedErrors as u, issueFormFileName as v, readFormIdSection as w, compareParts as x, UnwritableValueError as y, SchemaValidator as z };

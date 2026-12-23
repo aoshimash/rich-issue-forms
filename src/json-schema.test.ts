@@ -27,7 +27,6 @@ beforeEach(() => {
 
 function formDefinition(): Definition {
   return {
-    formId: "request",
     defaultLocale: "en",
     title: "Request",
     description: "d",
@@ -93,15 +92,13 @@ function lint(
 ): ReturnType<typeof lintLoaded> {
   const inputDir = join(work, "input");
   const files: Record<string, string> = {
-    "site.yaml": stringify({
+    "site/_page.yaml": stringify({
       defaultLocale: "en",
-      top: {
-        title: "Requests",
-        description: "d",
-        choices: [{ label: "Request", form: "request" }],
-      },
+      title: "Requests",
+      description: "d",
+      choices: [{ label: "Request", form: "request" }],
     }),
-    "forms/request.yaml": stringify(form),
+    "site/request.yaml": stringify(form),
     "data/zones.yaml": stringify({
       defaultLocale: "en",
       choices: [{ value: "z1" }, { value: "z2" }],

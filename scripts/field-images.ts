@@ -1,5 +1,5 @@
 // The pictures of docs/guide/field-types.md, one for each field of the sample
-// form rich-issue-forms/forms/field-types.yaml:
+// form rich-issue-forms/site/field-types.yaml:
 //
 //   npm run field-images             takes every picture
 //   npm run field-images -- <name>…  takes only those of the named fields

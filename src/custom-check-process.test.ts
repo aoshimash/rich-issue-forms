@@ -371,7 +371,7 @@ describe("the site generator", () => {
   });
 
   it("reports a definition error with --issue-forms once, without blaming a check", () => {
-    writeFileSync(join(definitions, "site.yaml"), "top: [");
+    writeFileSync(join(definitions, "site/_page.yaml"), "title: [");
     const run = node("generate-site.js", ["--issue-forms", definitions]);
     expect(run.status).toBe(1);
     expect(run.stderr).toMatch(/yaml-syntax/);

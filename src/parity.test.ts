@@ -265,7 +265,12 @@ describe("inputs", () => {
   });
 
   it("a form that does not emit an issue form is not compared", async () => {
-    const form = join(definitions, "forms", "new-environment.yaml");
+    const form = join(
+      definitions,
+      "site",
+      "infrastructure",
+      "new-environment.yaml",
+    );
     writeFileSync(
       form,
       readFileSync(form, "utf8").replace(

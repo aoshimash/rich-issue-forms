@@ -10,7 +10,7 @@ Reference data is served by the form site ([SPEC 8](../SPEC.md#8-trust-and-visib
 
 ## Files
 
-Each reference data file is one YAML file in the `data` directory next to the `forms` directory that holds the form definitions. Its name is its *reference data name* followed by `.yaml`.
+Each reference data file is one YAML file in the `data` directory next to the `site` directory that holds the form definitions. Its name is its *reference data name* followed by `.yaml`.
 
 A reference data name MUST match `^[a-z0-9]+(-[a-z0-9]+)*$`, the pattern of a form ID ([site-definition.md](site-definition.md#identifiers)). Every `.yaml` file in the `data` directory is a reference data file.
 

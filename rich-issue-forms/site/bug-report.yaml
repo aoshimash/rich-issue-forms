@@ -3,7 +3,6 @@
 # bug can be reproduced, a browser asked only for the web app, a platform
 # choice that excludes the others, and a severity that cannot be "critical"
 # when a workaround exists. The format is described in docs/form-definition.md.
-formId: bug-report
 defaultLocale: en
 
 issueTitle: "Bug: {summary}"

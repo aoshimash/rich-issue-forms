@@ -3,7 +3,6 @@
 # another answer (permanent access only for read access), a reason required
 # only for admin access, and a rule over two fields (the approver is not the
 # requester). The format is described in docs/form-definition.md.
-formId: access-request
 defaultLocale: en
 
 issueTitle: "Access: {requester} to {system} ({level})"

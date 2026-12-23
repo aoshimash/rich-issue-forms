@@ -1,7 +1,6 @@
 # An example form definition, created by the rich-issue-forms skill at setup.
 # Replace it with your first form, or delete it together with the choice in
-# site.yaml that leads to it.
-formId: example
+# _page.yaml that leads to it. The form ID is the name of this file, "example".
 defaultLocale: en
 
 issueTitle: "Example: {summary}"

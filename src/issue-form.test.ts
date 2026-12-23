@@ -309,7 +309,11 @@ describe("emitIssueForms", () => {
   let templates: string;
   // The definition as a file: the region field refers to reference data.
   const form = (overrides: Record<string, unknown> = {}) => {
-    const file = structuredClone({ ...definition, ...overrides });
+    // The form ID is the file's name.
+    const { formId, ...file } = structuredClone({
+      ...definition,
+      ...overrides,
+    });
     const pages = file.pages as { elements: Record<string, unknown>[] }[];
     const region = pages[0]?.elements[4] as Record<string, unknown>;
     delete region.choices;
@@ -321,7 +325,7 @@ describe("emitIssueForms", () => {
     repo = mkdtempSync(join(tmpdir(), "issue-form-"));
     input = join(repo, "rich-issue-forms");
     templates = join(repo, ".github", "ISSUE_TEMPLATE");
-    mkdirSync(join(input, "forms"), { recursive: true });
+    mkdirSync(join(input, "site"), { recursive: true });
     mkdirSync(join(input, "data"), { recursive: true });
     writeFileSync(
       join(input, "data", "regions.yaml"),
@@ -335,17 +339,15 @@ describe("emitIssueForms", () => {
     );
     mkdirSync(templates, { recursive: true });
     writeFileSync(
-      join(input, "site.yaml"),
+      join(input, "site", "_page.yaml"),
       stringify({
         defaultLocale: "en",
-        top: {
-          title: "Requests",
-          description: "Choose.",
-          choices: [{ label: "Every feature", form: "every-feature" }],
-        },
+        title: "Requests",
+        description: "Choose.",
+        choices: [{ label: "Every feature", form: "every-feature" }],
       }),
     );
-    writeFileSync(join(input, "forms", "every-feature.yaml"), form());
+    writeFileSync(join(input, "site", "every-feature.yaml"), form());
     return () => rmSync(repo, { recursive: true, force: true });
   });
 
@@ -369,7 +371,7 @@ describe("emitIssueForms", () => {
   it("reports a definition change until the issue form is written again", async () => {
     await emitIssueForms(input);
     writeFileSync(
-      join(input, "forms", "every-feature.yaml"),
+      join(input, "site", "every-feature.yaml"),
       form({ title: "Renamed" }),
     );
     expect(await lintRules()).toEqual(["issue-form-outdated"]);
@@ -394,7 +396,7 @@ describe("emitIssueForms", () => {
       "export default (value) => value === null || value.length < 10;\n",
     );
     writeFileSync(
-      join(input, "forms", "every-feature.yaml"),
+      join(input, "site", "every-feature.yaml"),
       form({ pages: withCheck.pages }),
     );
     expect(await lintRules()).toEqual(["issue-form-missing"]);
@@ -430,7 +432,7 @@ describe("emitIssueForms", () => {
   it("removes the issue form of a form that no longer emits one", async () => {
     await emitIssueForms(input);
     writeFileSync(
-      join(input, "forms", "every-feature.yaml"),
+      join(input, "site", "every-feature.yaml"),
       form({ emitIssueForm: false }),
     );
     expect(await lintRules()).toEqual(["issue-form-orphaned"]);
@@ -441,7 +443,7 @@ describe("emitIssueForms", () => {
 
   it("writes, checks, and removes the metadata template on its own", async () => {
     const template = join(templates, "rich-issue-forms-every-feature.md");
-    const file = join(input, "forms", "every-feature.yaml");
+    const file = join(input, "site", "every-feature.yaml");
     const only = (labels: string[]) =>
       form({ emitIssueForm: false, issueMetadata: { labels } });
 
@@ -472,7 +474,7 @@ describe("emitIssueForms", () => {
     const own = "---\nname: Mine\nabout: Mine\n---\n";
     writeFileSync(template, own);
     writeFileSync(
-      join(input, "forms", "every-feature.yaml"),
+      join(input, "site", "every-feature.yaml"),
       form({ issueMetadata: { type: "Bug" } }),
     );
     await expect(emitIssueForms(input)).rejects.toThrow(/not written by/);
@@ -491,7 +493,7 @@ describe("emitIssueForms", () => {
   it("does not report an issue form as orphaned while its form has an error", async () => {
     await emitIssueForms(input);
     writeFileSync(
-      join(input, "forms", "every-feature.yaml"),
+      join(input, "site", "every-feature.yaml"),
       form({ placeholder: "x" }),
     );
     expect(await lintRules()).toEqual(["unsupported-property"]);

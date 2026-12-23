@@ -1,0 +1,10 @@
+# The top page of the form site. Each file next to this one is a form, and each
+# folder a page below it. Created by the rich-issue-forms skill at setup; edit it
+# freely.
+defaultLocale: en
+title: Requests
+description: Choose what you need.
+choices:
+  - label: Example request
+    description: An example form. Replace it with your first form.
+    form: example

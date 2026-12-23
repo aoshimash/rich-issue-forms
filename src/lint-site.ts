@@ -1,6 +1,6 @@
-// The checks of the site definition that need only the file itself
-// (docs/site-definition.md). The checks against form definitions are in
-// lint.ts.
+// The checks of a navigation page's file that need only the file itself
+// (docs/site-definition.md). The checks against the folders and the form
+// definitions are in lint.ts.
 import { type Path, Reporter } from "./lint-rules";
 import {
   checkIdentifier,
@@ -13,15 +13,17 @@ import {
   type UnknownRecord,
 } from "./lint-values";
 
-// A choice that targets a form, for the checks against form definitions.
-export interface FormTarget {
-  formId: string;
+// What a choice leads to, a page or a form by its identifier, and where the
+// file says so.
+export interface ChoiceTarget {
+  id: string;
   path: Path;
 }
 
-export interface SiteCheck {
+export interface PageCheck {
   reporter: Reporter;
-  targets: FormTarget[];
+  pages: ChoiceTarget[];
+  forms: ChoiceTarget[];
 }
 
 function checkKeys(
@@ -43,72 +45,9 @@ function checkKeys(
   }
 }
 
-function checkPage(
-  value: unknown,
-  path: Path,
-  isTop: boolean,
-  check: SiteCheck,
-): void {
+function checkChoice(value: unknown, path: Path, check: PageCheck): void {
   const { reporter } = check;
   if (!expectRecord(value, path, reporter)) return;
-  checkKeys(
-    value,
-    ["id", "title", "description", "choices"],
-    path,
-    "a navigation page",
-    reporter,
-  );
-  if (isTop) {
-    if (has(value, "id")) {
-      reporter.report(
-        "top-page-id",
-        [...path, "id"],
-        'the top page must not have "id"',
-        "key",
-      );
-    }
-  } else if (expectKey(value, "id", path, reporter)) {
-    checkIdentifier(value.id, [...path, "id"], "a page identifier", reporter);
-  }
-  for (const key of ["title", "description"]) {
-    if (expectKey(value, key, path, reporter))
-      checkLocalizable(value[key], [...path, key], reporter);
-  }
-  if (!expectKey(value, "choices", path, reporter)) return;
-  const choices = expectSequence(value.choices, [...path, "choices"], reporter);
-  if (choices === undefined) return;
-  const childIds = new Set<string>();
-  choices.forEach((choice, index) => {
-    const choicePath = [...path, "choices", index];
-    const childId = checkChoice(choice, choicePath, check);
-    if (childId === undefined) return;
-    const idPath = [...choicePath, "page", "id"];
-    if (childIds.has(childId)) {
-      reporter.report(
-        "duplicate-page-id",
-        idPath,
-        `another choice of this page leads to a page with the identifier "${childId}"`,
-      );
-    }
-    childIds.add(childId);
-    if (isTop && childId === "forms") {
-      reporter.report(
-        "reserved-page-id",
-        idPath,
-        'a child of the top page must not have the identifier "forms", the first segment of every form URL',
-      );
-    }
-  });
-}
-
-// Returns the identifier of the page the choice leads to, if it has a valid one.
-function checkChoice(
-  value: unknown,
-  path: Path,
-  check: SiteCheck,
-): string | undefined {
-  const { reporter } = check;
-  if (!expectRecord(value, path, reporter)) return undefined;
   checkKeys(
     value,
     ["label", "description", "page", "form"],
@@ -132,36 +71,48 @@ function checkChoice(
   if (hasForm) {
     const formPath = [...path, "form"];
     if (checkIdentifier(value.form, formPath, "a form ID", reporter))
-      check.targets.push({ formId: value.form, path: formPath });
+      check.forms.push({ id: value.form, path: formPath });
   }
   if (hasPage) {
-    checkPage(value.page, [...path, "page"], false, check);
-    const page = value.page;
-    const id =
-      typeof page === "object" && page !== null
-        ? (page as UnknownRecord).id
-        : undefined;
-    if (typeof id === "string") return id;
+    const { page } = value;
+    const pagePath = [...path, "page"];
+    if (!checkIdentifier(page, pagePath, "a page identifier", reporter)) return;
+    if (check.pages.some(({ id }) => id === page)) {
+      reporter.report(
+        "duplicate-page-id",
+        pagePath,
+        `another choice of this page leads to a page with the identifier "${page}"`,
+      );
+    }
+    check.pages.push({ id: page, path: pagePath });
   }
-  return undefined;
 }
 
-// Checks a parsed site definition. It does not need the form definitions;
-// `targets` lists the form IDs its choices refer to.
-export function checkSiteDefinition(value: unknown): SiteCheck {
-  const check: SiteCheck = { reporter: new Reporter(), targets: [] };
+// Checks a parsed page file. It does not need the other files; `pages` and
+// `forms` list what its choices refer to.
+export function checkPageFile(value: unknown, isTop: boolean): PageCheck {
+  const check: PageCheck = { reporter: new Reporter(), pages: [], forms: [] };
   const { reporter } = check;
   if (!expectRecord(value, [], reporter)) return check;
   checkKeys(
     value,
-    ["defaultLocale", "top"],
+    [...(isTop ? ["defaultLocale"] : []), "title", "description", "choices"],
     [],
-    "the site definition",
+    isTop ? "the top page" : "a navigation page below the top page",
     reporter,
   );
-  if (expectKey(value, "defaultLocale", [], reporter))
+  if (isTop && expectKey(value, "defaultLocale", [], reporter))
     checkLocale(value.defaultLocale, ["defaultLocale"], reporter);
-  if (expectKey(value, "top", [], reporter))
-    checkPage(value.top, ["top"], true, check);
+  for (const key of ["title", "description"]) {
+    if (expectKey(value, key, [], reporter))
+      checkLocalizable(value[key], [key], reporter);
+  }
+  if (expectKey(value, "choices", [], reporter)) {
+    expectSequence(value.choices, ["choices"], reporter)?.forEach(
+      (choice, index) => {
+        checkChoice(choice, ["choices", index], check);
+      },
+    );
+  }
   return check;
 }
