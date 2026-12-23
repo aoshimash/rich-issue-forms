@@ -42,22 +42,32 @@ A rule that the expressions cannot express is written as a small JavaScript file
 
 ## Get started
 
-Install the skill, then ask your coding agent to set up rich-issue-forms in your repository (in Claude Code, `/rich-issue-forms set up`):
+You set up rich-issue-forms, and write forms, by asking a coding agent that has its skill. The skill is in the open [Agent Skills](https://agentskills.io) format, and is not tied to one agent. In your repository, install it with [`skills`](https://github.com/vercel-labs/skills), which needs Node.js and asks which agents to install it for:
 
 ```sh
-gh skill install aoshimash/rich-issue-forms rich-issue-forms --agent claude-code --scope user
+npx skills add aoshimash/rich-issue-forms@v2.0.0
 ```
+
+Or with [GitHub CLI](https://cli.github.com/) 2.90.0 or later, which asks the same (`gh skill` is a preview feature):
+
+```sh
+gh skill install aoshimash/rich-issue-forms rich-issue-forms
+```
+
+You can also [copy the skill's directory](docs/guide/set-up.md#copy-the-directory). While this repository is private, each way needs a GitHub account that can read it.
+
+Then ask your agent: "Set up rich-issue-forms in this repository."
 
 Form definitions and reference data are published with the Pages site. Unless your organization publishes Pages privately (GitHub Enterprise Cloud), assume the site is publicly readable, and keep internal information out of it.
 
 The guides explain the rest:
 
-- [Set up rich-issue-forms in a repository](docs/guide/set-up.md): for the maintainer. Installing the skill for other agents or without `gh skill`, publishing the form site, and updating.
+- [Set up rich-issue-forms in a repository](docs/guide/set-up.md): for the maintainer. Installing the skill for one repository or for all of yours, publishing the form site, and updating.
 - [Write and change forms](docs/guide/write-forms.md): for the form author. Asking the agent for a form, the files a form is made of, what a form can do, and changing a form safely.
 - [What each input type looks like](docs/guide/field-types.md): for the form author. A picture of every type of field.
 - [Read and check issues](docs/guide/read-issues.md): for whoever reads the issues. The issue body, reading it in automation, and the issue check.
 
-Verified with Claude Code on macOS. Other agent products and other operating systems have not been tried ([decision 36](docs/decisions.md#36-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form), [decision 39](docs/decisions.md#39-the-skill-carries-a-byte-identical-copy-of-the-format-references-and-authoring-runs-the-vendored-commands)).
+Setting up and writing forms are verified with Claude Code on macOS. Other agent products and other operating systems have not been tried ([decision 36](docs/decisions.md#36-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form), [decision 39](docs/decisions.md#39-the-skill-carries-a-byte-identical-copy-of-the-format-references-and-authoring-runs-the-vendored-commands)).
 
 ## Try the sample
 
@@ -106,7 +116,7 @@ A new input type, or a setting that changes how an input looks, also goes into [
 
 The files in `.github/rich-issue-forms/` are build output and are committed. After changing anything under `src/` or the build configuration, run `npm run build` and commit the result; CI fails a pull request whose committed files differ from a build of its source.
 
-A release is a pull request that sets `version` in `package.json`, runs `npm run build` and `npm run copy-release` (which copies the prebuilt files into `skills/rich-issue-forms/assets/` and the format references in `docs/` into `skills/rich-issue-forms/references/`), and is tagged `v<version>` when merged. The workflows that the skill writes name that tag, so a release works only once the tag exists. The skill's assets and references change only in a release. CI fails a pull request that changes the skill's assets or references unless they are a copy of the prebuilt files and format references committed with them.
+A release is a pull request that sets `version` in `package.json` and in the `npx skills add` commands of this README and of [the setup guide](docs/guide/set-up.md#install-the-skill) (`npm test` fails when they differ), runs `npm run build` and `npm run copy-release` (which copies the prebuilt files into `skills/rich-issue-forms/assets/` and the format references in `docs/` into `skills/rich-issue-forms/references/`), and is tagged `v<version>` when merged. The workflows that the skill writes name that tag, so a release works only once the tag exists. The skill's assets and references change only in a release. CI fails a pull request that changes the skill's assets or references unless they are a copy of the prebuilt files and format references committed with them.
 
 ## Documents
 

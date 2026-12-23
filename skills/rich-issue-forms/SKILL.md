@@ -66,7 +66,7 @@ Steps 1 and 2 find out what you can yourself. Then send the maintainer one messa
 
 ## Update
 
-1. **Read the state** from `SCRIPT status`: the installed version, the release in this skill, and, for an installation as copied files, any that were locally modified, are missing, or are not in the version record. The release in this skill is the newest one you can update to. If the maintainer expects a newer one, tell them to update the skill first (`gh skill update rich-issue-forms`). Name both versions to the maintainer, and point to the release notes of the versions between them, at https://github.com/aoshimash/rich-issue-forms/releases.
+1. **Read the state** from `SCRIPT status`: the installed version, the release in this skill, and, for an installation as copied files, any that were locally modified, are missing, or are not in the version record. The release in this skill is the newest one you can update to. If the maintainer expects a newer one, tell them to update the skill first, as [Update the skill](#update-the-skill) says. Name both versions to the maintainer, and point to the release notes of the versions between them, at https://github.com/aoshimash/rich-issue-forms/releases.
 
 2. **If the installation is as copied files**, first do step 1 of [Setup](#setup), which can end the update. Then tell the maintainer, before anything is written: "This update removes the files that rich-issue-forms copied into `.github/rich-issue-forms/`, and writes its workflows anew, without changes that were made to them here. The workflows run the programs from the project aoshimash/rich-issue-forms instead, at the version they name, so deploying the form site and checking issues depend on that project from now on. The published form site does not. A new workflow, 'Check forms', checks the forms in pull requests that change them. If the repository or its organization allows only selected actions, `aoshimash/rich-issue-forms/*` has to be one of them (Settings → Actions → General)." Ask the maintainer to confirm. If `status` lists modified, missing, or other files, show the list too, say that update will replace or delete every one of them, and run update with `--overwrite-modified` only after an explicit yes. If the maintainer does not agree, stop.
 
@@ -80,9 +80,17 @@ Steps 1 and 2 find out what you can yourself. Then send the maintainer one messa
 
 When a pull request by Dependabot changes the version instead, steps 4 and 5 still apply to its branch: the workflow "Check forms" reports an emitted issue form that has to be written again as `issue-form-outdated`.
 
+### Update the skill
+
+The user updates the skill in the way it was installed. Tell them which one applies, with `<version>` replaced by the release to get, and to ask again in a new conversation, so that you read the new instructions:
+
+- `skills-lock.json` in the repository, or `~/.agents/.skill-lock.json`, names `rich-issue-forms`: `npx skills add aoshimash/rich-issue-forms@v<version>`, with `-g` if it is in the home directory. `npx skills update` stays at the version that was installed.
+- The front matter of this file has `metadata` with `github-repo`: `gh skill update rich-issue-forms`.
+- Neither: the directory was copied. Replace it with `skills/rich-issue-forms/` of the release's tag.
+
 ## Authoring
 
-Follow this when the user, the form author, asks for a new form or a change to the repository's forms: a form, its place in the navigation, reference data, a custom check, its cases, or whether it emits a GitHub issue form. It needs an installed repository. The commands below run the release in this skill, and the repository's workflows run the installed version, so the two have to be the same: a form that passes here could otherwise fail to deploy. If `SCRIPT status` shows `Update: available`, say so, and offer [Update](#update) first. If the installed version is newer than this skill, tell the form author to update the skill (`gh skill update rich-issue-forms`), and stop.
+Follow this when the user, the form author, asks for a new form or a change to the repository's forms: a form, its place in the navigation, reference data, a custom check, its cases, or whether it emits a GitHub issue form. It needs an installed repository. The commands below run the release in this skill, and the repository's workflows run the installed version, so the two have to be the same: a form that passes here could otherwise fail to deploy. If `SCRIPT status` shows `Update: available`, say so, and offer [Update](#update) first. If the installed version is newer than this skill, tell the form author to update the skill, as [Update the skill](#update-the-skill) says, and stop.
 
 ### The format references
 
