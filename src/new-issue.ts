@@ -8,6 +8,14 @@ export interface Repository {
   name: string;
 }
 
+// A page of the local preview that stands in for GitHub's new-issue page, given
+// as its path (decision 66).
+export interface StandIn {
+  newIssuePage: string;
+}
+
+export type NewIssueTarget = Repository | StandIn;
+
 // A shape check, not GitHub's complete naming rules: it keeps anything that
 // could change the URL's path or start its query or fragment out of the URL.
 const OWNER = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
@@ -65,7 +73,7 @@ export const MAX_URL_BYTES = 8191;
 // its size in bytes. Throws URIError for text with a lone UTF-16 surrogate,
 // which has no UTF-8 encoding.
 export function newIssueUrl(
-  repository: Repository,
+  target: NewIssueTarget,
   title?: string,
   body?: string,
   template?: string,
@@ -75,7 +83,10 @@ export function newIssueUrl(
     query.push(`template=${encodeURIComponent(template)}`);
   if (title !== undefined) query.push(`title=${encodeURIComponent(title)}`);
   if (body !== undefined) query.push(`body=${encodeURIComponent(body)}`);
-  const base = `https://github.com/${repository.owner}/${repository.name}/issues/new`;
+  const base =
+    "newIssuePage" in target
+      ? target.newIssuePage
+      : `https://github.com/${target.owner}/${target.name}/issues/new`;
   return query.length === 0 ? base : `${base}?${query.join("&")}`;
 }
 
@@ -90,19 +101,19 @@ export type Handover =
   | { kind: "clipboard"; url: string; body: string; title?: string };
 
 export function handover(
-  repository: Repository,
+  target: NewIssueTarget,
   issue: WrittenIssue,
   template?: string,
 ): Handover {
-  const url = newIssueUrl(repository, issue.title, issue.body, template);
+  const url = newIssueUrl(target, issue.title, issue.body, template);
   if (url.length <= MAX_URL_BYTES) return { kind: "prefilled", url };
-  const titleOnly = newIssueUrl(repository, issue.title, undefined, template);
+  const titleOnly = newIssueUrl(target, issue.title, undefined, template);
   if (titleOnly.length <= MAX_URL_BYTES) {
     return { kind: "clipboard", url: titleOnly, body: issue.body };
   }
   return {
     kind: "clipboard",
-    url: newIssueUrl(repository, undefined, undefined, template),
+    url: newIssueUrl(target, undefined, undefined, template),
     body: issue.body,
     title: issue.title,
   };

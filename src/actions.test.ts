@@ -1,5 +1,5 @@
 // The actions that repositories run (actions/), and the workflows that call
-// them: the skill's templates and this repository's own. What the workflows
+// them: the skill's templates, and this repository's own. What the workflows
 // are allowed to do, and the scripts of the issue check action run as the
 // runner runs them, with bash, on event payloads whose issue body is hostile.
 // The scripts run the committed prebuilt files, which CI compares with a build
@@ -128,25 +128,28 @@ describe("the skill's workflows", () => {
     },
   );
 
-  it("are the ones this repository runs, with the actions of its own commit", () => {
-    const ofThisCommit = (source: string) =>
-      source.replace(
-        /aoshimash\/rich-issue-forms(\/actions\/[a-z-]+)@VERSION/g,
-        "$$$1",
-      );
-    expect(read(".github/workflows/rich-issue-forms-issue-check.yml")).toBe(
-      ofThisCommit(template("issue-check")),
-    );
-    // The deploy workflow also runs when the generator itself changes.
-    const own = parse(
-      read(".github/workflows/rich-issue-forms-deploy.yml"),
-    ) as { on: { push: { paths: string[] } } };
-    own.on.push.paths = own.on.push.paths.filter(
-      (path) =>
-        path !== ".github/rich-issue-forms/**" &&
-        path !== "actions/generate-site/**",
-    );
-    expect(own).toEqual(parse(ofThisCommit(template("deploy"))));
+  it("deploys as this repository does, apart from what is generated", () => {
+    const parts = (source: string) => {
+      const { on, jobs, ...rest } = parse(source) as Workflow;
+      const { generate, ...others } = jobs;
+      const steps = (generate?.steps ?? []).map(({ uses, run }) => uses ?? run);
+      return {
+        rest,
+        others,
+        generate: { ...generate, steps: [steps[0], steps.at(-1)] },
+      };
+    };
+    expect(
+      parts(read(".github/workflows/rich-issue-forms-deploy.yml")),
+    ).toEqual(parts(template("deploy")));
+  });
+
+  it("run actions that are tried on every pull request to this repository", () => {
+    const { check } = (parse(read(".github/workflows/ci.yml")) as Workflow)
+      .jobs;
+    const used = check?.steps.map((step) => step.uses);
+    expect(used).toContain("$/actions/check-definitions");
+    expect(used).toContain("$/actions/generate-site");
   });
 });
 
@@ -179,7 +182,7 @@ describe("the scripts of the issue check action", () => {
   // root by default), with the issue body in the event payload file. Returns the last
   // step's exit status, its output with standard error merged as the runner
   // logs it, and the job summary.
-  function runSteps(body: string | null, cwd = root) {
+  function runSteps(body: string | null, cwd = join(root, "sample")) {
     const event = join(work, "event.json");
     writeFileSync(event, JSON.stringify({ action: "opened", issue: { body } }));
     const summary = join(work, "summary.md");
@@ -280,9 +283,13 @@ describe("the scripts of the issue check action", () => {
   it("fails the run with status 2 when the definitions do not lint clean", () => {
     // A checkout whose form definition uses an unsupported field type.
     const checkout = join(work, "checkout");
-    cpSync(join(root, "rich-issue-forms"), join(checkout, "rich-issue-forms"), {
-      recursive: true,
-    });
+    cpSync(
+      join(root, "sample/rich-issue-forms"),
+      join(checkout, "rich-issue-forms"),
+      {
+        recursive: true,
+      },
+    );
     const form = join(
       checkout,
       "rich-issue-forms/site/infrastructure/new-environment.yaml",
@@ -303,9 +310,13 @@ describe("the scripts of the issue check action", () => {
   // result: process.reallyExit skips the command's own exit handler.
   it("fails the run as could not run for exit status 0 without a pass result", () => {
     const checkout = join(work, "checkout");
-    cpSync(join(root, "rich-issue-forms"), join(checkout, "rich-issue-forms"), {
-      recursive: true,
-    });
+    cpSync(
+      join(root, "sample/rich-issue-forms"),
+      join(checkout, "rich-issue-forms"),
+      {
+        recursive: true,
+      },
+    );
     writeFileSync(
       join(checkout, "rich-issue-forms/checks/network-range.mjs"),
       'export default function () { process.stdout.write("{\\"result\\":\\"fail\\"}\\n"); process.reallyExit(0); }\n',
@@ -365,7 +376,7 @@ describe("the scripts of the issue check action", () => {
     ].join("\n");
     const run = runSteps(body);
     expect(run.status).toBe(1);
-    expect(existsSync(join(root, "PWNED"))).toBe(false);
+    expect(existsSync(join(root, "sample/PWNED"))).toBe(false);
     expect(existsSync(join(work, "PWNED"))).toBe(false);
 
     // No printed line can start a workflow command: each name is printed as

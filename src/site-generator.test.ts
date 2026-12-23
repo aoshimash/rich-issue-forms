@@ -24,7 +24,7 @@ import {
 import { parseYaml } from "./yaml";
 
 const sampleDir = fileURLToPath(
-  new URL("../rich-issue-forms", import.meta.url),
+  new URL("../sample/rich-issue-forms", import.meta.url),
 );
 
 let work: string;

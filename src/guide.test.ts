@@ -12,7 +12,10 @@ import { parseYaml } from "./yaml";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const GUIDE_DIR = "docs/guide";
-const SAMPLE_DIR = "rich-issue-forms";
+// A repository of its own, so that its emitted issue templates are not offered
+// on this repository's new-issue page.
+const SAMPLE_REPOSITORY = "sample";
+const SAMPLE_DIR = `${SAMPLE_REPOSITORY}/rich-issue-forms`;
 
 const guides = readdirSync(join(root, GUIDE_DIR))
   .filter((name) => name.endsWith(".md"))
@@ -139,7 +142,7 @@ describe.each(documents)("%s", (document) => {
     )) {
       const path = match[1] ?? "";
       if (path.includes("<")) continue;
-      expect(existsSync(join(root, path)), path).toBe(true);
+      expect(existsSync(join(root, SAMPLE_REPOSITORY, path)), path).toBe(true);
     }
   });
 });

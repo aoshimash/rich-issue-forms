@@ -18,19 +18,20 @@ Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue For
 
 ## Try it in a few minutes
 
-1. Open [Request access to a system](https://aoshimash.github.io/rich-issue-forms/forms/access-request/) on the sample form site.
-2. Choose a team, and the list of systems changes. Choose the access level "Admin", and a reason becomes required. On the second page, name yourself as the approver, and the form objects.
-3. Select **Continue to GitHub**. GitHub's new-issue page opens with the title and the body filled in. Nothing is created unless you submit it there; close the tab instead.
-
-To see the issues arrive in a repository of your own, run the sample form site on your computer. It needs Git and Node.js 26, and installs nothing. Replace `<owner>/<name>` with your repository:
+The sample forms run on your computer, with Git and Node.js 22 or later. There is nothing to install, and nothing is sent to GitHub:
 
 ```sh
-git clone https://github.com/aoshimash/rich-issue-forms.git
-cd rich-issue-forms
-node .github/rich-issue-forms/generate-site.js --preview rich-issue-forms <owner>/<name>
+git clone --depth 1 https://github.com/aoshimash/rich-issue-forms.git
+node rich-issue-forms/try.mjs
 ```
 
-Open the URL it prints, complete a form, and submit the issue.
+1. Open the URL it prints, and choose **Access**.
+2. Choose a team, and the list of systems changes. Choose the access level "Admin", and a reason becomes required. On the second page, name yourself as the approver, and the form objects.
+3. Select **Continue to GitHub**. Here, a page of the preview shows the title and the text of the issue. On a real form site, GitHub's new-issue page opens with them filled in.
+
+The forms are the files under `rich-issue-forms/sample/rich-issue-forms/`. Change one, and the open page reloads.
+
+To see the issues arrive on GitHub, name a repository of your own: `node rich-issue-forms/try.mjs <owner>/<name>`. The forms then open its new-issue page, and an issue is created only when you submit it there.
 
 ## Good to know
 
@@ -46,15 +47,15 @@ Open the URL it prints, complete a form, and submit the issue.
 
 ![A form that checks the project name while it is typed, fills in the environment name from the project and the stage, filters the regions as you type, and lists only the zones of the chosen region](docs/images/demo.gif)
 
-Each sample form below is deployed at <https://aoshimash.github.io/rich-issue-forms/>, and its definition is in [rich-issue-forms/site/](rich-issue-forms/site), whose folders are the pages of the menu.
+The definitions of the sample forms are in [sample/rich-issue-forms/site/](sample/rich-issue-forms/site), whose folders are the pages of the menu.
 
 | Sample | What it shows |
 | --- | --- |
-| [Request a new environment](rich-issue-forms/site/infrastructure/new-environment.yaml) | Validation while typing, a value filled in from other fields, choices filtered by another field, a choice that excludes the others, a page shown only for production, a rule written in JavaScript |
-| [Report a bug](rich-issue-forms/site/bug-report.yaml) | Steps required only when the bug can be reproduced, a browser asked only for the web app, a severity that cannot be "Critical" while a workaround exists |
-| [Request access to a system](rich-issue-forms/site/access-request.yaml) | Choices from data files with type-ahead filtering, "Permanent" offered only for read access, an approver who must not be the requester |
-| [DNS record change](rich-issue-forms/site/infrastructure/dns-change.yaml) | A form written in Japanese with English translations, a value checked against the chosen record type, a confirmation page shown only for a deletion |
-| [Every input type](rich-issue-forms/site/field-types.yaml) | One field of each type, to try them |
+| [Request a new environment](sample/rich-issue-forms/site/infrastructure/new-environment.yaml) | Validation while typing, a value filled in from other fields, choices filtered by another field, a choice that excludes the others, a page shown only for production, a rule written in JavaScript |
+| [Report a bug](sample/rich-issue-forms/site/bug-report.yaml) | Steps required only when the bug can be reproduced, a browser asked only for the web app, a severity that cannot be "Critical" while a workaround exists |
+| [Request access to a system](sample/rich-issue-forms/site/access-request.yaml) | Choices from data files with type-ahead filtering, "Permanent" offered only for read access, an approver who must not be the requester |
+| [DNS record change](sample/rich-issue-forms/site/infrastructure/dns-change.yaml) | A form written in Japanese with English translations, a value checked against the chosen record type, a confirmation page shown only for a deletion |
+| [Every input type](sample/rich-issue-forms/site/field-types.yaml) | One field of each type, to try them |
 
 A field can be a line of text, a longer text, or a choice of one or several from a list. [What each input type looks like](docs/guide/field-types.md) shows a picture of every type.
 
@@ -99,9 +100,7 @@ Setting up and writing forms are verified with Claude Code on macOS. Other agent
 
 ## Work with the sample
 
-The sample form site is deployed at <https://aoshimash.github.io/rich-issue-forms/>.
-
-This repository uses rich-issue-forms itself: the sample definitions are in [rich-issue-forms/](rich-issue-forms), and its workflows run the actions in [actions/](actions), as those of any repository that uses it do ([decision 51](docs/decisions.md#51-a-repository-runs-the-actions-of-a-release-instead-of-copied-files)). The actions run the prebuilt files, which are committed in [.github/rich-issue-forms/](.github/rich-issue-forms). Its issue check workflow is installed too, so opening or editing an issue here starts a run whose summary shows the result. To generate the site yourself, with Node.js 26:
+The sample definitions are in [sample/](sample), which is laid out as the root of a repository that uses rich-issue-forms. A pull request to this repository runs the actions in [actions/](actions) on them. The actions run the prebuilt files, which are committed in [.github/rich-issue-forms/](.github/rich-issue-forms). To work on them, with Node.js 26:
 
 ```sh
 npm ci
@@ -125,9 +124,10 @@ Serve `dist/sample-site/` with any static file server, at the root or under a su
 npm run preview-sample
 ```
 
-This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints. When the site definition, a form definition, reference data, or a custom check under `rich-issue-forms/` changes, it regenerates the site and the open page reloads. The form keeps what you have entered, and marks the fields that changed. "Menu map" shows every page and form as one tree. A definition error is shown in the terminal and in the page until it is fixed. Press Ctrl+C to stop.
+This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints. When the site definition, a form definition, reference data, or a custom check under `sample/rich-issue-forms/` changes, it regenerates the site and the open page reloads. The form keeps what you have entered, and marks the fields that changed. "Menu map" shows every page and form as one tree. A definition error is shown in the terminal and in the page until it is fixed. Press Ctrl+C to stop.
 
 - Completing a form opens the real new-issue page of the repository the preview prints. Nothing is created unless you submit the issue there.
+- To see the issue on a page of the preview instead, with nothing sent to GitHub: `npm run preview-sample -- --show-issue`.
 - To choose the port: `npm run preview-sample -- --port 8000`. To choose the repository: `npm run preview-sample -- <owner>/<name>`.
 - To comment on the pages, add `--comments <file>`. Each comment is added to the file as one line of JSON, for a coding agent to read.
 - For other definitions, run the site generator directly: `node .github/rich-issue-forms/generate-site.js --preview <input-dir> [<owner>/<name>]`.
@@ -136,7 +136,7 @@ This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints
 
 A new input type, or a setting that changes how an input looks, also goes into [What each input type looks like](docs/guide/field-types.md):
 
-1. Add a field to [field-types.yaml](rich-issue-forms/site/field-types.yaml).
+1. Add a field to [field-types.yaml](sample/rich-issue-forms/site/field-types.yaml).
 2. Add what the requester has done in the picture to `actions` in [scripts/field-images.ts](scripts/field-images.ts).
 3. Run `npm run build`, and then `npm run field-images -- <name>` with the field's `name`. It needs the Chromium of the pinned Playwright version (`npx playwright-core install chromium`).
 4. Add a section with the picture to the guide.
