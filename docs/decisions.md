@@ -318,7 +318,7 @@ A form definition may use six field types (`text`, `comment`, `dropdown`, `check
 - *The first four field types.* They yield the four kinds of value that GitHub issue forms also produce (single-line text, multi-line text, single choice, multiple choice), so each has a layout captured from GitHub (SPEC 10) and an issue form element for the issue template output (SPEC 6.5). Every SPEC 6.1 item can be met with them. `dropdown` alone meets type-ahead filtering, which is on by default. `tagbox`, added later, yields no new kind of value: it is a second control for a multiple choice.
 - *Left out although a form author is likely to reach for it* (occurrences of a form that needed it: not measured; no form other than the sample exists):
   - `boolean`: a single choice that `dropdown` already yields; a second type would need the same body, check, and template rules again. `radiogroup` was left out for the same reason until decision 54.
-  - `text` with `inputType: number` and other input types: no SPEC item needs a typed value. A number is written as text checked by `regex`, and its JSON value is a string. Revisit if a consumer needs numbers in the data block.
+  - `text` with `inputType: number` and other input types: no SPEC item needs a typed value. A number is written as text checked by `regex`, and its JSON value is a string. Since decision 57, `date`, `datetime-local`, and `number` are supported. Revisit if a consumer needs numbers in the data block.
   - `showNoneItem`: a choice with `isExclusive` expresses the same exclusion, also for choices other than "None", and keeps the value and label in the definition instead of a built-in item.
   - `defaultValue`, `readOnly`: `defaultValueExpression` with a literal and `enableIf: "false"` express them, so one property per feature.
   - Functions other than `iif`: none is needed by an SPEC item. Functions that read the current date (`today`, `currentDate`, `age`, and others) would give the issue check, run later, a different result than the form site.
@@ -1382,3 +1382,28 @@ A `comment` field may have `codeLanguage`, a language identifier. Its value is t
 **Unverified:** Safari, Firefox, a real phone, and reading by a screen reader.
 
 **Revisit if** a form needs several own entries in a `checkbox`, or a consumer needs to tell entries from choices without the definition.
+
+## 57. Dates and numbers are `text` fields with `inputType`
+
+Agreed by the maintainer on 2026-12-23, with decision 55, which has the comparison. This amends decision 24, which left `inputType` out because no consumer needed a typed value.
+
+A `text` field may have `inputType` `date`, `datetime-local`, or `number`, and the first and the last may have `min` and `max`.
+
+**Why.**
+
+- *The control is the reason.* A calendar and a number field prevent mistakes that a `regex` validator only reports. Google Forms, Microsoft Forms, and Typeform have both; a GitHub issue form has neither. *Occurrences:* no form in this repository, the sandbox, or the acceptance repository asks for a date or a number; how often adopters need one is not measured.
+- *The library's own properties.* `inputType`, `min`, and `max` have the meaning the library gives them. The other input types (`email`, `url`, `tel`, `time`, and more) change the keyboard of a phone at most, and stay unsupported.
+- *A number is a JSON number.* A consumer that compares or adds it need not parse it, and SPEC 6.3 already let a member be a number. The cost is that `1.50` becomes `1.5` and long identifiers lose digits, so the format reference says that numbers are for quantities.
+- *A date and time has the requester's UTC offset.* The control gives local time only, and the reader of the issue can be in another time zone. The offset is added when the issue is written, for the date entered, so summer time is right. *Considered:* UTC, which nobody recognizes as the time they entered.
+- *Rules read a date and time without the offset.* The form site has none while the requester types, and the rules have to give the same result in the issue check (decision 27). The cost is that two times on either side of a change to or from summer time are compared by the clock. For the same reason `min` and `max` are not supported there: they would have no time zone.
+- *No bound relative to today.* The issue check runs later, and again when the issue is edited, so the same issue would pass one day and fail the next.
+- *This project checks the notation.* The form library accepts `2026-02-31`, a time of `25:99`, and `abc` as a number (measured with survey-core 3.2.7). The issue check reports these as `invalid-date` and `value-type`.
+- *The messages for `min` and `max` name the date as declared.* The library's own name it as "Thu Jan 01 2026".
+- *Whole numbers by an `expression` validator.* The library's `step` would need one more property and message for what `{n} % 1 = 0` states.
+- *JSON Schema: the type `number` only.* Without it, a form with a schema could not have a number field. `integer`, `minimum`, and `maximum` can be added when a schema needs them.
+
+**Verified** on 2026-12-23 in Chromium with the form "Every input type", in Japanese with the time zone Asia/Tokyo at 1200 px, and in English with America/New_York at 390 px: a date before `min`, a number above `max`, a half number, and a half-typed date are each reported and stop the completion; the time 09:05 on 2026-07-01 is written with `+09:00` and `-04:00`; the issue check passes both bodies.
+
+**Unverified:** the controls of Safari and Firefox, a real phone, and a screen reader.
+
+**Revisit if** an adopter needs a time alone, a bound on a date and time, or a schema with `integer`.

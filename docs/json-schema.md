@@ -46,7 +46,7 @@ The schema describes the data block's `fields` member ([SPEC 6.3](../SPEC.md#63-
 
 | Keyword | Value | Field types |
 | --- | --- | --- |
-| `type` | A type name or an array of them, among `"string"`, `"array"`, and `"null"` | All. A `text`, `comment`, `dropdown`, or `radiogroup` field needs `"string"` among them, a `checkbox` or `tagbox` field `"array"` |
+| `type` | A type name or an array of them, among `"string"`, `"number"`, `"array"`, and `"null"` | All. A `text` field with `inputType: number` needs `"number"` among them, any other `text`, `comment`, `dropdown`, or `radiogroup` field `"string"`, a `checkbox` or `tagbox` field `"array"` |
 | `enum` | A non-empty array of strings and `null` | `dropdown`, `radiogroup` |
 | `pattern` | A regular expression, read as ECMA-262 in Unicode mode (the `u` flag) | `text`, `comment`, `dropdown`, `radiogroup` |
 | `minLength`, `maxLength` | A non-negative integer: a length in Unicode code points | `text`, `comment`, `dropdown`, `radiogroup` |
@@ -54,7 +54,7 @@ The schema describes the data block's `fields` member ([SPEC 6.3](../SPEC.md#63-
 
 `null` in `type` or `enum` is accepted, because the data block writes an empty value as `null`, and takes no part in the rules below.
 
-Not supported, among others: `$ref`, `$defs`, `allOf`, `anyOf`, `oneOf`, `not`, `if`/`then`/`else`, `const`, `format`, `default`, `dependentRequired`, `patternProperties`, `minItems`, `maxItems`, `uniqueItems`, the number keywords, nested objects, and `type` values other than those above. A field's value is a string, an array of strings, or `null` ([SPEC 6.3](../SPEC.md#63-issue-body-format)); an array of objects, or a list of strings entered as text, has no field type to map to.
+Not supported, among others: `$ref`, `$defs`, `allOf`, `anyOf`, `oneOf`, `not`, `if`/`then`/`else`, `const`, `format`, `default`, `dependentRequired`, `patternProperties`, `minItems`, `maxItems`, `uniqueItems`, the number keywords and the type `integer` (use `min`, `max`, and an `expression` validator of the form: [Dates and numbers](form-definition.md#dates-and-numbers)), nested objects, and `type` values other than those above. A field's value is a string, a number, an array of strings, or `null` ([SPEC 6.3](../SPEC.md#63-issue-body-format)); an array of objects, or a list of strings entered as text, has no field type to map to.
 
 ## How the rules combine
 
@@ -74,6 +74,8 @@ For each keyword:
 A field with [`allowCustomChoices`](form-definition.md#custom-entries) also takes values that are not choices. `pattern`, `minLength`, and `maxLength` then apply to those values as they do to a `text` field, and `enum` MUST NOT be set, because it leaves no room for them.
 
 "Every choice" means each choice of `choices`, or each row of the field's reference data. The form offers only its choices, and the issue check rejects any other value ([`dropdown`](form-definition.md#dropdown), [`radiogroup`](form-definition.md#radiogroup), [`checkbox`](form-definition.md#checkbox), [`tagbox`](form-definition.md#tagbox)), so a choice field that passes the linter accepts only values the schema allows. A field the schema requires MUST NOT have `requiredIf` or `isRequired: false`, which would make it optional.
+
+On a field with `inputType` `number` or `datetime-local`, `enum`, `pattern`, `minLength`, and `maxLength` are not supported.
 
 `pattern` matches anywhere in the value, as JSON Schema specifies: anchor it with `^` and `$` to match the whole value. An empty value passes `pattern`, `minLength`, and `maxLength`; whether a value is required is `required`'s rule. The value checked is the one the issue check reads, normalized as [SPEC 6.3](../SPEC.md#63-issue-body-format) defines; the form site checks the value as typed while the requester edits it and the normalized value on completion, as for a `regex` validator ([`validators`](form-definition.md#validators-regex-and-expression)).
 

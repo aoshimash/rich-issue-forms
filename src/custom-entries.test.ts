@@ -1,5 +1,5 @@
 // Entries outside the choices of a field (docs/form-definition.md, "Custom
-// entries", decision 55): the same values, body, and issue check whichever
+// entries", decision 56): the same values, body, and issue check whichever
 // control takes them.
 import type { Model, QuestionTagboxModel } from "survey-core";
 import { describe, expect, it } from "vitest";

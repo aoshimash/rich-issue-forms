@@ -51,6 +51,45 @@ pages:
           default: Paste it as it is. The issue shows it as code.
           ja: そのまま貼り付けます。Issue ではコードとして表示されます。
 
+      - type: text
+        name: date
+        inputType: date
+        min: "2026-01-01"
+        title:
+          default: Start date
+          ja: 開始日
+        description:
+          default: The first day that you need access.
+          ja: アクセスが必要になる最初の日。
+
+      - type: text
+        name: datetime
+        inputType: datetime-local
+        title:
+          default: When did it happen?
+          ja: いつ起きましたか?
+        description:
+          default: In your local time.
+          ja: お使いの地域の時刻で入力します。
+
+      - type: text
+        name: number
+        inputType: number
+        min: 1
+        max: 50
+        title:
+          default: Number of seats
+          ja: 席数
+        description:
+          default: A whole number from 1 to 50.
+          ja: 1 から 50 までの整数。
+        validators:
+          - type: expression
+            expression: "{number} empty or {number} % 1 = 0"
+            text:
+              default: Enter a whole number.
+              ja: 整数で入力してください。
+
       - type: dropdown
         name: dropdown
         title:

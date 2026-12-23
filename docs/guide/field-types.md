@@ -24,6 +24,22 @@ A log, an error message, or a configuration file. The field has a fixed-width fo
 
 <img src="../images/field-types/code.png" alt="A field named Error log with an error message and two indented lines in a fixed-width font" width="600">
 
+### [`text` with `inputType`](../form-definition.md#dates-and-numbers)
+
+The browser shows its own control for the type, so its look depends on the browser and its language. `min` and `max` set the first and the last value allowed.
+
+`inputType: date`, for a day:
+
+<img src="../images/field-types/date.png" alt="A field named Start date with the date 12/24/2026 and a calendar button" width="600">
+
+`inputType: datetime-local`, for a day and a time. The issue shows the time as entered, with the requester's offset from UTC:
+
+<img src="../images/field-types/datetime.png" alt="A field named When did it happen? with a date, a time, and a calendar button" width="600">
+
+`inputType: number`, for a quantity:
+
+<img src="../images/field-types/number.png" alt="A field named Number of seats with the number 12" width="600">
+
 ## One choice from a list
 
 ### [`radiogroup`](../form-definition.md#radiogroup)

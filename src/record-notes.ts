@@ -90,9 +90,9 @@ function shownValue(
 ): string {
   const value = record.currentOf(question.name) ?? null;
   if (value === null) return message("emptyValue", locale);
-  if (!isSingleChoice(question.getType())) return value;
+  if (!isSingleChoice(question.getType())) return String(value);
   const choice = (question as QuestionSelectBase).choices.find(
     (item) => item.value === value,
   );
-  return choice?.text ?? value;
+  return choice?.text ?? String(value);
 }

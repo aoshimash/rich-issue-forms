@@ -4,6 +4,7 @@
 // runs and is tested without a browser.
 import type { Model } from "survey-core";
 import type { FormDefinition } from "./definition";
+import { withUtcOffsets } from "./input-type";
 import { writeIssue } from "./issue-body";
 import { metadataTemplateOf } from "./issue-metadata";
 import { type Handover, handover, type Repository } from "./new-issue";
@@ -47,7 +48,10 @@ export function writeOnCompletion(
     try {
       written = handover(
         repository,
-        writeIssue(definition, record?.requestedValues() ?? sender.data),
+        writeIssue(
+          definition,
+          withUtcOffsets(definition, record?.requestedValues() ?? sender.data),
+        ),
         metadataTemplateOf(definition),
       );
     } catch (error) {

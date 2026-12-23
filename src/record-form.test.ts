@@ -927,3 +927,47 @@ describe("any record form", () => {
     },
   );
 });
+
+describe("a number and a date with a current value", () => {
+  const definition = recordForm(
+    [
+      {
+        type: "text",
+        name: "seats",
+        title: "Seats",
+        inputType: "number",
+        max: 50,
+        currentValue: "seatsNow",
+      },
+      {
+        type: "text",
+        name: "ends",
+        title: "Ends",
+        inputType: "date",
+        currentValue: "endsNow",
+      },
+    ],
+    [{ value: "a", seatsNow: "25", endsNow: "2026-12-31" }],
+  );
+
+  it("start at it, and only a changed one is written, as a number", () => {
+    const { model, record, complete } = open(definition);
+    model.setValue("account", "a");
+    expect(model.getValue("seats")).toBe(25);
+    expect(model.getValue("ends")).toBe("2026-12-31");
+    model.setValue("seats", 25);
+    expect(record.isUnchanged).toBe(true);
+    model.setValue("seats", 30);
+    const body = complete();
+    expect(body).toContain('"fields":{"account":"a","seats":30}');
+    expect(
+      checkBody(new Map([["change-account", definition]]), body).result,
+    ).toBe("pass");
+  });
+
+  it("cannot be requested when out of range", () => {
+    expect(evaluate(definition, { account: "a", seats: 51 })).toEqual([
+      { field: "seats", rule: "range" },
+    ]);
+  });
+});

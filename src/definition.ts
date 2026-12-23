@@ -1,5 +1,6 @@
 // The shape of a form definition without lint errors, and the one walk over
 // its fields.
+import type { InputType } from "./input-type";
 import { defaultText, type LocalizableString } from "./locale";
 
 // A form definition is the form library's survey JSON with seven properties
@@ -104,6 +105,11 @@ export interface FieldElement {
   validators?: { type: string; [property: string]: unknown }[];
   // `comment` only: the value is code in this language (SPEC 6.3, "Code").
   codeLanguage?: string;
+  // `text` only: the value is a date, a date and time, or a number.
+  inputType?: InputType;
+  // The bounds of a `date` or `number`.
+  min?: string | number;
+  max?: string | number;
   [property: string]: unknown;
 }
 

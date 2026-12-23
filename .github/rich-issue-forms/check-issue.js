@@ -1,4 +1,4 @@
-import { A as currentValuesIn, B as isRecord, C as fieldsOf, D as writeIssue, E as readSections, F as createForm, G as formatPath, H as IDENTIFIER, I as namedChoices, J as registerCheck, K as CheckValidator, L as SchemaValidator, M as trackedFields, N as withCurrentValues, O as writeSections, P as withoutChanges, S as compareParts, T as readFormIdSection, X as areCustomEntries, Y as isIncluded, Z as normalizeFieldText, a as parseYamlDocument, b as UnwritableValueError, d as observedErrors, et as fieldElements, i as lintDefinitions, j as fieldNames, k as parseStrictJson, l as installGuard, m as untilIdle, nt as isChoiceType, p as ticks, r as formatFinding, rt as isMultipleChoice, st as require_dist, u as isLoading, v as issueFormDir, w as readBody, x as codeBlock, y as issueFormFileName } from "./shared.js";
+import { $ as areCustomEntries, A as currentValuesIn, B as SchemaValidator, C as fieldsOf, D as writeIssue, E as readSections, F as isDate, G as IDENTIFIER, I as isDateTime, J as formatPath, L as localPart, M as trackedFields, N as withCurrentValues, O as writeSections, P as withoutChanges, Q as isIncluded, R as createForm, S as compareParts, T as readFormIdSection, U as isRecord, Y as CheckValidator, Z as registerCheck, a as parseYamlDocument, at as isChoiceType, b as UnwritableValueError, d as observedErrors, et as normalizeFieldText, i as lintDefinitions, j as fieldNames, k as parseStrictJson, l as installGuard, m as untilIdle, ot as isMultipleChoice, p as ticks, r as formatFinding, rt as fieldElements, u as isLoading, ut as require_dist, v as issueFormDir, w as readBody, x as codeBlock, y as issueFormFileName, z as namedChoices } from "./shared.js";
 import { parseArgs } from "node:util";
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -9,6 +9,7 @@ var rules = [
 	"unknown-field",
 	"not-included",
 	"value-type",
+	"invalid-date",
 	"line-break",
 	"not-a-choice",
 	"invalid-custom-choice",
@@ -18,6 +19,7 @@ var rules = [
 	"exclusive-choice",
 	"value-not-held",
 	"required",
+	"range",
 	"regex",
 	"expression",
 	"check",
@@ -76,7 +78,8 @@ function evaluateValues(definition, values) {
 		if (!Object.hasOwn(values, question.name)) continue;
 		const value = values[question.name];
 		if (value === null) continue;
-		if (hasValueType(question, value)) assigned.set(question.name, value);
+		if (!hasValueType(question, value) || !isValidDate(question, value)) continue;
+		assigned.set(question.name, inputTypeOf(question) === "datetime-local" ? localPart(value) : value);
 	}
 	for (const name of Object.keys(values)) if (!byName.has(name)) found.add(name, "unknown-field");
 	const notHeld = assign(form, questions.map((question) => question.name), assigned);
@@ -93,7 +96,7 @@ function evaluateValues(definition, values) {
 		}
 		const value = values[name];
 		if (value !== null && !assigned.has(name)) {
-			found.add(name, "value-type");
+			found.add(name, hasValueType(question, value) ? "invalid-date" : "value-type");
 			continue;
 		}
 		if (typeof value === "string" && question.getType() === "text") {
@@ -137,7 +140,18 @@ var Violations = class {
 		});
 	}
 };
+function inputTypeOf(question) {
+	return question.getType() === "text" ? question.inputType : void 0;
+}
+function isValidDate(question, value) {
+	switch (inputTypeOf(question)) {
+		case "date": return isDate(value);
+		case "datetime-local": return isDateTime(value);
+		default: return true;
+	}
+}
 function hasValueType(question, value) {
+	if (inputTypeOf(question) === "number") return Number.isFinite(value);
 	if (isMultipleChoice(question.getType())) return Array.isArray(value) && value.every((item) => typeof item === "string");
 	return typeof value === "string";
 }
@@ -160,7 +174,7 @@ function assign(form, names, values) {
 }
 function same(held, given) {
 	if (given === void 0) return held === void 0;
-	if (typeof given === "string") return held === given;
+	if (!Array.isArray(given)) return held === given;
 	return Array.isArray(held) && held.length === given.length && held.every((item, index) => item === given[index]);
 }
 function checkChoices(question, value, found) {
@@ -188,7 +202,9 @@ function checkRules(question, found) {
 		return;
 	}
 	const failing = question.getValidators().filter((validator) => fails(question, validator));
-	if (failing.length !== errors.length) throw new Error(`field "${question.name}": the library reported ${errors.length} error(s) that its validators do not account for`);
+	const outOfRange = question.isValueLessMin || question.isValueGreaterMax;
+	if (outOfRange) found.add(question.name, "range");
+	if (failing.length + (outOfRange ? 1 : 0) !== errors.length) throw new Error(`field "${question.name}": the library reported ${errors.length} error(s) that its validators do not account for`);
 	const validators = question.getValidators();
 	const checks = /* @__PURE__ */ new Set();
 	for (const validator of failing) {
@@ -881,9 +897,9 @@ function compareSections(sections, byField, file, name) {
 	return found;
 }
 function input(field, value) {
-	if (field.type === "text" || field.type === "comment") return value ?? "";
+	if (field.type === "text" || field.type === "comment") return value === null ? "" : String(value);
 	if (value === null) return [];
-	const chosen = typeof value === "string" ? [value] : value;
+	const chosen = Array.isArray(value) ? value : [value];
 	return field.choices.filter((choice) => chosen.includes(choice.value)).map((choice) => choice.label);
 }
 // src/issue-check-command.ts

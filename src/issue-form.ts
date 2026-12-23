@@ -93,6 +93,10 @@ export function writeIssueForm(definition: FormDefinition): string {
     const attributes: Record<string, unknown> = { label: field.label };
     const help = defaultText(element.description);
     if (nonBlank(help)) attributes.description = help;
+    // The notation that the issue check accepts.
+    if (field.inputType === "date") attributes.placeholder = "2026-12-24";
+    if (field.inputType === "datetime-local")
+      attributes.placeholder = "2026-12-24T14:30+09:00";
     if (field.codeLanguage !== undefined)
       attributes.render = field.codeLanguage;
     if (isChoiceType(field.type) && !field.custom) {

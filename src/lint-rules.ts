@@ -53,6 +53,8 @@ export const rules = {
   "duplicate-fixed-value": "error",
   "invalid-issue-metadata": "error",
   "invalid-code-language": "error",
+  "invalid-input-type": "error",
+  "invalid-bound": "error",
   "issue-title-line-break": "error",
   "issue-title-brace": "error",
   "issue-title-reference": "error",

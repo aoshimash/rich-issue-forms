@@ -5,8 +5,9 @@
 //
 // Only the kinds of value that the supported field types yield are handled
 // (docs/form-definition.md): text (`text`), multi-line text (`comment`), code
-// (`comment` with `codeLanguage`), single choice (`dropdown`, `radiogroup`),
-// and multiple choice (`checkbox`, `tagbox`).
+// (`comment` with `codeLanguage`), date, date and time, and number (`text` with
+// `inputType`), single choice (`dropdown`, `radiogroup`), and multiple choice
+// (`checkbox`, `tagbox`).
 import type { Question } from "survey-core";
 import {
   areCustomEntries,
@@ -24,6 +25,7 @@ import {
 } from "./definition";
 import { createForm } from "./form";
 import { isIncluded } from "./included";
+import { type InputType, isDate, isDateTime, parseNumber } from "./input-type";
 import { parseIssueTitle } from "./issue-title";
 import { defaultText, type LocalizableString } from "./locale";
 import {
@@ -52,6 +54,8 @@ export interface Field {
   custom: boolean;
   // Of a code field.
   codeLanguage?: string;
+  // Of a date, date and time, or number field.
+  inputType?: InputType;
 }
 
 // The fields in the order in which the definition declares them, across all
@@ -62,7 +66,7 @@ export interface Field {
 export function fieldsOf(definition: FormDefinition): Field[] {
   const fields: Field[] = [];
   for (const { field } of fieldElements(definition)) {
-    const { type, name, codeLanguage } = field;
+    const { type, name, codeLanguage, inputType } = field;
     if (fields.some((other) => other.name === name)) {
       throw new Error(`field "${name}": declared twice`);
     }
@@ -88,6 +92,7 @@ export function fieldsOf(definition: FormDefinition): Field[] {
       choices,
       custom: field.allowCustomChoices === true,
       ...(codeLanguage !== undefined && { codeLanguage }),
+      ...(inputType !== undefined && { inputType }),
     });
   }
   return fields;
@@ -106,9 +111,10 @@ function labelText(text: LocalizableString | undefined, field: string): string {
 
 // The value of a field as the data block's `fields` member holds it: `null`
 // for an empty value.
-type DataValue = null | string | string[];
+export type DataValue = null | string | number | string[];
 
 // A value the writer cannot write: of the wrong JSON type for its field, a
+// date or a date and time in another notation or that does not exist, a
 // line break in a `text` value, a choice the field does not have, an entry
 // that the field cannot take, or a repeated choice.
 export class UnwritableValueError extends Error {
@@ -126,6 +132,12 @@ function dataValue(field: Field, value: unknown): DataValue {
   switch (field.type) {
     case "text":
     case "comment": {
+      if (field.inputType === "number") {
+        if (typeof value !== "number" || !Number.isFinite(value)) {
+          throw new UnwritableValueError(field.name, "not a number");
+        }
+        return value;
+      }
       if (typeof value !== "string") {
         throw new UnwritableValueError(field.name, "not a string");
       }
@@ -133,7 +145,14 @@ function dataValue(field: Field, value: unknown): DataValue {
       if (field.type === "text" && normalized.includes("\n")) {
         throw new UnwritableValueError(field.name, "a line break in a text");
       }
-      return normalized === "" ? null : normalized;
+      if (normalized === "") return null;
+      if (field.inputType === "date" && !isDate(normalized)) {
+        throw new UnwritableValueError(field.name, "not a date");
+      }
+      if (field.inputType === "datetime-local" && !isDateTime(normalized)) {
+        throw new UnwritableValueError(field.name, "not a date and time");
+      }
+      return normalized;
     }
     case "dropdown":
     case "radiogroup": {
@@ -196,9 +215,13 @@ function renderedValue(field: Field, value: DataValue): string {
   switch (field.type) {
     case "text":
     case "comment":
-      return field.codeLanguage === undefined
-        ? ((value as string | null) ?? NO_RESPONSE)
-        : codeBlock(field.codeLanguage, (value as string | null) ?? "");
+      if (field.codeLanguage !== undefined) {
+        return codeBlock(field.codeLanguage, (value as string | null) ?? "");
+      }
+      // A number as in the data block.
+      return typeof value === "number"
+        ? JSON.stringify(value)
+        : ((value as string | null) ?? NO_RESPONSE);
     case "dropdown":
     case "radiogroup":
       return value === null
@@ -804,11 +827,13 @@ function readSection(field: Field, text: string): Section {
             withoutCodeBlock(field.codeLanguage, text),
             field.codeLanguage,
           );
-    return {
-      name,
-      text,
-      value: value === "" || value === NO_RESPONSE ? null : value,
-    };
+    if (value === "" || value === NO_RESPONSE)
+      return { name, text, value: null };
+    // A text that is not a number is given to the rules as it is; they reject
+    // it.
+    const read =
+      field.inputType === "number" ? (parseNumber(value) ?? value) : value;
+    return { name, text, value: read };
   }
   if (field.custom) return readCustomSection(field, text);
   // The empty line after the heading and the one before the next section.

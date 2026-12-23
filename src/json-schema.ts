@@ -53,7 +53,7 @@ export interface StringRules {
 }
 
 // The type names a property's `type` allows; absent when it has no `type`.
-type TypeName = "string" | "array" | "null";
+type TypeName = "string" | "number" | "array" | "null";
 
 export interface PropertyRules extends StringRules {
   types?: ReadonlySet<TypeName>;
@@ -226,7 +226,7 @@ function checkAnnotations(
   }
 }
 
-const TYPE_NAMES: readonly string[] = ["string", "array", "null"];
+const TYPE_NAMES: readonly string[] = ["string", "number", "array", "null"];
 
 function checkTypes(
   value: unknown,
@@ -242,7 +242,7 @@ function checkTypes(
       reporter.report(
         "unsupported-schema-keyword",
         path,
-        `type ${JSON.stringify(name)} is not supported; a field's value is a string, an array of strings, or null when empty`,
+        `type ${JSON.stringify(name)} is not supported; a field's value is a string, a number, an array of strings, or null when empty`,
       );
       return undefined;
     }
@@ -543,12 +543,31 @@ function checkFieldRules(
   const mismatch = (message: string) =>
     reporter.report("schema-field-mismatch", [...path, "type"], message);
   const array = isMultipleChoice(type);
+  const { inputType } = field;
+  const valueType = array
+    ? "array"
+    : inputType === "number"
+      ? "number"
+      : "string";
+  if (rules.types !== undefined && !rules.types.has(valueType)) {
+    const allowed = {
+      array: "an array",
+      number: "a number",
+      string: "a string",
+    }[valueType];
+    mismatch(
+      `a ${inputType ?? type} field's value is ${allowed}${array ? " of strings" : ""}, and the schema's property "${name}" does not allow ${allowed}`,
+    );
+    return;
+  }
+  // They apply to a string, and a date and time is evaluated without its UTC
+  // offset.
   if (
-    rules.types !== undefined &&
-    !rules.types.has(array ? "array" : "string")
+    (inputType === "number" || inputType === "datetime-local") &&
+    hasStringRule(rules)
   ) {
     mismatch(
-      `a ${type} field's value is ${array ? "an array of strings" : "a string"}, and the schema's property "${name}" does not allow ${array ? "an array" : "a string"}`,
+      `enum, pattern, minLength, and maxLength are not supported for a field with inputType ${inputType}, and the schema's property "${name}" has one`,
     );
     return;
   }

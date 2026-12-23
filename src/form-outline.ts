@@ -1,6 +1,7 @@
 // What a form definition declares and what its parts refer to, as far as it
 // could be read. src/lint-form.ts builds it while it checks the structure; the
 // checks that need every field of the form work on it.
+import type { InputType } from "./input-type";
 import type { Path } from "./lint-rules";
 
 export interface FormOutline {
@@ -38,6 +39,8 @@ export interface OutlinedField {
   // bound the length of its value.
   bounded: boolean;
   visibleIf?: string;
+  // Of a `text` field, when it is one that is supported.
+  inputType?: InputType;
   // The attribute that gives its current value (Record forms).
   currentValue?: string;
   referenceData: string | undefined;

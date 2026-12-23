@@ -2,6 +2,7 @@
 // forms).
 import { isSingleChoice } from "./definition";
 import type { FormOutline, OutlinedField } from "./form-outline";
+import { isDate, parseNumber } from "./input-type";
 import type { ReferenceDataLookup } from "./lint-reference-data";
 import type { Reporter } from "./lint-rules";
 import { normalizeText } from "./text";
@@ -64,6 +65,16 @@ function checkRecordField(
   }
 }
 
+// Whether the field can hold a current value.
+function holds(field: OutlinedField, value: string): boolean {
+  if (isSingleChoice(field.type) && !field.custom) {
+    return field.choiceValues?.has(value) ?? true;
+  }
+  if (field.inputType === "date") return isDate(value);
+  if (field.inputType === "number") return parseNumber(value) !== undefined;
+  return field.type === "comment" || !value.includes("\n");
+}
+
 function checkCurrentValue(
   field: OutlinedField & { currentValue: string },
   { fields, recordField }: FormOutline,
@@ -105,11 +116,7 @@ function checkCurrentValue(
     if (typeof raw !== "string") return [];
     const value = normalizeText(raw);
     if (value === "") return [];
-    const oneOf = isSingleChoice(field.type) && !field.custom;
-    const valid = oneOf
-      ? (field.choiceValues?.has(value) ?? true)
-      : field.type === "comment" || !value.includes("\n");
-    return valid ? [] : [{ record: row.value, value }];
+    return holds(field, value) ? [] : [{ record: row.value, value }];
   });
   const [first] = invalid;
   if (first === undefined) return;
@@ -118,8 +125,9 @@ function checkCurrentValue(
   reporter.report(
     "invalid-current-value",
     path,
-    isSingleChoice(field.type) && !field.custom
-      ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which is not a choice of "${field.name}"`
+    (isSingleChoice(field.type) && !field.custom) ||
+      field.inputType !== undefined
+      ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which ${field.inputType === undefined ? `is not a choice of "${field.name}"` : `the ${field.inputType} field "${field.name}" cannot hold`}`
       : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the ${field.type} field "${field.name}" cannot hold; use a comment field`,
   );
 }

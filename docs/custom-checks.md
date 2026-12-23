@@ -71,6 +71,7 @@ Each value is the one the data block's `fields` member would hold for it ([SPEC 
 | Field type | Value |
 | --- | --- |
 | `text`, `comment` | The normalized text (line breaks as LF, white space at either end removed, and, in a [code](form-definition.md#code) field, every ` ``` ` removed), a string |
+| `text` with `inputType` | `date`: a string such as `"2026-12-24"`. `datetime-local`: a string such as `"2026-12-24T14:30"`, without the UTC offset that the data block has. `number`: a number |
 | `dropdown`, `radiogroup` | The chosen choice's `value`, a string |
 | `checkbox`, `tagbox` | The chosen choices' `value`s, an array of strings in the order of the field's choice list |
 | Any, when the value is empty | `null` |
