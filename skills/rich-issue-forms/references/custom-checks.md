@@ -74,12 +74,13 @@ Each value is the one the data block's `fields` member would hold for it ([SPEC 
 | `dropdown` | The chosen choice's `value`, a string |
 | `checkbox` | The chosen choices' `value`s, an array of strings in the order of the field's choice list |
 | Any, when the value is empty | `null` |
-| Any, when the field is not an included field under the current values: hidden, or on a hidden page | `null` |
+| Any, when the field is not an included field at that moment: hidden, or on a hidden page | `null` |
 
 So a check sees normalized values in the form site too, while the requester types: its result for the same values is the same while typing, on completion, and in the issue check. This differs from the field's `regex` and `expression` validators, which see the value as typed until completion ([decision 27](decisions.md#27-on-completion-the-form-site-evaluates-rules-on-the-normalized-text-values)); while the requester types white space at either end, a `regex` validator and a `check` validator on the same field can disagree, and on completion they agree. A check cannot tell an empty value from a field that is not included.
 
 In the issue check, the values come from the issue, so they can be what the form site never produces. Each is converted from the value the form library holds for the field after the given values are assigned (as for the field's other rules, [issue-check-rules.md](issue-check-rules.md)):
 
+- In a [record form](form-definition.md#record-forms), a field that the issue leaves out is given with its current value, as in the form site.
 - A value that breaks `value-type` is not given to the library. The field's own `check` validators are not evaluated, as its `required`, `regex`, and `expression` rules are not; a check on another field that lists it in `fields` receives `null` for it.
 - A `text` or `comment` value that breaks `not-normalized` is received normalized.
 - A `checkbox` array is received with the elements that are choices of the field (its declared choices, or the rows of its reference data, hidden and disabled ones included), in the order of the choice list, each once. An element that is not a choice (`not-a-choice`) is left out, and a repeated one (`repeated-choice`) appears once; those rules report them.

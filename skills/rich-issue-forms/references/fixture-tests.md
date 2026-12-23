@@ -36,7 +36,7 @@ A case is a mapping with exactly these keys:
 | Key | Value |
 | --- | --- |
 | `name` | A string that is not empty or only white space. It MUST be unique within the file. It identifies the case in the result |
-| `values` | A mapping: the field values, in the shape draft mode takes ([issue-check.md](issue-check.md#draft-mode)). A string for `text`, `comment`, and `dropdown`; a sequence of strings for `checkbox`; `null`, or no key, for an empty value |
+| `values` | A mapping: the field values, in the shape draft mode takes ([issue-check.md](issue-check.md#draft-mode)). A string for `text`, `comment`, and `dropdown`; a sequence of strings for `checkbox`; `null`, or no key, for an empty value. In a [record form](form-definition.md#record-forms), no key for a field with a current value means no change |
 | `expect` | `pass`, or a non-empty sequence of [expected violations](#expected-violation) |
 
 `values` is passed to draft mode as written. A YAML scalar that is not quoted can be a number, a boolean, or `null` rather than a string: `instances: 3` is the number 3, which a `text` field reports as `value-type`. Every string value SHOULD be quoted.
@@ -48,7 +48,7 @@ An expected violation is a mapping with exactly these keys, and `check` only for
 | Key | Value |
 | --- | --- |
 | `field` | The name of a field of the form. For the rule `unknown-field`, the name as given in `values`, which the form does not declare |
-| `rule` | One of the rules a draft can report: `unknown-field`, `not-included`, `value-type`, `line-break`, `not-a-choice`, `hidden-choice`, `disabled-choice`, `repeated-choice`, `exclusive-choice`, `value-not-held`, `required`, `regex`, `expression`, `check` |
+| `rule` | One of the rules a draft can report: `unknown-field`, `not-included`, `value-type`, `line-break`, `not-a-choice`, `hidden-choice`, `disabled-choice`, `repeated-choice`, `exclusive-choice`, `value-not-held`, `required`, `regex`, `expression`, `check`, `pattern`, `length`, `no-change` |
 | `check` | Required for the rule `check`, and not allowed for any other rule: the check name the violation names ([custom-checks.md](custom-checks.md#violations-and-messages)) |
 
 The same field and rule MUST NOT be listed twice; for the rule `check`, the same field and check name.
