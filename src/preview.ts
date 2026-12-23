@@ -124,9 +124,13 @@ function errorPage(error: string): string {
 </head>
 <body>
 <main id="form-site">
+<div class="rif-guide">
 <header class="rif-header"><h1 class="rif-title">The form site cannot be generated</h1></header>
 <p class="rif-description">Fix these definition errors; this page reloads when the definitions change.</p>
+</div>
+<div class="rif-work">
 <section class="rif-outcome rif-outcome-failed" role="alert"><pre class="rif-outcome-detail">${escapeHtml(error)}</pre></section>
+</div>
 </main>
 </body>
 </html>

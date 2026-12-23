@@ -3,7 +3,7 @@
 // the form's (docs/json-schema.md). A form's display locale comes from its
 // definition, so a locale without texts here falls back by base language, then
 // to English.
-import { type LocalizableString, localize } from "./locale";
+import { baseLanguage, type LocalizableString, localize } from "./locale";
 
 const MESSAGES = {
   opened: {
@@ -91,6 +91,36 @@ const MESSAGES = {
     default: "Current value, which cannot be selected: {value}",
     ja: "現在の値（選択できません）: {value}",
   },
+  handoverTitle: {
+    default: "Create the issue on GitHub to finish",
+    ja: "GitHub で Issue を作成すると完了です",
+  },
+  edit: {
+    default: "Edit your answers",
+    ja: "入力内容を修正",
+  },
+  // The accessible name of a form's steps, and the steps that no page names.
+  steps: {
+    default: "Steps",
+    ja: "手順",
+  },
+  step: {
+    default: "Step {number}",
+    ja: "ステップ {number}",
+  },
+  fillIn: {
+    default: "Fill in the form",
+    ja: "フォームに入力",
+  },
+  createIssue: {
+    default: "Create the issue on GitHub",
+    ja: "GitHub で Issue を作成",
+  },
+  // The button that completes a form.
+  complete: {
+    default: "Continue to GitHub",
+    ja: "GitHub へ進む",
+  },
   // The accessible name of the breadcrumb trail.
   trail: {
     default: "Breadcrumb",
@@ -118,4 +148,10 @@ export type MessageKey = keyof typeof MESSAGES;
 
 export function message(key: MessageKey, locale: string): string {
   return localize(MESSAGES[key], locale, "en");
+}
+
+// Whether the texts above exist in the locale's language, so that they are not
+// mixed with the library's texts in a language they do not have.
+export function hasMessages(locale: string): boolean {
+  return ["en", "ja"].includes(baseLanguage(locale));
 }

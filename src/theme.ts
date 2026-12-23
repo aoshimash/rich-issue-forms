@@ -17,7 +17,11 @@ export const formTheme: ITheme = {
     "--sjs2-typography-font-size-default": "var(--rif-text-md)",
     "--sjs2-typography-line-height-default": "var(--rif-line)",
     "--sjs2-typography-font-size-component-page-title": "var(--rif-text-lg)",
-    "--sjs2-typography-line-height-component-page-title": "1.5",
+    "--sjs2-typography-line-height-component-page-title": "1.4",
+    "--sjs2-typography-font-size-component-input-content":
+      "var(--rif-text-control)",
+    "--sjs2-typography-font-size-component-label-content":
+      "var(--rif-text-control)",
 
     // The one accent, also for the library's derived shades.
     "--sjs2-color-project-brand-600": "var(--rif-accent)",
@@ -39,9 +43,8 @@ export const formTheme: ITheme = {
 
     // Borders: controls get a border of at least 3:1.
     "--sjs2-color-border-basic-secondary": "var(--rif-control-border)",
-    // Popups (the dropdown's list) get a border instead of a shadow.
-    "--sjs2-border-effect-floating-default":
-      "0px 0px 0px 1px var(--rif-control-border)",
+    // Popups (the dropdown's list) float above the form.
+    "--sjs2-border-effect-floating-default": "var(--rif-shadow-popup)",
 
     // Keyboard focus: the same 2px accent ring as this project's controls.
     // The library's default ring is a translucent light blue.
@@ -68,27 +71,13 @@ export const formTheme: ITheme = {
     "--sjs2-layout-component-message-box-padding-horizontal": "0px",
     "--sjs2-layout-component-message-box-padding-vertical": "0px",
 
-    // Buttons (previous, next, complete): filled with the accent, as compact
-    // as this project's own buttons.
-    "--sjs2-color-component-action-brand-tertiary-surface-default-bg":
-      "var(--rif-accent)",
-    "--sjs2-color-component-action-brand-tertiary-surface-default-label":
-      "var(--rif-on-accent)",
-    "--sjs2-color-component-action-brand-tertiary-surface-hovered-bg":
-      "var(--rif-accent-strong)",
-    "--sjs2-color-component-action-brand-tertiary-surface-hovered-label":
-      "var(--rif-on-accent)",
-    "--sjs2-layout-component-action-large-box-padding-vertical":
-      "var(--rif-control-padding-y)",
-    "--sjs2-layout-component-action-large-box-padding-horizontal":
-      "var(--rif-space-4)",
-    "--sjs2-layout-component-action-large-label-padding-horizontal": "0px",
-
-    // Controls: 32px tall with 14px text, filled grey.
-    "--sjs2-color-component-formbox-default-bg": "var(--rif-page)",
-    "--sjs2-color-component-formbox-hovered-bg": "var(--rif-page)",
-    "--sjs2-color-component-formbox-invalid-bg": "var(--rif-page)",
+    // Controls: white, as tall as this project's buttons.
+    "--sjs2-color-component-formbox-default-bg": "var(--rif-surface)",
+    "--sjs2-color-component-formbox-hovered-bg": "var(--rif-surface)",
+    "--sjs2-color-component-formbox-hovered-border": "var(--rif-text-muted)",
+    "--sjs2-color-component-formbox-invalid-bg": "var(--rif-surface)",
     "--sjs2-color-component-formbox-focused-bg": "var(--rif-surface)",
+    "--sjs2-size-component-checkbox-box": "1.125rem",
     "--sjs2-layout-component-input-medium-content-padding-vertical":
       "var(--rif-control-padding-y)",
     "--sjs2-layout-component-input-medium-content-padding-horizontal":
@@ -109,6 +98,7 @@ export const formTheme: ITheme = {
 
     // Shape and spacing.
     "--sjs2-radius-form": "var(--rif-radius)",
+    "--sjs2-radius-component-checkbox": "4px",
     "--sjs2-radius-component-panel": "var(--rif-radius)",
     "--sjs2-radius-component-drop": "var(--rif-radius)",
     "--sjs2-radius-component-drop-item": "var(--rif-radius)",
@@ -117,8 +107,11 @@ export const formTheme: ITheme = {
     "--sjs2-layout-component-page-content-area-gap-vertical":
       "var(--rif-space-5)",
     "--sjs2-layout-component-question-box-gap-vertical": "var(--rif-space-2)",
+    // Between a control and its error message.
+    "--sjs2-layout-component-panel-simple-box-gap-vertical":
+      "var(--rif-space-1)",
     "--sjs2-layout-component-survey-footer-padding-horizontal": "0px",
-    "--sjs2-layout-component-survey-box-gap-vertical": "var(--rif-space-4)",
-    "--sjs2-layout-component-page-box-gap-vertical": "var(--rif-space-3)",
+    "--sjs2-layout-component-survey-box-gap-vertical": "var(--rif-space-6)",
+    "--sjs2-layout-component-page-box-gap-vertical": "var(--rif-space-4)",
   },
 };

@@ -91017,6 +91017,34 @@ var MESSAGES = {
 		default: "Current value, which cannot be selected: {value}",
 		ja: "現在の値（選択できません）: {value}"
 	},
+	handoverTitle: {
+		default: "Create the issue on GitHub to finish",
+		ja: "GitHub で Issue を作成すると完了です"
+	},
+	edit: {
+		default: "Edit your answers",
+		ja: "入力内容を修正"
+	},
+	steps: {
+		default: "Steps",
+		ja: "手順"
+	},
+	step: {
+		default: "Step {number}",
+		ja: "ステップ {number}"
+	},
+	fillIn: {
+		default: "Fill in the form",
+		ja: "フォームに入力"
+	},
+	createIssue: {
+		default: "Create the issue on GitHub",
+		ja: "GitHub で Issue を作成"
+	},
+	complete: {
+		default: "Continue to GitHub",
+		ja: "GitHub へ進む"
+	},
 	trail: {
 		default: "Breadcrumb",
 		ja: "パンくずリスト"

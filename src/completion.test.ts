@@ -1,6 +1,6 @@
 import type { Model } from "survey-core";
 import { describe, expect, it } from "vitest";
-import { writeOnCompletion } from "./completion";
+import { reopen, writeOnCompletion } from "./completion";
 import type { FormDefinition } from "./definition";
 import { createForm } from "./form";
 import { writeIssue } from "./issue-body";
@@ -204,5 +204,34 @@ describe("completing a form", () => {
     expect(written).toEqual([]);
     expect(failed).toHaveLength(1);
     expect(String(failed[0])).toMatch(/line break in a label/);
+  });
+});
+
+describe("reopening a completed form", () => {
+  it("keeps the values and the page, and completes again with a changed value", () => {
+    const { form, written } = complete(sample, validProduction);
+    reopen(form);
+    expect(form.state).toBe("running");
+    expect(form.data).toEqual(validProduction);
+    expect(form.currentPage.name).toBe("approval");
+
+    form.setValue("justification", "More traffic.");
+    expect(form.completeLastPage()).toBe(true);
+    const issue = writeIssue(sample, {
+      ...validProduction,
+      justification: "More traffic.",
+    });
+    expect(written[1]).toEqual({
+      kind: "prefilled",
+      url: newIssueUrl(repository, issue.title, issue.body),
+    });
+  });
+
+  it("validates the form again", () => {
+    const { form, written } = complete(sample, validProduction);
+    reopen(form);
+    form.setValue("instances", "1");
+    expect(form.completeLastPage()).toBe(false);
+    expect(written).toHaveLength(1);
   });
 });
