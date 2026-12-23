@@ -3,7 +3,7 @@
 // copy of the sample definitions whose check is replaced. Vitest imports
 // modules through its own loader, so refusing imports from a check and the
 // handling of errors a check leaves behind are only tested here, on the
-// vendored files that CI compares with a build of the source.
+// prebuilt files that CI compares with a build of the source.
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const vendored = join(root, ".github/rich-issue-forms");
+const prebuilt = join(root, ".github/rich-issue-forms");
 
 let work: string;
 let definitions: string;
@@ -42,7 +42,7 @@ function setCheck(source: string, name = "network-range"): void {
 }
 
 function node(script: string, args: string[], input?: string) {
-  const run = spawnSync(process.execPath, [join(vendored, script), ...args], {
+  const run = spawnSync(process.execPath, [join(prebuilt, script), ...args], {
     input,
     encoding: "utf8",
     timeout: 20_000,

@@ -54,7 +54,9 @@ rich-issue-forms provides forms expressive enough to keep the requester's cognit
 | Display locale | The locale in which the form site renders a form for a given requester |
 | Issue check | Evaluation of a form's rules against an issue or a draft, without a browser |
 | Skill | The Agent Skill through which rich-issue-forms is distributed. A coding agent runs it to set up, update, and author forms |
-| Vendored files | Files copied from the skill into the repository and committed there, not edited per repository |
+| Prebuilt files | The form site runtime, the site generator, the linter, and the issue check, built from this project's source and committed in it. The same in every repository that uses the same version |
+| Actions | The GitHub Actions of this project that run the prebuilt files in a repository's workflows |
+| Installed version | The version of this project whose actions a repository's workflows name |
 | Requester, form author, maintainer, issue consumer | The roles in [section 5](#5-users) |
 
 ## 5. Users
@@ -63,7 +65,7 @@ rich-issue-forms provides forms expressive enough to keep the requester's cognit
 | --- | --- | --- |
 | Requester | A person with a GitHub account who creates an issue through a form | To create a valid issue on the first attempt, with low cognitive load |
 | Form author | A person who adds or changes a form, usually working with a coding agent | To change a form by editing one file, with a live preview |
-| Maintainer | A person who sets up rich-issue-forms in a repository and updates it | Setup and update with no runtime dependency and no server to operate |
+| Maintainer | A person who sets up rich-issue-forms in a repository and updates it | Setup and update with no build output to commit and no server to operate, and control over when a new version is used |
 | Issue consumer | A person or automation that reads the created issues | A stable issue body format; optionally, the issue check |
 
 ## 6. What the project provides
@@ -277,7 +279,7 @@ A form MAY opt in to emitting a GitHub issue form, so that the same request can 
 
 - The emitted issue form is a lossy projection of the form definition. Pages, conditional logic, conditional requiredness, translations, validation rules other than `required`, and reference-data features are dropped. The skill MUST tell the form author about this loss when the option is enabled.
 - For every field that a GitHub issue form can represent, the same value MUST produce the same section of the human-readable part as the form site does. A field that is not an included field (6.3) has a section only in an issue created from the emitted issue form.
-- The emitted issue form is a file in the repository where GitHub reads issue forms. A command among the vendored files writes it from the form definition, and the form author commits it. The command MUST NOT write over or remove a file it did not write, such as an issue template of the repository's own. The linter MUST report a form that opts in whose emitted file is missing or differs from what its form definition emits, and an emitted file of a form that does not opt in.
+- The emitted issue form is a file in the repository where GitHub reads issue forms. A command among the prebuilt files writes it from the form definition, and the form author commits it. The command MUST NOT write over or remove a file it did not write, such as an issue template of the repository's own. The linter MUST report a form that opts in whose emitted file is missing or differs from what its form definition emits, and an emitted file of a form that does not opt in.
 - The emitted issue form MUST NOT set a key that requires a repository permission, such as `labels`, `assignees`, `projects`, or `type` (section 8).
 - The emitted issue form MUST end with a single-selection `dropdown` whose label is `Form ID`, whose only option is the form ID, and whose `default` is `0`, so that the created issue ends with the form ID section (6.3). The web UI offers no way to clear such a `dropdown` (**Verified**, section 10). The requirement above, that both paths produce the same sections, covers the sections of the fields, not the form ID section.
 
@@ -285,8 +287,10 @@ A form MAY opt in to emitting a GitHub issue form, so that the same request can 
 
 rich-issue-forms is distributed as an Agent Skill.
 
-- **Setup.** The skill copies the form site, the issue check, and the workflow that deploys the form site into the repository as vendored files, and records their version. After setup, the repository MUST have no runtime dependency on this project. The workflow that runs the issue check (6.4) is installed only if the maintainer chooses it.
-- **Update.** Re-running the skill replaces the vendored files, then writes the emitted issue forms (6.5) again with the replaced files. It MUST NOT modify the site definition, form definitions, custom checks, or reference data. Updating is optional.
+- **Setup.** The skill writes the workflows that deploy the form site and that check the definitions in a pull request. They run the actions of one release. The workflow that runs the issue check (6.4) is installed only if the maintainer chooses it. The repository MUST NOT need a copy of the prebuilt files or a package manifest.
+- **Dependency.** The workflows depend on this project when they run. A deployed form site MUST NOT: it MUST NOT load anything from this project or another third party, so that it keeps working when this project is unavailable.
+- **Version.** Each workflow that the skill writes MUST name the exact version of the actions. A repository MUST NOT change to another version unless its maintainer changes the workflow or merges a change to it.
+- **Update.** The skill changes the version that the workflows name, then writes the emitted issue forms (6.5) again with the new version. It MUST NOT change anything else in the workflows, and MUST NOT modify the site definition, form definitions, custom checks, or reference data. Updating is optional. In a repository into which an earlier release copied its files, the update MUST replace them with the workflows above.
 - **Authoring.** The skill elicits requirements, writes the form definition, adds the form to the site definition, runs the verification below, and confirms the behavior. During authoring, the form author MUST be able to view the form site in a local preview that reloads when the site definition or a form definition changes.
 - **Verification.** (a) Lint: the site definition is consistent (6.2), and each form definition uses only supported field types and features. (b) Fixture tests: given sample inputs, the rules produce the expected results. (c) Parity test: for a form that emits an issue form, both paths produce the same sections for the fields (6.5).
 - **Warnings.** At setup, and whenever reference data is added, the skill MUST warn that a publicly accessible Pages site exposes the site definition, form definitions, and reference data. At setup, if the repository already deploys a Pages site, the skill MUST warn that a repository has one Pages site and that the form site has to share it.
@@ -331,6 +335,7 @@ The skill SHOULD work with more than one agent product. Product-specific capabil
 - **An issue is untrusted input.** It can be written or edited without the form site, so client-side validation can be bypassed. The issue check MUST treat the issue body as data. It MUST NOT evaluate or execute any part of it. Issue consumers SHOULD do the same.
 - **A pass concerns the input, not the author.** It means the values satisfy the form's rules. The issue check does not consider the author's repository permission; in a public repository anyone can create an issue.
 - **No permission-gated query parameters.** The form site MUST NOT set new-issue query parameters that require a repository permission, such as `labels`. A URL containing a parameter the requester lacks permission for returns HTTP 404 (**Verified**).
+- **The actions are code of this project.** A workflow that runs them trusts the version it names. In the workflows that the skill writes, the job that runs an action MUST have no permission other than reading the repository's contents, and MUST NOT receive a secret.
 - **Pages visibility is the maintainer's responsibility.** The site definition, form definitions, reference data, the custom checks that forms use, and the rules that forms take from a JSON Schema are served by the form site. The project warns about the following and guarantees nothing.
   - A private repository can publish a Pages site only when the account that owns it is not on GitHub Free or GitHub Free for organizations (**Verified**, "Creating a GitHub Pages site").
   - A Pages site is publicly accessible, without signing in, even when the repository is private, unless the site is published privately (**Verified**, "Creating a GitHub Pages site" and the Pages test in [References](#13-references)).

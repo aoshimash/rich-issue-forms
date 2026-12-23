@@ -22,7 +22,7 @@ import { defaultText } from "./locale";
 // directory, whose path is fixed (decision 31).
 export const ISSUE_FORM_DIR = join(".github", "ISSUE_TEMPLATE");
 
-// An emitted file is named after its form ID with this prefix, as the vendored
+// An emitted file is named after its form ID with this prefix, as the skill's
 // workflows are (decision 31), and starts with MARKER. A file is the
 // emitter's only if it has both: the emitter never writes over or removes a
 // file without the marker, whatever its name.
@@ -37,10 +37,10 @@ export const FORM_ID_ELEMENT_ID = "form-id";
 // form schema"). Each field is emitted with its name as its id.
 export const ELEMENT_ID = /^[A-Za-z0-9_-]+$/;
 
-// The command that writes the emitted files, as an adopting repository runs
-// it (decision 31 fixes both paths).
-export const EMIT_COMMAND =
-  "node .github/rich-issue-forms/generate-site.js --issue-forms rich-issue-forms";
+// The command that writes the emitted files, run from the root of the
+// repository. It names the program without its directory, which is the
+// installed skill's and differs between machines (decision 51).
+export const EMIT_COMMAND = "generate-site.js --issue-forms rich-issue-forms";
 
 export function issueFormFileName(formId: string): string {
   return `${ISSUE_FORM_PREFIX}${formId}.yml`;

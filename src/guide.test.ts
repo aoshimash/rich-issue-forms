@@ -1,5 +1,5 @@
 // The guides in docs/guide/ and the README describe how to use the project and
-// link to the format references, the samples, and the vendored commands
+// link to the format references, the samples, and the prebuilt commands
 // instead of restating them. These tests fail when one of those links, paths,
 // commands, or quoted excerpts no longer matches the repository, so that the
 // guides cannot drift from what they point to.
@@ -105,11 +105,11 @@ describe.each(documents)("%s", (document) => {
     }
   });
 
-  it("runs only vendored commands that exist", () => {
+  it("runs only prebuilt commands that exist", () => {
     for (const match of text.matchAll(
-      /node (\.github\/rich-issue-forms\/[\w-]+\.js)/g,
+      /node (?:"\$PROGRAMS|\.github\/rich-issue-forms)\/([\w-]+\.js)/g,
     )) {
-      const path = match[1] ?? "";
+      const path = `.github/rich-issue-forms/${match[1]}`;
       expect(existsSync(join(root, path)), path).toBe(true);
     }
   });

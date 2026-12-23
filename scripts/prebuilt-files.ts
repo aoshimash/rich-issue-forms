@@ -1,12 +1,12 @@
-// This repository's own tool for the vendored files (decision 31), run with
+// This repository's own tool for the prebuilt files (decision 31), run with
 // Node.js from source:
 //
-//   node scripts/vendored-files.ts write-record   writes the version record
-//   node scripts/vendored-files.ts copy-release   replaces the skill's assets
+//   node scripts/prebuilt-files.ts write-record   writes the version record
+//   node scripts/prebuilt-files.ts copy-release   replaces the skill's assets
 //                                                 and references with the
-//                                                 vendored files and the
+//                                                 prebuilt files and the
 //                                                 format references
-//   node scripts/vendored-files.ts check-release  compares them
+//   node scripts/prebuilt-files.ts check-release  compares them
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
@@ -15,7 +15,7 @@ import {
   releaseDifferences,
   VERSION_RECORD,
   versionRecord,
-} from "../src/vendored-files.ts";
+} from "../src/prebuilt-files.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -43,7 +43,7 @@ switch (process.argv[2]) {
   }
   default:
     console.error(
-      "usage: vendored-files.ts write-record | copy-release | check-release",
+      "usage: prebuilt-files.ts write-record | copy-release | check-release",
     );
     process.exit(2);
 }

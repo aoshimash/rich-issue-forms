@@ -59,7 +59,7 @@ Verified with Claude Code on macOS. Other agent products and other operating sys
 
 The sample form site is deployed at <https://aoshimash.github.io/rich-issue-forms/>.
 
-This repository is laid out as a repository that uses rich-issue-forms ([decision 31](docs/decisions.md#31-layout-of-a-repository-and-how-the-vendored-files-are-packaged-and-released)): the sample definitions are in [rich-issue-forms/](rich-issue-forms), and the prebuilt files that the skill copies into a repository are committed in [.github/rich-issue-forms/](.github/rich-issue-forms). Its issue check workflow is installed too, so opening or editing an issue here starts a run whose summary shows the result. To generate the site yourself, with Node.js 26:
+This repository uses rich-issue-forms itself: the sample definitions are in [rich-issue-forms/](rich-issue-forms), and its workflows run the actions in [actions/](actions), as those of any repository that uses it do ([decision 51](docs/decisions.md#51-a-repository-runs-the-actions-of-a-release-instead-of-copied-files)). The actions run the prebuilt files, which are committed in [.github/rich-issue-forms/](.github/rich-issue-forms). Its issue check workflow is installed too, so opening or editing an issue here starts a run whose summary shows the result. To generate the site yourself, with Node.js 26:
 
 ```sh
 npm ci
@@ -91,9 +91,9 @@ This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints
 
 ## Changing the source
 
-The files in `.github/rich-issue-forms/` are build output and are committed. After changing anything under `src/`, the build configuration, or a vendored workflow (`.github/workflows/rich-issue-forms-*.yml`), run `npm run build` and commit the result; CI fails a pull request whose committed files differ from a build of its source.
+The files in `.github/rich-issue-forms/` are build output and are committed. After changing anything under `src/` or the build configuration, run `npm run build` and commit the result; CI fails a pull request whose committed files differ from a build of its source.
 
-A release is a pull request that sets `version` in `package.json`, runs `npm run build` and `npm run copy-release` (which copies the vendored files into `skills/rich-issue-forms/assets/` and the format references in `docs/` into `skills/rich-issue-forms/references/`), and is tagged `v<version>` when merged. The skill directory, including its instructions and script, changes only in a release. CI fails a pull request that changes the skill's assets or references unless they are a copy of the vendored files and format references committed with them.
+A release is a pull request that sets `version` in `package.json`, runs `npm run build` and `npm run copy-release` (which copies the prebuilt files into `skills/rich-issue-forms/assets/` and the format references in `docs/` into `skills/rich-issue-forms/references/`), and is tagged `v<version>` when merged. The workflows that the skill writes name that tag, so a release works only once the tag exists. The skill's assets and references change only in a release. CI fails a pull request that changes the skill's assets or references unless they are a copy of the prebuilt files and format references committed with them.
 
 ## Documents
 

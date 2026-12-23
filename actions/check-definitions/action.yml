@@ -1,0 +1,23 @@
+# Checks the definitions in rich-issue-forms/ of the checked-out repository
+# with this version of rich-issue-forms: the linter and, if the repository has
+# case files, the fixture tests and the parity test. A warning is shown and
+# does not fail the run, so that a rule added by a new version does not hold
+# back the update to it.
+name: Check rich-issue-forms definitions
+description: Runs the linter, the fixture tests, and the parity test on the definitions in rich-issue-forms/
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: "26"
+    - name: Lint the definitions
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/../../.github/rich-issue-forms/lint-definitions.js" --allow-warnings rich-issue-forms
+    - name: Run the fixture tests and the parity test
+      shell: bash
+      run: |
+        if [ -d rich-issue-forms/cases ]; then
+          node "$GITHUB_ACTION_PATH/../../.github/rich-issue-forms/check-issue.js" --cases rich-issue-forms rich-issue-forms/cases
+          node "$GITHUB_ACTION_PATH/../../.github/rich-issue-forms/check-issue.js" --parity rich-issue-forms rich-issue-forms/cases
+        fi

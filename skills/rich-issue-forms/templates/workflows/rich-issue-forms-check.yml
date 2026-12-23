@@ -1,0 +1,24 @@
+# Checks the definitions in rich-issue-forms/ in a pull request that changes
+# them, or that changes the version of rich-issue-forms.
+name: Check forms
+
+on:
+  pull_request:
+    paths:
+      - "rich-issue-forms/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/workflows/rich-issue-forms-*.yml"
+
+permissions: {}
+
+jobs:
+  check-forms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: aoshimash/rich-issue-forms/actions/check-definitions@VERSION

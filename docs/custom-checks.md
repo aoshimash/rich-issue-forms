@@ -18,7 +18,7 @@ Each custom check is one file in the `checks` directory of the repository's defi
 
 A check name MUST match `^[a-z0-9]+(-[a-z0-9]+)*$`, the pattern of a form ID ([site-definition.md](site-definition.md#identifiers)). Every regular file in the `checks` directory whose name ends with `.mjs` is a custom check; a directory in it is not read.
 
-Custom checks are the repository's own files, like the form definitions: they are not vendored files, and updating the vendored files does not modify them ([SPEC 6.6](../SPEC.md#66-agent-skill)).
+Custom checks are the repository's own files, like the form definitions: updating rich-issue-forms does not modify them ([SPEC 6.6](../SPEC.md#66-agent-skill)).
 
 ### The module
 

@@ -91,7 +91,7 @@ Every `text` is a localizable string, written as in a form definition ([Localiza
 
 ## How the form site and the issue check obtain the data
 
-Both read the reference data files from the repository, at the commit they run from, and give a field with `referenceData` its choices by the rule above. The rule is implemented once, in the vendored files ([decision 14](decisions.md#14-vendored-files-are-prebuilt-deploying-the-form-site-runs-one-of-them-with-nodejs)).
+Both read the reference data files from the repository, at the commit they run from, and give a field with `referenceData` its choices by the rule above. The rule is implemented once, in the prebuilt files ([decision 14](decisions.md#14-vendored-files-are-prebuilt-deploying-the-form-site-runs-one-of-them-with-nodejs)).
 
 - **Form site.** The site generator reads the reference data files when the form site is deployed, together with the site definition and the form definitions, and writes the resulting choices into the page of each form that refers to them. The page needs nothing else: the form site makes no request, to an API or for a file, to obtain reference data at input time. A change to reference data reaches requesters when the form site is next deployed.
 - **Issue check.** It reads the reference data files from the repository's working tree when it runs, without a browser and without a network request.

@@ -2,9 +2,8 @@
 fixtures/github-issue-forms/** -text
 # Full issue bodies compared byte for byte. Never convert line endings.
 fixtures/sample-form-bodies/** -text
-# Vendored files, whose SHA-256 is in the version record (decision 31). Never convert line endings.
+# Prebuilt files, whose SHA-256 is in the version record (decision 31). Never convert line endings.
 .github/rich-issue-forms/** -text
-.github/workflows/rich-issue-forms-*.yml -text
 skills/rich-issue-forms/assets/** -text
 # Emitted issue forms, which the linter compares byte for byte (decision 35). Never convert line endings.
 .github/ISSUE_TEMPLATE/rich-issue-forms-*.yml -text

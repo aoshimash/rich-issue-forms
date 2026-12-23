@@ -112,13 +112,13 @@ To let requesters change an existing account, server, or other record, keep the 
 
 ## Check a form
 
-Three commands check the forms. The agent runs them; you can run them yourself from the repository root.
+Three commands check the forms. The agent runs them, and the workflow "Check forms" runs them on every pull request that changes the forms; there, warnings are shown and do not fail the run. To run them yourself, see [Run the commands yourself](#run-the-commands-yourself).
 
 | Check | Command | Output described in |
 | --- | --- | --- |
-| Lint the definitions | `node .github/rich-issue-forms/lint-definitions.js rich-issue-forms` | [lint-rules.md](../lint-rules.md) |
-| Run the test cases | `node .github/rich-issue-forms/check-issue.js --cases rich-issue-forms rich-issue-forms/cases` | [Fixture test mode](../issue-check.md#fixture-test-mode) |
-| Compare with the GitHub issue form | `node .github/rich-issue-forms/check-issue.js --parity rich-issue-forms rich-issue-forms/cases` | [parity-test.md](../parity-test.md) |
+| Lint the definitions | `node "$PROGRAMS/lint-definitions.js" rich-issue-forms` | [lint-rules.md](../lint-rules.md) |
+| Run the test cases | `node "$PROGRAMS/check-issue.js" --cases rich-issue-forms rich-issue-forms/cases` | [Fixture test mode](../issue-check.md#fixture-test-mode) |
+| Compare with the GitHub issue form | `node "$PROGRAMS/check-issue.js" --parity rich-issue-forms rich-issue-forms/cases` | [parity-test.md](../parity-test.md) |
 
 The site generator, which the deploy workflow runs, applies the same checks and stops on any error, so a form site whose definitions have errors is not published ([Running the linter](../lint-rules.md#running-the-linter)).
 
@@ -141,11 +141,23 @@ A test case gives a form's fields values and says whether the form should accept
 
 To see the issue that a set of values creates, without a browser, use the issue check's [draft mode](../issue-check.md#draft-mode).
 
+## Run the commands yourself
+
+The commands are part of the installed skill, and need Node.js 26. Run them from the root of the repository, after you set `PROGRAMS` to the skill's `assets/rich-issue-forms/` directory. For the skill installed for Claude Code as in [Install the skill](set-up.md#install-the-skill):
+
+```sh
+PROGRAMS=~/.claude/skills/rich-issue-forms/assets/rich-issue-forms
+```
+
+The skill and the repository should have the same version: the workflows run the version they name, and the commands the skill's ([Update](set-up.md#update)).
+
 ## Preview a form yourself
 
 ```sh
-node .github/rich-issue-forms/generate-site.js --preview rich-issue-forms
+node "$PROGRAMS/generate-site.js" --preview rich-issue-forms
 ```
+
+`PROGRAMS` is the directory in [Run the commands yourself](#run-the-commands-yourself).
 
 This serves the form site at the URL it prints, and reloads the open page whenever a file under `rich-issue-forms/` is saved. While a definition has an error, the page shows the linter's findings instead. Add `--port <port>` to choose the port, and `<owner>/<name>` as the last argument to send the forms to another repository's new-issue page. Press Ctrl+C to stop.
 

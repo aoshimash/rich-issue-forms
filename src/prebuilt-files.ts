@@ -1,6 +1,6 @@
-// The vendored files of a repository and their version record, and the
-// skill's copy of a release (decision 31). Used by this repository's build and
-// CI through scripts/vendored-files.ts; not part of any vendored file.
+// The prebuilt files and their version record, and the skill's copy of a
+// release (decision 31). Used by this repository's build and CI through
+// scripts/prebuilt-files.ts; not part of any prebuilt file.
 //
 // Imports only Node.js built-in modules, so that Node.js runs it from source.
 import { createHash } from "node:crypto";
@@ -15,18 +15,10 @@ import {
 } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
-export const VENDORED_DIR = ".github/rich-issue-forms";
-export const VERSION_RECORD = `${VENDORED_DIR}/version.json`;
-export const WORKFLOWS_DIR = ".github/workflows";
-// The vendored workflows a repository may have; the issue check workflow is
-// installed only if the maintainer chooses it (SPEC 6.6).
-export const VENDORED_WORKFLOWS = [
-  "rich-issue-forms-deploy.yml",
-  "rich-issue-forms-issue-check.yml",
-];
-// The skill's copy of the latest release. Its paths have no leading dot:
-// `rich-issue-forms/` is placed at `.github/rich-issue-forms/` and
-// `workflows/` at `.github/workflows/`.
+export const PREBUILT_DIR = ".github/rich-issue-forms";
+export const VERSION_RECORD = `${PREBUILT_DIR}/version.json`;
+// The skill's copy of the latest release: `.github/rich-issue-forms/` is
+// `rich-issue-forms/` there, without a leading dot.
 export const SKILL_ASSETS = "skills/rich-issue-forms/assets";
 // The format references (every Markdown file directly in `docs/` except the
 // design decisions), and the skill's copy of them as of the latest release,
@@ -55,16 +47,13 @@ function filesUnder(root: string, dir: string): string[] {
     .map((name) => relative(root, join(absolute, name)).split(sep).join("/"));
 }
 
-// The version record of the vendored files under `root`: every file of the
-// vendored directory except the record itself, and the vendored workflows
-// that exist, each with the SHA-256 of its content.
+// The version record of the prebuilt files under `root`: every file of the
+// prebuilt directory except the record itself, with the SHA-256 of its
+// content.
 export function versionRecord(root: string, version: string): VersionRecord {
-  const paths = [
-    ...filesUnder(root, VENDORED_DIR).filter((path) => path !== VERSION_RECORD),
-    ...VENDORED_WORKFLOWS.map((name) => `${WORKFLOWS_DIR}/${name}`).filter(
-      (path) => existsSync(join(root, path)),
-    ),
-  ].sort();
+  const paths = filesUnder(root, PREBUILT_DIR)
+    .filter((path) => path !== VERSION_RECORD)
+    .sort();
   const files: Record<string, string> = {};
   for (const path of paths) {
     files[path] = sha256(join(root, path));
@@ -76,12 +65,12 @@ export function formatVersionRecord(record: VersionRecord): string {
   return `${JSON.stringify(record, null, 2)}\n`;
 }
 
-// Where the skill keeps a vendored file of a repository.
+// Where the skill keeps a prebuilt file.
 export function assetPath(path: string): string {
   if (path.startsWith(".github/")) {
     return `${SKILL_ASSETS}/${path.slice(".github/".length)}`;
   }
-  throw new Error(`not a vendored path: ${path}`);
+  throw new Error(`not a prebuilt path: ${path}`);
 }
 
 function readRecord(root: string): VersionRecord {
@@ -167,7 +156,7 @@ export function releaseDifferences(root: string): string[] {
   const copies = new Set(expected.map(([, copy]) => copy));
   for (const asset of filesUnder(root, SKILL_ASSETS)) {
     if (!copies.has(asset)) {
-      differences.push(`${asset} is not a vendored file of this repository`);
+      differences.push(`${asset} is not a prebuilt file of this repository`);
     }
   }
   for (const reference of filesUnder(root, SKILL_REFERENCES)) {

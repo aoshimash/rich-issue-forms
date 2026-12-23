@@ -1,0 +1,54 @@
+# Generates the form site from the definitions in rich-issue-forms/ and
+# publishes it with GitHub Pages. The version after the @ is the version of
+# rich-issue-forms that this repository uses.
+name: Deploy form site
+
+# Any branch, because a trigger cannot name the default branch of whichever
+# repository this is in; the jobs run only on the default branch.
+on:
+  push:
+    paths:
+      - "rich-issue-forms/**"
+      - ".github/workflows/rich-issue-forms-deploy.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+# One deployment at a time; a queued run waits instead of cancelling the one
+# in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # rich-issue-forms runs in this job only, which can read the repository and
+  # nothing more.
+  generate:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: aoshimash/rich-issue-forms/actions/generate-site@VERSION
+        with:
+          output: ${{ runner.temp }}/form-site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/form-site
+
+  deploy:
+    needs: generate
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
