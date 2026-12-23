@@ -121,7 +121,7 @@ Or with [GitHub CLI](https://cli.github.com/) 2.90.0 or later, which asks the sa
 gh skill install aoshimash/rich-issue-forms rich-issue-forms
 ```
 
-You can also [copy the skill's directory](docs/guide/set-up.md#copy-the-directory). While this repository is private, each way needs a GitHub account that can read it.
+You can also [copy the skill's directory](docs/guide/set-up.md#copy-the-directory).
 
 Then ask your agent: "Set up rich-issue-forms in this repository."
 

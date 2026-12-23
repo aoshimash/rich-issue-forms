@@ -8,13 +8,13 @@ The guides explain how to get things done. What a file may contain, and what eac
 
 - **The form site is public.** The site definition, the form definitions, the reference data, and the custom checks that forms use are published with the form site. A GitHub Pages site can be read without signing in, even when the repository is private, unless your organization publishes Pages privately (GitHub Enterprise Cloud). Keep internal information out of everything under `rich-issue-forms/`.
 - **A private repository needs a paid plan for Pages.** A private repository can publish a Pages site only if its owner is not on GitHub Free or GitHub Free for organizations.
-- **rich-issue-forms has to be reachable from your repository.** The workflows run its actions from GitHub. While the project is private, only private repositories of the same owner can use them ([sharing actions from a private repository](https://docs.github.com/en/actions/how-tos/reuse-automations/share-across-private-repositories)). If your repository or organization allows only selected actions, allow `aoshimash/rich-issue-forms/*`.
+- **rich-issue-forms has to be reachable from your repository.** The workflows run its actions from GitHub. If your repository or organization allows only selected actions, allow `aoshimash/rich-issue-forms/*`.
 - **One Pages site per repository.** If the repository already publishes a Pages site, the form site takes its place.
 - **Where the agent runs** you need Node.js, git, and a coding agent that can run Agent Skills. The skill is verified with Claude Code on macOS; other agent products and operating systems have not been tried ([SPEC.md, Open questions](../../SPEC.md#12-open-questions)).
 
 ## Install the skill
 
-rich-issue-forms is distributed as an [Agent Skill](https://agentskills.io): the directory [`skills/rich-issue-forms/`](../../skills/rich-issue-forms) of a release. Install it in one of three ways; the skill is the same. While rich-issue-forms is private, each way needs a GitHub account that can read it.
+rich-issue-forms is distributed as an [Agent Skill](https://agentskills.io): the directory [`skills/rich-issue-forms/`](../../skills/rich-issue-forms) of a release. Install it in one of three ways; the skill is the same.
 
 The skill goes into one repository or, for all of yours, into your home directory. Installed into a repository, it can be committed, so that everyone who works there has it.
 
@@ -122,4 +122,4 @@ updates:
 - The workflow "Check forms" runs the new version on your forms in that pull request.
 - The version number tells what to expect. While it starts with 0, a release can stop a form that works, or need changes in your definitions or workflows, only when the second number is higher, as from `0.1.4` to `0.2.0` ([Which number to raise](../../RELEASING.md#which-number-to-raise)). Read the release notes before you merge such a version.
 - If it reports `issue-form-outdated`, the new version writes an emitted issue form differently: ask the agent to write the emitted issue forms again on that branch.
-- While rich-issue-forms is private, Dependabot needs access to it: an organization grants it in its settings, and a personal account gives Dependabot a token ([private registries for Dependabot](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/configure-access-to-private-registries)). This has not been tried yet.
+- Updates by Dependabot have not been tried with rich-issue-forms yet.
