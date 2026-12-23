@@ -6,6 +6,7 @@ Rules for agents and contributors working in this repository.
 
 - [SPEC.md](SPEC.md): what the project provides, for whom, and where it stops.
 - [docs/decisions.md](docs/decisions.md): technology choices and their reasons.
+- [RELEASING.md](RELEASING.md), before you choose a version number, make a release or a tag, or turn a linter warning into an error: which changes are major, minor, or patch, and the steps.
 
 ## Where things go
 

@@ -117,7 +117,7 @@ A new input type, or a setting that changes how an input looks, also goes into [
 
 The files in `.github/rich-issue-forms/` are build output and are committed. After changing anything under `src/` or the build configuration, run `npm run build` and commit the result; CI fails a pull request whose committed files differ from a build of its source.
 
-A release is a pull request that sets `version` in `package.json` and in the `npx skills add` commands of this README and of [the setup guide](docs/guide/set-up.md#install-the-skill) (`npm test` fails when they differ), runs `npm run build` and `npm run copy-release` (which copies the prebuilt files into `skills/rich-issue-forms/assets/` and the format references in `docs/` into `skills/rich-issue-forms/references/`), and is tagged `v<version>` when merged. The workflows that the skill writes name that tag, so a release works only once the tag exists. The skill's assets and references change only in a release. CI fails a pull request that changes the skill's assets or references unless they are a copy of the prebuilt files and format references committed with them.
+The skill's assets and references change only in a release. [RELEASING.md](RELEASING.md) says how to make one and how to choose its version number.
 
 ## Documents
 
@@ -125,4 +125,5 @@ A release is a pull request that sets `version` in `package.json` and in the `np
 - The format references in [docs/](docs), such as [docs/form-definition.md](docs/form-definition.md): what each file may contain, and what each command reports. The skill carries a copy of them from its release
 - [SPEC.md](SPEC.md): what the project provides, for whom, and where it stops
 - [docs/decisions.md](docs/decisions.md): technology choices and their reasons
+- [RELEASING.md](RELEASING.md): which changes make a major, minor, or patch version, and how to release
 - [AGENTS.md](AGENTS.md): rules for agents and contributors working in this repository
