@@ -145,6 +145,8 @@ A new input type, or a setting that changes how an input looks, also goes into [
 
 The files in `.github/rich-issue-forms/` are build output and are committed. After changing anything under `src/` or the build configuration, run `npm run build` and commit the result; CI fails a pull request whose committed files differ from a build of its source.
 
+`npm test` does not show whether an agent understands the skill's instructions. After changing them, run the [test cases of the skill](evals/README.md) with an agent.
+
 The skill's assets and references change only in a release. [RELEASING.md](RELEASING.md) says how to make one and how to choose its version number.
 
 ## Documents

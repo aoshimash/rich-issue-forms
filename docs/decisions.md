@@ -1613,7 +1613,7 @@ The local preview (decision 11) adds to the pages it serves:
 
 **Verified** on 2026-12-23 in headless Chromium on Linux with Node.js 26, on the sample definitions: selecting a node of the map opens the form, and the form's values are still there; comments on a field, a title, a choice, and a node of the map were in the file with the right names; a definition changed while a comment was being written did not reload the page until the comment was sent; after a `dropdown` became a `radiogroup`, the page showed the change with a mark, and kept the values and the page of the form; and the error page offers neither the map nor comments. A test compares the files of a generated site, which contain none of this.
 
-**Unverified:** an agent following the skill's new instructions, with any product; Safari and Firefox; Windows; an agent whose sandbox keeps a temporary directory of its own, which the form author's terminal does not share.
+**Unverified:** an agent following the skill's new instructions, with a product other than Claude Code ([decision 67](#67-the-skills-instructions-are-one-file-for-each-operation-and-are-tested-with-agents) tried them with Claude Code); Safari and Firefox; Windows; an agent whose sandbox keeps a temporary directory of its own, which the form author's terminal does not share.
 
 **Revisit if** agents do not read the comments without being told each time, or the agent products agree on a way to pass on a selected element.
 
@@ -1688,3 +1688,40 @@ Decided by the maintainer on 2026-12-23: users get a way to try the forms on the
 **Unverified:** macOS and Windows; the deployed site with its issues going to the test repository. The emitted template that the bug report form names does not exist there, and what GitHub opens then was not tried.
 
 **Revisit if** users ask for a site to try without a terminal.
+
+## 67. The skill's instructions are one file for each operation, and are tested with agents
+
+Agreed by the maintainer on 2026-12-23: split the instructions, and add test cases that can be run again. The details below were not discussed one by one and are proposed with this change.
+
+- *One skill, four files.* `SKILL.md` has the rules, the choice of the operation, the table of format references, and the table of commands. The steps are in `operations/setup.md`, `operations/update.md`, and `operations/authoring.md`, and the agent reads the one it needs.
+- *Test cases* in `evals/`: a request, a repository, the user's answers, checks by a program, and statements to judge from the conversation. [evals/README.md](../evals/README.md) says how to run them.
+- *`npm test` checks the instructions' links*, and that the format references, their sections, and the programs that they name exist.
+
+**Why.**
+
+- *`SKILL.md` had grown with every feature*, to 8,529 tokens (counted with `gpt-tokenizer`). The [Agent Skills specification](https://agentskills.io/specification) (read 2026-12-23) recommends less than 5,000 and separate files for the rest. An agent that updates a repository read all steps of authoring.
+- *Not three skills.* Setup continues with authoring, and the operations share the script, the programs, and the version. Three skills could be installed at different versions.
+- *`operations/`, not `references/`*, which holds nothing but copies of `docs/`; the check of a release reports any other file there.
+- *Authoring repeated what the format reference says.* The agent has to read `references/form-definition.md` in full anyway, so the step that maps requirements to it now keeps only what to choose, propose, and tell the form author.
+- *Agents had tried the instructions by hand* (decisions 36, 39, and 51), but neither the requests nor what counted as passed was kept, so a change could not be compared with the version before it.
+- *Not in CI.* The runs cost tokens, their results vary, and CI would need an account of one agent product.
+
+| Tokens | Before | After |
+| --- | --- | --- |
+| Setup | 8,529 | about 3,150 |
+| Update | 8,529 | about 2,700 |
+| Authoring | 8,529 | about 6,600 |
+
+**Considered and left out.** *A framework for such tests*, such as `eval-magic`, or Anthropic's `skill-creator`. The checks here run this project's own programs, and the cases have to work with every agent. *Occurrences* of a framework being missed: not measured.
+
+**Verified** on 2026-12-23 with subagents of Claude Code (Sonnet), which knew nothing but the prompt of the case, on Linux:
+
+- Each of the four cases ran twice with the instructions of release 0.1.0 and twice with the split ones. All checks by the program passed in all 16 runs.
+- An agent that did not know the version judged the statements of the 16 conversations. All were true for the split instructions. For the earlier ones, one was false in both runs of `setup`: the questions about the form were not in the first message.
+- The two runs of `update` used about 71,000 and 76,000 tokens instead of 86,000 each, and those of `change-form` about 110,000 and 107,000 instead of 119,000 and 116,000, the agent's own overhead included. For the other two cases, two runs of the same version differ by more than the versions do.
+- The agents named places that were unclear, and the instructions were corrected. Each case then ran once more and passed. Two sentences were corrected after that: what to commit after setup with a form, and not to wait for an answer after the preview's address.
+- Agents followed the instructions about comments on the preview (decision 64): they read the file, handled each comment once, and gave the notice about reference data before writing it. The comments were written to the file by the test, not in a browser.
+
+**Unverified:** an agent product other than Claude Code; other models; whether the split changes how often an agent makes a mistake, which so few runs cannot show.
+
+**Revisit if** an agent does not read the file of the operation, or a fault that a user meets could not have been found with these cases.

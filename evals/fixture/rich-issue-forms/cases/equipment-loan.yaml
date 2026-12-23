@@ -1,0 +1,41 @@
+form: equipment-loan
+
+cases:
+  - name: a laptop from the reception of the North office
+    values:
+      device: "laptop"
+      office: "north"
+      pickupPoint: "reception"
+      weeks: 2
+      reason: "My own one is being repaired."
+    expect: pass
+
+  - name: a monitor for the longest time, without a reason
+    values:
+      device: "monitor"
+      office: "south"
+      pickupPoint: "store-room"
+      weeks: 12
+    expect: pass
+
+  - name: the South office has no reception
+    values:
+      device: "laptop"
+      office: "south"
+      pickupPoint: "reception"
+      weeks: 2
+    expect:
+      - field: pickupPoint
+        rule: hidden-choice
+      - field: pickupPoint
+        rule: required
+
+  - name: a part of a week
+    values:
+      device: "laptop"
+      office: "north"
+      pickupPoint: "reception"
+      weeks: 1.5
+    expect:
+      - field: weeks
+        rule: expression

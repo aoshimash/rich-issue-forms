@@ -1,0 +1,15 @@
+form: new-starter
+
+cases:
+  - name: a first day in the Sales team
+    values:
+      team: "sales"
+      startDate: "2027-02-01"
+    expect: pass
+
+  - name: no first day
+    values:
+      team: "support"
+    expect:
+      - field: startDate
+        rule: required
