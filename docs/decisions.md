@@ -1267,7 +1267,7 @@ A repository's workflows call `aoshimash/rich-issue-forms/actions/<name>@v<versi
 - *One way, not two.* Keeping the copy as an option would mean two setups to document, test, and update. A repository that must not depend on this project can fork it and name the fork.
 - *This repository runs the actions of its own commit* (`$/actions/<name>`), so that a change to them is tested before a release. Since [decision 66](#66-the-sample-forms-are-tried-on-the-users-computer-and-this-repositorys-form-site-is-for-debugging), only on pull requests, in `ci.yml`. "`$/` always resolves against the repository of the file it appears in" (GitHub Docs, "Workflow syntax for GitHub Actions", read 2026-12-23). A test compares its deploy workflow with the template.
 
-**Private repository.** While this repository is private, its actions can be used only by private repositories of the same owner, after its Actions settings allow it: "Access is allowed only from private repositories" (GitHub Docs, "Managing GitHub Actions settings for a repository", read 2026-12-23). The maintainer plans to make it public later. It is MIT licensed since 2026-12-23, as the form library is.
+**Private repository.** While this repository was private, its actions could be used only by private repositories of the same owner, after its Actions settings allowed it: "Access is allowed only from private repositories" (GitHub Docs, "Managing GitHub Actions settings for a repository", read 2026-12-23). It is MIT licensed since 2026-12-23, as the form library is.
 
 **Considered and left out.**
 
@@ -1288,7 +1288,7 @@ A repository's workflows call `aoshimash/rich-issue-forms/actions/<name>@v<versi
 - Two agents (Claude Code) that had only the skill directory and a request followed the skill in local clones. One updated an installation of 0.1.2 as copied files; one set up an empty repository and wrote a form with a condition. Both ended with `Installed: 2.0.0`, no error from the linter, and passing cases. Nothing was pushed, so no workflow ran from these clones.
 - Both reported that the instructions did not say how to find out whether the repository is private, and what to do when a request to GitHub is refused. The agent that updated also reported that the notice before an update left out the new workflow and the rewriting of the others. The instructions were changed after this, and have not been followed by an agent since.
 
-**Unverified:** a pull request by Dependabot, with this repository private or public; a repository of another owner. While this repository is private, Dependabot needs a token from the maintainer of each repository, so it is to be tried once this repository is public.
+**Unverified:** a pull request by Dependabot; a repository of another owner.
 
 **Revisit if** a repository that cannot depend on this project wants to use it, or the templates change often enough that maintainers have to edit their workflows.
 
