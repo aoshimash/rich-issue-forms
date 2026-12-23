@@ -89,6 +89,26 @@ var c = {
 		default: "Not sent. Is the preview still running?",
 		ja: "送れませんでした。プレビューが動いているか確認してください。"
 	},
+	newIssue: {
+		default: "The issue this form writes",
+		ja: "このフォームが作る Issue"
+	},
+	newIssueIntro: {
+		default: "On a real form site, GitHub's new-issue page opens here with this title and text, and the requester creates the issue there. Nothing has been sent.",
+		ja: "実際のフォームサイトでは、ここで GitHub の Issue 作成ページが、このタイトルと本文が入った状態で開き、依頼者がそこで Issue を作成します。どこにも送信されていません。"
+	},
+	issueTitle: {
+		default: "Title",
+		ja: "タイトル"
+	},
+	issueBody: {
+		default: "Text",
+		ja: "本文"
+	},
+	pasteBody: {
+		default: "The issue is too long for a URL. Paste the text here.",
+		ja: "Issue が長く URL に入りません。ここに本文を貼り付けてください。"
+	},
 	changed: {
 		default: "Changed",
 		ja: "変更"
@@ -138,8 +158,22 @@ if (T !== void 0) {
 	let t = new URLSearchParams(location.search).get("from"), n = document.querySelector(".rifp-menu-map");
 	n !== null && (n.innerHTML = u(T, e, t));
 }
-var E = b("form-site-data"), D = E?.kind === "form" ? E.definition : void 0;
-function O(n) {
+function E(e, t, n) {
+	e.value = n;
+	let r = document.createElement("label");
+	return r.append(y(t), e), r;
+}
+if (location.pathname === "/_preview/new-issue") {
+	document.documentElement.lang = o(["en", "ja"], "en"), document.title = y("newIssue");
+	let e = new URLSearchParams(location.search), t = document.createElement("h1");
+	t.className = "rif-title", t.textContent = y("newIssue");
+	let n = document.createElement("p");
+	n.textContent = y("newIssueIntro");
+	let r = document.createElement("textarea");
+	r.rows = 24, r.placeholder = y("pasteBody"), document.querySelector(".rifp-new-issue")?.append(t, n, E(document.createElement("input"), "issueTitle", e.get("title") ?? ""), E(r, "issueBody", e.get("body") ?? ""));
+}
+var D = b("form-site-data"), O = D?.kind === "form" ? D.definition : void 0;
+function k(n) {
 	let r = `rich-issue-forms:preview-fields:${location.pathname}`, i = sessionStorage.getItem(r), a = e(n);
 	if (sessionStorage.setItem(r, JSON.stringify(a)), i === null) return;
 	let o = t(JSON.parse(i), a);
@@ -164,7 +198,7 @@ ${s(e)}::after {
   content: ${JSON.stringify(y(t))};
 }`).join("\n");
 	};
-	l(), k(l);
+	l(), A(l);
 	let u = o.map(({ name: e }) => s(e)).join(", "), d = () => {
 		let [e] = document.querySelectorAll(u);
 		return e?.scrollIntoView({ block: "center" }), document.querySelector("[data-name]") !== null;
@@ -178,22 +212,22 @@ ${s(e)}::after {
 		subtree: !0
 	});
 }
-function k(e) {
+function A(e) {
 	new MutationObserver(e).observe(document.documentElement, { attributeFilter: ["lang"] });
 }
-D !== void 0 && O(D);
-var A = "rifp-commenting", j = "rich-issue-forms:preview-commenting", M = ".rif-title, .rif-choice, [data-name], .rifp-node";
-function N(e) {
+O !== void 0 && k(O);
+var j = "rifp-commenting", M = "rich-issue-forms:preview-commenting", N = ".rif-title, .rif-choice, [data-name], .rifp-node";
+function P(e) {
 	return e?.textContent.trim() ?? "";
 }
-function P(e) {
+function F(e) {
 	let t = document.querySelector("[data-name]"), n = e.pages.find(({ elements: e }) => e.some(({ name: e }) => e === t?.dataset.name));
 	return typeof n?.name == "string" ? n.name : void 0;
 }
-function F(e) {
+function I(e) {
 	let t = location.pathname, { name: n, part: r, form: i, menuPage: a } = e.dataset;
 	if (e.matches(".rifp-node")) {
-		let n = N(e.querySelector(".rifp-node-label"));
+		let n = P(e.querySelector(".rifp-node-label"));
 		return {
 			path: t,
 			part: r === "choice" ? r : "page",
@@ -205,52 +239,52 @@ function F(e) {
 	if (e.matches(".rif-choice")) return {
 		path: t,
 		part: "choice",
-		label: N(e.querySelector(".rif-choice-label")),
+		label: P(e.querySelector(".rif-choice-label")),
 		form: /\/forms\/([^/]+)\/$/.exec(new URL(e.href).pathname)?.[1],
 		menuPage: t
 	};
-	if (D === void 0) return {
+	if (O === void 0) return {
 		path: t,
 		part: "page",
-		label: N(e),
+		label: P(e),
 		menuPage: t
 	};
-	let o = P(D), s = {
+	let o = F(O), s = {
 		path: t,
-		form: D.formId,
+		form: O.formId,
 		formPage: o
 	};
 	if (n === void 0) return {
 		...s,
 		part: "page",
-		label: N(e)
+		label: P(e)
 	};
 	let c = e.querySelector(".sv-string-viewer");
 	return {
 		...s,
 		part: "field",
 		field: n,
-		label: N(c) || n
+		label: P(c) || n
 	};
 }
-var I = document.createElement("div");
-I.className = "rifp-bar";
-var L = document.createElement("span");
-L.className = "rifp-status", L.setAttribute("role", "status");
-var R, z = document.createElement("a");
-z.className = "rifp-button", z.href = `${p}?from=${encodeURIComponent(location.pathname)}`;
-var B = v && sessionStorage.getItem(j) === "on", V = x("rifp-button", () => {
-	B = !B, sessionStorage.setItem(j, B ? "on" : "off"), R = void 0, U(), H();
+var L = document.createElement("div");
+L.className = "rifp-bar";
+var R = document.createElement("span");
+R.className = "rifp-status", R.setAttribute("role", "status");
+var z, B = document.createElement("a");
+B.className = "rifp-button", B.href = `${p}?from=${encodeURIComponent(location.pathname)}`;
+var V = v && sessionStorage.getItem(M) === "on", H = x("rifp-button", () => {
+	V = !V, sessionStorage.setItem(M, V ? "on" : "off"), z = void 0, W(), U();
 });
-function H() {
-	document.documentElement.classList.toggle(A, B);
-	let e = R ?? (B ? "howToComment" : void 0);
-	L.textContent = e === void 0 ? "" : y(e), z.textContent = y("menuMap"), V.textContent = y(B ? "stopCommenting" : "startCommenting");
-}
 function U() {
+	document.documentElement.classList.toggle(j, V);
+	let e = z ?? (V ? "howToComment" : void 0);
+	R.textContent = e === void 0 ? "" : y(e), B.textContent = y("menuMap"), H.textContent = y(V ? "stopCommenting" : "startCommenting");
+}
+function W() {
 	C?.remove(), C = void 0, document.querySelector(".rifp-target")?.classList.remove("rifp-target"), w();
 }
-async function W(e) {
+async function G(e) {
 	try {
 		let { ok: t } = await fetch(f, {
 			method: "POST",
@@ -261,9 +295,9 @@ async function W(e) {
 		return !1;
 	}
 }
-function G(e) {
+function K(e) {
 	C?.remove(), document.querySelector(".rifp-target")?.classList.remove("rifp-target"), e.classList.add("rifp-target");
-	let t = F(e), n = document.createElement("form");
+	let t = I(e), n = document.createElement("form");
 	n.className = "rifp-box";
 	let r = document.createElement("label"), i = document.createElement("strong");
 	i.textContent = t.label;
@@ -271,33 +305,33 @@ function G(e) {
 	a.required = !0, a.rows = 3, a.maxLength = 4e3, a.placeholder = y("comment"), r.append(i, a);
 	let o = document.createElement("button");
 	o.className = "rifp-button rifp-button-primary", o.textContent = y("send");
-	let s = x("rifp-button", U);
+	let s = x("rifp-button", W);
 	s.textContent = y("cancel"), n.append(r, o, s), n.addEventListener("keydown", ({ key: e }) => {
-		e === "Escape" && U();
+		e === "Escape" && W();
 	}), n.addEventListener("submit", async (e) => {
 		if (e.preventDefault(), a.value.trim() === "") return;
 		o.disabled = !0;
-		let n = await W({
+		let n = await G({
 			...t,
 			comment: a.value.trim()
 		});
-		o.disabled = !1, R = n ? "sent" : "notSent", H(), n && U();
+		o.disabled = !1, z = n ? "sent" : "notSent", U(), n && W();
 	});
 	let c = e.getBoundingClientRect();
 	document.body.append(n);
 	let l = Math.min(c.left, innerWidth - n.offsetWidth - 16);
 	n.style.left = `${Math.max(l, 0) + scrollX}px`, n.style.top = `${c.bottom + scrollY + 8}px`, C = n, n.scrollIntoView({ block: "nearest" }), a.focus({ preventScroll: !0 });
 }
-function K(e) {
-	if (!B || !(e.target instanceof Element) || e.target.closest(".rifp-bar, .rifp-box") !== null) return;
-	let t = e.target.closest(M);
-	t !== null && (e.preventDefault(), e.stopPropagation(), e.type === "click" && G(t));
+function q(e) {
+	if (!V || !(e.target instanceof Element) || e.target.closest(".rifp-bar, .rifp-box") !== null) return;
+	let t = e.target.closest(N);
+	t !== null && (e.preventDefault(), e.stopPropagation(), e.type === "click" && K(t));
 }
-if (E !== void 0 || T !== void 0) {
-	I.append(L), T === void 0 && I.append(z), v && I.append(V), document.body.append(I), H(), k(H);
+if (D !== void 0 || T !== void 0) {
+	L.append(R), T === void 0 && L.append(B), v && L.append(H), document.body.append(L), U(), A(U);
 	for (let e of [
 		"pointerdown",
 		"mousedown",
 		"click"
-	]) document.addEventListener(e, K, !0);
+	]) document.addEventListener(e, q, !0);
 }

@@ -240,3 +240,34 @@
   font-size: var(--rif-text-sm);
   color: var(--rif-changed);
 }
+
+/* What stands in for GitHub's new-issue page. */
+.rifp-new-issue {
+  box-sizing: border-box;
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: var(--rif-space-4);
+}
+
+.rifp-new-issue label {
+  display: block;
+  margin-top: var(--rif-space-4);
+  font-weight: 600;
+}
+
+.rifp-new-issue :is(input, textarea) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: var(--rif-space-2);
+  padding: var(--rif-space-2) var(--rif-space-3);
+  font: inherit;
+  font-weight: 400;
+  border: 1px solid var(--rif-control-border);
+  border-radius: var(--rif-radius);
+}
+
+.rifp-new-issue textarea {
+  font-family: ui-monospace, monospace;
+  font-size: var(--rif-text-sm);
+}

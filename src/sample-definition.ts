@@ -7,7 +7,7 @@ import type { FormDefinition } from "./definition";
 import { lintDefinitions } from "./lint";
 
 export const sampleDir = fileURLToPath(
-  new URL("../rich-issue-forms", import.meta.url),
+  new URL("../sample/rich-issue-forms", import.meta.url),
 );
 
 export async function sampleDefinition(): Promise<FormDefinition> {

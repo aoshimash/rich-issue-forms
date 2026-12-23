@@ -48,7 +48,7 @@ Run `SCRIPT status`. Then read the file of the operation in full, and follow it.
 | Issue template output, the list of what it drops, and the parity test | `references/issue-template-output.md`, `references/parity-test.md` |
 | The output of the issue check's modes (`--draft`, `--cases`, `--parity`) | `references/issue-check.md` |
 
-The form library (SurveyJS) supports far more than these references allow. Write only what the references list, at the places they list it; the linter rejects everything else. Do not rely on what you know of the form library. Links in the references that leave `references/` (to `SPEC.md`, `decisions.md`, `src/`, `fixtures/`, and the project's own sample files under `rich-issue-forms/` and `.github/`) point into the project's own repository, are not part of the skill, and are not needed for authoring.
+The form library (SurveyJS) supports far more than these references allow. Write only what the references list, at the places they list it; the linter rejects everything else. Do not rely on what you know of the form library. Links in the references that leave `references/` (to `SPEC.md`, `decisions.md`, `src/`, `fixtures/`, and the project's own sample files under `sample/`) point into the project's own repository, are not part of the skill, and are not needed for authoring.
 
 ## Files and commands
 

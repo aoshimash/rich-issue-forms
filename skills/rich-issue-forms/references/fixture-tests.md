@@ -48,7 +48,7 @@ An expected violation is a mapping with exactly these keys, and `check` only for
 | Key | Value |
 | --- | --- |
 | `field` | The name of a field of the form. For the rule `unknown-field`, the name as given in `values`, which the form does not declare |
-| `rule` | One of the rules a draft can report: `unknown-field`, `not-included`, `value-type`, `line-break`, `not-a-choice`, `hidden-choice`, `disabled-choice`, `repeated-choice`, `exclusive-choice`, `value-not-held`, `required`, `regex`, `expression`, `check`, `pattern`, `length`, `no-change` |
+| `rule` | One of the rules a draft can report: `unknown-field`, `not-included`, `value-type`, `invalid-date`, `line-break`, `not-a-choice`, `invalid-custom-choice`, `hidden-choice`, `disabled-choice`, `repeated-choice`, `exclusive-choice`, `value-not-held`, `required`, `range`, `regex`, `expression`, `check`, `pattern`, `length`, `no-change` |
 | `check` | Required for the rule `check`, and not allowed for any other rule: the check name the violation names ([custom-checks.md](custom-checks.md#violations-and-messages)) |
 
 The same field and rule MUST NOT be listed twice; for the rule `check`, the same field and check name.
@@ -112,4 +112,4 @@ cases:
         rule: expression
 ```
 
-The sample form's cases are in [rich-issue-forms/cases/new-environment.yaml](../rich-issue-forms/cases/new-environment.yaml).
+The sample form's cases are in [rich-issue-forms/cases/new-environment.yaml](../sample/rich-issue-forms/cases/new-environment.yaml).

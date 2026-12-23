@@ -45,7 +45,7 @@ Everything a repository's forms are made of is under `rich-issue-forms/`. You ca
 | `rich-issue-forms/checks/<check-name>.mjs` | Custom checks: rules written in JavaScript | [custom-checks.md](../custom-checks.md) |
 | `rich-issue-forms/cases/<form-id>.yaml` | Test cases: sample inputs and the result each should have | [fixture-tests.md](../fixture-tests.md) |
 
-The sample forms of this repository, in [rich-issue-forms/](../../rich-issue-forms), are complete examples of each, and are deployed at <https://aoshimash.github.io/rich-issue-forms/>. Their folders show the menu of that site:
+The sample forms of this repository, in [sample/rich-issue-forms/](../../sample/rich-issue-forms), are complete examples of each. Their folders show the menu of their form site:
 
 ```text
 rich-issue-forms/site/
@@ -99,22 +99,22 @@ Each row names a sample that shows the feature, and the section of the format re
 
 | You want | Sample | Defined in |
 | --- | --- | --- |
-| A value checked while it is typed | [bug-report](../../rich-issue-forms/site/bug-report.yaml): the summary's length | [`validators`](../form-definition.md#validators-regex-and-expression) |
-| A field or a page shown only under a condition | [bug-report](../../rich-issue-forms/site/bug-report.yaml): the browser, for the web app | [`visibleIf`](../form-definition.md#visibleif-on-a-field-or-a-page) |
-| A field required only under a condition | [bug-report](../../rich-issue-forms/site/bug-report.yaml): the steps, when the bug can be reproduced | [`requiredIf`](../form-definition.md#isrequired-and-requiredif) |
-| A choice that cannot be selected under a condition | [bug-report](../../rich-issue-forms/site/bug-report.yaml): "Critical" while a workaround exists | [Choice `enableIf`](../form-definition.md#choice-enableif) |
-| A choice that excludes the others | [bug-report](../../rich-issue-forms/site/bug-report.yaml): "Every platform" | [Choice `isExclusive`](../form-definition.md#choice-isexclusive) |
-| A value filled in from other fields | [new-environment](../../rich-issue-forms/site/infrastructure/new-environment.yaml): the environment name | [`defaultValueExpression`](../form-definition.md#defaultvalueexpression) |
-| Choices from a data file, filtered by another field | [access-request](../../rich-issue-forms/site/access-request.yaml): the systems of the chosen team | [Reference data](../reference-data.md#a-field-that-takes-its-choices-from-reference-data), [dependent choices](../reference-data.md#dependent-choices) |
-| A few choices, all in view, selected with one click | [bug-report](../../rich-issue-forms/site/bug-report.yaml): whether the bug can be reproduced | [`radiogroup`](../form-definition.md#radiogroup) |
-| A date, a date and time, or a number | [field-types](../../rich-issue-forms/site/field-types.yaml): the start date and the number of seats | [Dates and numbers](../form-definition.md#dates-and-numbers) |
-| Screenshots or other files | [bug-report](../../rich-issue-forms/site/bug-report.yaml): screenshots, attached on GitHub | [Attachments](../form-definition.md#attachments) |
-| A log or a file's text, shown in the issue as it was pasted | [bug-report](../../rich-issue-forms/site/bug-report.yaml): the logs | [Code](../form-definition.md#code) |
-| A list built one entry at a time, by typing part of a name | [field-types](../../rich-issue-forms/site/field-types.yaml): the systems | [`tagbox`](../form-definition.md#tagbox) |
+| A value checked while it is typed | [bug-report](../../sample/rich-issue-forms/site/bug-report.yaml): the summary's length | [`validators`](../form-definition.md#validators-regex-and-expression) |
+| A field or a page shown only under a condition | [bug-report](../../sample/rich-issue-forms/site/bug-report.yaml): the browser, for the web app | [`visibleIf`](../form-definition.md#visibleif-on-a-field-or-a-page) |
+| A field required only under a condition | [bug-report](../../sample/rich-issue-forms/site/bug-report.yaml): the steps, when the bug can be reproduced | [`requiredIf`](../form-definition.md#isrequired-and-requiredif) |
+| A choice that cannot be selected under a condition | [bug-report](../../sample/rich-issue-forms/site/bug-report.yaml): "Critical" while a workaround exists | [Choice `enableIf`](../form-definition.md#choice-enableif) |
+| A choice that excludes the others | [bug-report](../../sample/rich-issue-forms/site/bug-report.yaml): "Every platform" | [Choice `isExclusive`](../form-definition.md#choice-isexclusive) |
+| A value filled in from other fields | [new-environment](../../sample/rich-issue-forms/site/infrastructure/new-environment.yaml): the environment name | [`defaultValueExpression`](../form-definition.md#defaultvalueexpression) |
+| Choices from a data file, filtered by another field | [access-request](../../sample/rich-issue-forms/site/access-request.yaml): the systems of the chosen team | [Reference data](../reference-data.md#a-field-that-takes-its-choices-from-reference-data), [dependent choices](../reference-data.md#dependent-choices) |
+| A few choices, all in view, selected with one click | [bug-report](../../sample/rich-issue-forms/site/bug-report.yaml): whether the bug can be reproduced | [`radiogroup`](../form-definition.md#radiogroup) |
+| A date, a date and time, or a number | [field-types](../../sample/rich-issue-forms/site/field-types.yaml): the start date and the number of seats | [Dates and numbers](../form-definition.md#dates-and-numbers) |
+| Screenshots or other files | [bug-report](../../sample/rich-issue-forms/site/bug-report.yaml): screenshots, attached on GitHub | [Attachments](../form-definition.md#attachments) |
+| A log or a file's text, shown in the issue as it was pasted | [bug-report](../../sample/rich-issue-forms/site/bug-report.yaml): the logs | [Code](../form-definition.md#code) |
+| A list built one entry at a time, by typing part of a name | [field-types](../../sample/rich-issue-forms/site/field-types.yaml): the systems | [`tagbox`](../form-definition.md#tagbox) |
 | A change to something that exists: its current values filled in, only the changes in the issue | None. Example in the reference | [Record forms](../form-definition.md#record-forms) |
-| Several pages | [new-environment](../../rich-issue-forms/site/infrastructure/new-environment.yaml): a page shown only for production | [Pages](../form-definition.md#pages) |
-| Translations, and a default language other than English | [dns-change](../../rich-issue-forms/site/infrastructure/dns-change.yaml) | [Localizable strings](../form-definition.md#localizable-strings), [site translations](../site-definition.md#translations) |
-| A rule the expressions cannot express | [new-environment](../../rich-issue-forms/site/infrastructure/new-environment.yaml) with [network-range.mjs](../../rich-issue-forms/checks/network-range.mjs) | [custom-checks.md](../custom-checks.md) |
+| Several pages | [new-environment](../../sample/rich-issue-forms/site/infrastructure/new-environment.yaml): a page shown only for production | [Pages](../form-definition.md#pages) |
+| Translations, and a default language other than English | [dns-change](../../sample/rich-issue-forms/site/infrastructure/dns-change.yaml) | [Localizable strings](../form-definition.md#localizable-strings), [site translations](../site-definition.md#translations) |
+| A rule the expressions cannot express | [new-environment](../../sample/rich-issue-forms/site/infrastructure/new-environment.yaml) with [network-range.mjs](../../sample/rich-issue-forms/checks/network-range.mjs) | [custom-checks.md](../custom-checks.md) |
 
 A field with a choice list has one of four types, by how many choices the requester may select and how long the list is ([Choosing a type for a choice list](../form-definition.md#choosing-a-type-for-a-choice-list)).
 

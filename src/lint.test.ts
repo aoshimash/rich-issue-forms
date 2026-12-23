@@ -31,7 +31,7 @@ function noChecks(inputDir: string): LoadedChecks {
 }
 
 const sampleDir = fileURLToPath(
-  new URL("../rich-issue-forms", import.meta.url),
+  new URL("../sample/rich-issue-forms", import.meta.url),
 );
 
 // biome-ignore lint/suspicious/noExplicitAny: definitions under test are edited freely.
