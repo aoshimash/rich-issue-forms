@@ -1,6 +1,6 @@
 # rich-issue-forms — Specification
 
-Status: everything in the scope [v1](#v1) is provided. The release is 0.1.0.
+Status: everything in the scope [v1](#v1) is provided. The release is 0.2.0.
 
 This document defines what the project provides, for whom, and where it stops. Technology choices and their reasons are in [docs/decisions.md](docs/decisions.md). Implementation details (file layout, function names, workflow syntax) are not specified.
 

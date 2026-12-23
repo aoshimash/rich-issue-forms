@@ -6703,6 +6703,60 @@ function descriptionSummary(description) {
 	if (block === void 0) return "";
 	return (block.kind === "list" ? block.items[0] ?? "" : block.text).replaceAll("\n", " ");
 }
+// src/input-type.ts
+var INPUT_TYPES = [
+	"date",
+	"datetime-local",
+	"number"
+];
+function isInputType(value) {
+	return INPUT_TYPES.includes(value);
+}
+function isDate(value) {
+	return typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && exists(`${value}T00:00`);
+}
+function isDateTime(value) {
+	return typeof value === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d[+-]([01]\d|2[0-3]):[0-5]\d$/.test(value) && exists(localPart(value));
+}
+function exists(minute) {
+	const date = /* @__PURE__ */ new Date(`${minute}Z`);
+	return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(minute);
+}
+function localPart(dateTime) {
+	return dateTime.slice(0, 16);
+}
+function ruleValue(question, value) {
+	return question.inputType === "datetime-local" && typeof value === "string" ? localPart(value) : value;
+}
+function parseNumber(text) {
+	if (!/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(text)) return void 0;
+	const number = Number(text);
+	return Number.isFinite(number) ? number : void 0;
+}
+// src/assign-values.ts
+function assignValues(form, given) {
+	const data = Object.create(null);
+	const names = [];
+	for (const question of form.getAllQuestions()) {
+		const { name } = question;
+		names.push(name);
+		if (given.has(name)) data[name] = ruleValue(question, given.get(name));
+	}
+	const differing = () => new Set(names.filter((name) => !same(form.getValue(name), data[name])));
+	const limit = names.length + 1 + (names.length + 1) % 2;
+	let previous = /* @__PURE__ */ new Set();
+	let left = new Set(names);
+	for (let round = 0; round < limit && left.size > 0; round++) {
+		previous = left;
+		form.data = data;
+		left = differing();
+	}
+	return left.size === 0 ? left : /* @__PURE__ */ new Set([...previous, ...left]);
+}
+function same(held, given) {
+	if (!Array.isArray(given)) return held === given;
+	return Array.isArray(held) && held.length === given.length && held.every((item, index) => item === given[index]);
+}
 // src/attachments.ts
 var ATTACHMENTS_COMMENT = "<!-- Attach files below this line. -->";
 var URL = String.raw`https://github\.com/user-attachments/(?:assets/[0-9A-Fa-f-]{36}|files/\d+/[^\s()<>"]+)`;
@@ -91289,7 +91343,7 @@ function isAvailable(question, value) {
 }
 function supportCustomEntries(model) {
 	const fields = model.getAllQuestions().filter(takesCustomEntries);
-	if (fields.length === 0) return { normalizeOthers: () => {} };
+	if (fields.length === 0) return;
 	const others = fields.filter((field) => hasOtherChoice(field.getType()));
 	const lists = fields.filter((field) => !others.includes(field));
 	model.storeOthersAsComment = false;
@@ -91320,18 +91374,18 @@ function supportCustomEntries(model) {
 			showEntries(field);
 		}
 	});
-	return { normalizeOthers: () => {
-		for (const field of others) {
-			if (!field.isOtherSelected) continue;
-			const text = field.otherValue;
-			const entry = normalizeText(text);
-			const choice = choiceNamed(entry, namedChoices(field));
-			if (choice === void 0 || !isAvailable(field, choice.value)) {
-				if (entry !== text) field.otherValue = entry;
-			} else if (isSingleChoice(field.getType())) field.value = choice.value;
-			else field.value = [...field.value.filter((value) => value !== text && value !== choice.value), choice.value];
-		}
-	} };
+}
+function normalizeOthers(model) {
+	for (const field of model.getAllQuestions()) {
+		if (!takesCustomEntries(field) || !field.isOtherSelected) continue;
+		const text = field.otherValue;
+		const entry = normalizeText(text);
+		const choice = choiceNamed(entry, namedChoices(field));
+		if (choice === void 0 || !isAvailable(field, choice.value)) {
+			if (entry !== text) field.otherValue = entry;
+		} else if (isSingleChoice(field.getType())) field.value = choice.value;
+		else field.value = [...field.value.filter((value) => value !== text && value !== choice.value), choice.value];
+	}
 }
 var CustomEntryValidator = class extends SurveyValidator {
 	getType() {
@@ -91348,11 +91402,11 @@ var CustomEntryValidator = class extends SurveyValidator {
 		const multiple = Array.isArray(value);
 		for (const item of multiple ? value : [value]) {
 			if (typeof item !== "string") continue;
-			if (choices.some((choice) => choice.value === item)) continue;
-			const entry = normalizeText(item);
-			if (entry.includes("\n") || multiple && entry.includes(", ")) return "otherSeparator";
+			const entry = normalizeText(item === "other" && field.otherValue || item);
 			const choice = choiceNamed(entry, choices);
-			if (choice !== void 0 && !isAvailable(field, choice.value)) return "otherUnavailable";
+			if (choice !== void 0) {
+				if (!isAvailable(field, choice.value)) return "otherUnavailable";
+			} else if (entry.includes("\n") || multiple && entry.includes(", ")) return "otherSeparator";
 		}
 	}
 };
@@ -91402,20 +91456,28 @@ function createForm(definition) {
 	model.clearInvisibleValues = "onComplete";
 	model.clearDisabledChoices = true;
 	for (const question of model.getAllQuestions()) if (question.getType() === "text" && question.inputType === "date") nameBounds(question);
-	const { normalizeOthers } = supportCustomEntries(model);
+	model.onValueChanging.add((_sender, options) => {
+		if (options.value !== "") return;
+		options.value = void 0;
+		options.question.updateValueFromSurvey(void 0);
+	});
+	supportCustomEntries(model);
 	model.onCompleting.add((sender, options) => {
-		normalizeOthers();
-		for (const question of sender.getAllQuestions()) {
-			const type = question.getType();
-			if (type !== "text" && type !== "comment") continue;
-			const value = question.value;
-			if (typeof value !== "string") continue;
-			const normalized = normalizeFieldText(value, question.getPropertyValue("codeLanguage"));
-			if (normalized !== value) question.value = normalized;
-		}
+		normalizeInput(sender);
 		if (!sender.validate(true, true, void 0, true)) options.allow = false;
 	});
 	return model;
+}
+function normalizeInput(model) {
+	normalizeOthers(model);
+	for (const question of model.getAllQuestions()) {
+		const type = question.getType();
+		if (type !== "text" && type !== "comment") continue;
+		const value = question.value;
+		if (typeof value !== "string") continue;
+		const normalized = normalizeFieldText(value, question.getPropertyValue("codeLanguage"));
+		if (normalized !== value) question.value = normalized;
+	}
 }
 function nameBounds(question) {
 	for (const locale of ["", ...Object.keys(surveyLocalization.locales)]) {
@@ -91434,33 +91496,6 @@ function registerAttributes(definition) {
 			registeredAttributes.add(key);
 		}
 	}
-}
-// src/input-type.ts
-var INPUT_TYPES = [
-	"date",
-	"datetime-local",
-	"number"
-];
-function isInputType(value) {
-	return INPUT_TYPES.includes(value);
-}
-function isDate(value) {
-	return typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && exists(`${value}T00:00`);
-}
-function isDateTime(value) {
-	return typeof value === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d[+-]([01]\d|2[0-3]):[0-5]\d$/.test(value) && exists(localPart(value));
-}
-function exists(minute) {
-	const date = /* @__PURE__ */ new Date(`${minute}Z`);
-	return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(minute);
-}
-function localPart(dateTime) {
-	return dateTime.slice(0, 16);
-}
-function parseNumber(text) {
-	if (!/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(text)) return void 0;
-	const number = Number(text);
-	return Number.isFinite(number) ? number : void 0;
 }
 // src/issue-title.ts
 function parseIssueTitle(template) {
@@ -91562,7 +91597,7 @@ function fill(definition, values) {
 		for (const question of questions) {
 			const { name } = question;
 			let value;
-			if (Object.hasOwn(values, name)) value = fieldValue(values[name]);
+			if (Object.hasOwn(values, name)) value = ruleValue(question, fieldValue(values[name]));
 			else {
 				delete state[name];
 				unavailable.delete(name);
@@ -91955,10 +91990,9 @@ function completion(definition, names, values) {
 	let kept = new Set(names);
 	for (;;) {
 		const form = createForm(definition);
-		const data = Object.create(null);
-		for (const [name, value] of values) if (value !== null && kept.has(name)) data[name] = value;
-		form.data = data;
-		form.data = data;
+		const held = /* @__PURE__ */ new Map();
+		for (const [name, value] of values) if (value !== null && kept.has(name)) held.set(name, value);
+		assignValues(form, held);
 		const included = new Set(form.getAllQuestions().filter(isIncluded).map((question) => question.name));
 		const next = new Set([...kept].filter((name) => included.has(name)));
 		if (next.size === kept.size) return {
@@ -94084,4 +94118,4 @@ function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;
 	return `${finding.file}${position}: ${finding.severity} ${finding.rule}: ${finding.message} (at ${finding.path})`;
 }
-export { normalizeFieldText as $, fieldNames as A, message as B, readBody as C, writeSections as D, writeIssue as E, isDateTime as F, pagesLeadingToForm as G, isRecord as H, localPart as I, CheckValidator as J, placePages as K, createForm as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, isDate as P, areCustomEntries as Q, namedChoices as R, fieldsOf as S, readSections as T, DefinitionError as U, SCHEMAS_DIR as V, IDENTIFIER as W, registerCheck as X, checksOf as Y, isIncluded as Z, issueFormDir as _, DATA_DIR as a, isMultipleChoice as at, codeBlock as b, installGuard as c, localize as ct, onObservedError as d, descriptionHtml as et, ticks as f, emittedFiles as g, compareEmittedFiles as h, SITE_DIR as i, isChoiceType as it, trackedFields as j, currentValuesIn as k, isLoading as l, require_dist as lt, FORM_ID_ELEMENT_ID as m, lintDefinitions as n, fieldElements as nt, CHECKS_DIR as o, defaultText as ot, untilIdle as p, formatPath as q, parseYamlDocument as r, formTitle as rt, guardExit as s, localesOf as st, formatFinding as t, escapeHtml as tt, observedErrors as u, issueFormFileName as v, readFormIdSection as w, compareParts as x, UnwritableValueError as y, SchemaValidator as z };
+export { isDateTime as $, fieldNames as A, DefinitionError as B, readBody as C, writeSections as D, writeIssue as E, namedChoices as F, CheckValidator as G, pagesLeadingToForm as H, SchemaValidator as I, isIncluded as J, checksOf as K, message as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, createForm as P, isDate as Q, SCHEMAS_DIR as R, fieldsOf as S, readSections as T, placePages as U, IDENTIFIER as V, formatPath as W, normalizeFieldText as X, areCustomEntries as Y, assignValues as Z, issueFormDir as _, DATA_DIR as a, isMultipleChoice as at, codeBlock as b, installGuard as c, localize as ct, onObservedError as d, descriptionHtml as et, ticks as f, emittedFiles as g, compareEmittedFiles as h, SITE_DIR as i, isChoiceType as it, trackedFields as j, currentValuesIn as k, isLoading as l, require_dist as lt, FORM_ID_ELEMENT_ID as m, lintDefinitions as n, fieldElements as nt, CHECKS_DIR as o, defaultText as ot, untilIdle as p, registerCheck as q, parseYamlDocument as r, formTitle as rt, guardExit as s, localesOf as st, formatFinding as t, escapeHtml as tt, observedErrors as u, issueFormFileName as v, readFormIdSection as w, compareParts as x, UnwritableValueError as y, isRecord as z };
