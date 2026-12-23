@@ -3,11 +3,22 @@
 // instead of restating them. These tests fail when one of those links, paths,
 // commands, or quoted excerpts no longer matches the repository, so that the
 // guides cannot drift from what they point to.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { FIELD_TYPES, type FormDefinition } from "./definition";
+import { lintDefinitions } from "./lint";
 import { anchors, links, split } from "./markdown-test-support";
 import { parseYaml } from "./yaml";
 
@@ -22,7 +33,7 @@ const guides = readdirSync(join(root, GUIDE_DIR))
   .filter((name) => name.endsWith(".md"))
   .map((name) => `${GUIDE_DIR}/${name}`)
   .sort();
-const documents = ["README.md", ...guides];
+const documents = ["README.md", "DEVELOPMENT.md", ...guides];
 
 function read(path: string): string {
   return readFileSync(join(root, path), "utf8");
@@ -135,6 +146,28 @@ describe.each(guides)("YAML in %s", (guide) => {
 });
 
 describe("README.md", () => {
+  it("shows a form definition that is complete and correct", async () => {
+    const [form, ...others] = split(read("README.md")).blocks.filter(
+      (block) => block.info === "yaml",
+    );
+    expect(others).toEqual([]);
+    const work = mkdtempSync(join(tmpdir(), "readme-form-"));
+    try {
+      mkdirSync(join(work, "site"));
+      writeFileSync(
+        join(work, "site/_page.yaml"),
+        "defaultLocale: en\ntitle: Requests\ndescription: Choose what you need.\nchoices:\n  - label: Access\n    form: access\n",
+      );
+      writeFileSync(
+        join(work, "site/access.yaml"),
+        form?.lines.join("\n") ?? "",
+      );
+      expect((await lintDefinitions(work)).findings).toEqual([]);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
   // `npx skills` installs the default branch when no version is named
   // (docs/decisions.md, decision 62).
   it("installs the skill of this release with the commands the setup guide gives", () => {
@@ -151,7 +184,7 @@ describe("README.md", () => {
   });
 });
 
-// How to add a type: README.md, "Changing the source".
+// How to add a type: DEVELOPMENT.md, "A new input type".
 describe("docs/guide/field-types.md", () => {
   const { pages } = parseYaml(
     read(`${SAMPLE_DIR}/site/field-types.yaml`),
