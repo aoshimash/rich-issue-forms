@@ -28,6 +28,7 @@ A form definition MUST use only the properties listed in this document, at the p
 | [Choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) | Choice and field properties | Yes: hidden choice not selectable |
 | [Choice `enableIf`](#choice-enableif) | Choice property | Yes: disabled choice not selectable |
 | [Choice `isExclusive`](#choice-isexclusive) | Choice property (`checkbox`, `tagbox`) | Yes: excludes every other choice |
+| [`issueMetadata`](#issue-metadata) | Survey property | No |
 | [`pages`](#pages) | Form structure | No |
 | [Localizable strings](#localizable-strings) | Text properties | No |
 | [Expressions](#expressions) | Language of every condition and expression | No |
@@ -67,6 +68,7 @@ The root of a form definition is the form library's survey object with these pro
 | `description` | When the form emits an issue form | [Localizable string](#localizable-strings). Shown under the title. It can have headings, paragraphs, and lists, written as in a navigation page's description ([Descriptions](site-definition.md#descriptions)) |
 | `issueTitle` | Yes | The [issue title](#issue-title) ([decision 25](decisions.md#25-a-form-definition-declares-the-issue-title-and-fixed-values-as-two-added-survey-properties)) |
 | `fixedValues` | No | A non-empty sequence of [fixed values](#fixed-values) ([decision 25](decisions.md#25-a-form-definition-declares-the-issue-title-and-fixed-values-as-two-added-survey-properties)) |
+| `issueMetadata` | No | The [labels, assignees, and type](#issue-metadata) that every issue of the form gets ([decision 52](decisions.md#52-a-form-sets-labels-assignees-and-a-type-through-a-markdown-issue-template-that-the-new-issue-url-names)) |
 | `emitIssueForm` | No | `true` or `false`; absent is `false`. Whether the form emits a GitHub issue form ([issue-template-output.md](issue-template-output.md), [decision 35](decisions.md#35-an-emitted-issue-form-is-a-committed-file-written-by-a-command-and-checked-by-the-linter)) |
 | `recordField` | No | The `name` of the field that selects the record the form changes ([Record forms](#record-forms)) |
 | `schema` | No | A JSON Schema name: the form's fields are also checked against the rules of `schemas/<schema>.json` ([json-schema.md](json-schema.md)) |
@@ -126,6 +128,40 @@ A fixed value's `value` MUST be a string (YAML reads an unquoted `1`, `true`, or
 - **Issue body:** the data block's `fixed` member: one member per fixed value, in the order of `fixedValues`, with the fixed value's `name` and its `value` as a JSON string, as in `"fixed":{"queue":"infrastructure"}`. Without `fixedValues` there is no `fixed` member. Fixed values do not appear in the human-readable part.
 - **Issue check:** **applied only in the UI:** the requester cannot change a fixed value in the form site, but can edit the issue body. In a body with a data block, the issue check MUST reject a `fixed` member that does not consist of exactly the declared names with the declared values: a missing or extra member, a different value (including one that is not a string), a `fixed` member when the form declares no fixed value, and no `fixed` member when it declares one. The order of the members is not compared. Each such violation identifies the fixed value's `name` (for an extra member, the member's name) in place of a field name, and the rule as "fixed value". A `fixed` member without members, in the data block of a form that declares no fixed value, is one violation that names no fixed value. A body without a data block has no fixed values and nothing to check.
 - **Issue template output:** dropped; an issue created from an emitted issue form has no data block. SPEC 6.5 does not list fixed values among the dropped features; the skill's notice of the loss MUST include them.
+
+### Issue metadata
+
+`issueMetadata` is a mapping with at least one of these properties:
+
+| Property | Value |
+| --- | --- |
+| `labels` | A non-empty sequence of label names. A name MUST NOT be empty, start or end with white space, or contain a comma or a line break |
+| `assignees` | A non-empty sequence of GitHub usernames, without `@` |
+| `type` | The name of an issue type. It MUST NOT be empty, start or end with white space, or contain a line break |
+
+No label or username may be listed twice; letter case is ignored in the comparison.
+
+```yaml
+issueMetadata:
+  labels:
+    - bug
+  type: Bug
+```
+
+GitHub sets them when the requester creates the issue. They are the same for every issue of the form: they cannot refer to a field. A project or a milestone cannot be set: GitHub requires write permission for the project from the requester, and an issue template has no key for a milestone ("Syntax for issue forms", read 2026-12-23).
+
+The linter does not check that the repository has what the form names. The form author makes sure of it:
+
+- A label MUST exist in the repository: "If a label does not already exist in the repository, it will not be automatically added to the issue" (same page).
+- An assignee MUST have at least read access to the repository.
+- A type MUST be one of the issue types of the repository's owner.
+
+A form with `issueMetadata` emits a [metadata template](issue-template-output.md#the-metadata-template), a file that is committed with the form definition.
+
+- **SPEC:** 6.2 (a form definition declares issue metadata); 6.5 (metadata template).
+- **Issue body:** none.
+- **Issue check:** not checked. A requester with permission can change the labels, assignees, and type on the new-issue page, and anyone with permission can change them later.
+- **Issue template output:** `labels`, `assignees`, and `type` of the emitted issue form.
 
 ## Pages
 

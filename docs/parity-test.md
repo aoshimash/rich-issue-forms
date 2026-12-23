@@ -76,7 +76,7 @@ It cannot show:
 - Values that no case gives. A choice that no case selects is not compared; neither is a value with characters the captures do not contain, such as non-ASCII text.
 - A difference that changes no section. An `input` and a `textarea` write the same section, so a `text` field emitted as a `textarea` is not reported, although it lets the requester type line breaks that the issue check then reports.
 - What requesters actually enter: selection out of order, untrimmed text, or values for fields the form would hide. The issue check reads those ([issue-check.md](issue-check.md)).
-- The `Form ID` section, the issue title, and whether GitHub accepts the emitted issue form at all (the [linter](lint-rules.md#emitted-issue-forms) checks what it can of that).
+- The `Form ID` section, the issue title, and whether GitHub accepts the emitted issue form at all (the [linter](lint-rules.md#emitted-issue-forms-and-metadata-templates) checks what it can of that).
 - Whether the committed emitted file is the one the command writes now; the linter reports that.
 
 ## When GitHub changes

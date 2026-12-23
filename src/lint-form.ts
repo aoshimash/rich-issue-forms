@@ -72,7 +72,8 @@ const CHOICE_FIELD_PROPERTIES = [
 ] as const;
 
 // The properties docs/form-definition.md lists, at each place, keyed by the
-// form library's class for that place. `fixedValue` is not a library class.
+// form library's class for that place. `fixedValue` and `issueMetadata` are
+// not library classes.
 // src/lint.test.ts checks every name against the library's registry.
 export const SUPPORTED_PROPERTIES = {
   survey: [
@@ -82,6 +83,7 @@ export const SUPPORTED_PROPERTIES = {
     "description",
     "issueTitle",
     "fixedValues",
+    "issueMetadata",
     "emitIssueForm",
     "recordField",
     "schema",
@@ -99,9 +101,17 @@ export const SUPPORTED_PROPERTIES = {
   expressionvalidator: ["type", "text", "expression"],
   checkvalidator: ["type", "text", "check", "fields"],
   fixedValue: ["name", "value"],
+  issueMetadata: ["labels", "assignees", "type"],
 } as const satisfies Record<string, readonly string[]>;
 
 type Place = keyof typeof SUPPORTED_PROPERTIES;
+
+// The username of a managed user has an underscore before its short code.
+const LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
+function isPlainName(text: string): boolean {
+  return text !== "" && text === text.trim() && !/[\r\n]/.test(text);
+}
 
 const VALIDATOR_CLASSES = {
   regex: "regexvalidator",
@@ -121,8 +131,9 @@ function checkProperties(
   for (const key of Object.keys(value)) {
     if (allowed.includes(key)) continue;
     let message: string;
-    if (place === "fixedValue") {
-      message = `"${key}" is not a property of a fixed value; allowed: name, value`;
+    if (place === "fixedValue" || place === "issueMetadata") {
+      const what = place === "fixedValue" ? "a fixed value" : place;
+      message = `"${key}" is not a property of ${what}; allowed: ${allowed.join(", ")}`;
     } else if (Serializer.findProperty(place, key)) {
       message = `"${key}" is a form library property that form definitions do not support here`;
     } else {
@@ -193,6 +204,8 @@ class FormReader {
     }
     this.checkFormTitle(value);
     if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
+    if (has(value, "issueMetadata"))
+      this.checkIssueMetadata(value.issueMetadata);
     if (has(value, "schema"))
       checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter);
     if (
@@ -265,6 +278,73 @@ class FormReader {
       ) {
         checkDataValue(item.value, [...path, "value"], "fixed value", reporter);
       }
+    });
+  }
+
+  // Whether the repository has the labels and the type, and whether the
+  // assignees can be assigned, is not known here.
+  private checkIssueMetadata(value: unknown): void {
+    const reporter = this.reporter;
+    const path = ["issueMetadata"];
+    if (!expectRecord(value, path, reporter)) return;
+    checkProperties(value, "issueMetadata", path, reporter);
+    if (!SUPPORTED_PROPERTIES.issueMetadata.some((key) => has(value, key))) {
+      reporter.report(
+        "invalid-issue-metadata",
+        path,
+        "expected at least one of labels, assignees, and type",
+      );
+    }
+    if (has(value, "labels")) {
+      // The template separates labels with commas.
+      this.checkMetadataList(value.labels, [...path, "labels"], (label) =>
+        isPlainName(label) && !label.includes(",")
+          ? undefined
+          : "a label must not be empty, start or end with white space, or contain a comma or a line break",
+      );
+    }
+    if (has(value, "assignees")) {
+      this.checkMetadataList(
+        value.assignees,
+        [...path, "assignees"],
+        (login) =>
+          LOGIN.test(login)
+            ? undefined
+            : "an assignee must be a GitHub username, without @: ASCII letters, digits, hyphens, and underscores",
+      );
+    }
+    if (
+      has(value, "type") &&
+      expectString(value.type, [...path, "type"], reporter) &&
+      !isPlainName(value.type)
+    ) {
+      reporter.report(
+        "invalid-issue-metadata",
+        [...path, "type"],
+        "the type must not be empty, start or end with white space, or contain a line break",
+      );
+    }
+  }
+
+  // `problem` says what is wrong with an entry, if anything. Entries that
+  // differ only in case name the same label or user on GitHub.
+  private checkMetadataList(
+    value: unknown,
+    path: Path,
+    problem: (entry: string) => string | undefined,
+  ): void {
+    const reporter = this.reporter;
+    const seen = new Set<string>();
+    expectSequence(value, path, reporter)?.forEach((entry, index) => {
+      const at = [...path, index];
+      if (!expectString(entry, at, reporter)) return;
+      const key = entry.toLowerCase();
+      const message =
+        problem(entry) ??
+        (seen.has(key) ? `"${entry}" is listed twice` : undefined);
+      if (message !== undefined)
+        reporter.report("invalid-issue-metadata", at, message);
+      seen.add(key);
     });
   }
 

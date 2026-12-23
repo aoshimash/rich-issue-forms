@@ -12,6 +12,13 @@ fixedValues:
   - name: queue
     value: support
 
+# Set on the issue when it is created, through
+# .github/ISSUE_TEMPLATE/rich-issue-forms-bug-report.md.
+issueMetadata:
+  labels:
+    - bug
+  type: Bug
+
 title:
   default: Report a bug
   ja: バグの報告

@@ -50,6 +50,7 @@ export const rules = {
   "invalid-name": "error",
   "non-ascii-value": "error",
   "duplicate-fixed-value": "error",
+  "invalid-issue-metadata": "error",
   "issue-title-line-break": "error",
   "issue-title-brace": "error",
   "issue-title-reference": "error",
@@ -83,7 +84,7 @@ export const rules = {
   "check-not-a-function": "error",
   "unused-check": "warning",
 
-  // Emitted issue forms (the linter's command only)
+  // Emitted issue forms and metadata templates (the linter's command only)
   "issue-form-missing": "error",
   "issue-form-outdated": "error",
   "issue-form-not-emitted": "error",

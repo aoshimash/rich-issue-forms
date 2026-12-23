@@ -5,6 +5,7 @@
 import type { Model } from "survey-core";
 import type { FormDefinition } from "./definition";
 import { writeIssue } from "./issue-body";
+import { metadataTemplateOf } from "./issue-metadata";
 import { type Handover, handover, type Repository } from "./new-issue";
 import type { RecordForm } from "./record-form";
 
@@ -47,6 +48,7 @@ export function writeOnCompletion(
       written = handover(
         repository,
         writeIssue(definition, record?.requestedValues() ?? sender.data),
+        metadataTemplateOf(definition),
       );
     } catch (error) {
       options.allow = false;

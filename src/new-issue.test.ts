@@ -106,6 +106,13 @@ describe("newIssueUrl", () => {
     expect(url).toMatch(/^[\x21-\x7e]+$/);
   });
 
+  it("names a template when it is given", () => {
+    const url = newIssueUrl(repository, "T", "b", "rich-issue-forms-f.md");
+    expect(url).toBe(
+      "https://github.com/octo-org/forms/issues/new?template=rich-issue-forms-f.md&title=T&body=b",
+    );
+  });
+
   it("leaves out body when it is not given", () => {
     const url = newIssueUrl(repository, "T");
     expect(url).toBe("https://github.com/octo-org/forms/issues/new?title=T");
@@ -178,6 +185,31 @@ describe("handover", () => {
       url: newIssueUrl(repository, fitting),
       body: "b",
     });
+  });
+
+  it("names the template however the issue is handed over, and counts it", () => {
+    const template = "rich-issue-forms-f.md";
+    const body = bodyFor(MAX_URL_BYTES, title, "a");
+    const longTitle = "日".repeat(1000);
+    const base = "https://github.com/octo-org/forms/issues/new";
+    expect(handover(repository, { title: "T", body: "b" }, template)).toEqual({
+      kind: "prefilled",
+      url: `${base}?template=${template}&title=T&body=b`,
+    });
+    expect(handover(repository, { title, body }).kind).toBe("prefilled");
+    expect(
+      handover(repository, { title: "T", body: body + title }, template),
+    ).toEqual({
+      kind: "clipboard",
+      url: `${base}?template=${template}&title=T`,
+      body: body + title,
+    });
+    expect(handover(repository, { title, body }, template).kind).toBe(
+      "clipboard",
+    );
+    expect(
+      handover(repository, { title: longTitle, body: "b" }, template).url,
+    ).toBe(`${base}?template=${template}`);
   });
 
   it("throws URIError for a lone surrogate", () => {

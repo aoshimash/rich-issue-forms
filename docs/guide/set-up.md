@@ -56,6 +56,7 @@ It never changes repository settings, commits, or pushes on its own. When it is 
 | `rich-issue-forms/` | Yours | The site definition, form definitions, reference data, custom checks, and test cases. You and the agent edit these ([Write and change forms](write-forms.md#the-files-you-edit)) |
 | `.github/workflows/rich-issue-forms-*.yml` | Yours | The workflow that deploys the form site, the workflow that checks the forms in a pull request, and the issue check workflow if you chose it. The skill writes them at setup; later, update changes only the version they name |
 | `.github/ISSUE_TEMPLATE/rich-issue-forms-*.yml` | Written by a command | GitHub issue forms emitted from form definitions that opt in ([Offer a form on GitHub's new-issue page](write-forms.md#offer-a-form-on-githubs-new-issue-page)) |
+| `.github/ISSUE_TEMPLATE/rich-issue-forms-*.md` | Written by a command | Issue templates with the labels, assignees, and type that a form sets ([Set labels, assignees, and a type](write-forms.md#set-labels-assignees-and-a-type)) |
 
 ## What the repository depends on
 

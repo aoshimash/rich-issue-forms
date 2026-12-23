@@ -1,4 +1,4 @@
-import { G as checksOf, H as placePages, I as message, Q as formTitle, V as pagesLeadingToForm, X as escapeHtml, Y as descriptionHtml, _ as emittedIssueForms, c as guardExit, f as onObservedError, g as compareIssueForms, i as lintDefinitions, l as installGuard, m as untilIdle, nt as localesOf, r as formatFinding, rt as localize, tt as defaultText, v as issueFormDir, y as issueFormFileName, z as DefinitionError } from "./shared.js";
+import { G as checksOf, H as placePages, I as message, Q as formTitle, V as pagesLeadingToForm, X as escapeHtml, Y as descriptionHtml, _ as emittedFiles, c as guardExit, f as onObservedError, g as compareEmittedFiles, i as lintDefinitions, l as installGuard, m as untilIdle, nt as localesOf, r as formatFinding, rt as localize, tt as defaultText, v as issueFormDir, z as DefinitionError } from "./shared.js";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -11,18 +11,18 @@ async function emitIssueForms(inputDir, options = {}) {
 	const { findings, forms } = await lintDefinitions(inputDir, options);
 	const errors = findings.filter((finding) => finding.severity === "error");
 	if (errors.length > 0) throw new DefinitionError(errors.map(formatFinding).join("\n"));
-	const emitted = emittedIssueForms(forms);
-	const differences = compareIssueForms(inputDir, emitted, true);
+	const emitted = emittedFiles(forms);
+	const differences = compareEmittedFiles(inputDir, emitted, true);
 	const blocked = differences.filter((d) => d.kind === "not-emitted");
-	if (blocked.length > 0) throw new DefinitionError(blocked.map((d) => `${d.file}: not written by rich-issue-forms; rename or remove it to emit the issue form of "${d.formId}"`).join("\n"));
+	if (blocked.length > 0) throw new DefinitionError(blocked.map((d) => `${d.file}: not written by rich-issue-forms; rename or remove it to write the file that "${d.emitted?.formId}" emits there`).join("\n"));
 	const result = {
 		written: [],
 		removed: [],
 		unchanged: []
 	};
 	const dir = issueFormDir(inputDir);
-	for (const [formId, text] of emitted) {
-		const file = join(dir, issueFormFileName(formId));
+	for (const { name, text } of emitted) {
+		const file = join(dir, name);
 		if (differences.some((d) => d.file === file)) {
 			mkdirSync(dir, { recursive: true });
 			writeFileSync(file, text);
@@ -508,7 +508,7 @@ if (values["issue-forms"]) {
 		for (const file of written) console.log(`wrote ${file}`);
 		for (const file of removed) console.log(`removed ${file}`);
 		for (const file of unchanged) console.log(`unchanged ${file}`);
-		if (written.length + removed.length + unchanged.length === 0) console.log("no form emits an issue form");
+		if (written.length + removed.length + unchanged.length === 0) console.log("no form emits an issue form or a metadata template");
 		finished();
 	} catch (error) {
 		fail(error);

@@ -14,8 +14,9 @@
 // stopped (SPEC 6.6). Without `--port`, the operating system picks the port.
 //
 // With `--issue-forms`, it writes the issue form of every form that opts in
-// into the repository's `.github/ISSUE_TEMPLATE/`, and removes the ones it
-// wrote for forms that no longer do (decision 35). The form author commits
+// and the metadata template of every form with issue metadata into the
+// repository's `.github/ISSUE_TEMPLATE/`, and removes the ones it wrote that no
+// form emits any more (decisions 35 and 52). The form author commits
 // the result.
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -105,7 +106,7 @@ if (values["issue-forms"]) {
     for (const file of removed) console.log(`removed ${file}`);
     for (const file of unchanged) console.log(`unchanged ${file}`);
     if (written.length + removed.length + unchanged.length === 0)
-      console.log("no form emits an issue form");
+      console.log("no form emits an issue form or a metadata template");
     finished();
   } catch (error) {
     fail(error);

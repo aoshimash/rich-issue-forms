@@ -26,9 +26,9 @@ node lint-definitions.js [--allow-warnings] <input-dir>
 | 1 | At least one finding, error or warning. With `--allow-warnings`, at least one error; warnings are printed and do not count |
 | 2 | The linter could not run: wrong arguments, the input directory does not exist, or a file cannot be read |
 
-The linter also compares the emitted issue forms ([issue-template-output.md](issue-template-output.md)) in `.github/ISSUE_TEMPLATE/` of the repository, the parent directory of `<input-dir>`, with the forms that opt in, and reports the findings under [Emitted issue forms](#emitted-issue-forms).
+The linter also compares the emitted issue forms and metadata templates ([issue-template-output.md](issue-template-output.md)) in `.github/ISSUE_TEMPLATE/` of the repository, the parent directory of `<input-dir>`, with the forms that opt in, and reports the findings under [Emitted issue forms](#emitted-issue-forms).
 
-The site generator applies the same checks, except those of [Emitted issue forms](#emitted-issue-forms), and stops on any error; warnings do not stop it. An outdated issue form therefore does not stop the deploy of the form site.
+The site generator applies the same checks, except those of [Emitted issue forms and metadata templates](#emitted-issue-forms-and-metadata-templates), and stops on any error; warnings do not stop it. An outdated issue form therefore does not stop the deploy of the form site.
 
 An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 
@@ -88,6 +88,7 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | `invalid-name` | error | A field `name` or a fixed value's `name` that contains a character other than ASCII letters, digits, `-`, and `_` | [Field types](form-definition.md#field-types), [Fixed values](form-definition.md#fixed-values) |
 | `non-ascii-value` | error | A choice `value`, including a choice written as a string, a fixed value's `value`, or the `value` of a row of a reference data file, that contains a character outside U+0020 to U+007E. The message suggests keeping the text as the choice's `text` and choosing an ASCII `value` | [Choices](form-definition.md#choices), [Fixed values](form-definition.md#fixed-values), [Row](reference-data.md#row) |
 | `duplicate-fixed-value` | error | Two fixed values with the same `name` | [Fixed values](form-definition.md#fixed-values) |
+| `invalid-issue-metadata` | error | An `issueMetadata` with none of `labels`, `assignees`, and `type`; a label or a type that is empty, starts or ends with white space, or contains a line break; a label that contains a comma; an assignee that is not a GitHub username; a label or an assignee listed twice, compared without regard to letter case. Reported at the second for a duplicate | [Issue metadata](form-definition.md#issue-metadata) |
 | `issue-title-line-break` | error | An `issueTitle` that contains LF or CR | [Issue title](form-definition.md#issue-title) |
 | `issue-title-brace` | error | A `{` that does not start a reference or a `}` that does not end one, including a `{` without a later `}` | [Issue title](form-definition.md#issue-title) |
 | `issue-title-reference` | error | A reference in `issueTitle` to a name that is not a field of the form, or to a `comment` field | [Issue title](form-definition.md#issue-title) |
@@ -137,16 +138,16 @@ Each finding below is reported in the JSON Schema file, without a line and colum
 | `invalid-json` | error | A file that is not valid JSON, or has the same member name twice in one object. The file is not checked further | [Files](json-schema.md#files) |
 | `unsupported-schema-keyword` | error | A keyword outside the supported subset or at a place where it is not supported, a `$schema` that is not a supported dialect, a `type` other than those supported, a value in `enum` that is not a string or `null`, `additionalProperties` that is not `true` or `false`, and a property that is not an object | [Supported keywords](json-schema.md#supported-keywords) |
 
-### Emitted issue forms
+### Emitted issue forms and metadata templates
 
-Reported by the linter's command only, and only for a form definition without errors. An emitted file is one whose name starts with `rich-issue-forms-` and whose first line is the marker ([issue-template-output.md](issue-template-output.md#which-files-are-emitted)).
+Reported by the linter's command only, and only for a form definition without errors. An emitted file is one whose name starts with `rich-issue-forms-` and which has the marker ([issue-template-output.md](issue-template-output.md#which-files-are-emitted)).
 
 | Identifier | Severity | Reported for | Defined in |
 | --- | --- | --- | --- |
-| `issue-form-missing` | error | A form with `emitIssueForm: true` whose emitted file does not exist. Reported at `emitIssueForm` | [Keeping it in step](issue-template-output.md#keeping-it-in-step) |
-| `issue-form-outdated` | error | An emitted file whose content differs from what its form definition emits now. Reported at `emitIssueForm` | [Keeping it in step](issue-template-output.md#keeping-it-in-step) |
-| `issue-form-not-emitted` | error | A file at the path of a form's emitted file that does not start with the marker, or a directory there, which the emitter will not overwrite. Reported at `emitIssueForm` | [Which files are emitted](issue-template-output.md#which-files-are-emitted) |
-| `issue-form-orphaned` | error | An emitted file for which no form has `emitIssueForm: true`. Reported in that file. Not reported while a form definition has an error | [Keeping it in step](issue-template-output.md#keeping-it-in-step) |
+| `issue-form-missing` | error | A form with `emitIssueForm: true` whose issue form does not exist, or with `issueMetadata` whose metadata template does not. Reported at that property | [Keeping it in step](issue-template-output.md#keeping-it-in-step) |
+| `issue-form-outdated` | error | An emitted file whose content differs from what its form definition emits now. Reported at `emitIssueForm` or `issueMetadata` | [Keeping it in step](issue-template-output.md#keeping-it-in-step) |
+| `issue-form-not-emitted` | error | A file at the path of a form's emitted file that does not start with the marker, or a directory there, which the emitter will not overwrite. Reported at `emitIssueForm` or `issueMetadata` | [Which files are emitted](issue-template-output.md#which-files-are-emitted) |
+| `issue-form-orphaned` | error | An emitted file that no form emits. Reported in that file. Not reported while a form definition has an error | [Keeping it in step](issue-template-output.md#keeping-it-in-step) |
 
 ### Reference data files
 

@@ -2,10 +2,10 @@
 // its fields.
 import { defaultText, type LocalizableString } from "./locale";
 
-// A form definition is the form library's survey JSON with six properties
+// A form definition is the form library's survey JSON with seven properties
 // added: `formId`, `defaultLocale`, `issueTitle`, `fixedValues`,
-// `emitIssueForm`, and `recordField` (decisions 20, 25, 35, and 46), and one on
-// a field, `currentValue` (decision 46). src/form.ts registers them with the
+// `issueMetadata`, `emitIssueForm`, and `recordField` (decisions 20, 25, 52, 35,
+// and 46), and one on a field, `currentValue` (decision 46). src/form.ts registers them with the
 // library, which keeps their values as written and does not interpret them.
 //
 // Typed here are the properties this project reads; the library reads the rest.
@@ -18,6 +18,7 @@ export interface FormDefinition {
   // nothing checks it on load yet.
   issueTitle?: string;
   fixedValues?: FixedValue[];
+  issueMetadata?: IssueMetadata;
   // Whether the form emits a GitHub issue form (SPEC 6.5). Absent is false.
   emitIssueForm?: boolean;
   // The field that selects the record the form changes (src/record.ts).
@@ -32,6 +33,15 @@ export interface FormDefinition {
 export interface FixedValue {
   name: string;
   value: string;
+}
+
+// What GitHub sets on an issue of the form when the requester creates it.
+// Without lint errors, at least one member is present, and no sequence is
+// empty.
+export interface IssueMetadata {
+  labels?: string[];
+  assignees?: string[];
+  type?: string;
 }
 
 export interface PageElement {
