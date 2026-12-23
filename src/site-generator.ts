@@ -83,8 +83,12 @@ function pageHtml(
 <script type="module" src="${root}${ASSETS_DIR}/${RUNTIME_SCRIPT}"></script>
 </head>
 <body>
-<main id="form-site">${trail === "" ? "" : `\n${trail}`}
-<header class="rif-header"><h1 class="rif-title">${escapeHtml(title)}</h1></header>${intro}${formArea}
+<main id="form-site">
+<div class="rif-guide">${trail === "" ? "" : `\n${trail}`}
+<header class="rif-header"><h1 class="rif-title">${escapeHtml(title)}</h1></header>${intro}
+</div>
+<div class="rif-work">${formArea}
+</div>
 </main>
 <script type="application/json" id="form-site-data">${json}</script>
 </body>

@@ -5,9 +5,9 @@ import "survey-core/survey-core.css";
 // locale it ships, so that any display locale a definition uses gets it.
 import "survey-core/i18n";
 import "./form-site.css";
-import { surveyLocalization } from "survey-core";
+import { type PageModel, surveyLocalization } from "survey-core";
 import { renderSurvey } from "survey-js-ui";
-import { writeOnCompletion } from "./completion";
+import { reopen, writeOnCompletion } from "./completion";
 import {
   type CheckFunction,
   registerCheck,
@@ -16,8 +16,9 @@ import {
 } from "./custom-check";
 import { descriptionHtml } from "./description";
 import { createForm } from "./form";
+import { drawSteps } from "./form-steps";
 import { baseLanguage, localize, pickLocale } from "./locale";
-import { type MessageKey, message } from "./messages";
+import { hasMessages, type MessageKey, message } from "./messages";
 import type { Handover } from "./new-issue";
 import type { FormData, NavigationData, PageData } from "./page-data";
 import { trailHtml } from "./page-header";
@@ -92,7 +93,8 @@ function localeSwitcher(
   current: string,
   onChange: (locale: string) => void,
 ): HTMLElement {
-  const select = element("select", "rif-locale");
+  const switcher = element("div", "rif-locale");
+  const select = element("select", "rif-locale-select");
   select.setAttribute("aria-label", "Language");
   for (const locale of available) {
     const option = document.createElement("option");
@@ -105,7 +107,22 @@ function localeSwitcher(
     storeLocale(select.value);
     onChange(select.value);
   });
-  return select;
+  switcher.append(select);
+  return switcher;
+}
+
+// The two parts of every page: the guide (where the requester is and what the
+// page is for) and the work (what they do there).
+function drawPage(
+  root: HTMLElement,
+  guide: readonly Node[],
+  work: readonly Node[],
+): void {
+  const guideArea = element("div", "rif-guide");
+  guideArea.append(...guide);
+  const workArea = element("div", "rif-work");
+  workArea.append(...work);
+  root.replaceChildren(guideArea, workArea);
 }
 
 // The text direction comes from the form library's bundled locales, the only
@@ -149,11 +166,14 @@ function renderNavigation(root: HTMLElement, data: NavigationData): void {
       list.append(item);
     }
 
-    root.replaceChildren(
-      ...nodesOf(trailHtml(data.trail, text(data.title), locale)),
-      header,
-      ...nodesOf(descriptionHtml(text(data.description))),
-      list,
+    drawPage(
+      root,
+      [
+        ...nodesOf(trailHtml(data.trail, text(data.title), locale)),
+        header,
+        ...nodesOf(descriptionHtml(text(data.description))),
+      ],
+      [list],
     );
   };
   draw(displayLocale(data.locales, data.defaultLocale));
@@ -219,7 +239,7 @@ function copyBlock(
   control.id = id;
   control.readOnly = true;
   control.value = value;
-  const button = element("button", "rif-outcome-copy", copyText);
+  const button = element("button", "rif-button rif-outcome-copy", copyText);
   button.type = "button";
   button.addEventListener("click", () => {
     copySelected(control).then((result) => copied?.(result));
@@ -231,6 +251,7 @@ function outcomePanel(
   outcome: Outcome,
   locale: string,
   redraw: () => void,
+  edit: () => void,
 ): HTMLElement {
   const text = (key: MessageKey) => message(key, locale);
   const panel = element("section", "rif-outcome");
@@ -250,17 +271,27 @@ function outcomePanel(
   panel.setAttribute("role", "status");
   const { handover } = outcome;
   panel.append(
+    element("h2", "rif-outcome-heading", text("handoverTitle")),
     element(
       "p",
       "rif-outcome-text",
       text(handover.kind === "prefilled" ? "opened" : "tooLong"),
     ),
   );
-  const link = element("a", "rif-outcome-link", text("openPage"));
+  const actions = element("div", "rif-outcome-actions");
+  const link = element(
+    "a",
+    "rif-button rif-button-primary rif-outcome-link",
+    text("openPage"),
+  );
   link.href = handover.url;
   link.target = "_blank";
   link.rel = "noopener";
-  panel.append(link);
+  const editButton = element("button", "rif-button", text("edit"));
+  editButton.type = "button";
+  editButton.addEventListener("click", edit);
+  actions.append(link, editButton);
+  panel.append(actions);
   if (handover.kind === "prefilled") return panel;
 
   const status = element("p", "rif-outcome-status");
@@ -315,6 +346,16 @@ function renderForm(root: HTMLElement, data: FormData): void {
     cssClasses.tagItem += " rif-tag";
     cssClasses.cleanItem += " rif-tag-remove";
   });
+  // This project's own look for the library's navigation buttons, whose design
+  // tokens do not tell the previous button from the next one.
+  const { prev, next, complete } = model.css.navigation;
+  model.css = {
+    navigation: {
+      prev: `${prev} rif-button`,
+      next: `${next} rif-button rif-button-primary`,
+      complete: `${complete} rif-button rif-button-primary`,
+    },
+  };
   const trail = element("div", "rif-trail-area");
   const title = element("h1", "rif-title");
   const description = element("div", "rif-description-area");
@@ -330,9 +371,26 @@ function renderForm(root: HTMLElement, data: FormData): void {
     outcomeArea.replaceChildren(
       ...(outcome === undefined
         ? []
-        : [outcomePanel(outcome, current, drawOutcome)]),
+        : [
+            outcomePanel(outcome, current, drawOutcome, () => {
+              edit();
+              steps.focusCurrent();
+            }),
+          ]),
     );
   };
+  // Shows the completed form again with its values, so that a mistake noticed
+  // on GitHub does not mean filling in the form from the start.
+  const edit = (page?: PageModel) => {
+    if (model.state === "completed") {
+      outcome = undefined;
+      drawOutcome();
+      reopen(model);
+    }
+    if (page !== undefined) model.currentPage = page;
+    steps.redraw();
+  };
+  const steps = drawSteps(model, () => current, edit);
   const redrawNotes =
     record === undefined
       ? undefined
@@ -347,6 +405,9 @@ function renderForm(root: HTMLElement, data: FormData): void {
   const apply = (locale: string) => {
     current = locale;
     model.locale = locale;
+    // The library's own text says that the form is complete, but the issue is
+    // still to be created.
+    if (hasMessages(locale)) model.completeText = message("complete", locale);
     setDocumentLocale(locale);
     // As formTitle (src/definition.ts), in the display locale.
     const shown = model.locTitle.renderedHtml;
@@ -360,6 +421,7 @@ function renderForm(root: HTMLElement, data: FormData): void {
       ...(intro.trim() === "" ? [] : nodesOf(descriptionHtml(intro))),
     );
     drawOutcome();
+    steps.redraw();
     redrawNotes?.();
   };
   apply(current);
@@ -414,7 +476,11 @@ function renderForm(root: HTMLElement, data: FormData): void {
   if (available.length > 1)
     header.append(localeSwitcher(available, current, apply));
   const container = element("div", "rif-form");
-  root.replaceChildren(trail, header, description, outcomeArea, container);
+  drawPage(
+    root,
+    [trail, header, description, steps.element],
+    [outcomeArea, container],
+  );
   renderSurvey(model, container);
 }
 

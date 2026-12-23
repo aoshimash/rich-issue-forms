@@ -898,7 +898,7 @@ What the agent got wrong, and the instruction that was changed for each:
 
 ## 40. One design for every page, with the form library themed through its design tokens
 
-Agreed by the maintainer on 2026-11-23.
+Agreed by the maintainer on 2026-11-23. **Changed** on 2026-12-23 by decision 50: the layout, the sizes, the neutral colors, the fill of the controls, and the look of the buttons. What this entry says about those is the state before that change; the rest holds.
 
 Every page type of the form site has one design: navigation pages, form pages, the completion outcome, the page shown when a custom check cannot be loaded, and the local preview's notice and error page. The direction was agreed by the maintainer on 2026-11-22 (#73): neutral and restrained, system fonts, white and grey surfaces, one accent. On 2026-11-23 the maintainer found the forms too bulky and asked for GitHub's design, with an accent that is not GitHub's so that the form site is not mistaken for a GitHub page.
 
@@ -1122,7 +1122,7 @@ Every navigation page but the top page, and every form that a choice targets, ha
 
 **Unverified:** reading by a screen reader.
 
-**Considered and left out.** Page transition animations, and progress inside a form with several pages.
+**Considered and left out.** Page transition animations, and progress inside a form with several pages, which decision 50 added.
 
 **Revisit if** form authors ask for a form with several trails to show more than the top page.
 
@@ -1169,3 +1169,41 @@ The field type `tagbox` lets a requester build a list one entry at a time (#101)
 **Unverified:** reading by a screen reader, and lists of thousands of rows.
 
 **Revisit if** a form needs entries that are not in a prepared list, or a list with a current value.
+
+## 50. Every page has a guide and a work area, and a form shows the steps to the issue
+
+Agreed by the maintainer on 2026-12-23, who asked for a more modern and consistent design with less friction and chose this one from rendered pages of three.
+
+Every page has two parts. The *guide* says where the requester is: the breadcrumb trail, the title, the description, the locale switcher, and, on a form, its steps. The *work area* holds what the requester does there: the choices, the form, or what comes after it. In a window of at least 68rem (1088px at the default font size) the guide is a tinted column that stays in view next to the work area; in a narrower one it is above it.
+
+- **The steps of a form** are the pages it has for the current answers, then "Create the issue on GitHub". Every step before the current one opens its page.
+- **After completion**, the page says that the issue is still to be created, and the requester can return to the form with the values they entered.
+- **The button that completes a form** says "Continue to GitHub" in English and Japanese. In other languages it keeps the form library's text, because the form site has no text of its own in them (`src/messages.ts`).
+- **One primary button at a time.** The next and complete buttons, and the link to the new-issue page, are filled with the accent; the previous button and every other button have a border only.
+- **Sizes.** Controls and buttons are 36px tall with 14px text. On a device whose main pointer is a finger they are 44px tall with 16px text.
+- **Controls are white**, and the grey fill is left to those that cannot be edited. An error message is directly below its control.
+
+**Why.**
+
+- *One frame for every page type.* Before, a form with several pages looked the same on each, and the page after completion was nearly empty. The guide keeps the same place and content from the first choice to the handover.
+- *The creation of the issue is a step.* Completing the form opens a page on GitHub, and the issue exists only once the requester submits it there. A button named "Complete" says otherwise. *Occurrences* of forms completed without an issue: not measured.
+- *Returning to the form.* A mistake noticed on the new-issue page could be corrected only by editing the generated body by hand, which can break it, or by filling in the form from the start. *Occurrences:* not measured.
+- *Side by side only from 68rem.* Below it the work area would be narrower than 600px, where the form library lays out a form for a phone, with buttons as wide as the form.
+- *The accent stays*, and so does the bar in its color, now along the side of the guide in a wide window: they tell the form site from GitHub (decision 40).
+- *No new dependency.* The maintainer allowed some. An icon package would have been installed for five icons, which are written in the stylesheet instead. A web font cannot cover Japanese without several megabytes, so the text would have two unrelated styles; system fonts stay. A component library would have to draw every field in place of the form library's renderer (decision 17).
+
+**Mechanism.** The library's navigation buttons get this project's classes through the documented `css` property of the survey, which adds to decision 40's way for the entries of a `tagbox`. Returning to the form is the documented `clear(false, false)`.
+
+**Exception to the documented mechanism.** The library puts the gap between the parts of a form also above its first part, without a design token of its own. The stylesheet takes it back with a negative margin of the same token. If a later version drops that space, the top of a form moves up by 32px.
+
+**Accessibility.** Contrast ratios on white, and on the guide's tint `#f0f5f4`: text `#17211f` 16.5:1 and 15.0:1; muted text `#55635f` 6.3:1 and 5.7:1; accent `#0f766e` 5.5:1 and 5.0:1, and white on the accent 5.5:1; danger `#cf222e` 5.4:1 on white; control border `#7d8b88` 3.6:1 and 3.2:1. On the fill of controls that cannot be edited, `#e9eeed`: text 14.1:1, muted text 5.4:1, control border 3.0:1. The steps are a labeled navigation landmark with an ordered list, the current one marked with `aria-current`. When an action of the steps or of the page after completion removes its own control, the focus moves to the current step.
+
+**Verified** on 2026-12-23 in headless Chromium with the built sample site and a site made for the test: navigation pages, every page of the sample form, errors, the dropdown open, a record form with changed fields, a `tagbox`, the handover by URL and by clipboard, the message when nothing was changed, returning to the form by the button and by a step and completing it again, in English and Japanese, and in Arabic (right to left); at 1920, 1280, 1088, 1000, 375, and 320 px wide nothing scrolls sideways; with an emulated iPhone the controls and buttons measured 44px with 16px text; and the pages requested nothing from another origin but the new-issue page. The stylesheet's icons are `data:` URLs.
+
+**Known limitation.** In a forced-colors mode (high contrast), the form library draws its text controls and checkboxes without a border. This is not new; the project's own controls have one.
+
+**Unverified:** reading by a screen reader, Safari and Firefox, and that 16px text keeps a phone from zooming in on a control that gets the focus, which is why it was chosen.
+
+**Considered and left out.** The same changes in one column, which leaves no room for the names of the steps; the guide in a dark color; a dark color scheme, which nobody has asked for.
+
+**Revisit if** the description of a form is so long that its steps are out of view, or a dark color scheme is asked for.

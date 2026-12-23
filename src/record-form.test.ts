@@ -3,7 +3,7 @@
 // without a browser, the body it writes, and the issue check on that body.
 import type { Model } from "survey-core";
 import { describe, expect, it } from "vitest";
-import { writeOnCompletion } from "./completion";
+import { reopen, writeOnCompletion } from "./completion";
 import { registerCheck, setFaultPolicy } from "./custom-check";
 import type { ChoiceElement, FieldElement, FormDefinition } from "./definition";
 import { evaluate } from "./evaluate";
@@ -636,6 +636,20 @@ describe("completing a record form", () => {
       ticket: null,
     });
     expect(check(body)).toEqual([]);
+  });
+
+  it("can be reopened, with what was changed and what was not", () => {
+    const { model, record, complete } = select("a");
+    model.setValue("zone", "n2");
+    const body = complete();
+    reopen(model);
+    expect(record.isChanged("zone")).toBe(true);
+    expect(record.isChanged("region")).toBe(false);
+    expect(complete()).toBe(body);
+
+    reopen(model);
+    record.undo("zone");
+    expect(complete()).toBe("no-change");
   });
 
   it("leaves a reference to an unchanged field empty in the title", () => {
