@@ -571,11 +571,18 @@ button.rif-step-label:hover {
   margin: 0 0 var(--rif-space-3);
 }
 
+.rif-outcome-not-created {
+  margin: var(--rif-space-5) 0 var(--rif-space-3);
+  padding-top: var(--rif-space-5);
+  color: var(--rif-text-muted);
+  border-top: 1px solid var(--rif-hairline);
+}
+
 .rif-outcome-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--rif-space-3);
-  margin: var(--rif-space-5) 0;
+  margin: 0 0 var(--rif-space-5);
 }
 
 .rif-outcome-link::after {
