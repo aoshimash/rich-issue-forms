@@ -33,6 +33,7 @@ export const rules = {
   "unsupported-function": "error",
   "expression-syntax": "error",
   "unknown-reference": "error",
+  "unknown-choice-value": "warning",
   "misplaced-item-reference": "error",
   "invalid-regex": "error",
   "duplicate-page-name": "error",

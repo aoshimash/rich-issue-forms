@@ -279,6 +279,8 @@ The Safari and Firefox rows are the maintainer's report of a manual check of thi
 
 **Revisit if** a browser fails below 8,192 bytes (the threshold becomes the lowest limit measured), a major browser does not allow the clipboard write on completion, or GitHub changes the limit.
 
+**Changed by [decision 59](#59-the-page-says-what-to-paste-before-it-opens-github)** on 2026-12-23: the new-issue page is no longer opened on completion in this case, but on the requester's next click.
+
 ## 23. Issue body: hidden fields left out, empty values as `null`, compact JSON in a fenced block
 
 Agreed by the maintainer on 2026-11-22.
@@ -1308,6 +1310,8 @@ Completing a form opens the new-issue page in a new tab, and the form's page sta
 
 **Unverified:** Safari and Firefox, and reading by a screen reader.
 
+**Changed by [decision 59](#59-the-page-says-what-to-paste-before-it-opens-github)** on 2026-12-23: while the requester still has to open the new-issue page to paste, the button that opens it is the primary one.
+
 ## 54. `radiogroup` is a second control for a single choice, and the form author chooses it
 
 The field type `radiogroup` shows every choice of a single choice with a radio button. It has the properties, value, issue body, issue check, and issue template output of a `dropdown`. The four types with a choice list then follow from two questions, and nothing else distinguishes the types of a row:
@@ -1432,3 +1436,60 @@ A form may have `attachments`, a text that says what to attach. The form site sh
 **Unverified:** where the new-issue page writes the reference when the cursor was not placed, and whether it puts a line break around it. The reader therefore accepts both ends of the body, with or without a line break.
 
 **Revisit if** a created issue shows another form or place, an emitted issue form needs an `upload` element, or GitHub documents an API that uploads any file to an issue.
+
+## 59. The page says what to paste before it opens GitHub
+
+Agreed by the maintainer on 2026-12-23. Changes decisions 22 and 53 for an issue that is too long for the URL.
+
+Completing the form then copies the body to the clipboard, as before, but does not open the new-issue page. The form's page says that the body has to be pasted on GitHub and how, and has one primary button that opens the new-issue page. Once it is opened, the page is that of decision 53, with the body and its copy control still there.
+
+**Why.**
+
+- *The instruction was behind the page it is about.* The new tab opened over the form's page at once. The requester saw GitHub's page with an empty body field, and the text that says what to do was in the tab they had left. *Occurrences:* not measured.
+- *One click more, only in this case.* When the URL fits, nothing is left to do but review, and the page still opens at once.
+- *The primary button is not a way to a second issue.* It is there only until the new-issue page has been opened. After that, decision 53 holds unchanged.
+
+**Considered and left out.** Opening the new-issue page after a few seconds: a page that opens by itself while the requester reads is no better than one that opens at once, and a browser may block it.
+
+**Verified** on 2026-12-23 in headless Chromium with the form "Every input type" and a body of 17,000 characters, in English at 1100 px and in Japanese at 360 px wide: completing the form opens no page, puts the body on the clipboard, and moves the focus to the heading; the button opens the new-issue page, also by keyboard, and the page then has no primary button; with a refused clipboard the page says so; and a body that fits still opens GitHub at once.
+
+**Unverified:** Safari, Firefox, a real phone, and reading by a screen reader.
+
+## 60. The requester's input survives a reload, in the browser tab only
+
+Agreed by the maintainer on 2026-12-23.
+
+The form site stores the values and the current page in the browser's `sessionStorage` on every change, and fills the form in with them when its page is loaded again in the same tab. The page then says that earlier input is still there, with a button that clears it. The stored input is removed when the requester is sent to the new-issue page, and stored again if they return to their answers.
+
+**Why.**
+
+- *A long form was lost by one key.* A reload, or opening another page of the site and coming back by its links, emptied it without a warning. *Occurrences:* not measured.
+- *`sessionStorage`, not `localStorage`.* It belongs to one tab and ends with it. A shared computer does not keep the input, two tabs can hold two requests, and no rule is needed for when old input expires. The cost is that closing the tab still loses it.
+- *Removed once GitHub is opened.* A requester who opens the same form again for a second request would otherwise start with the first one, and could create it twice (decision 53).
+- *Only for the same form.* The input is stored with a checksum of the data in the form's page. If the form was changed in between, a stored value may no longer be a choice, or may belong to another question, and the input is dropped.
+- *Entered again, not loaded.* The values are set one after another, as the requester did, so that conditions, default values, and the current values of a record follow from them. The library's own way to load data does not tell the record form that a record was selected.
+- *A button to clear the form*, because reloading the page was the way to do so.
+
+**Known limits.** Text typed into a list but not added yet is not kept. Every site under the same origin, such as all project sites of one GitHub Pages account, can read the storage while it is open in the same tab; what a requester enters is about to become an issue, so a form is not the place for a secret anyway.
+
+**Considered and left out.** A warning before leaving the page: it stops the requester every time, and the input is still lost.
+
+**Verified** on 2026-12-23 in headless Chromium: the values are back after a reload, and after going to the top page and returning; the button clears them; nothing is stored after GitHub was opened, and the input is stored again after "Edit your answers"; and a record form keeps its page, the changed fields, their marks, and an entry that is not among the choices. `src/kept-input.test.ts` covers conditions that depend on each other, default values, and a changed form.
+
+**Unverified:** Safari, Firefox, a real phone, and reading by a screen reader.
+
+**Revisit if** requesters lose input by closing the tab.
+
+## 61. Comparing a choice field with a value it does not have is a lint warning
+
+Agreed by the maintainer on 2026-12-23.
+
+The linter reports a string or number in a condition or expression that is compared with a field with choices and is not the `value` of any of them (`unknown-choice-value`).
+
+**Why.**
+
+- *It fails silently.* After a choice's `value` is renamed or misspelled in a condition, the field it controls never appears, and no error says so. *Occurrences:* not measured; none in the sample forms.
+- *A warning, not an error.* The form still works, and rows of reference data come and go: a condition for a row that is missing today is not a reason to stop the deploy of the site.
+- *Compared as the form library compares*, so without regard to case. `contains` on a single choice looks for a part of the value, as the library does.
+
+**Considered and left out.** Values that a condition can never see because of another condition: the linter evaluates nothing.
