@@ -1031,6 +1031,8 @@ Field names and fixed value names consist only of ASCII letters, digits, `-`, an
 
 Agreed by the maintainer on 2026-11-23.
 
+**Changed by [decision 62](#62-the-readme-installs-the-skill-with-npx-skills-at-a-version-and-names-gh-skill-as-the-alternative)** on 2026-12-23: the README gives `npx skills add` first and `gh skill install` second, and neither names an agent. That each release is a GitHub Release stays.
+
 The README's install command is `gh skill install aoshimash/rich-issue-forms rich-issue-forms --agent claude-code --scope user`, without a version. Copying the directory from a release tag with `git clone` stays in the README as the way without GitHub CLI. Every release tag `v<version>` is published as a GitHub Release, so that the command resolves to it.
 
 **Why.**
@@ -1497,3 +1499,33 @@ The linter reports a string or number in a condition or expression that is compa
 - *Compared as the form library compares*, so without regard to case. `contains` on a single choice looks for a part of the value, as the library does.
 
 **Considered and left out.** Values that a condition can never see because of another condition: the linter evaluates nothing.
+
+## 62. The README installs the skill with `npx skills` at a version, and names `gh skill` as the alternative
+
+Agreed by the maintainer on 2026-12-23, except for naming the version, which was found necessary while testing and is proposed with this change.
+
+The README and the setup guide give three ways: `npx skills add aoshimash/rich-issue-forms@v<version>`, `gh skill install aoshimash/rich-issue-forms rich-issue-forms`, and copying the directory from a release tag. The version in the first is the one in `package.json`, and a test compares them.
+
+**Why.**
+
+- *`npx skills` first.* The skill's script needs Node.js, so whoever can use the skill has `npx`. `gh skill` needs GitHub CLI 2.90.0 or later, signed in, and is still a preview ("in preview and subject to change without notice", `gh skill --help`, 2.108.0).
+- *No agent in the commands (decision 11).* Both commands ask for the agents and the place when they are run in a terminal. The earlier command named Claude Code.
+- *A version in the `npx` command.* `skills` has no notion of a release: without a ref it installs the default branch. The skill's assets and references change only in a release, but its instructions change with the features, so the skill on the default branch can describe features that the programs beside it do not have. On 2026-12-23 it told the agent to set `codeLanguage`, and the linter in its assets rejected that as `unsupported-property`.
+- *The skill names the way to update that fits how it was installed.* `npx skills update` stays at the installed ref, so updating is running the install command with the new version.
+
+**Verified** on 2026-12-23 on Linux, with `skills` 1.12.2 and this repository while it was private:
+
+- `npx skills add aoshimash/rich-issue-forms@v2.0.0`, answered in a terminal, installed the skill into `.agents/skills/` of the repository, with a symbolic link in `.claude/skills/`. The files were identical to those of the tag (`diff -r`). With `-g`, it did the same in the home directory, and replaced a skill installed from the default branch.
+- Without a ref, it installed the commit at the head of the default branch.
+- `npx skills update` left the skill installed at `v2.0.0` as it was. Running the install command with `v2.0.0` over `v1.2.0` replaced the skill, and left no file of `v1.2.0`.
+- The skill's script, run through the link in `.claude/skills/`, reported the state of an empty repository and set it up.
+- GitHub CLI 2.89.0 has no `gh skill`; 2.90.0 has it. `gh skill install` of 2.108.0, with `--from-local`, put the skill into `.agents/skills/` for Codex, Cursor, Gemini CLI, and GitHub Copilot at project scope, and into `.claude/skills/` for Claude Code.
+
+**Unverified:** an agent product other than Claude Code using the installed skill; `gh skill install` from GitHub with 2.108.0 (the environment of this check refuses the GraphQL API it uses; 2.105.0 did it in decision 44); both commands on Windows, and after this repository is public.
+
+**Considered and left out.**
+
+- *`npx skills add` without a version, with the default branch kept in step with the release.* The command would never change, but every change to the instructions would have to wait for a release or live on another branch.
+- *A plugin or package for each agent product.* One more thing to publish per product (decision 11).
+
+**Revisit if** `skills` can resolve the latest release, or `gh skill` leaves preview.
