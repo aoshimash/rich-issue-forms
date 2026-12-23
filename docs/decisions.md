@@ -1260,7 +1260,13 @@ A repository's workflows call `aoshimash/rich-issue-forms/actions/<name>@v<versi
 - The issue check started by editing the title of a real issue passed a valid issue, and failed one that breaks a custom check.
 - A pull request that changed a form was checked, and failed for a case that no longer matched.
 
-**Unverified:** a pull request by Dependabot, with this repository private or public; a repository of another owner.
+**Verified** on 2026-12-23 with release 2.0.0:
+
+- "Check forms" passed in the same test repository with `check-definitions@v2.0.0`.
+- Two agents (Claude Code) that had only the skill directory and a request followed the skill in local clones. One updated an installation of 0.1.2 as copied files; one set up an empty repository and wrote a form with a condition. Both ended with `Installed: 2.0.0`, no error from the linter, and passing cases. Nothing was pushed, so no workflow ran from these clones.
+- Both reported that the instructions did not say how to find out whether the repository is private, and what to do when a request to GitHub is refused. The agent that updated also reported that the notice before an update left out the new workflow and the rewriting of the others. The instructions were changed after this, and have not been followed by an agent since.
+
+**Unverified:** a pull request by Dependabot, with this repository private or public; a repository of another owner. While this repository is private, Dependabot needs a token from the maintainer of each repository, so it is to be tried once this repository is public.
 
 **Revisit if** a repository that cannot depend on this project wants to use it, or the templates change often enough that maintainers have to edit their workflows.
 
