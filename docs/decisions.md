@@ -4,6 +4,8 @@ How rich-issue-forms meets [SPEC.md](../SPEC.md), and why. The SPEC says what th
 
 Each entry: the decision, the reason, and what would justify revisiting it.
 
+**Version numbers in entries 1 to 64** are from before the project was public: it had versions 0.1.0 to 2.0.0, and then started again at 0.1.0. [Decision 65](#65-the-public-versions-start-at-010) lists their commits.
+
 ## 1. Form library: SurveyJS Form Library, definition format unchanged
 
 Forms are rendered and their rules evaluated by [SurveyJS Form Library](https://github.com/surveyjs/survey-library). A form definition has the library's own structure; the project defines no format of its own.
@@ -1244,6 +1246,8 @@ Every page has two parts. The *guide* says where the requester is: the breadcrum
 
 ## 51. A repository runs the actions of a release instead of copied files
 
+**Changed** by [decision 65](#65-the-public-versions-start-at-010): update no longer replaces files that a version before the public ones copied.
+
 Agreed by the maintainer on 2026-12-23, who asked whether some dependency on this project could make it easier to use, and chose this from three options.
 
 A repository's workflows call `aoshimash/rich-issue-forms/actions/<name>@v<version>`. There are three composite actions: `generate-site`, `check-definitions`, and `check-issue`. Each sets up Node.js and runs the prebuilt files of its own commit, from `.github/rich-issue-forms/` of this repository. The skill writes the workflows from `templates/workflows/`, with the version of its release. The programs for authoring are the copy in the skill's `assets/`.
@@ -1542,6 +1546,8 @@ The README and the setup guide give three ways: `npx skills add aoshimash/rich-i
 
 ## 63. The folders of the site definition are the menu
 
+**Changed** by [decision 65](#65-the-public-versions-start-at-010): the rule `outdated-layout` and the instructions for moving from `site.yaml` and `forms/` are removed.
+
 Agreed by the maintainer on 2026-12-23.
 
 The site definition is the folder `site`. Each folder in it is a navigation page, with a page file `_page.yaml` that holds the title, the description, and the choices in their order. A form definition is in the folder of one page, the page the form belongs to, and its file name is the form ID. The format is in [site-definition.md](site-definition.md#structure). Releases up to 2.0.0 had one nested file, `site.yaml`, and every form definition in `forms/`.
@@ -1575,3 +1581,44 @@ On the same day, copies of the three other repositories were moved as site-defin
 - *Labels in the target's own file.* A form can have a different label on each page that leads to it, and the sample does.
 
 **Revisit if** menus grow so that the page files are hard to survey, or a form has to belong to more than one page.
+
+## 65. The public versions start at 0.1.0
+
+Decided by the maintainer on 2026-12-23: "Start from 0.1.0." The way to number versions that start with 0, and the removal of the code for earlier versions, are proposed with this change.
+
+The first version published for others is 0.1.0. The versions made before it are not continued, and their tags and GitHub Releases are deleted. While the version starts with 0, a breaking change raises the second number, and everything else the third ([RELEASING.md](../RELEASING.md#which-number-to-raise)).
+
+The earlier versions are commits on `main`, which stay:
+
+| Version | Date | Commit |
+| --- | --- | --- |
+| 0.1.0 (not the public 0.1.0) | 2026-11-22 | `d5d0fca` |
+| 0.2.0 | 2026-11-23 | `7a5b1ca` |
+| 1.0.0 | 2026-12-05 | `226d530` |
+| 1.1.0 | 2026-12-17 | `7a48534` |
+| 1.2.0 | 2026-12-23 | `cffbe3c` |
+| 2.0.0 | 2026-12-23 | `56d41fa` |
+
+**Why.**
+
+- *Nobody depends on the earlier versions.* Only repositories of the maintainer used them. They were released without a license, and without the license texts of the software in the prebuilt files.
+- *0.x says what to expect.* The project went from 1.0.0 to 2.0.0 in 18 days, and the next version would have been 3.0.0. Semantic Versioning describes versions that start with 0 as "for initial development", and proposes 0.1.0 as the first (semver.org, read 2026-12-23).
+- *The tags are deleted, not only left behind.* Tools order versions by number. With `v2.0.0` present, Dependabot would propose 2.0.0 to a repository that runs 0.1.0, and GitHub would mark it as the latest release unless told otherwise, which is the one that `gh skill install` takes.
+- *The second number for breaking changes only.* Dependency tools read `0.x` versions this way: npm's `^0.2.5` accepts `0.2.6` and not `0.3.0`, because "many authors treat a `0.x` version as if the `x` were the major 'breaking-change' indicator" (README of `semver` 7.8.6). If additions raised it too, the number would not say whether an update needs attention.
+- *No code for the earlier versions.* The skill's update replaced files that versions up to 1.2.0 copied into a repository, and the linter reported the layout that versions up to 2.0.0 read. No repository of anyone else can be in either state, and by its number each of these versions is newer than 0.1.0, so the update would refuse it anyway.
+
+**The name `v0.1.0` is used a second time.** The tag of 2026-11-22 has to be deleted before the new one is made: publishing a release from an existing tag would publish the old commit. What can still hold the old tag:
+
+- A clone that fetched it. `git fetch --tags` rejects the new one ("would clobber existing tag") until the old one is deleted there.
+- Not GitHub: a tag name is blocked only after an immutable release (GitHub Docs, "Immutable releases", read 2026-12-23), and this repository has never had that setting on.
+- Not `npx skills`: version 1.12.2 clones the repository at the tag each time.
+- Not a workflow: no repository named `v0.1.0`, which had no actions.
+
+**Considered and left out.**
+
+- *Continuing with 3.0.0.* Correct by the rules, but it presents a project that nobody else has used yet as its third stable generation.
+- *Starting at 0.3.0, the first number that was never used.* No tag would be used twice, but the reason for the gap would have to be explained to every reader, and the two old 0.x tags would still have to go.
+
+**Unverified:** Dependabot proposing a version of this project (decision 51).
+
+**Revisit if** a repository of somebody else turns out to run one of the earlier versions.

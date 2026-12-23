@@ -90479,7 +90479,6 @@ var rules = {
 	"localizable-missing-default": "error",
 	"invalid-locale": "error",
 	"invalid-identifier": "error",
-	"outdated-layout": "error",
 	"missing-site-definition": "error",
 	"missing-page-file": "error",
 	"invalid-site-file": "error",
@@ -93596,8 +93595,6 @@ function parseYamlDocument(source, lineCounter) {
 	});
 }
 // src/lint.ts
-var OUTDATED_SITE_FILE = "site.yaml";
-var OUTDATED_FORMS_DIR = "forms";
 var SourceFile = class {
 	file;
 	findings = [];
@@ -93816,18 +93813,13 @@ function lintForms(inputDir, pages, data, loaded) {
 	};
 }
 function lintSite(inputDir) {
-	const siteFile = join(inputDir, OUTDATED_SITE_FILE);
-	const formsDir = join(inputDir, OUTDATED_FORMS_DIR);
-	const outdated = [...existsSync(siteFile) ? [siteFile] : [], ...yamlFiles(formsDir).length > 0 ? [formsDir] : []];
-	const findings = outdated.map((path) => finding(path, "outdated-layout", `this is the layout of an earlier release, and is not read; move the definitions to ${SITE_DIR}/ as "Moving from an earlier layout" in site-definition.md of rich-issue-forms says`));
 	const site = {
-		findings,
-		outdated: outdated.length > 0,
+		findings: [],
 		pages: []
 	};
 	const siteDir = join(inputDir, SITE_DIR);
 	if (lstatSync(siteDir, { throwIfNoEntry: false })?.isDirectory() === true) lintFolder(readSiteFolder(siteDir, SITE_DIR), 0, site);
-	else if (!site.outdated) findings.push(finding(siteDir, "missing-site-definition", "the input directory has no site definition"));
+	else site.findings.push(finding(siteDir, "missing-site-definition", "the input directory has no site definition"));
 	return site;
 }
 function lintFolder(folder, depth, site) {
@@ -93998,7 +93990,7 @@ function lintLoaded(inputDir, loaded, options = {}) {
 	const declared = declareForms(forms);
 	checkIssueFormNames(declared);
 	checkTargets(site, forms, declared);
-	const formsChecked = !site.outdated && forms.every(({ source }) => !source.hasErrors);
+	const formsChecked = forms.every(({ source }) => !source.hasErrors);
 	if (formsChecked) checkUnreferencedData(data.files, forms);
 	const checkFindings = customCheckFindings(loaded, formsChecked ? forms : void 0);
 	const checks = /* @__PURE__ */ new Map();

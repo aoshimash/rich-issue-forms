@@ -1,4 +1,4 @@
-import { G as checksOf, H as placePages, I as message, Q as formTitle, V as pagesLeadingToForm, X as escapeHtml, Y as descriptionHtml, _ as emittedIssueForms, c as guardExit, f as onObservedError, g as compareIssueForms, i as lintDefinitions, l as installGuard, m as untilIdle, nt as localesOf, r as formatFinding, rt as localize, tt as defaultText, v as issueFormDir, y as issueFormFileName, z as DefinitionError } from "./shared.js";
+import { B as message, G as pagesLeadingToForm, K as placePages, U as DefinitionError, Y as checksOf, _ as issueFormDir, c as installGuard, ct as localize, d as onObservedError, et as descriptionHtml, g as emittedFiles, h as compareEmittedFiles, n as lintDefinitions, ot as defaultText, p as untilIdle, rt as formTitle, s as guardExit, st as localesOf, t as formatFinding, tt as escapeHtml } from "./shared.js";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -11,18 +11,18 @@ async function emitIssueForms(inputDir, options = {}) {
 	const { findings, forms } = await lintDefinitions(inputDir, options);
 	const errors = findings.filter((finding) => finding.severity === "error");
 	if (errors.length > 0) throw new DefinitionError(errors.map(formatFinding).join("\n"));
-	const emitted = emittedIssueForms(forms);
-	const differences = compareIssueForms(inputDir, emitted, true);
+	const emitted = emittedFiles(forms);
+	const differences = compareEmittedFiles(inputDir, emitted, true);
 	const blocked = differences.filter((d) => d.kind === "not-emitted");
-	if (blocked.length > 0) throw new DefinitionError(blocked.map((d) => `${d.file}: not written by rich-issue-forms; rename or remove it to emit the issue form of "${d.formId}"`).join("\n"));
+	if (blocked.length > 0) throw new DefinitionError(blocked.map((d) => `${d.file}: not written by rich-issue-forms; rename or remove it to write the file that "${d.emitted?.formId}" emits there`).join("\n"));
 	const result = {
 		written: [],
 		removed: [],
 		unchanged: []
 	};
 	const dir = issueFormDir(inputDir);
-	for (const [formId, text] of emitted) {
-		const file = join(dir, issueFormFileName(formId));
+	for (const { name, text } of emitted) {
+		const file = join(dir, name);
 		if (differences.some((d) => d.file === file)) {
 			mkdirSync(dir, { recursive: true });
 			writeFileSync(file, text);
@@ -72,6 +72,7 @@ function trailHtml(trail, current, locale) {
 var ASSETS_DIR = "_assets";
 var RUNTIME_SCRIPT = "form-site.js";
 var RUNTIME_STYLES = "form-site.css";
+var RUNTIME_LICENSES = "licenses.txt";
 var CHECKS_ASSETS_DIR = "checks";
 function pageHtml(root, lang, title, description, data) {
 	const json = JSON.stringify(data).replaceAll("<", "\\u003c");
@@ -188,7 +189,11 @@ async function generateSite({ inputDir, outDir, runtimeDir, repository: reposito
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(join(dir, "index.html"), html);
 	}
-	for (const file of [RUNTIME_SCRIPT, RUNTIME_STYLES]) cpSync(join(runtimeDir, file), join(outDir, ASSETS_DIR, file));
+	for (const file of [
+		RUNTIME_SCRIPT,
+		RUNTIME_STYLES,
+		RUNTIME_LICENSES
+	]) cpSync(join(runtimeDir, file), join(outDir, ASSETS_DIR, file));
 	if (published.size > 0) {
 		const dir = join(outDir, ASSETS_DIR, CHECKS_ASSETS_DIR);
 		mkdirSync(dir, { recursive: true });
@@ -207,7 +212,7 @@ var CONTENT_TYPES = {
 function isDefinitionChange(relativePath) {
 	if (relativePath === null) return true;
 	const path = relativePath.split(sep).join("/");
-	return path === "site.yaml" || path === "forms" || path.startsWith(`forms/`) || path === "data" || path.startsWith(`data/`) || path === "checks" || path.startsWith(`checks/`) || path === "schemas" || path.startsWith(`schemas/`);
+	return path === "site" || path.startsWith(`site/`) || path === "data" || path.startsWith(`data/`) || path === "checks" || path.startsWith(`checks/`) || path === "schemas" || path.startsWith(`schemas/`);
 }
 function previewAdditions(repository, build) {
 	const { owner, name } = parseRepository(repository);
@@ -508,7 +513,7 @@ if (values["issue-forms"]) {
 		for (const file of written) console.log(`wrote ${file}`);
 		for (const file of removed) console.log(`removed ${file}`);
 		for (const file of unchanged) console.log(`unchanged ${file}`);
-		if (written.length + removed.length + unchanged.length === 0) console.log("no form emits an issue form");
+		if (written.length + removed.length + unchanged.length === 0) console.log("no form emits an issue form or a metadata template");
 		finished();
 	} catch (error) {
 		fail(error);

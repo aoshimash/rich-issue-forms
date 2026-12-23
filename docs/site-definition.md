@@ -252,15 +252,3 @@ URLs, with the form site served at `https://OWNER.github.io/REPO/`:
 | Form `new-environment` | `https://OWNER.github.io/REPO/forms/new-environment/` |
 
 The form `access-request` has one URL, although it is reached from the top page and from `infrastructure/environments/`. Served at the root of a Pages site instead, the same paths follow the host directly, for example `https://OWNER.github.io/infrastructure/environments/`.
-
-## Moving from an earlier layout
-
-Releases up to 2.0.0 read the navigation pages from one file, `site.yaml`, and the form definitions from `forms/`. Later releases do not read these, and the linter reports them as `outdated-layout`. To move the definitions:
-
-1. Create `site/_page.yaml` with the `defaultLocale` of `site.yaml` and the `title`, `description`, and `choices` of its `top`.
-2. For each choice whose `page` is a mapping, create a folder next to that page file, named as the mapping's `id`. Write the mapping's `title`, `description`, and `choices` to `_page.yaml` in the folder, and the folder's name as the `page` of the choice. Do the same for the choices of the new page file.
-3. Move each file of `forms/` to the folder of the page it belongs to: the one page whose choices target it. If several do, choose the page where people would look for the form first. Put a form that no choice targets in `site/`.
-4. Name each moved file `<formId>.yaml`, as its `formId` says, and remove the line `formId` from it.
-5. Remove `site.yaml` and `forms/`.
-
-Keep every identifier, text, comment, and the order of the choices. Then no URL changes, and the issues that exist can be checked as before. The one visible difference is the [breadcrumb trail](#breadcrumb-trail) of a form that several choices target. `data/`, `checks/`, `schemas/`, and `cases/` stay as they are.

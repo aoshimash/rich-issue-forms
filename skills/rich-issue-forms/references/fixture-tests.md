@@ -14,7 +14,7 @@ Case files belong to the repository.
 
 A *case file* is one YAML file, read with the YAML 1.2 core schema, as the definitions are. It holds the cases of one form. A repository MAY have several case files for the same form.
 
-A repository keeps its case files in the `cases` directory of its definitions directory, next to `forms`: `rich-issue-forms/cases/`. Updating rich-issue-forms does not write there.
+A repository keeps its case files in the `cases` directory of its definitions directory, next to `site`: `rich-issue-forms/cases/`. Updating rich-issue-forms does not write there.
 
 The runner takes a case file, or a directory: every file directly in the directory whose name ends in `.yaml` is a case file, in name order. A directory MUST contain at least one case file.
 
@@ -36,7 +36,7 @@ A case is a mapping with exactly these keys:
 | Key | Value |
 | --- | --- |
 | `name` | A string that is not empty or only white space. It MUST be unique within the file. It identifies the case in the result |
-| `values` | A mapping: the field values, in the shape draft mode takes ([issue-check.md](issue-check.md#draft-mode)). A string for `text`, `comment`, and `dropdown`; a sequence of strings for `checkbox` and `tagbox`; `null`, or no key, for an empty value. In a [record form](form-definition.md#record-forms), no key for a field with a current value means no change |
+| `values` | A mapping: the field values, in the shape draft mode takes ([issue-check.md](issue-check.md#draft-mode)). A string for `text`, `comment`, `dropdown`, and `radiogroup`, or a number for `text` with `inputType: number`; a sequence of strings for `checkbox` and `tagbox`; `null`, or no key, for an empty value. In a [record form](form-definition.md#record-forms), no key for a field with a current value means no change |
 | `expect` | `pass`, or a non-empty sequence of [expected violations](#expected-violation) |
 
 `values` is passed to draft mode as written. A YAML scalar that is not quoted can be a number, a boolean, or `null` rather than a string: `instances: 3` is the number 3, which a `text` field reports as `value-type`. Every string value SHOULD be quoted.
@@ -59,7 +59,7 @@ The same field and rule MUST NOT be listed twice; for the rule `check`, the same
 - A sequence of expected violations is an **exact set**: the case is as expected only when the actual result is a fail whose findings are exactly the listed violations, no more and no fewer. The order of the list does not matter.
 - A case does not state the issue title or body. Only the result is compared.
 
-One input can break more than one rule. The form library reports `required` for a required `dropdown`, `checkbox`, or `tagbox` whose value is no choice it offers, so a choice that is hidden or not a choice comes with `required` on a required field ([issue-check-rules.md](issue-check-rules.md#rules)); the expectation lists both.
+One input can break more than one rule. The form library reports `required` for a required `dropdown`, `radiogroup`, `checkbox`, or `tagbox` whose value is no choice it offers, so a choice that is hidden or not a choice comes with `required` on a required field ([issue-check-rules.md](issue-check-rules.md#rules)); the expectation lists both.
 
 ## Invalid case files
 

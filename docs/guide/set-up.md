@@ -23,7 +23,7 @@ The skill goes into one repository or, for all of yours, into your home director
 [`skills`](https://github.com/vercel-labs/skills) is a command from Vercel that installs skills for many agents. It needs Node.js 22.20 or later. Run it in the repository:
 
 ```sh
-npx skills add aoshimash/rich-issue-forms@v2.0.0
+npx skills add aoshimash/rich-issue-forms@v0.1.0
 ```
 
 - **Keep the version.** Without `@v<version>`, the command installs the default branch, whose instructions can describe features that are not released yet.
@@ -103,7 +103,7 @@ With the skill:
    - Copied directory: delete it, and copy the newer release.
 2. In each repository, ask the agent to update rich-issue-forms.
 
-The agent changes the version in the workflows, writes the emitted issue forms again, and changes nothing under `rich-issue-forms/`, except when you update [from 2.0.0 or earlier](#from-200-or-earlier). It then runs the linter and the test cases on your forms and reports what they find; it does not change your definitions to fix a finding. Read the release notes for changes that need action in your definitions. Push the result to the default branch to redeploy the form site.
+The agent changes the version in the workflows, writes the emitted issue forms again, and changes nothing under `rich-issue-forms/`. It then runs the linter and the test cases on your forms and reports what they find; it does not change your definitions to fix a finding. Read the release notes for changes that need action in your definitions. Push the result to the default branch to redeploy the form site.
 
 With Dependabot, which opens a pull request for each new version, add the actions to `.github/dependabot.yml`:
 
@@ -120,19 +120,6 @@ updates:
 ```
 
 - The workflow "Check forms" runs the new version on your forms in that pull request.
-- The version number tells what to expect: only a new major version can stop a form that works, or need changes in your definitions or workflows ([Which number to raise](../../RELEASING.md#which-number-to-raise)). Read its release notes before you merge it.
+- The version number tells what to expect. While it starts with 0, a release can stop a form that works, or need changes in your definitions or workflows, only when the second number is higher, as from `0.1.4` to `0.2.0` ([Which number to raise](../../RELEASING.md#which-number-to-raise)). Read the release notes before you merge such a version.
 - If it reports `issue-form-outdated`, the new version writes an emitted issue form differently: ask the agent to write the emitted issue forms again on that branch.
 - While rich-issue-forms is private, Dependabot needs access to it: an organization grants it in its settings, and a personal account gives Dependabot a token ([private registries for Dependabot](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/configure-access-to-private-registries)). This has not been tried yet.
-
-### From 2.0.0 or earlier
-
-In `rich-issue-forms/`, these releases read the menu from one file, `site.yaml`, and the forms from `forms/`. Later releases read both from folders that match the menu ([The files you edit](write-forms.md#the-files-you-edit)), and do not read the earlier layout.
-
-- **With the skill:** ask the agent to update the repository. It asks you first, then moves the files. URLs, texts, and existing issues stay as they are.
-- **By hand, or in a pull request by Dependabot,** where "Check forms" reports `outdated-layout`: follow [Moving from an earlier layout](../site-definition.md#moving-from-an-earlier-layout).
-
-If a form can be opened from several pages, its page now shows the way to the one page whose folder holds it, instead of only the top page.
-
-### From 1.2.0 or earlier
-
-These releases copied their files into `.github/rich-issue-forms/`. Update the skill, and ask the agent to update the repository: it removes the copied files, and replaces the workflows with ones that run the actions. It asks first, because the repository then depends on the project as described above, and asks again before it deletes a copied file that was changed. The section above applies as well.

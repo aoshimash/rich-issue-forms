@@ -1,6 +1,6 @@
 import { createRequire, registerHooks } from "node:module";
 import { pathToFileURL } from "node:url";
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 // \0rolldown/runtime.js
 var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
@@ -6612,14 +6612,18 @@ var FIELD_TYPES = [
 	"text",
 	"comment",
 	"dropdown",
+	"radiogroup",
 	"checkbox",
 	"tagbox"
 ];
+function isSingleChoice(type) {
+	return type === "dropdown" || type === "radiogroup";
+}
 function isMultipleChoice(type) {
 	return type === "checkbox" || type === "tagbox";
 }
 function isChoiceType(type) {
-	return type === "dropdown" || isMultipleChoice(type);
+	return isSingleChoice(type) || isMultipleChoice(type);
 }
 function formTitle(definition) {
 	const title = defaultText(definition.title) ?? "";
@@ -6698,6 +6702,69 @@ function descriptionSummary(description) {
 	const block = blocks.find(({ kind }) => kind === "paragraph") ?? blocks[0];
 	if (block === void 0) return "";
 	return (block.kind === "list" ? block.items[0] ?? "" : block.text).replaceAll("\n", " ");
+}
+// src/attachments.ts
+var ATTACHMENTS_COMMENT = "<!-- Attach files below this line. -->";
+var URL = String.raw`https://github\.com/user-attachments/(?:assets/[0-9A-Fa-f-]{36}|files/\d+/[^\s()<>"]+)`;
+var ELEMENT = /<img((?: [a-z]+="[^"<>\r\n]*")+) ?\/?>/y;
+var ELEMENT_SOURCE = new RegExp(` src="${URL}"`);
+var MARKDOWN = new RegExp(String.raw`!?\[(?:\\.|[^\\\[\]\r\n])*\]\(${URL}\)`, "y");
+var VIDEO = new RegExp(String.raw`${URL}(?=\s|$|### )`, "y");
+var SPACE = /\s+/y;
+function attachmentsLength(text) {
+	let end = 0;
+	const skip = (expression) => {
+		expression.lastIndex = end;
+		const match = expression.exec(text);
+		if (match !== null) end += match[0].length;
+		return match;
+	};
+	for (;;) {
+		skip(SPACE);
+		const start = end;
+		const image = skip(ELEMENT);
+		if (image !== null) {
+			if (ELEMENT_SOURCE.test(image[1] ?? "")) continue;
+			return start;
+		}
+		if (skip(MARKDOWN) === null && skip(VIDEO) === null) return end;
+	}
+}
+function withoutLeadingAttachments(text) {
+	const length = attachmentsLength(text);
+	return text.slice(0, length).trim() === "" ? text : text.slice(length);
+}
+function isAttachments(text) {
+	const start = text.trimStart();
+	const rest = start.startsWith("<!-- Attach files below this line. -->") ? start.slice(38) : start;
+	return attachmentsLength(rest) === rest.length;
+}
+// src/text.ts
+function normalizeText(value) {
+	return value.replace(/\r\n?/g, "\n").trim();
+}
+function normalizeFieldText(value, codeLanguage) {
+	return normalizeText(codeLanguage ? value.replaceAll("```", "") : value);
+}
+var OTHER_VALUE = "other";
+function hasOtherChoice(type) {
+	return type === "radiogroup" || type === "checkbox";
+}
+function choiceNamed(text, choices) {
+	const folded = text.toLowerCase();
+	return choices.find(({ value }) => value === text) ?? choices.find(({ label }) => label === text) ?? choices.find(({ value, label }) => value.toLowerCase() === folded || label.toLowerCase() === folded);
+}
+function areCustomEntries(values, type, choices) {
+	const entries = values.filter((value) => !choices.some((choice) => choice.value === value));
+	if (type === "checkbox" && entries.length > 1) return false;
+	return entries.every((entry) => entry !== "" && entry === normalizeText(entry) && !/[\n\r]/.test(entry) && !((type === "checkbox" || type === "tagbox") && entry.includes(", ")) && !(hasOtherChoice(type) && entry === "other") && choiceNamed(entry, choices) === void 0);
+}
+function readEntry(text, choices) {
+	const entry = normalizeText(text);
+	return choiceNamed(entry, choices)?.value ?? entry;
+}
+function readEntries(text, choices) {
+	return text.split(", ").map((part) => readEntry(part, choices)).filter((entry) => entry !== "");
 }
 // node_modules/survey-core/fesm/survey-core.mjs
 /*!
@@ -90290,10 +90357,6 @@ function addIconsToThemeSet(name, iconsData) {
 function isIncluded(question) {
 	return question.isVisible && question.isParentVisible;
 }
-// src/text.ts
-function normalizeText(value) {
-	return value.replace(/\r\n?/g, "\n").trim();
-}
 // src/custom-check.ts
 var registry = /* @__PURE__ */ new Map();
 function registerCheck(name, check) {
@@ -90330,8 +90393,9 @@ function checkValueOf(question) {
 		const chosen = question.choices.map((choice) => choice.value).filter((choice, index, all) => typeof choice === "string" && value.includes(choice) && all.indexOf(choice) === index);
 		return chosen.length === 0 ? null : Object.freeze(chosen);
 	}
+	if (typeof value === "number") return value;
 	if (typeof value !== "string") return null;
-	const text = type === "text" || type === "comment" ? normalizeText(value) : value;
+	const text = type === "text" || type === "comment" ? normalizeFieldText(value, question.getPropertyValue("codeLanguage")) : value;
 	return text === "" ? null : text;
 }
 function checkValues(question, names) {
@@ -90398,6 +90462,14 @@ function checksOf(definition) {
 	for (const { field } of fieldElements(definition)) for (const validator of field.validators ?? []) if (validator.type === "check") names.add(validator.check);
 	return [...names];
 }
+// src/regex-validator.ts
+var EntryRegexValidator = class extends RegexValidator {
+	validate(value, name, properties) {
+		if (!Array.isArray(value)) return super.validate(value, name, properties);
+		return value.map((entry) => super.validate(entry, name, properties)).find((result) => result);
+	}
+};
+Serializer.overrideClassCreator("regexvalidator", () => new EntryRegexValidator());
 // src/lint-rules.ts
 var rules = {
 	"yaml-syntax": "error",
@@ -90408,12 +90480,16 @@ var rules = {
 	"invalid-locale": "error",
 	"invalid-identifier": "error",
 	"missing-site-definition": "error",
+	"missing-page-file": "error",
+	"invalid-site-file": "error",
 	"unknown-key": "error",
-	"top-page-id": "error",
 	"choice-target": "error",
 	"duplicate-page-id": "error",
 	"reserved-page-id": "error",
+	"missing-page": "error",
+	"unlisted-page": "error",
 	"missing-form": "error",
+	"unlisted-form": "error",
 	"untargeted-form": "warning",
 	"duplicate-form-id": "error",
 	"missing-form-title": "warning",
@@ -90423,6 +90499,7 @@ var rules = {
 	"unsupported-function": "error",
 	"expression-syntax": "error",
 	"unknown-reference": "error",
+	"unknown-choice-value": "warning",
 	"misplaced-item-reference": "error",
 	"invalid-regex": "error",
 	"duplicate-page-name": "error",
@@ -90430,6 +90507,7 @@ var rules = {
 	"duplicate-field-label": "error",
 	"label-line-break": "error",
 	"choices-or-reference-data": "error",
+	"reserved-choice-value": "error",
 	"missing-reference-data": "error",
 	"reference-data-locale": "error",
 	"unknown-attribute": "error",
@@ -90440,6 +90518,10 @@ var rules = {
 	"invalid-name": "error",
 	"non-ascii-value": "error",
 	"duplicate-fixed-value": "error",
+	"invalid-issue-metadata": "error",
+	"invalid-code-language": "error",
+	"invalid-input-type": "error",
+	"invalid-bound": "error",
 	"issue-title-line-break": "error",
 	"issue-title-brace": "error",
 	"issue-title-reference": "error",
@@ -90531,11 +90613,8 @@ function placePages(site) {
 	return placed;
 }
 function pagesLeadingToForm(placed, formId) {
-	const parents = placed.flatMap((place) => place.page.choices.filter((choice) => choice.form === formId).map(() => place));
-	const [parent] = parents;
-	if (parent === void 0) return [];
-	if (parents.length > 1) return placed.slice(0, 1);
-	return [...parent.ancestors, parent];
+	const home = placed.find(({ page }) => page.forms.includes(formId));
+	return home === void 0 ? [] : [...home.ancestors, home];
 }
 // src/lint-values.ts
 function isRecord(value) {
@@ -90714,6 +90793,7 @@ function checkAnnotations(value, path, reporter) {
 }
 var TYPE_NAMES = [
 	"string",
+	"number",
 	"array",
 	"null"
 ];
@@ -90722,7 +90802,7 @@ function checkTypes(value, path, reporter) {
 	const types = /* @__PURE__ */ new Set();
 	for (const name of names) if (typeof name === "string" && TYPE_NAMES.includes(name)) types.add(name);
 	else {
-		reporter.report("unsupported-schema-keyword", path, `type ${JSON.stringify(name)} is not supported; a field's value is a string, an array of strings, or null when empty`);
+		reporter.report("unsupported-schema-keyword", path, `type ${JSON.stringify(name)} is not supported; a field's value is a string, a number, an array of strings, or null when empty`);
 		return;
 	}
 	return types;
@@ -90870,8 +90950,19 @@ function checkFieldRules(field, rules, path, resolved, reporter) {
 	const { name, type } = field;
 	const mismatch = (message) => reporter.report("schema-field-mismatch", [...path, "type"], message);
 	const array = isMultipleChoice(type);
-	if (rules.types !== void 0 && !rules.types.has(array ? "array" : "string")) {
-		mismatch(`a ${type} field's value is ${array ? "an array of strings" : "a string"}, and the schema's property "${name}" does not allow ${array ? "an array" : "a string"}`);
+	const { inputType } = field;
+	const valueType = array ? "array" : inputType === "number" ? "number" : "string";
+	if (rules.types !== void 0 && !rules.types.has(valueType)) {
+		const allowed = {
+			array: "an array",
+			number: "a number",
+			string: "a string"
+		}[valueType];
+		mismatch(`a ${inputType ?? type} field's value is ${allowed}${array ? " of strings" : ""}, and the schema's property "${name}" does not allow ${allowed}`);
+		return;
+	}
+	if ((inputType === "number" || inputType === "datetime-local") && hasStringRule(rules)) {
+		mismatch(`enum, pattern, minLength, and maxLength are not supported for a field with inputType ${inputType}, and the schema's property "${name}" has one`);
 		return;
 	}
 	if (array) {
@@ -90888,12 +90979,16 @@ function checkFieldRules(field, rules, path, resolved, reporter) {
 		return;
 	}
 	if ((type === "text" || type === "comment") && rules.enum !== void 0) {
-		mismatch(`the schema's property "${name}" has enum; use a dropdown field with those values as choices`);
+		mismatch(`the schema's property "${name}" has enum; use a dropdown or radiogroup field with those values as choices`);
 		return;
 	}
 	if (Object.hasOwn(field, "patternText") && rules.pattern === void 0) reporter.report("pattern-text-without-pattern", [...path, "patternText"], `the schema's property "${name}" has no pattern`, "key");
 	if (!isChoiceType(type)) return;
 	const choiceRules = array ? rules.items ?? {} : rules;
+	if (field.allowCustomChoices === true && choiceRules.enum !== void 0) {
+		reporter.report("schema-field-mismatch", [...path, "allowCustomChoices"], `the schema's property "${name}" has ${array ? "items with enum" : "enum"}, so its field cannot take entries outside the choices`, "key");
+		return;
+	}
 	const fromData = field.referenceData !== void 0;
 	resolved?.choices?.forEach((choice, index) => {
 		const value = typeof choice === "string" ? choice : choice.value;
@@ -90921,9 +91016,10 @@ function mergeSchema(resolved, schema) {
 		const patternText = field.patternText;
 		delete field.patternText;
 		if (schema.required.includes(name)) field.isRequired = true;
-		const rules = schema.properties.get(name);
+		const property = schema.properties.get(name);
+		const rules = isMultipleChoice(field.type) ? property?.items : property;
 		if (rules === void 0) continue;
-		if (field.type !== "text" && field.type !== "comment") continue;
+		if (isChoiceType(field.type) && field.allowCustomChoices !== true) continue;
 		const added = [];
 		if (rules.pattern !== void 0) added.push({
 			type: "schema",
@@ -90945,9 +91041,21 @@ var MESSAGES = {
 		default: "The new-issue page opens in a new tab. Review the issue there and create it.",
 		ja: "Issue の作成ページが新しいタブで開きます。内容を確認して Issue を作成してください。"
 	},
+	pasteTitle: {
+		default: "Next, paste the issue body on GitHub",
+		ja: "次に、GitHub で本文を貼り付けます"
+	},
+	paste: {
+		default: "The issue body is too long to fill in automatically. Open the new-issue page, select its body field, and paste (Ctrl+V, or ⌘V on a Mac).",
+		ja: "Issue の本文が長いため、自動では入力できません。Issue の作成ページを開き、本文欄を選んで貼り付けてください（Ctrl+V、Mac では ⌘V）。"
+	},
+	openToPaste: {
+		default: "Open the new-issue page",
+		ja: "Issue の作成ページを開く"
+	},
 	tooLong: {
-		default: "The issue body is too long to fill in automatically. The new-issue page opens in a new tab: paste the body below into its body field.",
-		ja: "Issue の本文が長いため、自動では入力できません。Issue の作成ページが新しいタブで開きます。下の本文を本文欄に貼り付けてください。"
+		default: "The issue body is not filled in automatically: paste it into the body field of the new-issue page.",
+		ja: "Issue の本文は自動では入力されません。Issue の作成ページの本文欄に貼り付けてください。"
 	},
 	titleTooLong: {
 		default: "The title is too long to fill in automatically as well: copy it into the title field of the new-issue page.",
@@ -90962,8 +91070,8 @@ var MESSAGES = {
 		ja: "本文をクリップボードにコピーできませんでした。下の本文を選択してコピーしてください。"
 	},
 	openPage: {
-		default: "Open the new-issue page",
-		ja: "Issue の作成ページを開く"
+		default: "Open the new-issue page again",
+		ja: "Issue の作成ページをもう一度開く"
 	},
 	copy: {
 		default: "Copy the body",
@@ -91001,6 +91109,26 @@ var MESSAGES = {
 		default: "The form was not completed, because no value was changed. Change at least one value, then complete the form.",
 		ja: "変更された項目がなかったため、完了しませんでした。1 つ以上の値を変更してから完了してください。"
 	},
+	otherSeparator: {
+		default: "Write one entry on one line, without a comma followed by a space.",
+		ja: "1 つの項目を 1 行で書いてください。カンマの後に空白は入れられません。"
+	},
+	otherUnavailable: {
+		default: "This choice is not available with your other answers.",
+		ja: "この選択肢は、ほかの回答との組み合わせでは選べません。"
+	},
+	selectOrType: {
+		default: "Select, or type your own...",
+		ja: "選択するか、入力してください"
+	},
+	addEntry: {
+		default: "Add “{0}”",
+		ja: "「{0}」を追加"
+	},
+	typeEntry: {
+		default: "Type an entry to add it...",
+		ja: "1 件ずつ入力して追加"
+	},
 	changedFrom: {
 		default: "Changed from: {value}",
 		ja: "変更前: {value}"
@@ -91018,12 +91146,32 @@ var MESSAGES = {
 		ja: "現在の値（選択できません）: {value}"
 	},
 	handoverTitle: {
-		default: "Create the issue on GitHub to finish",
-		ja: "GitHub で Issue を作成すると完了です"
+		default: "Once the issue is created on GitHub, you can close this page",
+		ja: "GitHub で作成を済ませたら、このページは閉じて大丈夫です"
+	},
+	notCreated: {
+		default: "If you have not created the issue yet, you can open the new-issue page again or edit your answers.",
+		ja: "Issue をまだ作成していない場合は、作成ページをもう一度開くか、入力内容を修正できます。"
 	},
 	edit: {
 		default: "Edit your answers",
 		ja: "入力内容を修正"
+	},
+	restored: {
+		default: "Your earlier input is still here.",
+		ja: "前回の入力内容が残っています。"
+	},
+	startOver: {
+		default: "Clear it and start over",
+		ja: "消して最初から入力"
+	},
+	attach: {
+		default: "You attach files on GitHub",
+		ja: "ファイルは GitHub の画面で添付します"
+	},
+	howToAttach: {
+		default: "On the new-issue page, drag them to the end of the issue body, or paste them there.",
+		ja: "Issue の作成ページで、本文のいちばん下にドラッグするか、貼り付けてください。"
 	},
 	steps: {
 		default: "Steps",
@@ -91096,16 +91244,14 @@ var SchemaValidator = class extends SurveyValidator {
 		return this.pattern === void 0 ? "length" : "pattern";
 	}
 	validate(value, name) {
-		if (typeof value !== "string" || value === "") return null;
-		const pattern = this.pattern;
-		let passes;
-		if (pattern !== void 0) passes = compilePattern(pattern).test(value);
-		else {
-			const length = lengthOf(value);
-			passes = (this.minLength === void 0 || length >= this.minLength) && (this.maxLength === void 0 || length <= this.maxLength);
-		}
-		if (passes) return null;
+		if ((Array.isArray(value) ? value : [value]).every((item) => this.passes(item))) return null;
 		return new ValidatorResult(value, new CustomError(this.getErrorText(name ?? ""), this.errorOwner));
+	}
+	passes(value) {
+		if (typeof value !== "string" || value === "") return true;
+		if (this.pattern !== void 0) return compilePattern(this.pattern).test(value);
+		const length = lengthOf(value);
+		return (this.minLength === void 0 || length >= this.minLength) && (this.maxLength === void 0 || length <= this.maxLength);
 	}
 	getDefaultErrorText() {
 		const locale = this.getLocale() || surveyLocalization.defaultLocale;
@@ -91121,24 +91267,129 @@ if (!Serializer.findClass("schemavalidator")) Serializer.addClass("schemavalidat
 	{ name: "minLength:number" },
 	{ name: "maxLength:number" }
 ], () => new SchemaValidator(), "surveyvalidator");
+// src/custom-entries.ts
+function showEntries(field) {
+	const custom = [field.value ?? []].flat().filter((entry) => !field.choices.some((item) => item.value === entry));
+	const shown = field.customChoices.map((item) => item.value);
+	if (JSON.stringify(shown) === JSON.stringify(custom)) return;
+	field.customChoices = custom.map((entry) => new ItemValue(entry));
+}
+function takesCustomEntries(question) {
+	return question.allowCustomChoices === true;
+}
+function namedChoices(question) {
+	return question.choices.map(({ value, locText }) => ({
+		value,
+		label: locText.getLocaleText("") || value
+	}));
+}
+function isAvailable(question, value) {
+	const choice = question.choices.find((item) => item.value === value);
+	return choice === void 0 || question.visibleChoices.includes(choice) && choice.isEnabled;
+}
+function supportCustomEntries(model) {
+	const fields = model.getAllQuestions().filter(takesCustomEntries);
+	if (fields.length === 0) return { normalizeOthers: () => {} };
+	const others = fields.filter((field) => hasOtherChoice(field.getType()));
+	const lists = fields.filter((field) => !others.includes(field));
+	model.storeOthersAsComment = false;
+	for (const field of others) {
+		field.showOtherItem = true;
+		field.validators = [...field.validators, new CustomEntryValidator()];
+	}
+	model.onValueChanging.add((_, options) => {
+		const field = lists.find((item) => item === options.question);
+		if (field === void 0) return;
+		const choices = namedChoices(field);
+		const declared = new Set(choices.map(({ value }) => value));
+		if (Array.isArray(options.value)) {
+			const entries = options.value.flatMap((value) => declared.has(value) ? [value] : readEntries(value, choices));
+			options.value = [...new Set(entries)].filter((entry) => isAvailable(field, entry));
+		} else if (typeof options.value === "string" && !declared.has(options.value)) {
+			const entry = readEntry(options.value, choices);
+			options.value = entry !== "" && isAvailable(field, entry) ? entry : void 0;
+		}
+	});
+	model.onValueChanged.add(() => {
+		for (const field of lists) {
+			const { value } = field;
+			if (Array.isArray(value)) {
+				const left = value.filter((entry) => isAvailable(field, entry));
+				if (left.length < value.length) field.value = left;
+			} else if (typeof value === "string" && !isAvailable(field, value)) field.clearValue();
+			showEntries(field);
+		}
+	});
+	return { normalizeOthers: () => {
+		for (const field of others) {
+			if (!field.isOtherSelected) continue;
+			const text = field.otherValue;
+			const entry = normalizeText(text);
+			const choice = choiceNamed(entry, namedChoices(field));
+			if (choice === void 0 || !isAvailable(field, choice.value)) {
+				if (entry !== text) field.otherValue = entry;
+			} else if (isSingleChoice(field.getType())) field.value = choice.value;
+			else field.value = [...field.value.filter((value) => value !== text && value !== choice.value), choice.value];
+		}
+	} };
+}
+var CustomEntryValidator = class extends SurveyValidator {
+	getType() {
+		return "customentryvalidator";
+	}
+	validate(value) {
+		const problem = this.problemOf(value);
+		if (problem === void 0) return null;
+		return new ValidatorResult(value, new CustomError(message(problem, this.getLocale() || surveyLocalization.defaultLocale), this.errorOwner));
+	}
+	problemOf(value) {
+		const field = this.errorOwner;
+		const choices = namedChoices(field);
+		const multiple = Array.isArray(value);
+		for (const item of multiple ? value : [value]) {
+			if (typeof item !== "string") continue;
+			if (choices.some((choice) => choice.value === item)) continue;
+			const entry = normalizeText(item);
+			if (entry.includes("\n") || multiple && entry.includes(", ")) return "otherSeparator";
+			const choice = choiceNamed(entry, choices);
+			if (choice !== void 0 && !isAvailable(field, choice.value)) return "otherUnavailable";
+		}
+	}
+};
+if (!Serializer.findClass("customentryvalidator")) Serializer.addClass("customentryvalidator", [], () => new CustomEntryValidator(), "surveyvalidator");
 // src/form.ts
 for (const name of [
 	"formId",
 	"defaultLocale",
 	"issueTitle",
 	"fixedValues",
+	"issueMetadata",
 	"emitIssueForm",
 	"recordField"
 ]) if (!Serializer.findProperty("survey", name)) Serializer.addProperty("survey", {
 	name,
 	visible: false
 });
+if (!Serializer.findProperty("survey", "attachments")) Serializer.addProperty("survey", {
+	name: "attachments:text",
+	isLocalizable: true,
+	visible: false
+});
 for (const type of [
 	"text",
 	"comment",
-	"dropdown"
+	"dropdown",
+	"radiogroup"
 ]) if (!Serializer.findProperty(type, "currentValue")) Serializer.addProperty(type, {
 	name: "currentValue",
+	visible: false
+});
+for (const type of ["radiogroup", "checkbox"]) if (!Serializer.findProperty(type, "allowCustomChoices")) Serializer.addProperty(type, {
+	name: "allowCustomChoices:boolean",
+	visible: false
+});
+if (!Serializer.findProperty("comment", "codeLanguage")) Serializer.addProperty("comment", {
+	name: "codeLanguage",
 	visible: false
 });
 settings.tagboxCloseOnSelect = true;
@@ -91150,18 +91401,28 @@ function createForm(definition) {
 	model.textUpdateMode = "onTyping";
 	model.clearInvisibleValues = "onComplete";
 	model.clearDisabledChoices = true;
+	for (const question of model.getAllQuestions()) if (question.getType() === "text" && question.inputType === "date") nameBounds(question);
+	const { normalizeOthers } = supportCustomEntries(model);
 	model.onCompleting.add((sender, options) => {
+		normalizeOthers();
 		for (const question of sender.getAllQuestions()) {
 			const type = question.getType();
 			if (type !== "text" && type !== "comment") continue;
 			const value = question.value;
 			if (typeof value !== "string") continue;
-			const normalized = normalizeText(value);
+			const normalized = normalizeFieldText(value, question.getPropertyValue("codeLanguage"));
 			if (normalized !== value) question.value = normalized;
 		}
 		if (!sender.validate(true, true, void 0, true)) options.allow = false;
 	});
 	return model;
+}
+function nameBounds(question) {
+	for (const locale of ["", ...Object.keys(surveyLocalization.locales)]) {
+		const text = (name, bound) => surveyLocalization.getString(name, locale).replace("{0}", String(bound));
+		question.locMinErrorText.setLocaleText(locale, text("minError", question.renderedMin));
+		question.locMaxErrorText.setLocaleText(locale, text("maxError", question.renderedMax));
+	}
 }
 var registeredAttributes = /* @__PURE__ */ new Set();
 function registerAttributes(definition) {
@@ -91173,6 +91434,33 @@ function registerAttributes(definition) {
 			registeredAttributes.add(key);
 		}
 	}
+}
+// src/input-type.ts
+var INPUT_TYPES = [
+	"date",
+	"datetime-local",
+	"number"
+];
+function isInputType(value) {
+	return INPUT_TYPES.includes(value);
+}
+function isDate(value) {
+	return typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && exists(`${value}T00:00`);
+}
+function isDateTime(value) {
+	return typeof value === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d[+-]([01]\d|2[0-3]):[0-5]\d$/.test(value) && exists(localPart(value));
+}
+function exists(minute) {
+	const date = /* @__PURE__ */ new Date(`${minute}Z`);
+	return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(minute);
+}
+function localPart(dateTime) {
+	return dateTime.slice(0, 16);
+}
+function parseNumber(text) {
+	if (!/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(text)) return void 0;
+	const number = Number(text);
+	return Number.isFinite(number) ? number : void 0;
 }
 // src/issue-title.ts
 function parseIssueTitle(template) {
@@ -91226,8 +91514,12 @@ function currentValuesOf(definition, value) {
 	if (recordField === void 0) return void 0;
 	const row = fieldElements(definition).find(({ field }) => field.name === recordField)?.field.choices?.find((choice) => typeof choice !== "string" && choice.value === value);
 	if (row === void 0) return void 0;
+	const numbers = new Set(fieldElements(definition).filter(({ field }) => field.inputType === "number").map(({ field }) => field.name));
 	const current = /* @__PURE__ */ new Map();
-	for (const [name, attribute] of trackedFields(definition)) current.set(name, comparable(Object.hasOwn(row, attribute) ? row[attribute] : null));
+	for (const [name, attribute] of trackedFields(definition)) {
+		const own = comparable(Object.hasOwn(row, attribute) ? row[attribute] : null);
+		current.set(name, numbers.has(name) && typeof own === "string" ? parseNumber(own) ?? null : own);
+	}
 	return current;
 }
 function currentValuesIn(definition, values) {
@@ -91236,6 +91528,7 @@ function currentValuesIn(definition, values) {
 	return currentValuesOf(definition, values[recordField]);
 }
 function comparable(value) {
+	if (typeof value === "number") return value;
 	if (typeof value !== "string") return null;
 	const normalized = normalizeText(value);
 	return normalized === "" ? null : normalized;
@@ -91308,7 +91601,7 @@ function forConditions(definition, values) {
 	};
 }
 function fieldValue(value) {
-	return typeof value === "string" || Array.isArray(value) && value.every((item) => typeof item === "string") ? value : void 0;
+	return typeof value === "string" || typeof value === "number" || Array.isArray(value) && value.every((item) => typeof item === "string") ? value : void 0;
 }
 function sameValue(held, value) {
 	return JSON.stringify(emptied(held)) === JSON.stringify(emptied(value));
@@ -91317,8 +91610,11 @@ function emptied(value) {
 	return value === void 0 || value === "" || Array.isArray(value) && value.length === 0 ? null : value;
 }
 function isSelectable(question, value) {
-	if (question.getType() !== "dropdown") return true;
-	return question.visibleChoices.some((choice) => choice.value === value && choice.isEnabled);
+	if (!isSingleChoice(question.getType())) return true;
+	const { choices, visibleChoices, allowCustomChoices } = question;
+	const choice = choices.find((item) => item.value === value);
+	if (choice === void 0) return allowCustomChoices === true;
+	return visibleChoices.includes(choice) && choice.isEnabled;
 }
 // src/strict-json.ts
 var Invalid = class extends Error {};
@@ -91506,7 +91802,7 @@ var ESCAPES = /* @__PURE__ */ new Map([
 function fieldsOf(definition) {
 	const fields = [];
 	for (const { field } of fieldElements(definition)) {
-		const { type, name } = field;
+		const { type, name, codeLanguage, inputType } = field;
 		if (fields.some((other) => other.name === name)) throw new Error(`field "${name}": declared twice`);
 		const label = labelText(field.title, name);
 		const choices = (field.choices ?? []).map((choice) => {
@@ -91525,7 +91821,10 @@ function fieldsOf(definition) {
 			name,
 			type,
 			label,
-			choices
+			choices,
+			custom: field.allowCustomChoices === true,
+			...codeLanguage !== void 0 && { codeLanguage },
+			...inputType !== void 0 && { inputType }
 		});
 	}
 	return fields;
@@ -91548,37 +91847,63 @@ function dataValue(field, value) {
 	switch (field.type) {
 		case "text":
 		case "comment": {
+			if (field.inputType === "number") {
+				if (typeof value !== "number" || !Number.isFinite(value)) throw new UnwritableValueError(field.name, "not a number");
+				return value;
+			}
 			if (typeof value !== "string") throw new UnwritableValueError(field.name, "not a string");
-			const normalized = normalizeText(value);
+			const normalized = normalizeFieldText(value, field.codeLanguage);
 			if (field.type === "text" && normalized.includes("\n")) throw new UnwritableValueError(field.name, "a line break in a text");
-			return normalized === "" ? null : normalized;
+			if (normalized === "") return null;
+			if (field.inputType === "date" && !isDate(normalized)) throw new UnwritableValueError(field.name, "not a date");
+			if (field.inputType === "datetime-local" && !isDateTime(normalized)) throw new UnwritableValueError(field.name, "not a date and time");
+			return normalized;
 		}
 		case "dropdown":
+		case "radiogroup":
 			if (typeof value !== "string") throw new UnwritableValueError(field.name, "not a string");
-			if (!field.choices.some((choice) => choice.value === value)) throw new UnwritableValueError(field.name, `no choice "${value}"`);
+			requireEntries(field, field.type, [value]);
 			return value;
 		case "checkbox":
 		case "tagbox":
 			if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) throw new UnwritableValueError(field.name, "not an array of strings");
 			if (new Set(value).size !== value.length) throw new UnwritableValueError(field.name, "a repeated choice");
-			for (const item of value) if (!field.choices.some((choice) => choice.value === item)) throw new UnwritableValueError(field.name, `no choice "${item}"`);
+			requireEntries(field, field.type, value);
 			if (value.length === 0) return null;
-			return field.choices.map((choice) => choice.value).filter((choice) => value.includes(choice));
+			return inOrder(field, value);
 	}
+}
+function requireEntries({ name, choices, custom }, type, values) {
+	if (custom && areCustomEntries(values, type, choices)) return;
+	for (const value of values) if (!choices.some((choice) => choice.value === value)) throw new UnwritableValueError(name, `no choice "${value}"`);
+}
+function inOrder({ choices }, chosen) {
+	const values = choices.map((choice) => choice.value);
+	return [...values.filter((value) => chosen.includes(value)), ...chosen.filter((value) => !values.includes(value))];
 }
 function labelOf(field, value) {
 	const choice = field.choices.find((item) => item.value === value);
-	if (choice === void 0) throw new Error(`no choice "${value}"`);
-	return choice.label;
+	if (choice !== void 0) return choice.label;
+	if (field.custom) return value;
+	throw new Error(`no choice "${value}"`);
 }
 function renderedValue(field, value) {
 	switch (field.type) {
 		case "text":
-		case "comment": return value ?? NO_RESPONSE;
-		case "dropdown": return value === null ? NONE : labelOf(field, value);
+		case "comment":
+			if (field.codeLanguage !== void 0) return codeBlock(field.codeLanguage, value ?? "");
+			return typeof value === "number" ? JSON.stringify(value) : value ?? NO_RESPONSE;
+		case "dropdown":
+		case "radiogroup": return value === null ? emptyValue(field) : labelOf(field, value);
 		case "checkbox":
 		case "tagbox": return value === null ? NO_RESPONSE : value.map((item) => labelOf(field, item)).join(", ");
 	}
+}
+function emptyValue(field) {
+	return isSingleChoice(field.type) && !field.custom ? NONE : NO_RESPONSE;
+}
+function codeBlock(language, value) {
+	return `\`\`\`${language}\n${value}\n\`\`\``;
 }
 var NO_RESPONSE = "_No response_";
 var NONE = "None";
@@ -91644,9 +91969,10 @@ function completion(definition, names, values) {
 	}
 }
 function body(definition, written) {
-	const block = dataBlock(definition, written);
-	if (written.length === 0) return block;
-	return `${humanReadablePart(written)}\n\n${block}`;
+	const parts = [dataBlock(definition, written)];
+	if (written.length > 0) parts.unshift(humanReadablePart(written));
+	if (definition.attachments !== void 0) parts.push(`${ATTACHMENTS_COMMENT}\n`);
+	return parts.join("\n\n");
 }
 function humanReadablePart(written) {
 	return written.map(([field, value]) => section(field, value)).join("\n\n");
@@ -91697,7 +92023,7 @@ function issueTitle(definition, fields, written) {
 		if (part.kind !== "reference") throw new Error("issueTitle: a brace outside a reference");
 		const { name } = part;
 		const field = fields.find((item) => item.name === name);
-		if (field === void 0 || field.type === "comment") throw new Error(`issueTitle: "{${name}}" does not refer to a text, dropdown, checkbox, or tagbox field`);
+		if (field === void 0 || field.type === "comment") throw new Error(`issueTitle: "{${name}}" does not refer to a text, dropdown, radiogroup, checkbox, or tagbox field`);
 		const value = written.get(name);
 		if (value !== void 0 && value !== null) title += renderedValue(field, value);
 	}
@@ -91791,7 +92117,8 @@ function isFieldValue(value) {
 }
 function compareParts(definition, read) {
 	const found = [];
-	if (read.trailingText !== null) found.push({
+	const attachments = definition.attachments !== void 0;
+	if (read.trailingText !== null && !(attachments && isAttachments(read.trailingText))) found.push({
 		reason: "trailing-text",
 		text: read.trailingText
 	});
@@ -91812,7 +92139,7 @@ function compareParts(definition, read) {
 	}
 	if (renderable) {
 		const expected = humanReadablePart(written);
-		if (expected !== read.humanReadablePart) found.push({
+		if (expected !== (attachments ? withoutLeadingAttachments(read.humanReadablePart) : read.humanReadablePart)) found.push({
 			reason: "parts-differ",
 			expected
 		});
@@ -91859,20 +92186,27 @@ function readSections(definition, humanReadablePart) {
 function readSection(field, text) {
 	const name = field.name;
 	if (field.type === "text" || field.type === "comment") {
-		const value = text.trim();
+		const value = field.codeLanguage === void 0 ? text.trim() : normalizeFieldText(withoutCodeBlock(field.codeLanguage, text), field.codeLanguage);
+		if (value === "" || value === NO_RESPONSE) return {
+			name,
+			text,
+			value: null
+		};
 		return {
 			name,
 			text,
-			value: value === "" || value === NO_RESPONSE ? null : value
+			value: field.inputType === "number" ? parseNumber(value) ?? value : value
 		};
 	}
+	if (field.custom) return readCustomSection(field, text);
 	const rendered = withoutLineBreaksAtEnds(text);
-	if (rendered === (field.type === "dropdown" ? NONE : NO_RESPONSE)) return {
+	const single = isSingleChoice(field.type);
+	if (rendered === emptyValue(field)) return {
 		name,
 		text,
 		value: null
 	};
-	const labels = field.type === "dropdown" ? [rendered] : rendered.split(", ");
+	const labels = single ? [rendered] : rendered.split(", ");
 	if (new Set(labels).size !== labels.length) return {
 		name,
 		text,
@@ -91888,7 +92222,7 @@ function readSection(field, text) {
 		};
 		chosen.push(choice.value);
 	}
-	if (field.type === "dropdown") return {
+	if (single) return {
 		name,
 		text,
 		value: chosen[0] ?? null
@@ -91896,8 +92230,37 @@ function readSection(field, text) {
 	return {
 		name,
 		text,
-		value: field.choices.map((item) => item.value).filter((value) => chosen.includes(value))
+		value: inOrder(field, chosen)
 	};
+}
+function readCustomSection(field, text) {
+	const { name } = field;
+	const rendered = text.trim();
+	if (rendered === "" || rendered === NO_RESPONSE) return {
+		name,
+		text,
+		value: null
+	};
+	if (isSingleChoice(field.type)) return {
+		name,
+		text,
+		value: readEntry(rendered, field.choices)
+	};
+	const entries = readEntries(rendered, field.choices);
+	if (new Set(entries).size !== entries.length) return {
+		name,
+		text,
+		problem: "repeated-label"
+	};
+	return {
+		name,
+		text,
+		value: inOrder(field, entries)
+	};
+}
+function withoutCodeBlock(language, text) {
+	const lines = withoutLineBreaksAtEnds(text).split("\n");
+	return lines.length > 2 && lines[0] === `\`\`\`${language}` && lines[lines.length - 1] === "```" ? lines.slice(1, -1).join("\n") : text;
 }
 function withoutLineBreaksAtEnds(text) {
 	let start = 0;
@@ -91906,22 +92269,27 @@ function withoutLineBreaksAtEnds(text) {
 	while (end > start && text[end - 1] === "\n") end--;
 	return text.slice(start, end);
 }
+// src/issue-metadata.ts
+var EMITTED_PREFIX = "rich-issue-forms-";
+function metadataTemplateFileName(formId) {
+	return `${EMITTED_PREFIX}${formId}.md`;
+}
 // src/issue-form.ts
 var ISSUE_FORM_DIR = join(".github", "ISSUE_TEMPLATE");
-var ISSUE_FORM_PREFIX = "rich-issue-forms-";
 var MARKER = "# Emitted by rich-issue-forms from a form definition. Do not edit this file.";
 var FORM_ID_ELEMENT_ID = "form-id";
 var ELEMENT_ID = /^[A-Za-z0-9_-]+$/;
 var EMIT_COMMAND = "generate-site.js --issue-forms rich-issue-forms";
 function issueFormFileName(formId) {
-	return `${ISSUE_FORM_PREFIX}${formId}.yml`;
+	return `${EMITTED_PREFIX}${formId}.yml`;
 }
 function issueFormDir(inputDir) {
 	return join(inputDir, "..", ISSUE_FORM_DIR);
 }
 function isEmittedFile(content) {
-	return content.startsWith(`${MARKER}\n`);
+	return content.startsWith(`# Emitted by rich-issue-forms from a form definition. Do not edit this file.\n`) || content.startsWith(`${FRONT_MATTER}\n# Emitted by rich-issue-forms from a form definition. Do not edit this file.\n`);
 }
+var FRONT_MATTER = "---";
 function nonBlank(text) {
 	return text !== void 0 && text.trim() !== "";
 }
@@ -91936,11 +92304,16 @@ function writeIssueForm(definition) {
 		const attributes = { label: field.label };
 		const help = defaultText(element.description);
 		if (nonBlank(help)) attributes.description = help;
-		if (isMultipleChoice(field.type)) attributes.multiple = true;
-		if (isChoiceType(field.type)) attributes.options = field.choices.map((choice) => choice.label);
+		if (field.inputType === "date") attributes.placeholder = "2026-12-24";
+		if (field.inputType === "datetime-local") attributes.placeholder = "2026-12-24T14:30+09:00";
+		if (field.codeLanguage !== void 0) attributes.render = field.codeLanguage;
+		if (isChoiceType(field.type) && !field.custom) {
+			if (isMultipleChoice(field.type)) attributes.multiple = true;
+			attributes.options = field.choices.map((choice) => choice.label);
+		}
 		const required = element.isRequired === true && page.visibleIf === void 0 && element.visibleIf === void 0;
 		return {
-			type: TYPES[field.type],
+			type: field.custom ? "input" : TYPES[field.type],
 			id: field.name,
 			attributes,
 			...required && { validations: { required: true } }
@@ -91955,41 +92328,66 @@ function writeIssueForm(definition) {
 			default: 0
 		}
 	});
-	const form = {
+	return emittedYaml(definition.formId, {
 		name,
 		description,
 		title: issueTitleWithoutValues(definition),
+		...definition.issueMetadata,
 		body
-	};
-	const yaml = (0, import_dist.stringify)(form, {
+	});
+}
+function writeMetadataTemplate(formId, { labels, assignees, type }) {
+	return `${FRONT_MATTER}\n${emittedYaml(formId, {
+		name: `rich-issue-forms: ${formId}`,
+		about: "Used by the form site. To make this request, open its form there.",
+		...labels && { labels: labels.join(", ") },
+		...assignees && { assignees: assignees.join(", ") },
+		...type !== void 0 && { type }
+	})}${FRONT_MATTER}\n`;
+}
+function emittedYaml(formId, value) {
+	return `${MARKER}\n# Form ID: ${formId}. Written by: ${EMIT_COMMAND}\n${(0, import_dist.stringify)(value, {
 		defaultStringType: "QUOTE_DOUBLE",
 		defaultKeyType: "PLAIN",
 		lineWidth: 0
-	});
-	return `${MARKER}\n# Form ID: ${definition.formId}. Written by: ${EMIT_COMMAND}\n${yaml}`;
+	})}`;
 }
 var TYPES = {
 	text: "input",
 	comment: "textarea",
 	dropdown: "dropdown",
+	radiogroup: "dropdown",
 	checkbox: "dropdown",
 	tagbox: "dropdown"
 };
-function emittedIssueForms(forms) {
-	const emitted = /* @__PURE__ */ new Map();
-	for (const [formId, definition] of forms) if (definition.emitIssueForm === true) emitted.set(formId, writeIssueForm(definition));
+function emittedFiles(forms) {
+	const emitted = [];
+	for (const [formId, definition] of forms) {
+		if (definition.emitIssueForm === true) emitted.push({
+			name: issueFormFileName(formId),
+			text: writeIssueForm(definition),
+			formId,
+			property: "emitIssueForm"
+		});
+		if (definition.issueMetadata !== void 0) emitted.push({
+			name: metadataTemplateFileName(formId),
+			text: writeMetadataTemplate(formId, definition.issueMetadata),
+			formId,
+			property: "issueMetadata"
+		});
+	}
 	return emitted;
 }
-function compareIssueForms(inputDir, emitted, orphans) {
+function compareEmittedFiles(inputDir, files, orphans) {
 	const dir = issueFormDir(inputDir);
 	const differences = [];
-	for (const [formId, text] of emitted) {
-		const file = join(dir, issueFormFileName(formId));
+	for (const emitted of files) {
+		const file = join(dir, emitted.name);
 		if (!existsSync(file)) {
 			differences.push({
 				kind: "missing",
 				file,
-				formId
+				emitted
 			});
 			continue;
 		}
@@ -91997,16 +92395,16 @@ function compareIssueForms(inputDir, emitted, orphans) {
 		if (!isEmittedFile(content)) differences.push({
 			kind: "not-emitted",
 			file,
-			formId
+			emitted
 		});
-		else if (content !== text) differences.push({
+		else if (content !== emitted.text) differences.push({
 			kind: "outdated",
 			file,
-			formId
+			emitted
 		});
 	}
 	if (orphans) {
-		const expected = new Set([...emitted.keys()].map((formId) => issueFormFileName(formId)));
+		const expected = new Set(files.map(({ name }) => name));
 		for (const name of ownedFileNames(dir)) if (!expected.has(name)) differences.push({
 			kind: "orphaned",
 			file: join(dir, name)
@@ -92017,7 +92415,7 @@ function compareIssueForms(inputDir, emitted, orphans) {
 function ownedFileNames(dir) {
 	if (!existsSync(dir)) return [];
 	return readdirSync(dir).filter((name) => {
-		if (!name.startsWith("rich-issue-forms-") || !name.endsWith(".yml")) return false;
+		if (!name.startsWith("rich-issue-forms-") || !/\.(yml|md)$/.test(name)) return false;
 		const file = join(dir, name);
 		return statSync(file).isFile() && isEmittedFile(readFileSync(file, "utf8"));
 	}).sort();
@@ -92175,10 +92573,10 @@ function checkTitleReference(name, fields, reporter) {
 		return;
 	}
 	if (field.type === "comment") {
-		reporter.report("issue-title-reference", ISSUE_TITLE, `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, checkbox, and tagbox fields`);
+		reporter.report("issue-title-reference", ISSUE_TITLE, `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, radiogroup, checkbox, and tagbox fields`);
 		return;
 	}
-	if (field.type === "text" && !field.bounded) reporter.report("issue-title-unbounded", ISSUE_TITLE, `{${name}} refers to a text field without a regex validator, or a pattern or maxLength in the form's JSON Schema; one should bound the length of its value`);
+	if ((field.type === "text" || field.custom) && !field.bounded) reporter.report("issue-title-unbounded", ISSUE_TITLE, `{${name}} refers to a ${field.type} field${field.custom ? " with allowCustomChoices" : ""} without a regex validator, or a pattern or maxLength in the form's JSON Schema; one should bound the length of its value`);
 }
 // src/lint-record-form.ts
 function checkRecordForm(outline, referenceData, reporter) {
@@ -92193,11 +92591,18 @@ function checkRecordField(name, outline, reporter) {
 	const field = outline.fields.get(name);
 	let problem;
 	if (field === void 0) problem = "is not the name of a field of the form";
-	else if (field.type !== "dropdown" || field.referenceData === void 0) problem = "is not a dropdown with referenceData";
+	else if (!isSingleChoice(field.type) || field.referenceData === void 0) problem = "is not a dropdown or radiogroup with referenceData";
+	else if (field.custom) problem = "has allowCustomChoices, and an entry of its own selects no record";
 	else if (!field.required) problem = "does not have isRequired: true";
 	if (problem !== void 0) reporter.report("invalid-record-field", path, `"${name}" ${problem}`);
 	if (![...outline.fields.values()].some(hasCurrentValue)) reporter.report("unused-record-field", path, "no field has a currentValue, so the form changes no record");
 	if (outline.emitsIssueForm) reporter.report("issue-form-record-field", path, "a form with emitIssueForm: true cannot have a recordField; a GitHub issue form cannot show the current values of a record");
+}
+function holds(field, value) {
+	if (isSingleChoice(field.type) && !field.custom) return field.choiceValues?.has(value) ?? true;
+	if (field.inputType === "date") return isDate(value);
+	if (field.inputType === "number") return parseNumber(value) !== void 0;
+	return field.type === "comment" || !value.includes("\n");
 }
 function checkCurrentValue(field, { fields, recordField }, referenceData, reporter) {
 	const attribute = field.currentValue;
@@ -92222,7 +92627,7 @@ function checkCurrentValue(field, { fields, recordField }, referenceData, report
 		if (typeof raw !== "string") return [];
 		const value = normalizeText(raw);
 		if (value === "") return [];
-		return (field.type === "dropdown" ? field.choiceValues?.has(value) ?? true : field.type !== "text" || !value.includes("\n")) ? [] : [{
+		return holds(field, value) ? [] : [{
 			record: row.value,
 			value
 		}];
@@ -92230,7 +92635,70 @@ function checkCurrentValue(field, { fields, recordField }, referenceData, report
 	const [first] = invalid;
 	if (first === void 0) return;
 	const others = invalid.length === 1 ? "" : ` (and ${invalid.length - 1} more rows)`;
-	reporter.report("invalid-current-value", path, field.type === "dropdown" ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which is not a choice of "${field.name}"` : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${field.name}" cannot hold; use a comment field`);
+	reporter.report("invalid-current-value", path, isSingleChoice(field.type) && !field.custom || field.inputType !== void 0 ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which ${field.inputType === void 0 ? `is not a choice of "${field.name}"` : `the ${field.inputType} field "${field.name}" cannot hold`}` : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the ${field.type} field "${field.name}" cannot hold; use a comment field`);
+}
+// src/lint-choice-literals.ts
+var NAMED_CHOICES = 10;
+function checkChoiceLiterals(ast, path, scope, fields, reporter) {
+	const reported = /* @__PURE__ */ new Set();
+	for (const { name, literal, part } of comparisonsIn(ast)) {
+		const choices = choicesOf(name, scope, fields);
+		if (choices === void 0 || choices.size === 0) continue;
+		const { type = "" } = fields.get(name) ?? {};
+		const inPart = part && !isMultipleChoice(type);
+		if ([...choices].some((choice) => matches(choice, literal, inPart))) continue;
+		const finding = `{${name}} is compared with "${literal}", which is not the value of ${name === "item" ? "a choice of this field" : `a choice of "${name}"`}`;
+		if (reported.has(finding)) continue;
+		reported.add(finding);
+		const named = choices.size <= NAMED_CHOICES ? `; the values are ${[...choices].join(", ")}` : "";
+		reporter.report("unknown-choice-value", path, finding + named);
+	}
+}
+function choicesOf(name, scope, fields) {
+	if (name === "item") return scope.itemValues;
+	const field = fields.get(name);
+	return field?.custom ? void 0 : field?.choiceValues;
+}
+function* comparisonsIn(operand) {
+	if (operand instanceof UnaryOperand) yield* comparisonsIn(operand.expression);
+	else if (operand instanceof FunctionOperand) for (const value of operand.paramValues) yield* comparisonsIn(value);
+	else if (operand instanceof ArrayOperand) for (const value of operand.values) yield* comparisonsIn(value);
+	else if (operand instanceof BinaryOperand) {
+		const { leftOperand: left, rightOperand: right, operator } = operand;
+		yield* comparisonsIn(left);
+		yield* comparisonsIn(right);
+		if (operand.isConjunction) return;
+		if (EITHER_SIDE.includes(operator)) {
+			yield* compared(left, right, false);
+			yield* compared(right, left, false);
+		} else if (WHOLE.includes(operator)) yield* compared(left, right, false);
+		else if (PART.includes(operator)) {
+			yield* compared(left, right, true);
+			if (left instanceof ArrayOperand) yield* compared(right, left, false);
+		}
+	}
+}
+var EITHER_SIDE = ["equal", "notequal"];
+var WHOLE = ["anyof", "noneof"];
+var PART = [
+	"contains",
+	"notcontains",
+	"allof"
+];
+function* compared(reference, other, part) {
+	if (!(reference instanceof Variable)) return;
+	for (const operand of other instanceof ArrayOperand ? other.values : [other]) {
+		if (!(operand instanceof Const) || operand instanceof Variable) continue;
+		const literal = operand.correctValue;
+		if (typeof literal === "number" || typeof literal === "string" && literal) yield {
+			name: reference.variable,
+			literal,
+			part
+		};
+	}
+}
+function matches(choice, literal, part) {
+	return Helpers.isTwoValueEquals(choice, literal) || part && String(choice).toLowerCase().includes(String(literal).toLowerCase());
 }
 // src/lint-references.ts
 var FUNCTIONS = ["iif"];
@@ -92251,6 +92719,7 @@ function checkExpression({ text, path, scope }, fields, reporter) {
 	for (const operand of operands) if (operand instanceof FunctionOperand) {
 		if (!FUNCTIONS.includes(operand.functionName)) reporter.report("unsupported-function", path, `function "${operand.functionName}" is not supported; the only supported function is iif`);
 	} else if (operand instanceof Variable) checkReference(operand.variable, path, scope, fields, reporter);
+	checkChoiceLiterals(ast, path, scope, fields, reporter);
 }
 function checkReference(name, path, scope, fields, reporter) {
 	if (name === "item") {
@@ -92296,18 +92765,20 @@ var CHOICE_FIELD_PROPERTIES = [
 	...FIELD_PROPERTIES,
 	"choices",
 	"referenceData",
-	"choicesVisibleIf"
+	"choicesVisibleIf",
+	"allowCustomChoices"
 ];
 var SUPPORTED_PROPERTIES = {
 	survey: [
-		"formId",
 		"defaultLocale",
 		"title",
 		"description",
 		"issueTitle",
 		"fixedValues",
+		"issueMetadata",
 		"emitIssueForm",
 		"recordField",
+		"attachments",
 		"schema",
 		"pages"
 	],
@@ -92317,9 +92788,15 @@ var SUPPORTED_PROPERTIES = {
 		"visibleIf",
 		"elements"
 	],
-	text: TEXT_FIELD_PROPERTIES,
-	comment: TEXT_FIELD_PROPERTIES,
+	text: [
+		...TEXT_FIELD_PROPERTIES,
+		"inputType",
+		"min",
+		"max"
+	],
+	comment: [...TEXT_FIELD_PROPERTIES, "codeLanguage"],
 	dropdown: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
+	radiogroup: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
 	checkbox: CHOICE_FIELD_PROPERTIES,
 	tagbox: CHOICE_FIELD_PROPERTIES,
 	choiceitem: [
@@ -92351,8 +92828,18 @@ var SUPPORTED_PROPERTIES = {
 		"check",
 		"fields"
 	],
-	fixedValue: ["name", "value"]
+	fixedValue: ["name", "value"],
+	issueMetadata: [
+		"labels",
+		"assignees",
+		"type"
+	]
 };
+var CODE_LANGUAGE = /^[A-Za-z0-9][A-Za-z0-9+#._-]*$/;
+var LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+function isPlainName(text) {
+	return text !== "" && text === text.trim() && !/[\r\n]/.test(text);
+}
 var VALIDATOR_CLASSES = {
 	regex: "regexvalidator",
 	expression: "expressionvalidator",
@@ -92363,7 +92850,8 @@ function checkProperties(value, place, path, reporter) {
 	for (const key of Object.keys(value)) {
 		if (allowed.includes(key)) continue;
 		let message;
-		if (place === "fixedValue") message = `"${key}" is not a property of a fixed value; allowed: name, value`;
+		if (place === "fixedValue" || place === "issueMetadata") message = `"${key}" is not a property of ${place === "fixedValue" ? "a fixed value" : place}; allowed: ${allowed.join(", ")}`;
+		else if (place === "survey" && key === "formId") message = "the form ID is the file's name without .yaml, and is not written in the file";
 		else if (Serializer.findProperty(place, key)) message = `"${key}" is a form library property that form definitions do not support here`;
 		else message = `"${key}" is not a property of the form library's ${place}`;
 		reporter.report("unsupported-property", [...path, key], message, "key");
@@ -92393,7 +92881,6 @@ var FormReader = class {
 	read(value) {
 		const { outline, reporter } = this;
 		checkProperties(value, "survey", [], reporter);
-		if (expectKey(value, "formId", [], reporter) && checkIdentifier(value.formId, ["formId"], "a form ID", reporter)) outline.formId = value.formId;
 		if (expectKey(value, "defaultLocale", [], reporter) && checkLocale(value.defaultLocale, ["defaultLocale"], reporter)) outline.defaultLocale = value.defaultLocale;
 		if (has(value, "emitIssueForm")) {
 			if (typeof value.emitIssueForm === "boolean") outline.emitsIssueForm = value.emitIssueForm;
@@ -92407,8 +92894,10 @@ var FormReader = class {
 		}
 		this.checkFormTitle(value);
 		if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
+		if (has(value, "issueMetadata")) this.checkIssueMetadata(value.issueMetadata);
 		if (has(value, "schema")) checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter);
 		if (has(value, "recordField") && expectString(value.recordField, ["recordField"], reporter)) outline.recordField = value.recordField;
+		if (has(value, "attachments")) checkLocalizable(value.attachments, ["attachments"], reporter);
 		if (expectKey(value, "pages", [], reporter)) expectSequence(value.pages, ["pages"], reporter)?.forEach((page, index) => {
 			this.checkPage(page, index);
 		});
@@ -92438,6 +92927,28 @@ var FormReader = class {
 				}
 			}
 			if (expectKey(item, "value", path, reporter) && expectString(item.value, [...path, "value"], reporter)) checkDataValue(item.value, [...path, "value"], "fixed value", reporter);
+		});
+	}
+	checkIssueMetadata(value) {
+		const reporter = this.reporter;
+		const path = ["issueMetadata"];
+		if (!expectRecord(value, path, reporter)) return;
+		checkProperties(value, "issueMetadata", path, reporter);
+		if (!SUPPORTED_PROPERTIES.issueMetadata.some((key) => has(value, key))) reporter.report("invalid-issue-metadata", path, "expected at least one of labels, assignees, and type");
+		if (has(value, "labels")) this.checkMetadataList(value.labels, [...path, "labels"], (label) => isPlainName(label) && !label.includes(",") ? void 0 : "a label must not be empty, start or end with white space, or contain a comma or a line break");
+		if (has(value, "assignees")) this.checkMetadataList(value.assignees, [...path, "assignees"], (login) => LOGIN.test(login) ? void 0 : "an assignee must be a GitHub username, without @: ASCII letters, digits, hyphens, and underscores");
+		if (has(value, "type") && expectString(value.type, [...path, "type"], reporter) && !isPlainName(value.type)) reporter.report("invalid-issue-metadata", [...path, "type"], "the type must not be empty, start or end with white space, or contain a line break");
+	}
+	checkMetadataList(value, path, problem) {
+		const reporter = this.reporter;
+		const seen = /* @__PURE__ */ new Set();
+		expectSequence(value, path, reporter)?.forEach((entry, index) => {
+			const at = [...path, index];
+			if (!expectString(entry, at, reporter)) return;
+			const key = entry.toLowerCase();
+			const message = problem(entry) ?? (seen.has(key) ? `"${entry}" is listed twice` : void 0);
+			if (message !== void 0) reporter.report("invalid-issue-metadata", at, message);
+			seen.add(key);
 		});
 	}
 	checkPage(value, page) {
@@ -92481,6 +92992,7 @@ var FormReader = class {
 			required: value.isRequired === true || typeof value.name === "string" && this.schemaRequired.has(value.name),
 			referenceData: typeof value.referenceData === "string" ? value.referenceData : void 0,
 			choiceValues: this.choiceValuesOf(value),
+			custom: value.allowCustomChoices === true,
 			dependencies: []
 		};
 		if (expectKey(value, "name", path, reporter) && this.checkName(value.name, [...path, "name"])) {
@@ -92505,6 +93017,14 @@ var FormReader = class {
 		}
 		if (has(value, "description")) checkLocalizable(value.description, [...path, "description"], reporter);
 		if (has(value, "patternText")) checkLocalizable(value.patternText, [...path, "patternText"], reporter);
+		if (type === "comment" && has(value, "codeLanguage") && expectString(value.codeLanguage, [...path, "codeLanguage"], reporter) && !CODE_LANGUAGE.test(value.codeLanguage)) reporter.report("invalid-code-language", [...path, "codeLanguage"], `"${value.codeLanguage}" is not a language identifier, such as text, json, or c++`);
+		if (type === "text") {
+			const inputType = this.checkInputType(value, path);
+			if (inputType !== void 0) {
+				field.inputType = inputType;
+				field.bounded = true;
+			}
+		}
 		if (has(value, "isRequired") && typeof value.isRequired !== "boolean") reporter.report("invalid-type", [...path, "isRequired"], `expected true or false, found ${describe(value.isRequired)}`);
 		for (const key of [
 			"requiredIf",
@@ -92512,7 +93032,7 @@ var FormReader = class {
 			"enableIf",
 			"defaultValueExpression"
 		]) if (has(value, key)) this.queueExpression(value[key], [...path, key]);
-		if (has(value, "validators") && this.checkValidators(value.validators, [...path, "validators"], typeof value.name === "string" && value.name !== "" ? value.name : void 0)) field.bounded = true;
+		if (has(value, "validators") && this.checkValidators(value.validators, [...path, "validators"], typeof value.name === "string" && value.name !== "" ? value.name : void 0, field.inputType)) field.bounded = true;
 		if (isChoiceType(type)) this.checkChoiceField(value, type, path);
 		if (outline.fields.get(field.name) !== field) return;
 		field.dependencies = dependenciesOf(value);
@@ -92521,15 +93041,42 @@ var FormReader = class {
 			const currentPath = [...path, "currentValue"];
 			if (!expectString(value.currentValue, currentPath, reporter)) return;
 			field.currentValue = value.currentValue;
+			if (field.inputType === "datetime-local") reporter.report("misplaced-current-value", currentPath, `"${field.name}" has inputType datetime-local; such a field has no current value`);
+			if (has(value, "codeLanguage")) reporter.report("misplaced-current-value", currentPath, `"${field.name}" also has codeLanguage; a code field has no current value`);
 			if (has(value, "defaultValueExpression")) reporter.report("misplaced-current-value", currentPath, `"${field.name}" also has defaultValueExpression; a field starts either at its current value or at a default`);
 		}
+	}
+	checkInputType(field, path) {
+		const reporter = this.reporter;
+		let inputType;
+		if (has(field, "inputType")) {
+			if (isInputType(field.inputType)) inputType = field.inputType;
+			else {
+				reporter.report("invalid-input-type", [...path, "inputType"], `${typeof field.inputType === "string" ? `"${field.inputType}"` : describe(field.inputType)} is not supported; supported: ${INPUT_TYPES.join(", ")}`);
+				return;
+			}
+		}
+		const bounds = ["min", "max"].filter((key) => has(field, key));
+		let valid = true;
+		for (const key of bounds) {
+			const bound = field[key];
+			let problem;
+			if (inputType !== "date" && inputType !== "number") problem = "needs a field with inputType date or number";
+			else if (inputType === "date" && !isDate(bound)) problem = "must be a date such as 2026-12-24";
+			else if (inputType === "number" && !Number.isFinite(bound)) problem = "must be a number";
+			if (problem === void 0) continue;
+			valid = false;
+			reporter.report("invalid-bound", [...path, key], `${key} ${problem}`);
+		}
+		if (valid && bounds.length === 2 && field.min > field.max) reporter.report("invalid-bound", [...path, "max"], `max ${field.max} is less than min ${field.min}`);
+		return inputType;
 	}
 	choiceValuesOf(field) {
 		const choices = typeof field.referenceData === "string" ? this.referenceData.get(field.referenceData)?.rows : field.choices;
 		if (!Array.isArray(choices)) return void 0;
 		return new Set(choices.map((choice) => isRecord(choice) ? choice.value : choice));
 	}
-	checkValidators(value, path, owner) {
+	checkValidators(value, path, owner, inputType) {
 		const reporter = this.reporter;
 		if (!Array.isArray(value)) {
 			reporter.report("invalid-type", path, `expected a sequence, found ${describe(value)}`);
@@ -92543,6 +93090,10 @@ var FormReader = class {
 			const type = validator.type;
 			if (!Object.hasOwn(VALIDATOR_CLASSES, type)) {
 				reporter.report("unsupported-validator-type", [...itemPath, "type"], typeof type === "string" ? `validator type "${type}" is not supported; supported: regex, expression, check` : `expected a validator type, found ${describe(type)}`);
+				return;
+			}
+			if (type === "regex" && inputType !== void 0) {
+				reporter.report("unsupported-validator-type", [...itemPath, "type"], `a regex validator reads text, and this field has inputType ${inputType}; use min and max, or an expression validator`);
 				return;
 			}
 			if (type === "check") {
@@ -92593,12 +93144,22 @@ var FormReader = class {
 		const reporter = this.reporter;
 		const hasChoices = has(value, "choices");
 		const hasReferenceData = has(value, "referenceData");
-		if (hasChoices === hasReferenceData) reporter.report("choices-or-reference-data", path, `a ${type} must have exactly one of "choices" and "referenceData", found ${hasChoices ? "both" : "neither"}`);
+		const custom = value.allowCustomChoices === true;
+		if (has(value, "allowCustomChoices")) {
+			const customPath = [...path, "allowCustomChoices"];
+			if (typeof value.allowCustomChoices !== "boolean") reporter.report("invalid-type", customPath, `expected true or false, found ${describe(value.allowCustomChoices)}`);
+			if (custom && hasOtherChoice(type) && this.choiceValuesOf(value)?.has("other")) reporter.report("reserved-choice-value", customPath, `a choice has the value "${OTHER_VALUE}", which a ${type} with allowCustomChoices uses for its text field; the field already offers "Other", so remove the choice or give it another value`, "key");
+		}
+		if (hasChoices ? hasReferenceData : !hasReferenceData && !(custom && type === "tagbox")) reporter.report("choices-or-reference-data", path, `a ${type} must have exactly one of "choices" and "referenceData", found ${hasChoices ? "both" : "neither"}`);
 		const attributes = hasReferenceData ? this.checkReferenceData(value.referenceData, [...path, "referenceData"]) : void 0;
-		if (has(value, "choicesVisibleIf")) this.queueExpression(value.choicesVisibleIf, [...path, "choicesVisibleIf"], attributes === void 0 ? { item: true } : {
-			item: true,
-			attributes
-		});
+		if (has(value, "choicesVisibleIf")) {
+			const itemValues = this.choiceValuesOf(value);
+			this.queueExpression(value.choicesVisibleIf, [...path, "choicesVisibleIf"], {
+				item: true,
+				...itemValues !== void 0 && { itemValues },
+				...attributes !== void 0 && { attributes }
+			});
+		}
 		if (hasChoices) this.checkChoices(value.choices, type, [...path, "choices"]);
 	}
 	checkChoices(value, type, path) {
@@ -92776,44 +93337,9 @@ function quoteAll(names) {
 function checkKeys(value, allowed, path, what, reporter) {
 	for (const key of Object.keys(value)) if (!allowed.includes(key)) reporter.report("unknown-key", [...path, key], `"${key}" is not a key of ${what}; allowed: ${allowed.join(", ")}`, "key");
 }
-function checkPage(value, path, isTop, check) {
-	const { reporter } = check;
-	if (!expectRecord(value, path, reporter)) return;
-	checkKeys(value, [
-		"id",
-		"title",
-		"description",
-		"choices"
-	], path, "a navigation page", reporter);
-	if (isTop) {
-		if (has(value, "id")) reporter.report("top-page-id", [...path, "id"], "the top page must not have \"id\"", "key");
-	} else if (expectKey(value, "id", path, reporter)) checkIdentifier(value.id, [...path, "id"], "a page identifier", reporter);
-	for (const key of ["title", "description"]) if (expectKey(value, key, path, reporter)) checkLocalizable(value[key], [...path, key], reporter);
-	if (!expectKey(value, "choices", path, reporter)) return;
-	const choices = expectSequence(value.choices, [...path, "choices"], reporter);
-	if (choices === void 0) return;
-	const childIds = /* @__PURE__ */ new Set();
-	choices.forEach((choice, index) => {
-		const choicePath = [
-			...path,
-			"choices",
-			index
-		];
-		const childId = checkChoice(choice, choicePath, check);
-		if (childId === void 0) return;
-		const idPath = [
-			...choicePath,
-			"page",
-			"id"
-		];
-		if (childIds.has(childId)) reporter.report("duplicate-page-id", idPath, `another choice of this page leads to a page with the identifier "${childId}"`);
-		childIds.add(childId);
-		if (isTop && childId === "forms") reporter.report("reserved-page-id", idPath, "a child of the top page must not have the identifier \"forms\", the first segment of every form URL");
-	});
-}
 function checkChoice(value, path, check) {
 	const { reporter } = check;
-	if (!expectRecord(value, path, reporter)) return void 0;
+	if (!expectRecord(value, path, reporter)) return;
 	checkKeys(value, [
 		"label",
 		"description",
@@ -92827,28 +93353,41 @@ function checkChoice(value, path, check) {
 	if (hasPage === hasForm) reporter.report("choice-target", path, `a choice must have exactly one of "page" and "form", found ${hasPage ? "both" : "neither"}`);
 	if (hasForm) {
 		const formPath = [...path, "form"];
-		if (checkIdentifier(value.form, formPath, "a form ID", reporter)) check.targets.push({
-			formId: value.form,
+		if (checkIdentifier(value.form, formPath, "a form ID", reporter)) check.forms.push({
+			id: value.form,
 			path: formPath
 		});
 	}
 	if (hasPage) {
-		checkPage(value.page, [...path, "page"], false, check);
-		const page = value.page;
-		const id = typeof page === "object" && page !== null ? page.id : void 0;
-		if (typeof id === "string") return id;
+		const { page } = value;
+		const pagePath = [...path, "page"];
+		if (!checkIdentifier(page, pagePath, "a page identifier", reporter)) return;
+		if (check.pages.some(({ id }) => id === page)) reporter.report("duplicate-page-id", pagePath, `another choice of this page leads to a page with the identifier "${page}"`);
+		check.pages.push({
+			id: page,
+			path: pagePath
+		});
 	}
 }
-function checkSiteDefinition(value) {
+function checkPageFile(value, isTop) {
 	const check = {
 		reporter: new Reporter(),
-		targets: []
+		pages: [],
+		forms: []
 	};
 	const { reporter } = check;
 	if (!expectRecord(value, [], reporter)) return check;
-	checkKeys(value, ["defaultLocale", "top"], [], "the site definition", reporter);
-	if (expectKey(value, "defaultLocale", [], reporter)) checkLocale(value.defaultLocale, ["defaultLocale"], reporter);
-	if (expectKey(value, "top", [], reporter)) checkPage(value.top, ["top"], true, check);
+	checkKeys(value, [
+		...isTop ? ["defaultLocale"] : [],
+		"title",
+		"description",
+		"choices"
+	], [], isTop ? "the top page" : "a navigation page below the top page", reporter);
+	if (isTop && expectKey(value, "defaultLocale", [], reporter)) checkLocale(value.defaultLocale, ["defaultLocale"], reporter);
+	for (const key of ["title", "description"]) if (expectKey(value, key, [], reporter)) checkLocalizable(value[key], [key], reporter);
+	if (expectKey(value, "choices", [], reporter)) expectSequence(value.choices, ["choices"], reporter)?.forEach((choice, index) => {
+		checkChoice(choice, ["choices", index], check);
+	});
 	return check;
 }
 // src/load-checks.ts
@@ -93021,6 +93560,33 @@ function resolveReferenceData(definition, data) {
 	}
 	return resolved;
 }
+// src/site-folders.ts
+var SITE_DIR = "site";
+var PAGE_FILE = "_page.yaml";
+var FORM_EXTENSION = ".yaml";
+function readSiteFolder(path, name) {
+	const folder = {
+		path,
+		name,
+		hasPageFile: false,
+		forms: [],
+		folders: [],
+		others: []
+	};
+	const entries = readdirSync(path, { withFileTypes: true }).filter((entry) => !entry.name.startsWith(".")).sort((a, b) => a.name < b.name ? -1 : 1);
+	for (const entry of entries) {
+		const entryPath = join(path, entry.name);
+		if (entry.isDirectory()) folder.folders.push(readSiteFolder(entryPath, entry.name));
+		else if (!statSync(entryPath, { throwIfNoEntry: false })?.isFile()) folder.others.push(entryPath);
+		else if (entry.name === "_page.yaml") folder.hasPageFile = true;
+		else if (entry.name.endsWith(FORM_EXTENSION)) folder.forms.push({
+			path: entryPath,
+			name: entry.name.slice(0, -5)
+		});
+		else folder.others.push(entryPath);
+	}
+	return folder;
+}
 // src/yaml.ts
 function parseYamlDocument(source, lineCounter) {
 	return (0, import_dist.parseDocument)(source, {
@@ -93029,8 +93595,6 @@ function parseYamlDocument(source, lineCounter) {
 	});
 }
 // src/lint.ts
-var SITE_FILE = "site.yaml";
-var FORMS_DIR = "forms";
 var SourceFile = class {
 	file;
 	findings = [];
@@ -93131,6 +93695,7 @@ function finding(file, rule, message) {
 		message
 	};
 }
+var IDENTIFIER_RULE = "lowercase ASCII letters and digits in groups joined by single hyphens";
 function yamlFiles(dir) {
 	return existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".yaml") && statSync(join(dir, name)).isFile()).sort() : [];
 }
@@ -93173,7 +93738,7 @@ function lintReferenceData(inputDir) {
 			source.addIssue({
 				rule: "invalid-identifier",
 				path: [],
-				message: `reference data name "${dataName}" (the file name without .yaml) must be lowercase ASCII letters and digits in groups joined by single hyphens`
+				message: `reference data name "${dataName}" (the file name without .yaml) must be ${IDENTIFIER_RULE}`
 			});
 			continue;
 		}
@@ -93193,7 +93758,7 @@ function lintReferenceData(inputDir) {
 		sources
 	};
 }
-function lintForms(inputDir, data, loaded) {
+function lintForms(inputDir, pages, data, loaded) {
 	const lookup = new Map([...data].map(([name, { info }]) => [name, info]));
 	const schemas = /* @__PURE__ */ new Map();
 	const schemaOf = (value) => {
@@ -93206,57 +93771,116 @@ function lintForms(inputDir, data, loaded) {
 		}
 		return schema;
 	};
-	const formsDir = join(inputDir, FORMS_DIR);
-	return {
-		forms: yamlFiles(formsDir).map((name) => {
-			const source = new SourceFile(join(formsDir, name));
-			if (!source.parsed) return { source };
-			const schema = schemaOf(source.value);
-			const check = checkFormDefinition(source.value, lookup, schema?.info);
-			source.add(check.reporter.issues);
-			if (schema !== void 0 && !schema.exists) source.addIssue({
-				rule: "missing-schema",
-				path: ["schema"],
-				message: `no file ${schema.file}`
+	const lintFile = (page, file, name) => {
+		const source = new SourceFile(file);
+		const valid = IDENTIFIER.test(name);
+		if (!valid) source.addIssue({
+			rule: "invalid-identifier",
+			path: [],
+			message: `form ID "${name}" (the file name without .yaml) must be ${IDENTIFIER_RULE}`
+		});
+		const form = {
+			source,
+			page,
+			...valid && { formId: name }
+		};
+		if (!source.parsed) return form;
+		const schema = schemaOf(source.value);
+		const check = checkFormDefinition(source.value, lookup, schema?.info);
+		source.add(check.reporter.issues);
+		if (schema !== void 0 && !schema.exists) source.addIssue({
+			rule: "missing-schema",
+			path: ["schema"],
+			message: `no file ${schema.file}`
+		});
+		for (const use of check.checks) {
+			if (loaded.checks.has(use.name)) continue;
+			source.addIssue({
+				rule: "missing-check",
+				path: use.path,
+				message: `no file ${use.name}.mjs in ${loaded.dir}`
 			});
-			for (const use of check.checks) {
-				if (loaded.checks.has(use.name)) continue;
-				source.addIssue({
-					rule: "missing-check",
-					path: use.path,
-					message: `no file ${use.name}.mjs in ${loaded.dir}`
-				});
-			}
-			return {
-				source,
-				check,
-				...schema && { schema }
-			};
-		}),
+		}
+		return {
+			...form,
+			check,
+			...schema && { schema }
+		};
+	};
+	return {
+		forms: pages.flatMap((page) => page.folder.forms.map(({ path, name }) => lintFile(page, path, name))),
 		schemas: [...schemas.values()]
 	};
 }
 function lintSite(inputDir) {
-	const file = join(inputDir, SITE_FILE);
-	if (!existsSync(file)) return { findings: [finding(file, "missing-site-definition", "the input directory has no site definition")] };
-	const source = new SourceFile(file);
-	const { findings } = source;
-	if (!source.parsed) return {
-		findings,
-		source
+	const site = {
+		findings: [],
+		pages: []
 	};
-	const { reporter, targets } = checkSiteDefinition(source.value);
-	source.add(reporter.issues);
+	const siteDir = join(inputDir, SITE_DIR);
+	if (lstatSync(siteDir, { throwIfNoEntry: false })?.isDirectory() === true) lintFolder(readSiteFolder(siteDir, SITE_DIR), 0, site);
+	else site.findings.push(finding(siteDir, "missing-site-definition", "the input directory has no site definition"));
+	return site;
+}
+function lintFolder(folder, depth, site) {
+	const { findings } = site;
+	for (const path of folder.others) findings.push(finding(path, "invalid-site-file", `every file of the site definition is ${PAGE_FILE} or a form definition named <form ID>.yaml`));
+	const page = { folder };
+	site.pages.push(page);
+	if (folder.hasPageFile) {
+		page.source = new SourceFile(join(folder.path, PAGE_FILE));
+		if (page.source.parsed) {
+			page.check = checkPageFile(page.source.value, depth === 0);
+			page.source.add(page.check.reporter.issues);
+		}
+	} else findings.push(finding(join(folder.path, PAGE_FILE), depth === 0 ? "missing-site-definition" : "missing-page-file", `the folder has no ${PAGE_FILE}, which holds the page's title, description, and choices`));
+	for (const { id, path } of page.check?.pages ?? []) {
+		if (folder.folders.some(({ name }) => name === id)) continue;
+		page.source?.addIssue({
+			rule: "missing-page",
+			path,
+			message: `no folder "${id}" next to this file`
+		});
+	}
+	for (const child of folder.folders) {
+		if (!IDENTIFIER.test(child.name)) findings.push(finding(child.path, "invalid-identifier", `page identifier "${child.name}" (the folder's name) must be ${IDENTIFIER_RULE}`));
+		else if (depth === 0 && child.name === "forms") findings.push(finding(child.path, "reserved-page-id", "a child of the top page must not have the identifier \"forms\", the first segment of every form URL"));
+		else if (page.check?.pages.every(({ id }) => id !== child.name)) findings.push(finding(child.path, "unlisted-page", `no choice of ${page.source?.file} leads to this page`));
+		lintFolder(child, depth + 1, site);
+	}
+}
+function siteDefinition(pages) {
+	const byFolder = new Map(pages.map((page) => [page.folder, page]));
+	const fileOf = (folder) => byFolder.get(folder)?.source?.value;
+	const build = (folder) => {
+		const { title, description, choices } = fileOf(folder);
+		return {
+			title,
+			description,
+			choices: choices.map(({ page, ...choice }) => {
+				const child = folder.folders.find(({ name }) => name === page);
+				return child === void 0 ? choice : {
+					...choice,
+					page: {
+						id: child.name,
+						...build(child)
+					}
+				};
+			}),
+			forms: folder.forms.map(({ name }) => name)
+		};
+	};
+	const [top] = pages;
+	if (top === void 0) throw new Error("unreachable: no top page");
 	return {
-		findings,
-		source,
-		targets
+		defaultLocale: fileOf(top.folder).defaultLocale,
+		top: build(top.folder)
 	};
 }
 function declareForms(forms) {
 	const declared = /* @__PURE__ */ new Map();
 	for (const form of forms) {
-		const formId = form.check?.formId;
+		const { formId } = form;
 		if (formId === void 0) continue;
 		const first = declared.get(formId);
 		if (first === void 0) {
@@ -93265,8 +93889,8 @@ function declareForms(forms) {
 		}
 		form.source.addIssue({
 			rule: "duplicate-form-id",
-			path: ["formId"],
-			message: `form ID "${formId}" is already declared in ${first.source.file}`
+			path: [],
+			message: `form ID "${formId}" is already declared by ${first.source.file}`
 		});
 	}
 	return declared;
@@ -93275,7 +93899,7 @@ function checkIssueFormNames(declared) {
 	const names = /* @__PURE__ */ new Map();
 	for (const { source } of declared.values()) {
 		const definition = source.value;
-		if (definition.emitIssueForm !== true) continue;
+		if (!isRecord(definition) || definition.emitIssueForm !== true) continue;
 		const name = defaultText(definition.title);
 		if (name === void 0) continue;
 		const first = names.get(name);
@@ -93287,22 +93911,28 @@ function checkIssueFormNames(declared) {
 		else names.set(name, source);
 	}
 }
-function checkTargets({ source: site, targets }, forms, declared) {
-	if (site === void 0 || targets === void 0) return;
-	if (forms.every(({ check }) => check?.formId !== void 0)) for (const { formId, path } of targets) {
-		if (declared.has(formId)) continue;
-		site.addIssue({
+function checkTargets({ pages }, forms, declared) {
+	if (forms.every(({ formId }) => formId !== void 0)) for (const { source, check } of pages) for (const { id, path } of check?.forms ?? []) {
+		if (declared.has(id)) continue;
+		source?.addIssue({
 			rule: "missing-form",
 			path,
-			message: `no form definition declares the form ID "${formId}"`
+			message: `no form definition has the form ID "${id}"`
 		});
 	}
-	const targeted = new Set(targets.map(({ formId }) => formId));
-	for (const [formId, { source }] of declared) {
-		if (targeted.has(formId)) continue;
-		source.addIssue({
+	const targeted = new Set(pages.flatMap(({ check }) => check?.forms.map(({ id }) => id) ?? []));
+	const allRead = pages.every(({ check }) => check !== void 0);
+	for (const [formId, { source, page }] of declared) {
+		if (page.check === void 0) continue;
+		if (page.check.forms.some(({ id }) => id === formId)) continue;
+		if (targeted.has(formId)) source.addIssue({
+			rule: "unlisted-form",
+			path: [],
+			message: `other pages lead to the form "${formId}", and ${page.source?.file}, the page of its folder, does not; add a choice there, or move the file to the folder of a page that leads to it`
+		});
+		else if (allRead) source.addIssue({
 			rule: "untargeted-form",
-			path: ["formId"],
+			path: [],
 			message: `no choice of the site definition targets the form "${formId}"`
 		});
 	}
@@ -93337,7 +93967,10 @@ function resolveForms(declared, data, checks) {
 		if (![...check.references].every((name) => usable.has(name))) continue;
 		if (!check.checks.every(({ name }) => checks.has(name))) continue;
 		if (schema !== void 0 && schema.info === void 0) continue;
-		const definition = source.value;
+		const definition = {
+			formId,
+			...source.value
+		};
 		const resolved = resolveReferenceData(definition, usable);
 		if (definition.emitIssueForm === true) checkIssueFormOptions(definition, resolved, source);
 		if (schema?.info !== void 0) source.add(checkFormAgainstSchema(definition, resolved, schema.info));
@@ -93352,8 +93985,8 @@ async function lintDefinitions(inputDir, options = {}) {
 }
 function lintLoaded(inputDir, loaded, options = {}) {
 	const data = lintReferenceData(inputDir);
-	const { forms, schemas } = lintForms(inputDir, data.files, loaded);
 	const site = lintSite(inputDir);
+	const { forms, schemas } = lintForms(inputDir, site.pages, data.files, loaded);
 	const declared = declareForms(forms);
 	checkIssueFormNames(declared);
 	checkTargets(site, forms, declared);
@@ -93366,8 +93999,9 @@ function lintLoaded(inputDir, loaded, options = {}) {
 		run: check.run
 	});
 	const resolved = resolveForms(declared, data.files, checks);
+	const siteFindings = [...site.findings, ...site.pages.flatMap(({ source }) => source?.findings ?? [])];
 	const findings = [
-		...site.findings,
+		...siteFindings,
 		...forms.flatMap(({ source }) => source.findings),
 		...data.sources.flatMap((source) => source.findings),
 		...schemas.flatMap((schema) => schema.findings),
@@ -93375,12 +94009,12 @@ function lintLoaded(inputDir, loaded, options = {}) {
 	];
 	if (options.issueForms) {
 		const allRead = formsChecked && resolved.size === declared.size;
-		const differences = compareIssueForms(inputDir, emittedIssueForms(resolved), allRead);
+		const differences = compareEmittedFiles(inputDir, emittedFiles(resolved), allRead);
 		for (const difference of differences) findings.push(issueFormFinding(difference, declared));
 	}
 	return {
 		findings,
-		...site.source?.hasErrors === false && { site: site.source.value },
+		...!siteFindings.some(({ severity }) => severity === "error") && { site: siteDefinition(site.pages) },
 		forms: resolved,
 		checks
 	};
@@ -93391,20 +94025,21 @@ var DIFFERENCE_RULES = {
 	"not-emitted": "issue-form-not-emitted",
 	orphaned: "issue-form-orphaned"
 };
-function issueFormFinding({ kind, file, formId }, declared) {
+function issueFormFinding({ kind, file, emitted }, declared) {
 	const rule = DIFFERENCE_RULES[kind];
 	const command = `run: ${EMIT_COMMAND}`;
+	const what = emitted?.property === "issueMetadata" ? "a metadata template" : "an issue form";
 	const messages = {
-		missing: `the form emits an issue form, and ${file} does not exist; ${command}`,
-		outdated: `${file} is not the issue form this definition emits; ${command}`,
-		"not-emitted": `${file} was not written by rich-issue-forms, so the issue form cannot be emitted there; rename or remove it`,
-		orphaned: `no form emits this issue form; ${command} to remove it`
+		missing: `the form emits ${what}, and ${file} does not exist; ${command}`,
+		outdated: `${file} is not what this definition emits; ${command}`,
+		"not-emitted": `${file} was not written by rich-issue-forms, so the form cannot emit ${what} there; rename or remove it`,
+		orphaned: `no form emits this file; ${command} to remove it`
 	};
-	const declaration = formId === void 0 ? void 0 : declared.get(formId);
-	if (declaration === void 0) return finding(file, rule, messages[kind]);
+	const declaration = emitted && declared.get(emitted.formId);
+	if (emitted === void 0 || declaration === void 0) return finding(file, rule, messages[kind]);
 	return declaration.source.place({
 		rule,
-		path: ["emitIssueForm"],
+		path: [emitted.property],
 		message: messages[kind]
 	});
 }
@@ -93412,7 +94047,7 @@ function checkIssueFormOptions(definition, resolved, source) {
 	const reserved = (text) => text.toLowerCase() === "none";
 	if (reserved(definition.formId)) source.addIssue({
 		rule: "issue-form-reserved-option",
-		path: ["formId"],
+		path: [],
 		message: `the form ID "${definition.formId}" is the only option of the issue form's Form ID element, and GitHub does not accept "None" in any case as an option`
 	});
 	const resolvedFields = fieldElements(resolved);
@@ -93449,4 +94084,4 @@ function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;
 	return `${finding.file}${position}: ${finding.severity} ${finding.rule}: ${finding.message} (at ${finding.path})`;
 }
-export { isChoiceType as $, fieldNames as A, IDENTIFIER as B, readBody as C, writeSections as D, writeIssue as E, SchemaValidator as F, checksOf as G, placePages as H, message as I, isIncluded as J, registerCheck as K, SCHEMAS_DIR as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, createForm as P, formTitle as Q, isRecord as R, fieldsOf as S, readSections as T, formatPath as U, pagesLeadingToForm as V, CheckValidator as W, escapeHtml as X, descriptionHtml as Y, fieldElements as Z, emittedIssueForms as _, parseYamlDocument as a, UnwritableValueError as b, guardExit as c, observedErrors as d, isMultipleChoice as et, onObservedError as f, compareIssueForms as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, require_dist as it, trackedFields as j, currentValuesIn as k, installGuard as l, untilIdle as m, SITE_FILE as n, localesOf as nt, DATA_DIR as o, ticks as p, normalizeText as q, formatFinding as r, localize as rt, CHECKS_DIR as s, FORMS_DIR as t, defaultText as tt, isLoading as u, issueFormDir as v, readFormIdSection as w, compareParts as x, issueFormFileName as y, DefinitionError as z };
+export { normalizeFieldText as $, fieldNames as A, message as B, readBody as C, writeSections as D, writeIssue as E, isDateTime as F, pagesLeadingToForm as G, isRecord as H, localPart as I, CheckValidator as J, placePages as K, createForm as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, isDate as P, areCustomEntries as Q, namedChoices as R, fieldsOf as S, readSections as T, DefinitionError as U, SCHEMAS_DIR as V, IDENTIFIER as W, registerCheck as X, checksOf as Y, isIncluded as Z, issueFormDir as _, DATA_DIR as a, isMultipleChoice as at, codeBlock as b, installGuard as c, localize as ct, onObservedError as d, descriptionHtml as et, ticks as f, emittedFiles as g, compareEmittedFiles as h, SITE_DIR as i, isChoiceType as it, trackedFields as j, currentValuesIn as k, isLoading as l, require_dist as lt, FORM_ID_ELEMENT_ID as m, lintDefinitions as n, fieldElements as nt, CHECKS_DIR as o, defaultText as ot, untilIdle as p, formatPath as q, parseYamlDocument as r, formTitle as rt, guardExit as s, localesOf as st, formatFinding as t, escapeHtml as tt, observedErrors as u, issueFormFileName as v, readFormIdSection as w, compareParts as x, UnwritableValueError as y, SchemaValidator as z };

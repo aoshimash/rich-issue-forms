@@ -18,11 +18,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  formatVersionRecord,
-  VERSION_RECORD,
-  type VersionRecord,
-} from "./prebuilt-files";
+import type { VersionRecord } from "./prebuilt-files";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SKILL = join(ROOT, "skills/rich-issue-forms");
@@ -31,7 +27,6 @@ const DEPLOY_WORKFLOW = ".github/workflows/rich-issue-forms-deploy.yml";
 const CHECK_WORKFLOW = ".github/workflows/rich-issue-forms-check.yml";
 const ISSUE_CHECK_WORKFLOW =
   ".github/workflows/rich-issue-forms-issue-check.yml";
-const COPY_DIR = ".github/rich-issue-forms";
 
 const release = JSON.parse(
   readFileSync(join(SKILL, "assets/rich-issue-forms/version.json"), "utf8"),
@@ -98,31 +93,6 @@ function snapshot(dir = ""): Record<string, string> {
   return result;
 }
 
-// An installation by a release that copied the prebuilt files: scripts, the
-// workflows that ran them, the version record, and definitions of the
-// repository's own.
-function installCopy(options: { issueCheck: boolean }): void {
-  const paths = [
-    `${COPY_DIR}/generate-site.js`,
-    `${COPY_DIR}/form-site/form-site.js`,
-    DEPLOY_WORKFLOW,
-    ...(options.issueCheck ? [ISSUE_CHECK_WORKFLOW] : []),
-  ];
-  const files: Record<string, string> = {};
-  for (const path of paths) {
-    file(path, `old ${path}`);
-    files[path] = sha256(path);
-  }
-  writeRecord({ version: "0.0.1", files });
-  file("rich-issue-forms/site/_page.yaml", "own site definition");
-  file("rich-issue-forms/site/mine.yaml", "own form");
-  file("rich-issue-forms/checks/check.mjs", "own check");
-}
-
-function writeRecord(record: VersionRecord): void {
-  file(VERSION_RECORD, formatVersionRecord(record));
-}
-
 // Names `ref` in every reference to an action of rich-issue-forms.
 function reference(path: string, ref: string): void {
   file(
@@ -133,19 +103,6 @@ function reference(path: string, ref: string): void {
     ),
   );
 }
-
-describe("status", () => {
-  it("says whether the definitions are in the layout of an earlier release", () => {
-    expect(run("status").output).toContain(
-      "Definitions: rich-issue-forms/site/_page.yaml does not exist",
-    );
-    file("rich-issue-forms/site.yaml", "own");
-    file("rich-issue-forms/forms/mine.yaml", "own form");
-    expect(run("status").output).toContain(
-      "Definitions: rich-issue-forms/site.yaml and rich-issue-forms/forms, in the layout of an earlier release",
-    );
-  });
-});
 
 describe("setup", () => {
   it("writes workflows that run the release's actions, and the starting definitions, and nothing else", () => {
@@ -240,7 +197,7 @@ describe("setup", () => {
   });
 });
 
-describe("update of the references", () => {
+describe("update", () => {
   it("changes only the version of the actions, in every workflow that names one", () => {
     run("setup", "--issue-check-workflow", "yes");
     // The maintainer's own changes to a workflow, and a workflow of their own.
@@ -309,115 +266,5 @@ describe("update of the references", () => {
     const result = run("update");
     expect(result.status).toBe(1);
     expect(result.output).toContain("Use setup instead");
-  });
-});
-
-describe("update of a copy", () => {
-  it("replaces the copied files with the workflows, and keeps everything else byte-identical", () => {
-    installCopy({ issueCheck: false });
-    const definitions = snapshot("rich-issue-forms");
-    file(".github/workflows/ci.yml", "own workflow");
-    expect(run("status").output).toContain(
-      "Installed: 0.0.1 (as copied files)",
-    );
-
-    const result = run("update");
-    expect(result.status).toBe(0);
-    expect(result.output).toContain(
-      `Updated rich-issue-forms from 0.0.1 to ${release.version}.`,
-    );
-    expect(snapshot("rich-issue-forms")).toEqual(definitions);
-    expect(read(".github/workflows/ci.yml")).toBe("own workflow");
-    expect(existsSync(join(repo, COPY_DIR))).toBe(false);
-    // The issue check workflow stays not installed.
-    expect(existsSync(join(repo, ISSUE_CHECK_WORKFLOW))).toBe(false);
-    expect(references(DEPLOY_WORKFLOW)).toEqual([
-      `generate-site@v${release.version}`,
-    ]);
-    expect(references(CHECK_WORKFLOW)).toEqual([
-      `check-definitions@v${release.version}`,
-    ]);
-    expect(run("update").output).toContain("Nothing to update");
-  });
-
-  it("keeps an installed issue check workflow installed", () => {
-    installCopy({ issueCheck: true });
-    expect(run("update").status).toBe(0);
-    expect(references(ISSUE_CHECK_WORKFLOW)).toEqual([
-      `check-issue@v${release.version}`,
-    ]);
-  });
-
-  it("refuses to delete or overwrite a modified, missing, or unlisted file unless told to", () => {
-    installCopy({ issueCheck: false });
-    file(`${COPY_DIR}/generate-site.js`, "edited here");
-    rmSync(join(repo, DEPLOY_WORKFLOW));
-    file(`${COPY_DIR}/notes.txt`, "added here");
-    symlinkSync(join(repo, "nowhere"), join(repo, `${COPY_DIR}/link`));
-    file(CHECK_WORKFLOW, "own workflow");
-    const before = snapshot();
-
-    const refused = run("update");
-    expect(refused.status).toBe(1);
-    for (const path of [
-      `${COPY_DIR}/generate-site.js`,
-      DEPLOY_WORKFLOW,
-      `${COPY_DIR}/notes.txt`,
-      `${COPY_DIR}/link`,
-      CHECK_WORKFLOW,
-    ]) {
-      expect(refused.output).toContain(`  ${path}\n`);
-    }
-    expect(snapshot()).toEqual(before);
-
-    expect(run("update", "--overwrite-modified").status).toBe(0);
-    expect(existsSync(join(repo, COPY_DIR))).toBe(false);
-    expect(references(CHECK_WORKFLOW)).toHaveLength(1);
-  });
-
-  it("can be completed after it stopped part way", () => {
-    installCopy({ issueCheck: false });
-    const record = read(VERSION_RECORD);
-    // A directory at a workflow's path cannot be replaced by a file.
-    mkdirSync(join(repo, CHECK_WORKFLOW, "in-the-way"), { recursive: true });
-    expect(run("update", "--overwrite-modified").status).toBe(2);
-    expect(read(VERSION_RECORD)).toBe(record);
-    rmSync(join(repo, CHECK_WORKFLOW), { recursive: true });
-    expect(run("status").output).toContain(
-      "Installed: 0.0.1 (as copied files)",
-    );
-    expect(run("update").status).toBe(1);
-    expect(run("update", "--overwrite-modified").status).toBe(0);
-    expect(existsSync(join(repo, COPY_DIR))).toBe(false);
-  });
-
-  it("refuses a downgrade and a version that is not SemVer", () => {
-    installCopy({ issueCheck: false });
-    const record = JSON.parse(read(VERSION_RECORD)) as VersionRecord;
-    writeRecord({ ...record, version: "99.0.0" });
-    const before = snapshot();
-    const result = run("update");
-    expect(result.status).toBe(1);
-    expect(result.output).toContain("does not downgrade");
-    expect(snapshot()).toEqual(before);
-    writeRecord({ ...record, version: "1.0.0-01" });
-    expect(run("update").status).toBe(2);
-  });
-
-  it("rejects a version record that lists a file outside the copied paths, deleting nothing", () => {
-    installCopy({ issueCheck: false });
-    file("README.md", "own");
-    const record = JSON.parse(read(VERSION_RECORD)) as VersionRecord;
-    for (const path of ["README.md", `${COPY_DIR}/../../README.md`]) {
-      writeRecord({
-        ...record,
-        files: { ...record.files, [path]: sha256("README.md") },
-      });
-      const before = snapshot();
-      const result = run("update", "--overwrite-modified");
-      expect(result.status).toBe(2);
-      expect(result.output).toContain("not a valid version record");
-      expect(snapshot()).toEqual(before);
-    }
   });
 });
