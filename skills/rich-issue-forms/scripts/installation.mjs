@@ -335,7 +335,10 @@ function update(root) {
   }
   const from = [...new Set(older.map(({ version }) => version))].join(", ");
   console.log(`Updated rich-issue-forms from ${from} to ${release}.`);
-  list("Changed references", older.map(describe));
+  list(
+    "Changed references",
+    older.map((reference) => `${describe(reference)} -> @v${release}`),
+  );
   console.log(`Nothing under ${DEFINITIONS_DIR}/ was read or written.`);
 }
 
