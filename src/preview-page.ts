@@ -14,6 +14,7 @@ import {
   EVENTS_PATH,
   MENU_MAP_DATA_ID,
   MENU_MAP_PATH,
+  NEW_ISSUE_PATH,
   PREVIEW_NOTICE_ID,
 } from "./preview-notice";
 
@@ -60,6 +61,46 @@ if (menu !== undefined) {
   const area = document.querySelector(".rifp-menu-map");
   // menuMapHtml escapes every text.
   if (area !== null) area.innerHTML = menuMapHtml(menu, locale, from);
+}
+
+// What stands in for GitHub's new-issue page: the title and the body of the
+// query, in fields that can be pasted into, as there.
+
+function issueField(
+  field: HTMLInputElement | HTMLTextAreaElement,
+  label: PreviewMessageKey,
+  value: string,
+): HTMLLabelElement {
+  field.value = value;
+  const area = document.createElement("label");
+  area.append(text(label), field);
+  return area;
+}
+
+if (location.pathname === NEW_ISSUE_PATH) {
+  document.documentElement.lang = displayLocale(["en", "ja"], "en");
+  document.title = text("newIssue");
+  const query = new URLSearchParams(location.search);
+  const heading = document.createElement("h1");
+  heading.className = "rif-title";
+  heading.textContent = text("newIssue");
+  const intro = document.createElement("p");
+  intro.textContent = text("newIssueIntro");
+  const body = document.createElement("textarea");
+  body.rows = 24;
+  body.placeholder = text("pasteBody");
+  document
+    .querySelector(".rifp-new-issue")
+    ?.append(
+      heading,
+      intro,
+      issueField(
+        document.createElement("input"),
+        "issueTitle",
+        query.get("title") ?? "",
+      ),
+      issueField(body, "issueBody", query.get("body") ?? ""),
+    );
 }
 
 // Marks on the fields that changed since this tab showed the form before. Rules

@@ -7,7 +7,7 @@ import type { FormDefinition } from "./definition";
 import { withUtcOffsets } from "./input-type";
 import { writeIssue } from "./issue-body";
 import { metadataTemplateOf } from "./issue-metadata";
-import { type Handover, handover, type Repository } from "./new-issue";
+import { type Handover, handover, type NewIssueTarget } from "./new-issue";
 import type { RecordForm } from "./record-form";
 
 export interface CompletionHandlers {
@@ -32,7 +32,7 @@ export interface CompletionHandlers {
 export function writeOnCompletion(
   model: Model,
   definition: FormDefinition,
-  repository: Repository,
+  target: NewIssueTarget,
   record: RecordForm | undefined,
   handlers: CompletionHandlers,
 ): void {
@@ -47,7 +47,7 @@ export function writeOnCompletion(
     }
     try {
       written = handover(
-        repository,
+        target,
         writeIssue(
           definition,
           withUtcOffsets(definition, record?.requestedValues() ?? sender.data),

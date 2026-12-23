@@ -34,9 +34,11 @@ beforeEach(() => {
   definitions = join(repo, "rich-issue-forms");
   cases = join(definitions, "cases", "new-environment.yaml");
   emitted = join(repo, EMITTED);
-  cpSync(join(root, "rich-issue-forms"), definitions, { recursive: true });
+  cpSync(join(root, "sample/rich-issue-forms"), definitions, {
+    recursive: true,
+  });
   mkdirSync(join(repo, ".github", "ISSUE_TEMPLATE"), { recursive: true });
-  cpSync(join(root, EMITTED), emitted);
+  cpSync(join(root, "sample", EMITTED), emitted);
 });
 
 afterEach(() => {
@@ -51,7 +53,7 @@ async function run(files = [cases]) {
 const caseCount = (
   parse(
     readFileSync(
-      join(root, "rich-issue-forms/cases/new-environment.yaml"),
+      join(root, "sample/rich-issue-forms/cases/new-environment.yaml"),
       "utf8",
     ),
   ) as {

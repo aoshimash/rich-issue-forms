@@ -40,5 +40,10 @@ jobs:
           fi
       - run: npm run lint-sample
       - run: npm run check-sample
-      # The action of this commit, as repositories run it on a pull request.
+      # The actions of this commit, on the samples where a repository has its
+      # definitions: at the root.
+      - run: cp -R sample/. .
       - uses: $/actions/check-definitions
+      - uses: $/actions/generate-site
+        with:
+          output: ${{ runner.temp }}/form-site

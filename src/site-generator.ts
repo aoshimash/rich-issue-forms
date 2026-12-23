@@ -17,7 +17,7 @@ import {
   localesOf,
   localize,
 } from "./locale";
-import { parseRepository } from "./new-issue";
+import { parseRepository, type StandIn } from "./new-issue";
 import type { NavigationData, PageData, Trail } from "./page-data";
 import { trailHtml } from "./page-header";
 import {
@@ -48,8 +48,8 @@ export interface GenerateOptions {
   // The built form site runtime: the script and the styles.
   runtimeDir: string;
   // `<owner>/<name>`: the repository whose new-issue page the forms open
-  // (decision 29).
-  repository: string;
+  // (decision 29), or what stands in for it (decision 66).
+  repository: string | StandIn;
   // Passed to the linter (src/lint.ts).
   settle?: LintOptions["settle"];
 }
@@ -126,10 +126,11 @@ export async function generateSite({
   inputDir,
   outDir,
   runtimeDir,
-  repository: repositoryText,
+  repository: target,
   settle,
 }: GenerateOptions): Promise<GeneratedSite> {
-  const repository = parseRepository(repositoryText);
+  const repository =
+    typeof target === "string" ? parseRepository(target) : target;
   // The definitions are checked by the linter, the one implementation of
   // their rules. Any error stops generation; warnings do not.
   const { findings, site, forms, checks } = await lintDefinitions(inputDir, {

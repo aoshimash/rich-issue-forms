@@ -1257,7 +1257,7 @@ A repository's workflows call `aoshimash/rich-issue-forms/actions/<name>@v<versi
 - *The workflows belong to the repository.* Dependabot edits them, and so may the maintainer, so there is no record of their hashes, and update changes only the version in them. A change to the templates in a later release therefore does not reach existing repositories; the release notes have to say what to change.
 - *A check on pull requests.* An update now arrives as a pull request without an agent, and somebody who edits a definition by hand has no linter in the repository any more. The workflow runs only when the forms, the issue templates, or its own files change. Warnings do not fail it (`--allow-warnings`): a new version may add a warning, which must not hold back the update. The skill still treats a warning as a finding.
 - *One way, not two.* Keeping the copy as an option would mean two setups to document, test, and update. A repository that must not depend on this project can fork it and name the fork.
-- *This repository runs the actions of its own commit* (`$/actions/<name>`), so that a change to them is tested before a release. "`$/` always resolves against the repository of the file it appears in" (GitHub Docs, "Workflow syntax for GitHub Actions", read 2026-12-23). A test compares its workflows with the templates.
+- *This repository runs the actions of its own commit* (`$/actions/<name>`), so that a change to them is tested before a release. Since [decision 66](#66-the-sample-forms-are-tried-on-the-users-computer-and-this-repositorys-form-site-is-for-debugging), only on pull requests, in `ci.yml`. "`$/` always resolves against the repository of the file it appears in" (GitHub Docs, "Workflow syntax for GitHub Actions", read 2026-12-23). A test compares its deploy workflow with the template.
 
 **Private repository.** While this repository is private, its actions can be used only by private repositories of the same owner, after its Actions settings allow it: "Access is allowed only from private repositories" (GitHub Docs, "Managing GitHub Actions settings for a repository", read 2026-12-23). The maintainer plans to make it public later. It is MIT licensed since 2026-12-23, as the form library is.
 
@@ -1610,3 +1610,34 @@ The local preview (decision 11) adds to the pages it serves:
 **Unverified:** an agent following the skill's new instructions, with any product; Safari and Firefox; Windows; an agent whose sandbox keeps a temporary directory of its own, which the form author's terminal does not share.
 
 **Revisit if** agents do not read the comments without being told each time, or the agent products agree on a way to pass on a selected element.
+
+## 66. The sample forms are tried on the user's computer, and this repository's form site is for debugging
+
+Decided by the maintainer on 2026-12-23: users get a way to try the forms on their own computer at once, instead of a public site that sends trial issues somewhere; a form site for the maintainer's own debugging stays; and issues to this repository are written with GitHub's issue forms, not with rich-issue-forms. The details below were not discussed one by one and are proposed with this change.
+
+- `git clone --depth 1 https://github.com/aoshimash/rich-issue-forms.git && node rich-issue-forms/try.mjs` starts the local preview (decision 11) of the sample forms from the prebuilt files.
+- Completing a form there opens a page of the preview with the title and the text of the issue. With `<owner>/<name>`, it opens that repository's new-issue page, as the preview does otherwise. `--show-issue` gives the same page for any definitions.
+- The sample definitions and their emitted issue templates are in `sample/`, laid out as the root of a repository that uses rich-issue-forms.
+- This repository's workflow still deploys the sample forms on every change to the default branch. The site is for the maintainer to debug with, so the documents do not link to it, and its forms open the new-issue page of the maintainer's private test repository.
+- The issue check workflow is removed here, because no issue written by a form arrives here.
+
+**Why.**
+
+- *Creating a trial issue in somebody else's repository is a hurdle.* The maintainer named this as the reason against a repository for trial issues. It also asks for a repository of one's own before anything can be seen.
+- *A page in place of GitHub's, not a preview of the issue in the form.* Everything up to it is what a requester of a real form site goes through, including the paste of a long issue (decision 59). The form site runtime gets the page's address in place of the repository; nothing else in it differs.
+- *The text as written, not rendered.* It is what the requester sees on GitHub's new-issue page. Rendering it would need a Markdown library, and would still not be GitHub's.
+- *Samples in their own directory.* The emitted templates have to be in `.github/ISSUE_TEMPLATE/` next to the definitions (decision 29), and at the root of this repository they were offered to everybody who opens an issue here. A site whose issues go to another repository no longer needs them at the root.
+- *The deploy workflow runs the site generator, not the action.* The action reads the definitions at the root and passes the repository it runs in, which is right for every repository that uses it. `ci.yml` copies `sample/` to the root and runs the actions `check-definitions` and `generate-site`, so both are still tested before a release.
+
+**Considered and left out.**
+
+- *`npx github:aoshimash/rich-issue-forms`.* npm 12 refuses to install from Git unless the user allows it (`allow-git`, by default `none`).
+- *An npm package.* One command without Git, but another place to release to. Nothing else needs it (decision 51).
+- *A public repository for trial issues.* Decided against by the maintainer, as above.
+- *No deployed site.* The maintainer debugs on it.
+
+**Verified** on 2026-12-23 on Linux: `try.mjs` started from outside the repository, without `npm ci`, with Node.js 22.24, 24, and 26. In headless Chromium, the page showed the title and the text of a short issue, and a long issue could be pasted into it; the browser sent no request to another host.
+
+**Unverified:** macOS and Windows; the deployed site with its issues going to the test repository. The emitted template that the bug report form names does not exist there, and what GitHub opens then was not tried.
+
+**Revisit if** users ask for a site to try without a terminal.

@@ -112,4 +112,4 @@ cases:
         rule: expression
 ```
 
-The sample form's cases are in [rich-issue-forms/cases/new-environment.yaml](../rich-issue-forms/cases/new-environment.yaml).
+The sample form's cases are in [rich-issue-forms/cases/new-environment.yaml](../sample/rich-issue-forms/cases/new-environment.yaml).

@@ -32,6 +32,7 @@ import {
   EVENTS_PATH,
   MENU_MAP_DATA_ID,
   MENU_MAP_PATH,
+  NEW_ISSUE_PATH,
   PREVIEW_NOTICE_ID,
 } from "./preview-notice";
 import { DATA_DIR } from "./reference-data";
@@ -62,8 +63,9 @@ export interface PreviewOptions {
   inputDir: string;
   // The built form site runtime, as for the site generator.
   runtimeDir: string;
-  // `<owner>/<name>`, as for the site generator.
-  repository: string;
+  // `<owner>/<name>`, as for the site generator. Without it, completing a form
+  // opens a page of the preview that shows the issue (decision 66).
+  repository?: string;
   // 0 lets the operating system pick an unused port.
   port: number;
   // The file that takes the form author's comments. Without it, a page has no
@@ -105,20 +107,26 @@ export function isDefinitionChange(relativePath: string | null): boolean {
   );
 }
 
-// What the preview adds to every page it serves: a notice that completing a
-// form opens the real new-issue page, and the script that reloads the page when
+// What the preview adds to every page it serves: a notice of what completing a
+// form does, and the script that reloads the page when
 // a regeneration has a different build number than the page, and draws the rest.
 export function previewAdditions(
-  repository: string,
+  repository: string | undefined,
   build: number,
   takesComments = false,
 ): string {
-  const { owner, name } = parseRepository(repository);
-  const issues = `https://github.com/${owner}/${name}/issues`;
-  return `<p id="${PREVIEW_NOTICE_ID}" data-build="${build}"${takesComments ? " data-takes-comments" : ""}>Local preview. Completing a form opens the real new-issue page of <a href="${escapeHtml(issues)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.</p>
+  return `<p id="${PREVIEW_NOTICE_ID}" data-build="${build}"${takesComments ? " data-takes-comments" : ""}>Local preview. ${completionNotice(repository)}</p>
 <link rel="stylesheet" href="/_preview/page.css">
 <script type="module" src="/_preview/page.js"></script>
 `;
+}
+
+function completionNotice(repository: string | undefined): string {
+  if (repository === undefined)
+    return "Completing a form shows the issue it writes. Nothing is sent to GitHub.";
+  const { owner, name } = parseRepository(repository);
+  const issues = `https://github.com/${owner}/${name}/issues`;
+  return `Completing a form opens the real new-issue page of <a href="${escapeHtml(issues)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.`;
 }
 
 function addToPage(html: string, additions: string): string {
@@ -175,9 +183,24 @@ function menuMapPage(menu: MenuMap): string {
 `;
 }
 
+// The script of the additions fills it in from the query, in the display locale.
+const NEW_ISSUE_PAGE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New issue</title>
+<link rel="stylesheet" href="${SITE_STYLES}">
+</head>
+<body>
+<main class="rifp-new-issue"></main>
+</body>
+</html>
+`;
+
 export async function startPreview(options: PreviewOptions): Promise<Preview> {
   const { inputDir, runtimeDir, repository, port, comments, log } = options;
-  parseRepository(repository);
+  if (repository !== undefined) parseRepository(repository);
   const addComment = comments === undefined ? undefined : commentFile(comments);
   const workDir = mkdtempSync(join(tmpdir(), "rich-issue-forms-preview-"));
   // The latest regeneration: the directory that holds its site, or its error.
@@ -211,7 +234,7 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
         inputDir,
         outDir,
         runtimeDir,
-        repository,
+        repository: repository ?? { newIssuePage: NEW_ISSUE_PATH },
       });
       menu = menuMap(site, forms);
       siteDir = outDir;
@@ -363,6 +386,12 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
       response
         .writeHead(200, { "Content-Type": CONTENT_TYPES[".html"] })
         .end(addToPage(menuMapPage(menu), additions));
+      return;
+    }
+    if (pathname === NEW_ISSUE_PATH && repository === undefined) {
+      response
+        .writeHead(200, { "Content-Type": CONTENT_TYPES[".html"] })
+        .end(addToPage(NEW_ISSUE_PAGE, additions));
       return;
     }
     const file = resolve(siteDir, `.${pathname}`);

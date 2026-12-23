@@ -1,7 +1,7 @@
 // The prebuilt Node.js programs run from a directory that holds only the
 // prebuilt files, on a repository that holds only the definitions, with
 // nothing to install (decisions 14 and 51).
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   appendFileSync,
   cpSync,
@@ -25,7 +25,9 @@ beforeAll(() => {
   cpSync(join(root, ".github/rich-issue-forms"), programs, { recursive: true });
   repository = mkdtempSync(join(tmpdir(), "prebuilt-programs-repository-"));
   for (const path of [".github/ISSUE_TEMPLATE", "rich-issue-forms"]) {
-    cpSync(join(root, path), join(repository, path), { recursive: true });
+    cpSync(join(root, "sample", path), join(repository, path), {
+      recursive: true,
+    });
   }
 });
 
@@ -92,4 +94,37 @@ describe("a repository with only the definitions", () => {
     expect(lint("--allow-warnings").status).toBe(1);
     expect(lint("--no-such-option").status).toBe(2);
   });
+});
+
+describe("try.mjs", () => {
+  // What it prints until the preview is ready, started from another directory.
+  async function output(...args: string[]): Promise<string> {
+    const child = spawn(process.execPath, [join(root, "try.mjs"), ...args], {
+      cwd: tmpdir(),
+    });
+    let printed = "";
+    try {
+      for await (const chunk of child.stdout) {
+        printed += chunk;
+        if (printed.includes("Press Ctrl+C to stop.")) break;
+      }
+    } finally {
+      child.kill();
+    }
+    return printed;
+  }
+
+  it("previews the sample forms, and sends nothing to GitHub", async () => {
+    const printed = await output();
+    expect(printed).toMatch(
+      /sample\/rich-issue-forms at http:\/\/127\.0\.0\.1:\d+\//,
+    );
+    expect(printed).toContain("Nothing is sent to GitHub.");
+  }, 20_000);
+
+  it("opens the new-issue page of a repository that is named", async () => {
+    expect(await output("octo-org/forms")).toContain(
+      "the real new-issue page of octo-org/forms",
+    );
+  }, 20_000);
 });

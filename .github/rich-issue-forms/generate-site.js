@@ -208,8 +208,8 @@ function collectStrings(page, into) {
 		if (choice.page !== void 0) collectStrings(choice.page, into);
 	}
 }
-async function generateSite({ inputDir, outDir, runtimeDir, repository: repositoryText, settle }) {
-	const repository = parseRepository(repositoryText);
+async function generateSite({ inputDir, outDir, runtimeDir, repository: target, settle }) {
+	const repository = typeof target === "string" ? parseRepository(target) : target;
 	const { findings, site, forms, checks } = await lintDefinitions(inputDir, { settle });
 	const errors = findings.filter((finding) => finding.severity === "error");
 	if (errors.length > 0 || site === void 0) throw new DefinitionError(errors.map(formatFinding).join("\n"));
@@ -319,12 +319,16 @@ function isDefinitionChange(relativePath) {
 	return path === "site" || path.startsWith(`site/`) || path === "data" || path.startsWith(`data/`) || path === "checks" || path.startsWith(`checks/`) || path === "schemas" || path.startsWith(`schemas/`);
 }
 function previewAdditions(repository, build, takesComments = false) {
-	const { owner, name } = parseRepository(repository);
-	const issues = `https://github.com/${owner}/${name}/issues`;
-	return `<p id="${PREVIEW_NOTICE_ID}" data-build="${build}"${takesComments ? " data-takes-comments" : ""}>Local preview. Completing a form opens the real new-issue page of <a href="${escapeHtml(issues)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.</p>
+	return `<p id="${PREVIEW_NOTICE_ID}" data-build="${build}"${takesComments ? " data-takes-comments" : ""}>Local preview. ${completionNotice(repository)}</p>
 <link rel="stylesheet" href="/_preview/page.css">
 <script type="module" src="/_preview/page.js"><\/script>
 `;
+}
+function completionNotice(repository) {
+	if (repository === void 0) return "Completing a form shows the issue it writes. Nothing is sent to GitHub.";
+	const { owner, name } = parseRepository(repository);
+	const issues = `https://github.com/${owner}/${name}/issues`;
+	return `Completing a form opens the real new-issue page of <a href="${escapeHtml(issues)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.`;
 }
 function addToPage(html, additions) {
 	const at = html.indexOf("<body>");
@@ -373,9 +377,22 @@ function menuMapPage(menu) {
 </html>
 `;
 }
+var NEW_ISSUE_PAGE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New issue</title>
+<link rel="stylesheet" href="${SITE_STYLES}">
+</head>
+<body>
+<main class="rifp-new-issue"></main>
+</body>
+</html>
+`;
 async function startPreview(options) {
 	const { inputDir, runtimeDir, repository, port, comments, log } = options;
-	parseRepository(repository);
+	if (repository !== void 0) parseRepository(repository);
 	const addComment = comments === void 0 ? void 0 : commentFile(comments);
 	const workDir = mkdtempSync(join(tmpdir(), "rich-issue-forms-preview-"));
 	let build = 0;
@@ -398,7 +415,7 @@ async function startPreview(options) {
 				inputDir,
 				outDir,
 				runtimeDir,
-				repository
+				repository: repository ?? { newIssuePage: "/_preview/new-issue" }
 			});
 			menu = menuMap(site, forms);
 			siteDir = outDir;
@@ -530,6 +547,10 @@ async function startPreview(options) {
 			response.writeHead(200, { "Content-Type": CONTENT_TYPES[".html"] }).end(addToPage(menuMapPage(menu), additions));
 			return;
 		}
+		if (pathname === "/_preview/new-issue" && repository === void 0) {
+			response.writeHead(200, { "Content-Type": CONTENT_TYPES[".html"] }).end(addToPage(NEW_ISSUE_PAGE, additions));
+			return;
+		}
 		const file = resolve(siteDir, `.${pathname}`);
 		if (pathname.includes("//") || file !== siteDir && !file.startsWith(siteDir + sep)) {
 			response.writeHead(404).end();
@@ -603,6 +624,7 @@ async function startPreview(options) {
 // src/generate-site.ts
 var USAGE = `usage: generate-site <input-dir> <output-dir> [<owner>/<name>]
        generate-site --preview [--port <port>] [--comments <file>] <input-dir> [<owner>/<name>]
+       generate-site --preview --show-issue [--port <port>] [--comments <file>] <input-dir>
        generate-site --issue-forms <input-dir>`;
 function usage() {
 	console.error(USAGE);
@@ -621,7 +643,11 @@ function parse() {
 				default: false
 			},
 			port: { type: "string" },
-			comments: { type: "string" }
+			comments: { type: "string" },
+			"show-issue": {
+				type: "boolean",
+				default: false
+			}
 		},
 		allowPositionals: true
 	});
@@ -666,6 +692,7 @@ function fail(error) {
 	console.error(error instanceof Error ? error.message : error);
 	process.exit(1);
 }
+if (values["show-issue"] && !values.preview) usage();
 if (values["issue-forms"]) {
 	const [inputDir] = positionals;
 	if (inputDir === void 0 || positionals.length !== 1 || values.preview || values.port !== void 0 || values.comments !== void 0) usage();
@@ -699,10 +726,10 @@ if (values["issue-forms"]) {
 } else {
 	const [inputDir, repositoryArg] = positionals;
 	const port = values.port === void 0 ? 0 : Number(values.port);
-	if (inputDir === void 0 || positionals.length > 2 || !Number.isInteger(port) || port < 0 || port > 65535) usage();
+	if (inputDir === void 0 || positionals.length > (values["show-issue"] ? 1 : 2) || !Number.isInteger(port) || port < 0 || port > 65535) usage();
 	guard();
 	try {
-		const repository = repositoryArg ?? originRepository(inputDir);
+		const repository = values["show-issue"] ? void 0 : repositoryArg ?? originRepository(inputDir);
 		const preview = await startPreview({
 			inputDir,
 			runtimeDir,
@@ -714,7 +741,7 @@ if (values["issue-forms"]) {
 		console.log(`Previewing ${inputDir} at ${preview.url}`);
 		console.log(`The menu map is at ${preview.url}${MENU_MAP_PATH.slice(1)}`);
 		if (values.comments !== void 0) console.log(`Comments made on a page are added to ${values.comments}`);
-		console.log(`Completing a form opens the real new-issue page of ${repository} on GitHub; the issue is created only if you submit it there.`);
+		console.log(repository === void 0 ? "Completing a form shows the issue it writes. Nothing is sent to GitHub." : `Completing a form opens the real new-issue page of ${repository} on GitHub; the issue is created only if you submit it there.`);
 		console.log("Press Ctrl+C to stop.");
 		let stopping = false;
 		const stop = () => {
