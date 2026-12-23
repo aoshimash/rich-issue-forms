@@ -1,0 +1,61 @@
+# A loan from the device pool.
+defaultLocale: en
+
+issueTitle: "Equipment loan: {device} ({office})"
+
+title: Borrow equipment
+description: The pool lends devices for up to 12 weeks.
+
+pages:
+  - name: loan
+    elements:
+      - type: dropdown
+        name: device
+        title: Device
+        isRequired: true
+        choices:
+          - value: laptop
+            text: Laptop
+          - value: phone
+            text: Phone
+          - value: monitor
+            text: Monitor
+
+      - type: dropdown
+        name: office
+        title: Office
+        isRequired: true
+        choices:
+          - value: north
+            text: North
+          - value: south
+            text: South
+
+      # The South office has no reception desk.
+      - type: dropdown
+        name: pickupPoint
+        title: Pickup point
+        isRequired: true
+        visibleIf: "{office} notempty"
+        choices:
+          - value: reception
+            text: Reception
+            visibleIf: "{office} = 'north'"
+          - value: store-room
+            text: Store room
+
+      - type: text
+        name: weeks
+        title: Number of weeks
+        isRequired: true
+        inputType: number
+        min: 1
+        max: 12
+        validators:
+          - type: expression
+            expression: "{weeks} empty or {weeks} % 1 = 0"
+            text: Enter a whole number.
+
+      - type: comment
+        name: reason
+        title: Reason

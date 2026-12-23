@@ -1,0 +1,32 @@
+# Everything that has to be ready on somebody's first day. It is also offered
+# as a GitHub issue form.
+defaultLocale: en
+
+issueTitle: "New starter: {team}"
+emitIssueForm: true
+
+title: New starter
+description: Ask for this at least two weeks before the first day.
+
+pages:
+  - name: starter
+    elements:
+      - type: dropdown
+        name: team
+        title: Team
+        isRequired: true
+        choices:
+          - value: sales
+            text: Sales
+          - value: support
+            text: Support
+
+      - type: text
+        name: startDate
+        title: First day
+        isRequired: true
+        inputType: date
+
+      - type: comment
+        name: notes
+        title: Notes

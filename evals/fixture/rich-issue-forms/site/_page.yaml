@@ -1,0 +1,11 @@
+# The top page of the form site.
+defaultLocale: en
+title: Office requests
+description: Choose what you need.
+choices:
+  - label: Equipment loan
+    description: Borrow a device from the pool
+    form: equipment-loan
+  - label: New starter
+    description: Prepare for somebody who joins your team
+    form: new-starter
