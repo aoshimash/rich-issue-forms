@@ -138,8 +138,58 @@ To let requesters change an existing account, server, or other record, keep the 
 
 - Put the field that selects the record on a first page of its own.
 - With many fields, spread them over pages of about six fields, grouped by topic.
-- Keep the file up to date. The form shows the values as of the last commit that changed it, and nothing updates it for you.
+- Keep the file up to date. The form shows the values as of the last commit that changed it, and nothing updates it for you. A workflow of your own can ([Tip: let a workflow update a choice list](#tip-let-a-workflow-update-a-choice-list)).
 - Every value in the file is published with the form site, for all records ([Visibility](../reference-data.md#visibility)).
+
+### Tip: let a workflow update a choice list
+
+A form's choices are as current as the last commit to its reference data file. If the list already exists somewhere else, such as the labels of the repository, a scheduled workflow can copy it into the file, and the form follows it without anyone editing the file.
+
+This workflow does that every day for the repository's labels. The file has JSON in it, which is also valid YAML. A field uses it with `referenceData: labels`.
+
+```yml
+name: Update choices
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the commit
+      issues: read # read the labels
+      actions: write # start the deploy
+    steps:
+      - uses: actions/checkout@v7
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=rich-issue-forms/data/labels.yaml
+          gh label list --limit 1000 --json name |
+            jq '{defaultLocale: "en", choices: (map({value: .name}) | sort_by(.value))}' > "$file"
+          git add "$file"
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: update the choices of labels"
+          git push
+          gh workflow run rich-issue-forms-deploy.yml
+```
+
+Before you use it:
+
+- **A choice that disappears breaks the issues that chose it.** The issue check reads the current file, so such an issue fails the next time it is edited or checked ([How the form site and the issue check obtain the data](../reference-data.md#how-the-form-site-and-the-issue-check-obtain-the-data)). A renamed label counts as one that disappeared. If old issues have to keep passing, let the workflow only add rows, and remove rows by hand.
+- **Keep the last line.** A push made with the workflow's own token does not start the deploy workflow ([GitHub's documentation](https://docs.github.com/en/actions/concepts/security/github_token#when-github_token-triggers-workflow-runs)), so without that line the form site keeps the old list.
+- **A row can break the rules for reference data,** for example a label with an emoji or with a comma and a space ([Row](../reference-data.md#row)). The deploy then stops and the published site keeps the old list, but the issue check cannot run until the file is fixed.
+- **The list is published with the form site** ([Visibility](../reference-data.md#visibility)). Copy only names that may be public.
+- **Other sources need another token.** The workflow's own token reaches only its repository. To read an organization's teams, for example, use a token that can read them.
+- **If the default branch accepts only pull requests,** open one from the workflow instead of pushing. Merging it starts the deploy.
 
 ## Check a form
 
