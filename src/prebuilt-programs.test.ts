@@ -65,9 +65,11 @@ describe("a repository with only the definitions", () => {
       "octo-org/forms",
     ]);
     expect(status).toBe(0);
-    expect(existsSync(join(repository, "site/_assets/form-site.js"))).toBe(
-      true,
-    );
+    for (const file of ["form-site.js", "licenses.txt"]) {
+      expect(existsSync(join(repository, "site/_assets", file)), file).toBe(
+        true,
+      );
+    }
   });
 
   it("allows warnings, and not errors, with --allow-warnings", () => {

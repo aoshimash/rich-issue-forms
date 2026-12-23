@@ -19,7 +19,12 @@ import {
   previewAdditions,
   startPreview,
 } from "./preview";
-import { generateSite, RUNTIME_SCRIPT, RUNTIME_STYLES } from "./site-generator";
+import {
+  generateSite,
+  RUNTIME_LICENSES,
+  RUNTIME_SCRIPT,
+  RUNTIME_STYLES,
+} from "./site-generator";
 
 const sampleDir = fileURLToPath(
   new URL("../rich-issue-forms", import.meta.url),
@@ -43,6 +48,7 @@ beforeEach(() => {
   mkdirSync(runtimeDir);
   writeFileSync(join(runtimeDir, RUNTIME_SCRIPT), "// runtime");
   writeFileSync(join(runtimeDir, RUNTIME_STYLES), "");
+  writeFileSync(join(runtimeDir, RUNTIME_LICENSES), "");
   logs.length = 0;
 });
 

@@ -33,6 +33,8 @@ import {
 export const ASSETS_DIR = "_assets";
 export const RUNTIME_SCRIPT = "form-site.js";
 export const RUNTIME_STYLES = "form-site.css";
+// The licenses of the software in the runtime, which its copies have to carry.
+export const RUNTIME_LICENSES = "licenses.txt";
 // Where each custom check a form uses is published, as `<check>.js`.
 export const CHECKS_ASSETS_DIR = "checks";
 
@@ -228,7 +230,7 @@ export async function generateSite({
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "index.html"), html);
   }
-  for (const file of [RUNTIME_SCRIPT, RUNTIME_STYLES]) {
+  for (const file of [RUNTIME_SCRIPT, RUNTIME_STYLES, RUNTIME_LICENSES]) {
     cpSync(join(runtimeDir, file), join(outDir, ASSETS_DIR, file));
   }
   if (published.size > 0) {

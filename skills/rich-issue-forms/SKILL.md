@@ -1,6 +1,7 @@
 ---
 name: rich-issue-forms
 description: Sets up rich-issue-forms in a GitHub repository (input forms on GitHub Pages that create GitHub issues), updates it to the release bundled with this skill, and adds or changes forms in a repository that has it, with a live preview and verification. Use when the user asks to set up, install, upgrade, or update rich-issue-forms, to add a form site on GitHub Pages that creates GitHub issues, or to add, change, or remove a form, a navigation page, reference data, a custom check, or issue template output in a repository with a rich-issue-forms/ directory.
+license: MIT
 compatibility: Requires Node.js (verified with versions 25 and 26) and git in the repository's working tree. The deployed form site needs GitHub Actions and GitHub Pages. The preview needs a way to run a long-running command and a browser on the same machine.
 ---
 

@@ -72,6 +72,7 @@ function trailHtml(trail, current, locale) {
 var ASSETS_DIR = "_assets";
 var RUNTIME_SCRIPT = "form-site.js";
 var RUNTIME_STYLES = "form-site.css";
+var RUNTIME_LICENSES = "licenses.txt";
 var CHECKS_ASSETS_DIR = "checks";
 function pageHtml(root, lang, title, description, data) {
 	const json = JSON.stringify(data).replaceAll("<", "\\u003c");
@@ -188,7 +189,11 @@ async function generateSite({ inputDir, outDir, runtimeDir, repository: reposito
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(join(dir, "index.html"), html);
 	}
-	for (const file of [RUNTIME_SCRIPT, RUNTIME_STYLES]) cpSync(join(runtimeDir, file), join(outDir, ASSETS_DIR, file));
+	for (const file of [
+		RUNTIME_SCRIPT,
+		RUNTIME_STYLES,
+		RUNTIME_LICENSES
+	]) cpSync(join(runtimeDir, file), join(outDir, ASSETS_DIR, file));
 	if (published.size > 0) {
 		const dir = join(outDir, ASSETS_DIR, CHECKS_ASSETS_DIR);
 		mkdirSync(dir, { recursive: true });

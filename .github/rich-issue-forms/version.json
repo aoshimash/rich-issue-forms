@@ -4,7 +4,8 @@
     ".github/rich-issue-forms/check-issue.js": "2803d28c0cea5be3845a7318ebe311c2b9bbd9d8d7bae8b5daea51d986192064",
     ".github/rich-issue-forms/form-site/form-site.css": "73c7f4df0bce0434189919c167350e6bcc1f7510921aee004ab233af0687d51d",
     ".github/rich-issue-forms/form-site/form-site.js": "a517e8fd881108925513d3b60f69b77507156cf972b232e68c3199cca875ebb2",
-    ".github/rich-issue-forms/generate-site.js": "acb0487dbafe32ed7562b43c60b98e40d323f94df0eb31610d77a8ed772f35b0",
+    ".github/rich-issue-forms/form-site/licenses.txt": "cfbc4d4f2f78f77bf2b5894cac5c42672d483059f64401c82ecb8fc1653d5989",
+    ".github/rich-issue-forms/generate-site.js": "da797914aadf98cbd61c1123469c414cc1612555bcfccc94b42bd4b111575f23",
     ".github/rich-issue-forms/lint-definitions.js": "0f6c96eb3cd246165023c01db8f8062d8b04acb17d6644dc22cbf3c9b05e8adf",
     ".github/rich-issue-forms/shared.js": "db19b5107aa64143c674d4c2961dc5bcf900d557e7ead113d5538fbae8366ca6"
   }

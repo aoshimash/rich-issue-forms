@@ -10,7 +10,7 @@ Forms are rendered and their rules evaluated by [SurveyJS Form Library](https://
 
 **Why.** The library's documentation and examples apply as they are, so form authors and the skill have little project-specific material to learn. A prototype confirmed, in one definition: conditional choices, mutual exclusion, conditional fields, filtered selection, drafts derived from other fields, errors while typing, multi-field conditions, blocking submission while errors remain, page-level branching, and translated labels, annotations, choices, and page titles. Input values did not depend on display language, and the same definition could be evaluated against sample input in Node, without a browser.
 
-**License.** The Form Library is MIT licensed (checked against its LICENSE file on 2026-11-22). The proprietary SurveyJS products (Survey Creator, PDF Generator, Dashboard) are not used.
+**License.** The Form Library is MIT licensed (checked against its LICENSE file on 2026-11-22). The proprietary SurveyJS products (Survey Creator, PDF Generator, Dashboard) are not used. The license requires its text in every copy, and the npm packages do not contain it, so it is in this project's licenses file (decision 31).
 
 **Revisit if** the library cannot express a feature the SPEC requires, or its license changes.
 
@@ -659,6 +659,8 @@ The build of the same source with a script each was 14,058,555 bytes in total. T
 - The build output only in the skill's `assets/`, with this repository's deploy workflow building from source as it does now: no second committed copy, but this repository's deploy workflow stays a variant of the vendored one, and the vendored workflow would run unchanged only in other repositories.
 - Committing the build output to the skill's `assets/` on every pull request: one copy, but whoever installs from the default branch gets unreleased files.
 
+**Changed** on 2026-12-23: the prebuilt files include `form-site/licenses.txt`, and the site generator copies it into every form site. It has the license texts of this project, of the packages bundled in the prebuilt files, and of what those packages include themselves (Preact in `survey-js-ui`; Signature Pad and tslib in `survey-core`, as their source maps list). It is written by hand in `public/`, because a license report of the build cannot find them: the SurveyJS packages have no license file, and `survey-js-ui` includes Preact without its notice (npm packages 3.2.7, read 2026-12-23). A test names each dependency's version in it, so that an upgrade fails until somebody has looked at the licenses again. The skill directory has a copy of `LICENSE`, since it is installed alone.
+
 **Verified** on 2026-11-22 with Claude Code: the skill directory copied unchanged into a repository's `.claude/skills/rich-issue-forms/` was loaded and used for setup and update, and the files it placed from `assets/` had the SHA-256 that the release records (decision 36).
 
 **Verified in the v1 acceptance** on 2026-11-23 ([acceptance/v1.md](acceptance/v1.md#73-set-up)): Claude Code loads the skill copied unchanged into its personal skills directory `~/.claude/skills/`, and setup and update run from there.
@@ -1257,7 +1259,7 @@ A repository's workflows call `aoshimash/rich-issue-forms/actions/<name>@v<versi
 - *One way, not two.* Keeping the copy as an option would mean two setups to document, test, and update. A repository that must not depend on this project can fork it and name the fork.
 - *This repository runs the actions of its own commit* (`$/actions/<name>`), so that a change to them is tested before a release. "`$/` always resolves against the repository of the file it appears in" (GitHub Docs, "Workflow syntax for GitHub Actions", read 2026-12-23). A test compares its workflows with the templates.
 
-**Private repository.** While this repository is private, its actions can be used only by private repositories of the same owner, after its Actions settings allow it: "Access is allowed only from private repositories" (GitHub Docs, "Managing GitHub Actions settings for a repository", read 2026-12-23). The maintainer plans to make it public later. It has no license file yet.
+**Private repository.** While this repository is private, its actions can be used only by private repositories of the same owner, after its Actions settings allow it: "Access is allowed only from private repositories" (GitHub Docs, "Managing GitHub Actions settings for a repository", read 2026-12-23). The maintainer plans to make it public later. It is MIT licensed since 2026-12-23, as the form library is.
 
 **Considered and left out.**
 
