@@ -6,7 +6,10 @@ import type {
   SurveyValidator,
 } from "survey-core";
 import { CheckValidator } from "./custom-check";
+import { areCustomEntries } from "./custom-choice";
+import { namedChoices } from "./custom-entries";
 import {
+  type ChoiceFieldType,
   type FormDefinition,
   isChoiceType,
   isMultipleChoice,
@@ -30,6 +33,7 @@ export const rules = [
   "value-type",
   "line-break",
   "not-a-choice",
+  "invalid-custom-choice",
   "hidden-choice",
   "disabled-choice",
   "repeated-choice",
@@ -320,17 +324,31 @@ function checkChoices(
 ) {
   const name = question.name;
   const elements = typeof value === "string" ? [value] : value;
-  const visible = question.visibleChoices;
+  const visible = question.visibleChoices as ItemValue[];
+  const custom = question.allowCustomChoices === true;
   for (const element of elements) {
-    const choice = visible.find((item) => item.value === element);
-    if (choice === undefined) {
-      const declared = question.choices.some(
-        (item: ItemValue) => item.value === element,
-      );
-      found.add(name, declared ? "hidden-choice" : "not-a-choice");
-    } else if (!choice.isEnabled) {
+    const declared = (question.choices as ItemValue[]).find(
+      (item) => item.value === element,
+    );
+    if (declared === undefined) {
+      if (!custom) found.add(name, "not-a-choice");
+      // By identity: the library adds a hidden choice that is the value of a
+      // field with custom entries to the visible ones, as an entry.
+    } else if (!visible.includes(declared)) {
+      found.add(name, "hidden-choice");
+    } else if (!declared.isEnabled) {
       found.add(name, "disabled-choice");
     }
+  }
+  if (
+    custom &&
+    !areCustomEntries(
+      elements,
+      question.getType() as ChoiceFieldType,
+      namedChoices(question),
+    )
+  ) {
+    found.add(name, "invalid-custom-choice");
   }
   if (new Set(elements).size !== elements.length) {
     found.add(name, "repeated-choice");
@@ -354,7 +372,11 @@ function checkChoices(
 // running each one alone, the way the library runs them.
 function checkRules(question: Question, found: Violations) {
   question.validate(true);
-  const errors = question.errors;
+  // The library's error for an entry that is the value of its choice "Other",
+  // which checkChoices reports.
+  const errors = question.errors.filter(
+    (error) => error.getErrorType() !== "otherempty",
+  );
   if (errors.length === 0) return;
   if (errors.some((error) => error.getErrorType() === "required")) {
     found.add(question.name, "required");
@@ -402,6 +424,7 @@ function ruleOf(validator: SurveyValidator): Rule {
   if (type === "regexvalidator") return "regex";
   if (type === "expressionvalidator") return "expression";
   if (type === "checkvalidator") return "check";
+  if (type === "customentryvalidator") return "invalid-custom-choice";
   if (validator instanceof SchemaValidator) return validator.rule;
   throw new Error(`unsupported validator "${type}"`);
 }

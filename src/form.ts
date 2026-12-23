@@ -5,9 +5,11 @@ import {
   settings,
   surveyLocalization,
 } from "survey-core";
-// Registers the `check` and `schema` validator classes with the library.
+// Register the `check`, `regex`, and `schema` validator classes with the library.
 import "./custom-check";
+import "./regex-validator";
 import "./schema-validator";
+import { supportCustomEntries } from "./custom-entries";
 import { type FormDefinition, fieldElements } from "./definition";
 import { normalizeFieldText } from "./text";
 
@@ -31,6 +33,16 @@ for (const name of [
 for (const type of ["text", "comment", "dropdown", "radiogroup"]) {
   if (!Serializer.findProperty(type, "currentValue")) {
     Serializer.addProperty(type, { name: "currentValue", visible: false });
+  }
+}
+
+// In the library, only a dropdown and a tagbox have it.
+for (const type of ["radiogroup", "checkbox"]) {
+  if (!Serializer.findProperty(type, "allowCustomChoices")) {
+    Serializer.addProperty(type, {
+      name: "allowCustomChoices:boolean",
+      visible: false,
+    });
   }
 }
 
@@ -74,7 +86,9 @@ export function createForm(definition: FormDefinition): Model {
   model.textUpdateMode = "onTyping";
   model.clearInvisibleValues = "onComplete";
   model.clearDisabledChoices = true;
+  const { normalizeOthers } = supportCustomEntries(model);
   model.onCompleting.add((sender, options) => {
+    normalizeOthers();
     for (const question of sender.getAllQuestions() as Question[]) {
       const type = question.getType();
       if (type !== "text" && type !== "comment") continue;

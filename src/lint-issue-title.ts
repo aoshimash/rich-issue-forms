@@ -77,11 +77,11 @@ function checkTitleReference(
     );
     return;
   }
-  if (field.type === "text" && !field.bounded) {
+  if ((field.type === "text" || field.custom) && !field.bounded) {
     reporter.report(
       "issue-title-unbounded",
       ISSUE_TITLE,
-      `{${name}} refers to a text field without a regex validator, or a pattern or maxLength in the form's JSON Schema; one should bound the length of its value`,
+      `{${name}} refers to a ${field.type} field${field.custom ? " with allowCustomChoices" : ""} without a regex validator, or a pattern or maxLength in the form's JSON Schema; one should bound the length of its value`,
     );
   }
 }

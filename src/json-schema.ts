@@ -587,9 +587,19 @@ function checkFieldRules(
     );
   }
   if (!isChoiceType(type)) return;
-  // The choices: every one must satisfy the rules, which the issue check then
-  // enforces by rejecting any value that is not a choice.
   const choiceRules = array ? (rules.items ?? {}) : rules;
+  if (field.allowCustomChoices === true && choiceRules.enum !== undefined) {
+    reporter.report(
+      "schema-field-mismatch",
+      [...path, "allowCustomChoices"],
+      `the schema's property "${name}" has ${array ? "items with enum" : "enum"}, so its field cannot take entries outside the choices`,
+      "key",
+    );
+    return;
+  }
+  // The choices: every one must satisfy the rules, which the issue check then
+  // enforces by rejecting any value that is not a choice. Entries that are not
+  // choices are checked against the rules themselves (mergeSchema).
   const fromData = field.referenceData !== undefined;
   resolved?.choices?.forEach((choice, index) => {
     const value = typeof choice === "string" ? choice : choice.value;
@@ -613,10 +623,10 @@ function checkFieldRules(
 // (docs/json-schema.md): `required` makes a field required, and `pattern`,
 // `minLength`, and `maxLength` of a `text` or `comment` field become
 // validators of the internal type `schema`, which a form definition cannot
-// declare itself. A choice field gets nothing: the linter has
-// checked that each of its choices satisfies the rules, and a value that is
-// not a choice is already rejected. `schema` and `patternText` are removed.
-// Without a schema, `resolved` is returned as it is.
+// declare itself. A choice field gets nothing, unless it takes entries that
+// are not among its choices: the linter has checked that each of its choices
+// satisfies the rules, and any other value is already rejected. `schema` and
+// `patternText` are removed. Without a schema, `resolved` is returned as it is.
 export function mergeSchema(
   resolved: FormDefinition,
   schema: SchemaInfo | undefined,
@@ -629,9 +639,10 @@ export function mergeSchema(
     const patternText = field.patternText;
     delete field.patternText;
     if (schema.required.includes(name)) field.isRequired = true;
-    const rules = schema.properties.get(name);
+    const property = schema.properties.get(name);
+    const rules = isMultipleChoice(field.type) ? property?.items : property;
     if (rules === undefined) continue;
-    if (field.type !== "text" && field.type !== "comment") continue;
+    if (isChoiceType(field.type) && field.allowCustomChoices !== true) continue;
     const added: NonNullable<FieldElement["validators"]> = [];
     if (rules.pattern !== undefined) {
       added.push({

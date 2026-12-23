@@ -75,6 +75,28 @@ const MESSAGES = {
       "The form was not completed, because no value was changed. Change at least one value, then complete the form.",
     ja: "変更された項目がなかったため、完了しませんでした。1 つ以上の値を変更してから完了してください。",
   },
+  otherSeparator: {
+    default:
+      "Write one entry on one line, without a comma followed by a space.",
+    ja: "1 つの項目を 1 行で書いてください。カンマの後に空白は入れられません。",
+  },
+  otherUnavailable: {
+    default: "This choice is not available with your other answers.",
+    ja: "この選択肢は、ほかの回答との組み合わせでは選べません。",
+  },
+  selectOrType: {
+    default: "Select, or type your own...",
+    ja: "選択するか、入力してください",
+  },
+  // `{0}` is the form library's placeholder for the text.
+  addEntry: {
+    default: "Add “{0}”",
+    ja: "「{0}」を追加",
+  },
+  typeEntry: {
+    default: "Type an entry to add it...",
+    ja: "1 件ずつ入力して追加",
+  },
   changedFrom: {
     default: "Changed from: {value}",
     ja: "変更前: {value}",

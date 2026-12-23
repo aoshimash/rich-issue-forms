@@ -14,6 +14,7 @@ import {
   revalidateDependents,
   setFaultPolicy,
 } from "./custom-check";
+import { addTypedEntriesOnLeave, typedEntryFields } from "./custom-entries";
 import { descriptionHtml } from "./description";
 import { createForm } from "./form";
 import { drawSteps } from "./form-steps";
@@ -362,6 +363,8 @@ function renderForm(root: HTMLElement, data: FormData): void {
     cssClasses.controlValue += " rif-tags";
     cssClasses.tagItem += " rif-tag";
     cssClasses.cleanItem += " rif-tag-remove";
+    if (question.choices.length === 0)
+      cssClasses.selectWrapper += " rif-no-list";
   });
   // Unlike a dropdown, a radiogroup has no way to take a choice back unless it
   // is allowed one, which a field that may stay empty needs (decision 54).
@@ -370,6 +373,9 @@ function renderForm(root: HTMLElement, data: FormData): void {
       question.allowClear = true;
     }
   }
+  addTypedEntriesOnLeave(model);
+  // The text of a choice "Other" is one line.
+  model.commentAreaRows = 1;
   // This project's own look for the library's navigation buttons, whose design
   // tokens do not tell the previous button from the next one.
   const { prev, next, complete } = model.css.navigation;
@@ -432,6 +438,11 @@ function renderForm(root: HTMLElement, data: FormData): void {
     // The library's own text says that the form is complete, but the issue is
     // still to be created.
     if (hasMessages(locale)) model.completeText = message("complete", locale);
+    for (const field of typedEntryFields(model)) {
+      const hint = field.choices.length === 0 ? "typeEntry" : "selectOrType";
+      field.placeholder = message(hint, locale);
+      field.createCustomChoiceText = message("addEntry", locale);
+    }
     setDocumentLocale(locale);
     // As formTitle (src/definition.ts), in the display locale.
     const shown = model.locTitle.renderedHtml;
@@ -561,6 +572,13 @@ function renderLoadFailure(
   if (formArea !== null) formArea.replaceWith(panel);
   else root.replaceChildren(panel);
 }
+
+// The library's Japanese texts for these are mistranslated ("blank", "a type
+// that searches").
+Object.assign(surveyLocalization.locales.ja ?? {}, {
+  clearCaption: "クリア",
+  filterStringPlaceholder: "入力して検索",
+});
 
 const root = document.getElementById("form-site");
 const source = document.getElementById("form-site-data");
