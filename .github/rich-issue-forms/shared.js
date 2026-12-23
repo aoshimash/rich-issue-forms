@@ -90963,8 +90963,8 @@ var MESSAGES = {
 		ja: "本文をクリップボードにコピーできませんでした。下の本文を選択してコピーしてください。"
 	},
 	openPage: {
-		default: "Open the new-issue page",
-		ja: "Issue の作成ページを開く"
+		default: "Open the new-issue page again",
+		ja: "Issue の作成ページをもう一度開く"
 	},
 	copy: {
 		default: "Copy the body",
@@ -91019,8 +91019,12 @@ var MESSAGES = {
 		ja: "現在の値（選択できません）: {value}"
 	},
 	handoverTitle: {
-		default: "Create the issue on GitHub to finish",
-		ja: "GitHub で Issue を作成すると完了です"
+		default: "Once the issue is created on GitHub, you can close this page",
+		ja: "GitHub で作成を済ませたら、このページは閉じて大丈夫です"
+	},
+	notCreated: {
+		default: "If you have not created the issue yet, you can open the new-issue page again or edit your answers.",
+		ja: "Issue をまだ作成していない場合は、作成ページをもう一度開くか、入力内容を修正できます。"
 	},
 	edit: {
 		default: "Edit your answers",

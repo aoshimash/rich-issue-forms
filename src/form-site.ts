@@ -247,6 +247,41 @@ function copyBlock(
   return [label, control, button];
 }
 
+// What the requester pastes into the new-issue page when the URL cannot carry
+// the issue (decision 22).
+function pasteBlocks(
+  outcome: Extract<Outcome, { kind: "written" }>,
+  handover: Extract<Handover, { kind: "clipboard" }>,
+  text: (key: MessageKey) => string,
+  redraw: () => void,
+): HTMLElement[] {
+  const status = element("p", "rif-outcome-status");
+  if (outcome.copied !== undefined) {
+    status.textContent = text(outcome.copied ? "copied" : "notCopied");
+  }
+  const showCopied = (copied: boolean) => {
+    outcome.copied = copied;
+    // The panel may have been redrawn for another locale meanwhile.
+    if (status.isConnected) {
+      status.textContent = text(copied ? "copied" : "notCopied");
+    } else {
+      redraw();
+    }
+  };
+  const title =
+    handover.title === undefined
+      ? []
+      : [
+          element("p", "rif-outcome-text", text("titleTooLong")),
+          ...copyBlock(text("title"), text("copyTitle"), handover.title, false),
+        ];
+  return [
+    ...title,
+    status,
+    ...copyBlock(text("body"), text("copy"), handover.body, true, showCopied),
+  ];
+}
+
 function outcomePanel(
   outcome: Outcome,
   locale: string,
@@ -278,12 +313,15 @@ function outcomePanel(
       text(handover.kind === "prefilled" ? "opened" : "tooLong"),
     ),
   );
+  if (handover.kind === "clipboard") {
+    panel.append(...pasteBlocks(outcome, handover, text, redraw));
+  }
+  // Requesters come back to this page after creating the issue, and the page
+  // cannot tell whether they did. What leads to a second issue is therefore
+  // offered only for an issue not created yet, and not as the primary action
+  // (decision 53).
   const actions = element("div", "rif-outcome-actions");
-  const link = element(
-    "a",
-    "rif-button rif-button-primary rif-outcome-link",
-    text("openPage"),
-  );
+  const link = element("a", "rif-button rif-outcome-link", text("openPage"));
   link.href = handover.url;
   link.target = "_blank";
   link.rel = "noopener";
@@ -291,31 +329,9 @@ function outcomePanel(
   editButton.type = "button";
   editButton.addEventListener("click", edit);
   actions.append(link, editButton);
-  panel.append(actions);
-  if (handover.kind === "prefilled") return panel;
-
-  const status = element("p", "rif-outcome-status");
-  if (outcome.copied !== undefined) {
-    status.textContent = text(outcome.copied ? "copied" : "notCopied");
-  }
-  const showCopied = (copied: boolean) => {
-    outcome.copied = copied;
-    // The panel may have been redrawn for another locale meanwhile.
-    if (status.isConnected) {
-      status.textContent = text(copied ? "copied" : "notCopied");
-    } else {
-      redraw();
-    }
-  };
-  if (handover.title !== undefined) {
-    panel.append(
-      element("p", "rif-outcome-text", text("titleTooLong")),
-      ...copyBlock(text("title"), text("copyTitle"), handover.title, false),
-    );
-  }
   panel.append(
-    status,
-    ...copyBlock(text("body"), text("copy"), handover.body, true, showCopied),
+    element("p", "rif-outcome-not-created", text("notCreated")),
+    actions,
   );
   return panel;
 }

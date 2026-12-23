@@ -113,7 +113,7 @@ A form MUST support:
 
 When the requester completes a form, the site MUST open the repository's new-issue URL with the `title` and `body` query parameters set and, for a form with issue metadata, a `template` query parameter that names the form's metadata template (6.5). The requester reviews the prefilled issue on GitHub and creates it with their own account.
 
-After completion, the requester MUST be able to return to the form with the values it was completed with, and to complete it again.
+After completion, the site MUST say that its page can be closed once the issue is created. For an issue that is not created yet, the requester MUST be able to open the new-issue URL again, and to return to the form with the values it was completed with and complete it again.
 
 The site MUST NOT require a server-side component, and MUST NOT obtain, store, or transmit any access token.
 

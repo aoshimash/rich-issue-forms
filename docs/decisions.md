@@ -1195,7 +1195,7 @@ Every page has two parts. The *guide* says where the requester is: the breadcrum
 - **The steps of a form** are the pages it has for the current answers, then "Create the issue on GitHub". Every step before the current one opens its page.
 - **After completion**, the page says that the issue is still to be created, and the requester can return to the form with the values they entered.
 - **The button that completes a form** says "Continue to GitHub" in English and Japanese. In other languages it keeps the form library's text, because the form site has no text of its own in them (`src/messages.ts`).
-- **One primary button at a time.** The next and complete buttons, and the link to the new-issue page, are filled with the accent; the previous button and every other button have a border only.
+- **One primary button at a time.** The next and complete buttons are filled with the accent; the previous button and every other button have a border only. **Changed** by decision 53: the link to the new-issue page after completion was filled as well.
 - **Sizes.** Controls and buttons are 36px tall with 14px text. On a device whose main pointer is a finger they are 44px tall with 16px text.
 - **Controls are white**, and the grey fill is left to those that cannot be edited. An error message is directly below its control.
 
@@ -1283,3 +1283,21 @@ A form definition can declare `issueMetadata` with `labels`, `assignees`, and `t
 **Unverified:** a requester with only the Read role. GitHub's documentation says that the labels "will automatically be added to issues created with this template" and states a permission requirement for `projects` alone (GitHub Docs, "Syntax for issue forms", read 2026-12-23), so they are expected to be applied; if they are not, the issue is expected to be created without them. Also not tried: what the new-issue page shows when `template` names a file that is not on the default branch, or when the template has a label or a type that does not exist.
 
 **Revisit if** GitHub does not apply the metadata for requesters with the Read role, or documents a way to keep a template out of the chooser.
+
+## 53. After completion, the page says that it can be closed, and has no primary button
+
+Agreed by the maintainer on 2026-12-23, who saw that a requester coming back to the page after creating the issue could take it for unfinished and create the issue a second time.
+
+Completing a form opens the new-issue page in a new tab, and the form's page stays open behind it. Its heading now says that the page can be closed once the issue is created. Below that, and below the body to paste when there is one (decision 22), a separate part for an issue that is not created yet holds the link that opens the new-issue page again and the button that returns to the answers. Neither is filled with the accent.
+
+**Why.**
+
+- *The page is read mostly after the return.* The new tab takes the requester away as soon as the form is complete. What they found on return was a filled button that opens the new-issue page, under a heading that told them to create the issue. *Occurrences* of issues created twice: not measured.
+- *The page cannot tell whether the issue exists.* It has no access token (SPEC 6.1), and the new tab is on another origin. So it states the condition and lets the requester judge.
+- *The link stays.* A browser can block the new tab, and a requester can close it before creating the issue. Without the link, the only way back would be to complete the form again.
+
+**Considered and left out.** Showing the link only when the new tab was blocked: the page opens it with `noopener`, for which `window.open` returned `null` in Chromium although the tab opened.
+
+**Verified** on 2026-12-23 in headless Chromium with the built sample site and a site made for the test: the handover by URL in English and Japanese and by clipboard in English; the link opens the new-issue page again; the button returns to the form with its values; at 1280, 390, and 320 px wide nothing scrolls sideways.
+
+**Unverified:** Safari and Firefox, and reading by a screen reader.

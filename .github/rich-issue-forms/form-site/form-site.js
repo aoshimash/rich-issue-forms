@@ -80522,8 +80522,8 @@ var Sw = {
 		ja: "本文をクリップボードにコピーできませんでした。下の本文を選択してコピーしてください。"
 	},
 	openPage: {
-		default: "Open the new-issue page",
-		ja: "Issue の作成ページを開く"
+		default: "Open the new-issue page again",
+		ja: "Issue の作成ページをもう一度開く"
 	},
 	copy: {
 		default: "Copy the body",
@@ -80578,8 +80578,12 @@ var Sw = {
 		ja: "現在の値（選択できません）: {value}"
 	},
 	handoverTitle: {
-		default: "Create the issue on GitHub to finish",
-		ja: "GitHub で Issue を作成すると完了です"
+		default: "Once the issue is created on GitHub, you can close this page",
+		ja: "GitHub で作成を済ませたら、このページは閉じて大丈夫です"
+	},
+	notCreated: {
+		default: "If you have not created the issue yet, you can open the new-issue page again or edit your answers.",
+		ja: "Issue をまだ作成していない場合は、作成ページをもう一度開くか、入力内容を修正できます。"
 	},
 	edit: {
 		default: "Edit your answers",
@@ -81470,23 +81474,29 @@ function UT(e, t, n, r, i) {
 	];
 }
 function WT(e, t, n, r) {
+	let i = $("p", "rif-outcome-status");
+	e.copied !== void 0 && (i.textContent = n(e.copied ? "copied" : "notCopied"));
+	let a = (t) => {
+		e.copied = t, i.isConnected ? i.textContent = n(t ? "copied" : "notCopied") : r();
+	};
+	return [
+		...t.title === void 0 ? [] : [$("p", "rif-outcome-text", n("titleTooLong")), ...UT(n("title"), n("copyTitle"), t.title, !1)],
+		i,
+		...UT(n("body"), n("copy"), t.body, !0, a)
+	];
+}
+function GT(e, t, n, r) {
 	let i = (e) => Cw(e, t), a = $("section", "rif-outcome");
 	if (e.kind !== "written") return a.classList.add("rif-outcome-failed"), a.setAttribute("role", "alert"), e.kind === "failed" ? a.append($("p", "rif-outcome-text", i("failed")), $("pre", "rif-outcome-detail", e.detail)) : a.append($("p", "rif-outcome-text", i(e.kind))), a;
 	a.setAttribute("role", "status");
 	let { handover: o } = e;
-	a.append($("h2", "rif-outcome-heading", i("handoverTitle")), $("p", "rif-outcome-text", i(o.kind === "prefilled" ? "opened" : "tooLong")));
-	let s = $("div", "rif-outcome-actions"), c = $("a", "rif-button rif-button-primary rif-outcome-link", i("openPage"));
+	a.append($("h2", "rif-outcome-heading", i("handoverTitle")), $("p", "rif-outcome-text", i(o.kind === "prefilled" ? "opened" : "tooLong"))), o.kind === "clipboard" && a.append(...WT(e, o, i, n));
+	let s = $("div", "rif-outcome-actions"), c = $("a", "rif-button rif-outcome-link", i("openPage"));
 	c.href = o.url, c.target = "_blank", c.rel = "noopener";
 	let l = $("button", "rif-button", i("edit"));
-	if (l.type = "button", l.addEventListener("click", r), s.append(c, l), a.append(s), o.kind === "prefilled") return a;
-	let u = $("p", "rif-outcome-status");
-	e.copied !== void 0 && (u.textContent = i(e.copied ? "copied" : "notCopied"));
-	let d = (t) => {
-		e.copied = t, u.isConnected ? u.textContent = i(t ? "copied" : "notCopied") : n();
-	};
-	return o.title !== void 0 && a.append($("p", "rif-outcome-text", i("titleTooLong")), ...UT(i("title"), i("copyTitle"), o.title, !1)), a.append(u, ...UT(i("body"), i("copy"), o.body, !0, d)), a;
+	return l.type = "button", l.addEventListener("click", r), s.append(c, l), a.append($("p", "rif-outcome-not-created", i("notCreated")), s), a;
 }
-function GT(e, t) {
+function KT(e, t) {
 	let n = Ew(t.definition);
 	_w(n);
 	let r = t.definition.recordField === void 0 ? void 0 : new wT(n, t.definition);
@@ -81500,7 +81510,7 @@ function GT(e, t) {
 		complete: `${o} rif-button rif-button-primary`
 	} };
 	let s = $("div", "rif-trail-area"), c = $("h1", "rif-title"), l = $("div", "rif-description-area"), u = t.definition.defaultLocale, d = [u, ...n.getUsedLocales().filter((e) => e !== u)], f = $("div", "rif-outcome-area"), p, m = MT(d, u), h = () => {
-		f.replaceChildren(...p === void 0 ? [] : [WT(p, m, h, () => {
+		f.replaceChildren(...p === void 0 ? [] : [GT(p, m, h, () => {
 			g(), _.focusCurrent();
 		})]);
 	}, g = (e) => {
@@ -81546,7 +81556,7 @@ function GT(e, t) {
 		_.element
 	], [f, ne]), JC(n, ne);
 }
-async function KT(e) {
+async function qT(e) {
 	for (let { name: t, url: n } of e) {
 		let e = await import(
 			/* @vite-ignore */
@@ -81556,7 +81566,7 @@ async function KT(e) {
 		lw(t, e.default);
 	}
 }
-function qT(e, t, n) {
+function JT(e, t, n) {
 	console.error(n);
 	let r = MT([
 		t.definition.defaultLocale,
@@ -81571,8 +81581,8 @@ function qT(e, t, n) {
 	let o = e.querySelector(".rif-form");
 	o === null ? e.replaceChildren(i) : o.replaceWith(i);
 }
-var JT = document.getElementById("form-site"), YT = document.getElementById("form-site-data");
-if (JT !== null && YT?.textContent) {
-	let e = JSON.parse(YT.textContent);
-	e.kind === "navigation" ? zT(JT, e) : KT(e.checks).then(() => GT(JT, e), (t) => qT(JT, e, t));
+var YT = document.getElementById("form-site"), XT = document.getElementById("form-site-data");
+if (YT !== null && XT?.textContent) {
+	let e = JSON.parse(XT.textContent);
+	e.kind === "navigation" ? zT(YT, e) : qT(e.checks).then(() => KT(YT, e), (t) => JT(YT, e, t));
 }
