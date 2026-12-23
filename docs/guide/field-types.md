@@ -2,7 +2,7 @@
 
 This guide is for the form author who is deciding which type to give a field. It shows a picture of every input type that a form can have. To try them, open the sample form [Every input type](https://aoshimash.github.io/rich-issue-forms/forms/field-types/). Its definition, [field-types.yaml](../../rich-issue-forms/forms/field-types.yaml), has the YAML of every field below.
 
-Each heading is the `type` that you write in the form definition, and links to its section in the format reference.
+Each heading is the `type` that you write in the form definition, and links to its section in the format reference. For the four types with a list of choices, [Choosing a type for a choice list](../form-definition.md#choosing-a-type-for-a-choice-list) says which one fits.
 
 ## Written by the requester
 
@@ -20,9 +20,15 @@ Text of several lines, such as steps or a reason.
 
 ## One choice from a list
 
+### [`radiogroup`](../form-definition.md#radiogroup)
+
+Every choice is on the page from the start, and one click selects it. Use it for a few choices.
+
+<img src="../images/field-types/radiogroup.png" alt="A field named How often does it happen? with three radio buttons, the second one selected" width="600">
+
 ### [`dropdown`](../form-definition.md#dropdown)
 
-The list opens when the requester selects the field, and typing filters it.
+The list opens when the requester selects the field, and typing filters it. Use it for a list too long to read.
 
 <img src="../images/field-types/dropdown.png" alt="A field named Team with its list open, showing five teams" width="600">
 

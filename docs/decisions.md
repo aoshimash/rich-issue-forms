@@ -310,14 +310,14 @@ Byte counts are of the text after `encodeURIComponent`, which is what the prefil
 
 Agreed by the maintainer on 2026-11-22.
 
-A form definition may use five field types (`text`, `comment`, `dropdown`, `checkbox`, and, since 2026-12-23, `tagbox`; decision 49) and the features listed in [form-definition.md](form-definition.md); anything else is unsupported. The form site clears a selected choice when it becomes disabled. A `checkbox` value is written as a multiple choice (SPEC 6.3: the chosen labels joined by `, `), so a choice label may contain neither `, ` nor be `None`, and field labels are distinct within a form.
+A form definition may use six field types (`text`, `comment`, `dropdown`, `checkbox`, and, since 2026-12-23, `tagbox`, decision 49, and `radiogroup`, decision 54) and the features listed in [form-definition.md](form-definition.md); anything else is unsupported. The form site clears a selected choice when it becomes disabled. A `checkbox` value is written as a multiple choice (SPEC 6.3: the chosen labels joined by `, `), so a choice label may contain neither `, ` nor be `None`, and field labels are distinct within a form.
 
 **Why.**
 
 - *Start from SPEC 6.1.* Decision 9 requires a subset because the issue body, the issue check, and the issue template output are defined per type and feature. Each feature in the list serves a "MUST support" item of SPEC 6.1; the coverage table in form-definition.md shows which. A feature no item needs is left out, because every supported feature costs a body representation, an issue check rule, and an issue template mapping, and because adding one later breaks nothing while removing one breaks existing forms.
 - *The first four field types.* They yield the four kinds of value that GitHub issue forms also produce (single-line text, multi-line text, single choice, multiple choice), so each has a layout captured from GitHub (SPEC 10) and an issue form element for the issue template output (SPEC 6.5). Every SPEC 6.1 item can be met with them. `dropdown` alone meets type-ahead filtering, which is on by default. `tagbox`, added later, yields no new kind of value: it is a second control for a multiple choice.
 - *Left out although a form author is likely to reach for it* (occurrences of a form that needed it: not measured; no form other than the sample exists):
-  - `radiogroup`, `boolean`: a single choice that `dropdown` already yields; a second type would need the same body, check, and template rules again.
+  - `boolean`: a single choice that `dropdown` already yields; a second type would need the same body, check, and template rules again. `radiogroup` was left out for the same reason until decision 54.
   - `text` with `inputType: number` and other input types: no SPEC item needs a typed value. A number is written as text checked by `regex`, and its JSON value is a string. Revisit if a consumer needs numbers in the data block.
   - `showNoneItem`: a choice with `isExclusive` expresses the same exclusion, also for choices other than "None", and keeps the value and label in the definition instead of a built-in item.
   - `defaultValue`, `readOnly`: `defaultValueExpression` with a literal and `enableIf: "false"` express them, so one property per feature.
@@ -1303,3 +1303,28 @@ Completing a form opens the new-issue page in a new tab, and the form's page sta
 **Verified** on 2026-12-23 in headless Chromium with the built sample site and a site made for the test: the handover by URL in English and Japanese and by clipboard in English; the link opens the new-issue page again; the button returns to the form with its values; at 1280, 390, and 320 px wide nothing scrolls sideways.
 
 **Unverified:** Safari and Firefox, and reading by a screen reader.
+
+## 54. `radiogroup` is a second control for a single choice, and the form author chooses it
+
+The field type `radiogroup` shows every choice of a single choice with a radio button. It has the properties, value, issue body, issue check, and issue template output of a `dropdown`. The four types with a choice list then follow from two questions, and nothing else distinguishes the types of a row:
+
+| The requester selects | A few choices, all in view | A long list, filtered while typing |
+| --- | --- | --- |
+| One | `radiogroup` | `dropdown` |
+| Several | `checkbox` | `tagbox` |
+
+**Why.**
+
+- *One click, and every choice in view.* A `dropdown` takes one click to open and one to select, and hides the choices until then. *Occurrences:* 14 of the 18 `dropdown` fields in the sample and acceptance forms had five fixed choices or fewer. Filling in the sample bug report took 18 clicks with a `dropdown` for its five single choices and takes 13 with a `radiogroup`. How often requesters select a wrong choice or give up is not measured.
+- *The form author chooses, field by field*, agreed by the maintainer on 2026-12-23. Showing a short `dropdown` as radio buttons automatically was proposed and rejected: which one suits a field also depends on the page around it and on whether the list will grow, which the number of choices does not tell. The skill suggests the type and says why.
+- *It replaces what decision 24 says of `radiogroup`.* That decision left it out because a second type for a single choice would need the same rules again. As for `tagbox` (decision 49), it does not: the rest of the project asks one function (`isSingleChoice` in `src/definition.ts`).
+- *No breaking change.* A `dropdown` stays as it is. Changing a field from one type to the other changes neither its issues nor how existing issues are read.
+- *An optional `radiogroup` has a "Clear" button.* Unlike a list, radio buttons cannot be emptied once one is selected, and an optional field may stay empty. The form site sets the library's `allowClear` for it, so it is not a property of the definition.
+
+**Verified** on 2026-12-23 in headless Chromium: the sample bug report from the first field to the prefilled GitHub URL; selection by mouse and by keyboard (Space, arrow keys, Tab); "Clear" by keyboard; a disabled choice, which is also cleared when it becomes disabled; a read-only field; a record form, with the change marked and only the change in the issue; and in Japanese at 390 px and Arabic (right to left) at 320 px wide nothing scrolls sideways. `src/radiogroup.test.ts` compares the results of the issue check and the issue template output with those of a `dropdown`.
+
+**Known limitation.** "Clear" is the library's text, and its Arabic translation is the adjective ("clear, obvious"), not the verb.
+
+**Unverified:** Safari, Firefox, a real phone, and reading by a screen reader.
+
+**Revisit if** form authors keep choosing the type that the table does not suggest.

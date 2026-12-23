@@ -7,6 +7,7 @@ cases:
       text: "Export button does nothing"
       comment: "1. Open a report\n2. Select Export"
       dropdown: "payments"
+      radiogroup: "sometimes"
       checkbox: ["windows", "macos"]
       tagbox: ["billing-api", "payments-db"]
     expect: pass

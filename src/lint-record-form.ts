@@ -1,5 +1,6 @@
 // The checks of a form that changes a record (docs/form-definition.md, Record
 // forms).
+import { isSingleChoice } from "./definition";
 import type { FormOutline, OutlinedField } from "./form-outline";
 import type { ReferenceDataLookup } from "./lint-reference-data";
 import type { Reporter } from "./lint-rules";
@@ -36,8 +37,8 @@ function checkRecordField(
   let problem: string | undefined;
   if (field === undefined) {
     problem = "is not the name of a field of the form";
-  } else if (field.type !== "dropdown" || field.referenceData === undefined) {
-    problem = "is not a dropdown with referenceData";
+  } else if (!isSingleChoice(field.type) || field.referenceData === undefined) {
+    problem = "is not a dropdown or radiogroup with referenceData";
   } else if (!field.required) {
     problem = "does not have isRequired: true";
   }
@@ -101,10 +102,9 @@ function checkCurrentValue(
     if (typeof raw !== "string") return [];
     const value = normalizeText(raw);
     if (value === "") return [];
-    const valid =
-      field.type === "dropdown"
-        ? (field.choiceValues?.has(value) ?? true)
-        : field.type !== "text" || !value.includes("\n");
+    const valid = isSingleChoice(field.type)
+      ? (field.choiceValues?.has(value) ?? true)
+      : field.type !== "text" || !value.includes("\n");
     return valid ? [] : [{ record: row.value, value }];
   });
   const [first] = invalid;
@@ -114,7 +114,7 @@ function checkCurrentValue(
   reporter.report(
     "invalid-current-value",
     path,
-    field.type === "dropdown"
+    isSingleChoice(field.type)
       ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which is not a choice of "${field.name}"`
       : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${field.name}" cannot hold; use a comment field`,
   );

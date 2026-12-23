@@ -33,6 +33,7 @@ const actions: Record<string, (field: Locator, page: Page) => Promise<void>> = {
       .getByRole("textbox")
       .fill("1. Open a report\n2. Select Export\n3. Nothing happens"),
   dropdown: (field) => openList(field),
+  radiogroup: (field) => field.getByText("Sometimes").click(),
   checkbox: async (field) => {
     await field.getByText("Windows").click();
     await field.getByText("macOS").click();
@@ -122,6 +123,10 @@ try {
     const page = await open();
     const field = page.locator(`[data-name="${name}"]`);
     await actions[name]?.(field, page);
+    // The other fields keep their place but show nothing behind an open list.
+    await page.addStyleTag({
+      content: `[data-name]:not([data-name="${name}"]) { visibility: hidden }`,
+    });
     // No control in its hover look, and every transition finished.
     await page.mouse.move(0, 0);
     await page.waitForTimeout(500);

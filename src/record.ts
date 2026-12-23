@@ -4,7 +4,11 @@
 // The form site, the body writer, and the issue check all take them from here,
 // so that "current value" and "unchanged" mean the same in each.
 import type { Question, QuestionSelectBase } from "survey-core";
-import { type FormDefinition, fieldElements } from "./definition";
+import {
+  type FormDefinition,
+  fieldElements,
+  isSingleChoice,
+} from "./definition";
 import { createForm } from "./form";
 import { isIncluded } from "./included";
 import type { Row } from "./reference-data";
@@ -210,7 +214,7 @@ function emptied(value: unknown): unknown {
 }
 
 export function isSelectable(question: Question, value: string): boolean {
-  if (question.getType() !== "dropdown") return true;
+  if (!isSingleChoice(question.getType())) return true;
   return (question as QuestionSelectBase).visibleChoices.some(
     (choice) => choice.value === value && choice.isEnabled,
   );

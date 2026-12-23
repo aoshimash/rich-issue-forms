@@ -51,6 +51,28 @@ pages:
           ja: 1 つ選びます。入力すると候補が絞り込まれます。
         referenceData: teams
 
+      - type: radiogroup
+        name: radiogroup
+        title:
+          default: How often does it happen?
+          ja: どのくらいの頻度で起きますか?
+        description:
+          default: Choose one.
+          ja: 1 つ選びます。
+        choices:
+          - value: always
+            text:
+              default: Every time
+              ja: 毎回
+          - value: sometimes
+            text:
+              default: Sometimes
+              ja: ときどき
+          - value: once
+            text:
+              default: It happened once
+              ja: 1 回だけ起きた
+
       - type: checkbox
         name: checkbox
         title:

@@ -573,7 +573,7 @@ function checkFieldRules(
   }
   if ((type === "text" || type === "comment") && rules.enum !== undefined) {
     mismatch(
-      `the schema's property "${name}" has enum; use a dropdown field with those values as choices`,
+      `the schema's property "${name}" has enum; use a dropdown or radiogroup field with those values as choices`,
     );
     return;
   }

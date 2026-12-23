@@ -73,7 +73,7 @@ function checkTitleReference(
     reporter.report(
       "issue-title-reference",
       ISSUE_TITLE,
-      `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, checkbox, and tagbox fields`,
+      `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, radiogroup, checkbox, and tagbox fields`,
     );
     return;
   }
