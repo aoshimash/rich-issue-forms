@@ -1,0 +1,11 @@
+name: Ask a question
+description: Something is unclear, or you are not sure whether it is a bug.
+labels: [question]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: Say what you have read or tried, so that the document can be improved too.
+    validations:
+      required: true
