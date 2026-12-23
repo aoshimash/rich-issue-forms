@@ -922,12 +922,12 @@ const cases: Case[] = [
     },
   ],
   [
-    "a radiogroup",
+    "a boolean",
     "unsupported-field-type",
     FORM,
     `${FIELD(1)}.type`,
     (d) => {
-      field(d, 1).type = "radiogroup";
+      field(d, 1).type = "boolean";
     },
   ],
   [
@@ -2146,7 +2146,7 @@ describe("lintDefinitions", () => {
     top(definitions).id = "top";
     top(definitions).choices[0].form = "other";
     field(definitions, 0).placeholder = "x";
-    field(definitions, 1).type = "radiogroup";
+    field(definitions, 1).type = "boolean";
     definitions.forms["g.yaml"] = {
       ...structuredClone(form(definitions)),
       formId: "g",

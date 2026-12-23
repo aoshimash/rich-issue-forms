@@ -50,7 +50,7 @@ Further, for a body without a data block:
 
 ### Draft mode
 
-`--draft <form-id>` checks field values for an issue that does not exist yet and writes its title and body. The input is one JSON object with one member per field name, of the same shape as the data block's `fields` member ([SPEC 6.3](../SPEC.md#63-issue-body-format)): a string for `text`, `comment`, and `dropdown`, an array of strings for `checkbox` and `tagbox`, `null` or no member for an empty value (for a field with a current value, see below).
+`--draft <form-id>` checks field values for an issue that does not exist yet and writes its title and body. The input is one JSON object with one member per field name, of the same shape as the data block's `fields` member ([SPEC 6.3](../SPEC.md#63-issue-body-format)): a string for `text`, `comment`, `dropdown`, and `radiogroup`, an array of strings for `checkbox` and `tagbox`, `null` or no member for an empty value (for a field with a current value, see below).
 
 ```json
 {"project":"web","stage":"production","services":["database","cache"]}

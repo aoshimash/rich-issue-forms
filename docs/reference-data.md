@@ -50,7 +50,7 @@ A row MUST NOT have the other choice properties of a form definition (`visibleIf
 
 ## A field that takes its choices from reference data
 
-A `dropdown`, a `checkbox`, or a `tagbox` MAY have `referenceData` instead of `choices`:
+A `dropdown`, a `radiogroup`, a `checkbox`, or a `tagbox` MAY have `referenceData` instead of `choices`:
 
 | Property | Required | Value |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ In a form that changes a record, the record field's `referenceData` names the fi
 
 ## Type-ahead filtering
 
-A `dropdown`, for one value, and a `tagbox`, for several, filter their list by the text the requester types, matched against the choices' labels in the display locale. It is on by default ([form-definition.md](form-definition.md#dropdown)), and it filters the choices that `choicesVisibleIf` leaves visible. A `checkbox` has no type-ahead filtering and shows every visible row, so a long list SHOULD be a `dropdown` or a `tagbox`.
+A `dropdown`, for one value, and a `tagbox`, for several, filter their list by the text the requester types, matched against the choices' labels in the display locale. It is on by default ([form-definition.md](form-definition.md#dropdown)), and it filters the choices that `choicesVisibleIf` leaves visible. A `radiogroup` and a `checkbox` have no type-ahead filtering and show every visible row, so a long list SHOULD be a `dropdown` or a `tagbox`.
 
 ## Localization
 
@@ -102,8 +102,8 @@ The issue check therefore evaluates an issue against the reference data of the c
 
 The linter MUST report:
 
-- A field with both `choices` and `referenceData`, or a `dropdown`, `checkbox`, or `tagbox` with neither.
-- `referenceData` on a field type other than `dropdown`, `checkbox`, or `tagbox`.
+- A field with both `choices` and `referenceData`, or a `dropdown`, `radiogroup`, `checkbox`, or `tagbox` with neither.
+- `referenceData` on a field type other than `dropdown`, `radiogroup`, `checkbox`, or `tagbox`.
 - A `referenceData` that names no file in the `data` directory.
 - A form whose `defaultLocale` differs from that of a reference data file it refers to.
 - A `{$item.<attribute>}` anywhere other than the `choicesVisibleIf` of a field with `referenceData`, or with an attribute that the file does not have.

@@ -1,6 +1,7 @@
 // Marks the fields of a record form that the requester changed, and shows the
 // current value next to them (docs/form-definition.md, "Record forms").
 import type { Model, Question, QuestionSelectBase } from "survey-core";
+import { isSingleChoice } from "./definition";
 import { message } from "./messages";
 import type { RecordForm } from "./record-form";
 
@@ -89,7 +90,7 @@ function shownValue(
 ): string {
   const value = record.currentOf(question.name) ?? null;
   if (value === null) return message("emptyValue", locale);
-  if (question.getType() !== "dropdown") return value;
+  if (!isSingleChoice(question.getType())) return value;
   const choice = (question as QuestionSelectBase).choices.find(
     (item) => item.value === value,
   );

@@ -6612,14 +6612,18 @@ var FIELD_TYPES = [
 	"text",
 	"comment",
 	"dropdown",
+	"radiogroup",
 	"checkbox",
 	"tagbox"
 ];
+function isSingleChoice(type) {
+	return type === "dropdown" || type === "radiogroup";
+}
 function isMultipleChoice(type) {
 	return type === "checkbox" || type === "tagbox";
 }
 function isChoiceType(type) {
-	return type === "dropdown" || isMultipleChoice(type);
+	return isSingleChoice(type) || isMultipleChoice(type);
 }
 function formTitle(definition) {
 	const title = defaultText(definition.title) ?? "";
@@ -90889,7 +90893,7 @@ function checkFieldRules(field, rules, path, resolved, reporter) {
 		return;
 	}
 	if ((type === "text" || type === "comment") && rules.enum !== void 0) {
-		mismatch(`the schema's property "${name}" has enum; use a dropdown field with those values as choices`);
+		mismatch(`the schema's property "${name}" has enum; use a dropdown or radiogroup field with those values as choices`);
 		return;
 	}
 	if (Object.hasOwn(field, "patternText") && rules.pattern === void 0) reporter.report("pattern-text-without-pattern", [...path, "patternText"], `the schema's property "${name}" has no pattern`, "key");
@@ -91142,7 +91146,8 @@ for (const name of [
 for (const type of [
 	"text",
 	"comment",
-	"dropdown"
+	"dropdown",
+	"radiogroup"
 ]) if (!Serializer.findProperty(type, "currentValue")) Serializer.addProperty(type, {
 	name: "currentValue",
 	visible: false
@@ -91323,7 +91328,7 @@ function emptied(value) {
 	return value === void 0 || value === "" || Array.isArray(value) && value.length === 0 ? null : value;
 }
 function isSelectable(question, value) {
-	if (question.getType() !== "dropdown") return true;
+	if (!isSingleChoice(question.getType())) return true;
 	return question.visibleChoices.some((choice) => choice.value === value && choice.isEnabled);
 }
 // src/strict-json.ts
@@ -91560,6 +91565,7 @@ function dataValue(field, value) {
 			return normalized === "" ? null : normalized;
 		}
 		case "dropdown":
+		case "radiogroup":
 			if (typeof value !== "string") throw new UnwritableValueError(field.name, "not a string");
 			if (!field.choices.some((choice) => choice.value === value)) throw new UnwritableValueError(field.name, `no choice "${value}"`);
 			return value;
@@ -91581,7 +91587,8 @@ function renderedValue(field, value) {
 	switch (field.type) {
 		case "text":
 		case "comment": return value ?? NO_RESPONSE;
-		case "dropdown": return value === null ? NONE : labelOf(field, value);
+		case "dropdown":
+		case "radiogroup": return value === null ? NONE : labelOf(field, value);
 		case "checkbox":
 		case "tagbox": return value === null ? NO_RESPONSE : value.map((item) => labelOf(field, item)).join(", ");
 	}
@@ -91703,7 +91710,7 @@ function issueTitle(definition, fields, written) {
 		if (part.kind !== "reference") throw new Error("issueTitle: a brace outside a reference");
 		const { name } = part;
 		const field = fields.find((item) => item.name === name);
-		if (field === void 0 || field.type === "comment") throw new Error(`issueTitle: "{${name}}" does not refer to a text, dropdown, checkbox, or tagbox field`);
+		if (field === void 0 || field.type === "comment") throw new Error(`issueTitle: "{${name}}" does not refer to a text, dropdown, radiogroup, checkbox, or tagbox field`);
 		const value = written.get(name);
 		if (value !== void 0 && value !== null) title += renderedValue(field, value);
 	}
@@ -91873,12 +91880,13 @@ function readSection(field, text) {
 		};
 	}
 	const rendered = withoutLineBreaksAtEnds(text);
-	if (rendered === (field.type === "dropdown" ? NONE : NO_RESPONSE)) return {
+	const single = isSingleChoice(field.type);
+	if (rendered === (single ? NONE : NO_RESPONSE)) return {
 		name,
 		text,
 		value: null
 	};
-	const labels = field.type === "dropdown" ? [rendered] : rendered.split(", ");
+	const labels = single ? [rendered] : rendered.split(", ");
 	if (new Set(labels).size !== labels.length) return {
 		name,
 		text,
@@ -91894,7 +91902,7 @@ function readSection(field, text) {
 		};
 		chosen.push(choice.value);
 	}
-	if (field.type === "dropdown") return {
+	if (single) return {
 		name,
 		text,
 		value: chosen[0] ?? null
@@ -91994,6 +92002,7 @@ var TYPES = {
 	text: "input",
 	comment: "textarea",
 	dropdown: "dropdown",
+	radiogroup: "dropdown",
 	checkbox: "dropdown",
 	tagbox: "dropdown"
 };
@@ -92210,7 +92219,7 @@ function checkTitleReference(name, fields, reporter) {
 		return;
 	}
 	if (field.type === "comment") {
-		reporter.report("issue-title-reference", ISSUE_TITLE, `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, checkbox, and tagbox fields`);
+		reporter.report("issue-title-reference", ISSUE_TITLE, `{${name}} refers to a comment field; the issue title may refer only to text, dropdown, radiogroup, checkbox, and tagbox fields`);
 		return;
 	}
 	if (field.type === "text" && !field.bounded) reporter.report("issue-title-unbounded", ISSUE_TITLE, `{${name}} refers to a text field without a regex validator, or a pattern or maxLength in the form's JSON Schema; one should bound the length of its value`);
@@ -92228,7 +92237,7 @@ function checkRecordField(name, outline, reporter) {
 	const field = outline.fields.get(name);
 	let problem;
 	if (field === void 0) problem = "is not the name of a field of the form";
-	else if (field.type !== "dropdown" || field.referenceData === void 0) problem = "is not a dropdown with referenceData";
+	else if (!isSingleChoice(field.type) || field.referenceData === void 0) problem = "is not a dropdown or radiogroup with referenceData";
 	else if (!field.required) problem = "does not have isRequired: true";
 	if (problem !== void 0) reporter.report("invalid-record-field", path, `"${name}" ${problem}`);
 	if (![...outline.fields.values()].some(hasCurrentValue)) reporter.report("unused-record-field", path, "no field has a currentValue, so the form changes no record");
@@ -92257,7 +92266,7 @@ function checkCurrentValue(field, { fields, recordField }, referenceData, report
 		if (typeof raw !== "string") return [];
 		const value = normalizeText(raw);
 		if (value === "") return [];
-		return (field.type === "dropdown" ? field.choiceValues?.has(value) ?? true : field.type !== "text" || !value.includes("\n")) ? [] : [{
+		return (isSingleChoice(field.type) ? field.choiceValues?.has(value) ?? true : field.type !== "text" || !value.includes("\n")) ? [] : [{
 			record: row.value,
 			value
 		}];
@@ -92265,7 +92274,7 @@ function checkCurrentValue(field, { fields, recordField }, referenceData, report
 	const [first] = invalid;
 	if (first === void 0) return;
 	const others = invalid.length === 1 ? "" : ` (and ${invalid.length - 1} more rows)`;
-	reporter.report("invalid-current-value", path, field.type === "dropdown" ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which is not a choice of "${field.name}"` : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${field.name}" cannot hold; use a comment field`);
+	reporter.report("invalid-current-value", path, isSingleChoice(field.type) ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which is not a choice of "${field.name}"` : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${field.name}" cannot hold; use a comment field`);
 }
 // src/lint-references.ts
 var FUNCTIONS = ["iif"];
@@ -92356,6 +92365,7 @@ var SUPPORTED_PROPERTIES = {
 	text: TEXT_FIELD_PROPERTIES,
 	comment: TEXT_FIELD_PROPERTIES,
 	dropdown: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
+	radiogroup: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
 	checkbox: CHOICE_FIELD_PROPERTIES,
 	tagbox: CHOICE_FIELD_PROPERTIES,
 	choiceitem: [

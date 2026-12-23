@@ -71,7 +71,7 @@ Each value is the one the data block's `fields` member would hold for it ([SPEC 
 | Field type | Value |
 | --- | --- |
 | `text`, `comment` | The normalized text (line breaks as LF, white space at either end removed), a string |
-| `dropdown` | The chosen choice's `value`, a string |
+| `dropdown`, `radiogroup` | The chosen choice's `value`, a string |
 | `checkbox`, `tagbox` | The chosen choices' `value`s, an array of strings in the order of the field's choice list |
 | Any, when the value is empty | `null` |
 | Any, when the field is not an included field at that moment: hidden, or on a hidden page | `null` |

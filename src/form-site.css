@@ -647,6 +647,38 @@ button.rif-step-label:hover {
   opacity: 1;
 }
 
+/* The button that takes the choice of a radiogroup back: as quiet as the
+   button that undoes a change (below), and no taller than the field's title. */
+#form-site .sd-action-title-bar {
+  margin-block: 0;
+  padding-block: 0;
+}
+
+#form-site .sd-action-title-bar .sd-action {
+  margin: 0;
+  padding: 0 var(--rif-space-1);
+  font-family: inherit;
+  font-size: var(--rif-text-sm);
+  line-height: var(--rif-line);
+  color: var(--rif-accent);
+  background: none;
+}
+
+#form-site .sd-action-title-bar .sd-action * {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+}
+
+#form-site .sd-action-title-bar .sd-action:hover {
+  text-decoration: underline;
+}
+
+#form-site .sd-action-title-bar .sd-action:focus-visible {
+  outline: 2px solid var(--rif-accent);
+  outline-offset: 0;
+}
+
 /* A field of a record form whose value differs from its current value
    (src/record-notes.ts). The bar, the tint, and the note use the space around
    and below the field (the form's vertical gap, src/theme.ts), so that they
