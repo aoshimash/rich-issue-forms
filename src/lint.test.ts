@@ -3,6 +3,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,7 +38,9 @@ const sampleDir = fileURLToPath(
 type Definition = any;
 
 interface Definitions {
-  site: Definition | undefined;
+  // The page files, by folder below `site/`; "" is the top page's.
+  pages: Record<string, Definition>;
+  // Form definition files, by path below `site/`.
   forms: Record<string, Definition>;
   // Reference data files, by file name in `data/`.
   data: Record<string, Definition>;
@@ -53,29 +56,24 @@ interface Definitions {
 // one way.
 function valid(): Definitions {
   return {
-    site: {
-      defaultLocale: "en",
-      top: {
+    pages: {
+      "": {
+        defaultLocale: "en",
         title: { default: "Requests", ja: "依頼" },
         description: "Choose.",
         choices: [
           { label: "A form", form: "f" },
-          {
-            label: "More",
-            description: "More choices",
-            page: {
-              id: "more",
-              title: "More",
-              description: "d",
-              choices: [{ label: "Same form", form: "f" }],
-            },
-          },
+          { label: "More", description: "More choices", page: "more" },
         ],
+      },
+      more: {
+        title: "More",
+        description: "d",
+        choices: [{ label: "Same form", form: "f" }],
       },
     },
     forms: {
       "f.yaml": {
-        formId: "f",
         defaultLocale: "en",
         title: "A form",
         description: "d",
@@ -213,13 +211,12 @@ function relativeTo(inputDir: string, findings: Finding[]): Finding[] {
 function write(definitions: Definitions): string {
   const inputDir = join(work, "input");
   rmSync(inputDir, { recursive: true, force: true });
-  mkdirSync(join(inputDir, "forms"), { recursive: true });
   mkdirSync(join(inputDir, "data"), { recursive: true });
   const files: Record<string, string> = {};
-  if (definitions.site !== undefined)
-    files["site.yaml"] = stringify(definitions.site);
+  for (const [folder, page] of Object.entries(definitions.pages))
+    files[join("site", folder, "_page.yaml")] = stringify(page);
   for (const [name, form] of Object.entries(definitions.forms))
-    files[`forms/${name}`] = stringify(form);
+    files[`site/${name}`] = stringify(form);
   for (const [name, file] of Object.entries(definitions.data))
     files[`data/${name}`] = stringify(file);
   if (definitions.schema !== undefined)
@@ -262,7 +259,8 @@ function useCheck(
 const field = (d: Definitions, index: number, page = 0): Definition =>
   d.forms["f.yaml"].pages[page].elements[index];
 const form = (d: Definitions): Definition => d.forms["f.yaml"];
-const top = (d: Definitions): Definition => d.site.top;
+const top = (d: Definitions): Definition => d.pages[""];
+const more = (d: Definitions): Definition => d.pages.more;
 const zones = (d: Definitions): Definition => d.data["zones.yaml"];
 const row = (d: Definitions, index: number): Definition =>
   zones(d).choices[index];
@@ -322,8 +320,9 @@ function useRecord(d: Definitions): Definition[] {
   return rows;
 }
 
-const SITE = "site.yaml";
-const FORM = "forms/f.yaml";
+const SITE = "site/_page.yaml";
+const MORE = "site/more/_page.yaml";
+const FORM = "site/f.yaml";
 const FIELD = (index: number) => `pages[0].elements[${index}]`;
 const DATA = "data/zones.yaml";
 const SCHEMA = "schemas/request.json";
@@ -341,7 +340,7 @@ const cases: Case[] = [
     FORM,
     "(root)",
     (d) => {
-      d.text["forms/f.yaml"] = "formId: [f\n";
+      d.text["site/f.yaml"] = "pages: [f\n";
     },
   ],
   [
@@ -350,25 +349,25 @@ const cases: Case[] = [
     SITE,
     "(root)",
     (d) => {
-      d.text["site.yaml"] = "defaultLocale: en\ndefaultLocale: ja\n";
+      d.text[SITE] = "defaultLocale: en\ndefaultLocale: ja\n";
     },
   ],
   [
     "a label that is a number",
     "invalid-type",
     SITE,
-    "top.choices[0].label",
+    "choices[0].label",
     (d) => {
       top(d).choices[0].label = 5;
     },
   ],
   [
-    "a page that is a string",
+    "a page file that is a sequence",
     "invalid-type",
-    SITE,
-    "top.choices[1].page",
+    MORE,
+    "(root)",
     (d) => {
-      top(d).choices[1].page = "more";
+      d.pages.more = [];
     },
   ],
   [
@@ -541,18 +540,18 @@ const cases: Case[] = [
     "a navigation page without title",
     "missing-key",
     SITE,
-    "top",
+    "(root)",
     (d) => {
       delete top(d).title;
     },
   ],
   [
-    "a navigation page without id",
+    "a page below the top page without choices",
     "missing-key",
-    SITE,
-    "top.choices[1].page",
+    MORE,
+    "(root)",
     (d) => {
-      delete top(d).choices[1].page.id;
+      delete more(d).choices;
     },
   ],
   [
@@ -624,7 +623,7 @@ const cases: Case[] = [
     "a page without choices",
     "empty-sequence",
     SITE,
-    "top.choices",
+    "choices",
     (d) => {
       top(d).choices = [];
     },
@@ -651,7 +650,7 @@ const cases: Case[] = [
     "a translated title without default",
     "localizable-missing-default",
     SITE,
-    "top.title",
+    "title",
     (d) => {
       top(d).title = { ja: "依頼" };
     },
@@ -671,14 +670,14 @@ const cases: Case[] = [
     SITE,
     "defaultLocale",
     (d) => {
-      d.site.defaultLocale = "en_US";
+      top(d).defaultLocale = "en_US";
     },
   ],
   [
     "a translation key that is not a locale code",
     "invalid-locale",
     SITE,
-    "top.title.en_US",
+    "title.en_US",
     (d) => {
       top(d).title.en_US = "Requests";
     },
@@ -693,41 +692,106 @@ const cases: Case[] = [
     },
   ],
   [
-    "a page identifier with an upper-case letter",
+    "a choice page with an upper-case letter",
     "invalid-identifier",
     SITE,
-    "top.choices[1].page.id",
+    "choices[1].page",
     (d) => {
-      top(d).choices[1].page.id = "More";
+      top(d).choices[1].page = "More";
+    },
+  ],
+  [
+    "a page written in the choice instead of its own folder",
+    "invalid-identifier",
+    SITE,
+    "choices[1].page",
+    (d) => {
+      top(d).choices[1].page = structuredClone(more(d));
+    },
+  ],
+  [
+    "a folder whose name has an upper-case letter",
+    "invalid-identifier",
+    "site/more/Other",
+    "(root)",
+    (d) => {
+      d.pages["more/Other"] = structuredClone(more(d));
     },
   ],
   [
     "a choice form that is a number",
     "invalid-identifier",
     SITE,
-    "top.choices[0].form",
+    "choices[0].form",
     (d) => {
       top(d).choices[0].form = 2024;
     },
   ],
   [
-    "a form ID with two hyphens",
+    "a form file whose name has two hyphens",
     "invalid-identifier",
-    FORM,
-    "formId",
+    "site/a--b.yaml",
+    "(root)",
     (d) => {
-      form(d).formId = "a--b";
+      d.forms["a--b.yaml"] = structuredClone(form(d));
     },
   ],
 
   // Site definition
   [
+    "the site definition of an earlier release",
+    "outdated-layout",
+    "site.yaml",
+    "(root)",
+    (d) => {
+      d.text["site.yaml"] = "defaultLocale: en\n";
+    },
+  ],
+  [
+    "the form definitions of an earlier release",
+    "outdated-layout",
+    "forms",
+    "(root)",
+    (d) => {
+      d.text["forms/f.yaml"] = "formId: f\n";
+    },
+  ],
+  [
     "no site definition",
+    "missing-site-definition",
+    "site",
+    "(root)",
+    (d) => {
+      d.pages = {};
+      d.forms = {};
+    },
+  ],
+  [
+    "no page file for the top page",
     "missing-site-definition",
     SITE,
     "(root)",
     (d) => {
-      d.site = undefined;
+      delete d.pages[""];
+    },
+  ],
+  [
+    "a folder without a page file",
+    "missing-page-file",
+    MORE,
+    "(root)",
+    (d) => {
+      delete d.pages.more;
+      d.forms["more/g.yaml"] = structuredClone(form(d));
+    },
+  ],
+  [
+    "a file that is neither a page file nor a form definition",
+    "invalid-site-file",
+    "site/more/g.yml",
+    "(root)",
+    (d) => {
+      d.text["site/more/g.yml"] = "defaultLocale: en\n";
     },
   ],
   [
@@ -736,32 +800,41 @@ const cases: Case[] = [
     SITE,
     "locale",
     (d) => {
-      d.site.locale = "en";
+      top(d).locale = "en";
     },
   ],
   [
     "an unknown choice key",
     "unknown-key",
     SITE,
-    "top.choices[0].url",
+    "choices[0].url",
     (d) => {
       top(d).choices[0].url = "https://example.com";
     },
   ],
   [
-    "a top page with an id",
-    "top-page-id",
-    SITE,
-    "top.id",
+    "an identifier in a page file",
+    "unknown-key",
+    MORE,
+    "id",
     (d) => {
-      top(d).id = "top";
+      more(d).id = "more";
+    },
+  ],
+  [
+    "a default locale below the top page",
+    "unknown-key",
+    MORE,
+    "defaultLocale",
+    (d) => {
+      more(d).defaultLocale = "en";
     },
   ],
   [
     "a choice with both page and form",
     "choice-target",
     SITE,
-    "top.choices[1]",
+    "choices[1]",
     (d) => {
       top(d).choices[1].form = "f";
     },
@@ -770,7 +843,7 @@ const cases: Case[] = [
     "a choice with neither page nor form",
     "choice-target",
     SITE,
-    "top.choices[0]",
+    "choices[0]",
     (d) => {
       delete top(d).choices[0].form;
     },
@@ -779,7 +852,7 @@ const cases: Case[] = [
     "two children with one identifier",
     "duplicate-page-id",
     SITE,
-    "top.choices[2].page.id",
+    "choices[2].page",
     (d) => {
       top(d).choices.push(structuredClone(top(d).choices[1]));
     },
@@ -787,28 +860,66 @@ const cases: Case[] = [
   [
     "a child of the top page named forms",
     "reserved-page-id",
-    SITE,
-    "top.choices[1].page.id",
+    "site/forms",
+    "(root)",
     (d) => {
-      top(d).choices[1].page.id = "forms";
+      top(d).choices[1].page = "forms";
+      d.pages.forms = more(d);
+      delete d.pages.more;
+    },
+  ],
+  [
+    "a choice whose page has no folder",
+    "missing-page",
+    SITE,
+    "choices[1].page",
+    (d) => {
+      top(d).choices[1].page = "others";
+    },
+  ],
+  [
+    "a choice whose page is in another folder",
+    "missing-page",
+    MORE,
+    "choices[0].page",
+    (d) => {
+      more(d).choices[0] = { label: "Itself", page: "more" };
+    },
+  ],
+  [
+    "a folder that no choice of the page above it leads to",
+    "unlisted-page",
+    "site/more",
+    "(root)",
+    (d) => {
+      top(d).choices.pop();
     },
   ],
   [
     "a choice whose form does not exist",
     "missing-form",
-    SITE,
-    "top.choices[1].page.choices[0].form",
+    MORE,
+    "choices[0].form",
     (d) => {
-      top(d).choices[1].page.choices[0].form = "other";
+      more(d).choices[0].form = "other";
+    },
+  ],
+  [
+    "a form that only other pages lead to",
+    "unlisted-form",
+    FORM,
+    "(root)",
+    (d) => {
+      top(d).choices.shift();
     },
   ],
   [
     "a form no choice targets",
     "untargeted-form",
-    "forms/g.yaml",
-    "formId",
+    "site/g.yaml",
+    "(root)",
     (d) => {
-      d.forms["g.yaml"] = { ...structuredClone(form(d)), formId: "g" };
+      d.forms["g.yaml"] = structuredClone(form(d));
     },
   ],
 
@@ -834,10 +945,19 @@ const cases: Case[] = [
   [
     "two forms with one form ID",
     "duplicate-form-id",
-    "forms/g.yaml",
+    "site/more/f.yaml",
+    "(root)",
+    (d) => {
+      d.forms["more/f.yaml"] = structuredClone(form(d));
+    },
+  ],
+  [
+    "a form ID in the file",
+    "unsupported-property",
+    FORM,
     "formId",
     (d) => {
-      d.forms["g.yaml"] = structuredClone(form(d));
+      form(d).formId = "f";
     },
   ],
   [
@@ -2102,23 +2222,23 @@ const cases: Case[] = [
   [
     "the form ID none, in a form that emits an issue form",
     "issue-form-reserved-option",
-    FORM,
-    "formId",
+    "site/none.yaml",
+    "(root)",
     (d) => {
       form(d).emitIssueForm = true;
-      form(d).formId = "none";
+      d.forms = { "none.yaml": form(d) };
       top(d).choices[0].form = "none";
-      top(d).choices[1].page.choices[0].form = "none";
+      more(d).choices[0].form = "none";
     },
   ],
   [
     "two forms that emit issue forms with the same name",
     "duplicate-issue-form-name",
-    "forms/g.yaml",
+    "site/g.yaml",
     "title",
     (d) => {
       form(d).emitIssueForm = true;
-      d.forms["g.yaml"] = { ...structuredClone(form(d)), formId: "g" };
+      d.forms["g.yaml"] = structuredClone(form(d));
     },
   ],
   [
@@ -2374,43 +2494,38 @@ describe("lintDefinitions", () => {
 
   it("reports every finding of a run, in every file", () => {
     const definitions = valid();
-    top(definitions).id = "top";
+    top(definitions).colour = "red";
     top(definitions).choices[0].form = "other";
     field(definitions, 0).placeholder = "x";
     field(definitions, 1).type = "boolean";
-    definitions.forms["g.yaml"] = {
-      ...structuredClone(form(definitions)),
-      formId: "g",
-    };
+    definitions.forms["g.yaml"] = structuredClone(form(definitions));
     const rulesFound = lint(definitions).map((f) => `${f.file} ${f.rule}`);
     expect(rulesFound).toEqual(
       expect.arrayContaining([
-        "site.yaml top-page-id",
-        "site.yaml missing-form",
-        "forms/f.yaml unsupported-property",
-        "forms/f.yaml unsupported-field-type",
-        "forms/g.yaml unsupported-property",
-        "forms/g.yaml untargeted-form",
+        "site/_page.yaml unknown-key",
+        "site/_page.yaml missing-form",
+        "site/f.yaml unsupported-property",
+        "site/f.yaml unsupported-field-type",
+        "site/g.yaml unsupported-property",
+        "site/g.yaml untargeted-form",
       ]),
     );
   });
 
   it("places a finding at its line and column", () => {
     const definitions = valid();
-    definitions.text["site.yaml"] = [
+    definitions.text[SITE] = [
       "defaultLocale: en",
-      "top:",
-      "  title: Requests",
-      "  description: Choose.",
-      "  colour: red",
-      "  choices:",
-      "    - label: A form",
-      "      form: other",
+      "title: Requests",
+      "description: Choose.",
+      "colour: red",
+      "choices:",
+      "  - label: A form",
+      "    form: other",
       "",
     ].join("\n");
     definitions.forms = {};
-    definitions.text["forms/f.yaml"] = [
-      "formId: f",
+    definitions.text["site/f.yaml"] = [
       "defaultLocale: en",
       'issueTitle: "Request: {name}"',
       "pages:",
@@ -2426,29 +2541,29 @@ describe("lintDefinitions", () => {
       return found && [found.line, found.column];
     };
     // A key not listed: the key. A value: the value.
-    expect(at("unknown-key")).toEqual([5, 3]);
-    expect(at("missing-form")).toEqual([8, 13]);
-    expect(at("unsupported-field-type")).toEqual([7, 15]);
+    expect(at("unknown-key")).toEqual([4, 1]);
+    expect(at("missing-form")).toEqual([7, 11]);
+    expect(at("unsupported-field-type")).toEqual([6, 15]);
     // A missing key: the mapping that lacks it.
-    delete definitions.text["forms/f.yaml"];
-    definitions.text["forms/f.yaml"] =
-      "formId: f\ndefaultLocale: en\npages:\n  - name: p\n    elements: []\n";
+    delete definitions.text["site/f.yaml"];
+    definitions.text["site/f.yaml"] =
+      "defaultLocale: en\npages:\n  - name: p\n    elements: []\n";
     expect(at("missing-key")).toEqual([1, 1]);
-    expect(at("empty-sequence")).toEqual([5, 15]);
+    expect(at("empty-sequence")).toEqual([4, 15]);
   });
 
   it("places a YAML syntax error at its line and column", () => {
     const definitions = valid();
-    definitions.text["forms/f.yaml"] = "formId: f\npages: [\n";
+    definitions.text["site/f.yaml"] = "pages: [\n";
     const found = lint(definitions).find((f) => f.rule === "yaml-syntax");
-    expect([found?.line, found?.column]).toEqual([3, 1]);
+    expect([found?.line, found?.column]).toEqual([2, 1]);
     expect(found?.message).not.toMatch(/at line/);
   });
 
   it("reports aliases that expand too far as a syntax error", () => {
     const definitions = valid();
     const row = (alias: string) => `[${Array(10).fill(alias).join(", ")}]`;
-    definitions.text["forms/f.yaml"] = [
+    definitions.text["site/f.yaml"] = [
       "a: &a [x, x, x, x, x, x, x, x, x, x]",
       `b: &b ${row("*a")}`,
       `c: &c ${row("*b")}`,
@@ -2456,36 +2571,96 @@ describe("lintDefinitions", () => {
       "",
     ].join("\n");
     expect(lint(definitions).map((f) => `${f.file} ${f.rule}`)).toEqual([
-      "forms/f.yaml yaml-syntax",
+      "site/f.yaml yaml-syntax",
     ]);
   });
 
-  it("does not report a choice as targeting no form while a form's ID is unknown", () => {
+  it("does not report a choice as targeting no form when the form is not valid YAML", () => {
     const definitions = valid();
-    definitions.text["forms/f.yaml"] = "formId: f\npages: [\n";
+    definitions.text["site/f.yaml"] = "pages: [\n";
     expect(lint(definitions).map((f) => f.rule)).toEqual(["yaml-syntax"]);
   });
 
-  it("skips a directory whose name ends in .yaml", async () => {
+  it("skips files whose names start with a dot, and an empty forms directory", () => {
     const definitions = valid();
+    definitions.text["site/.DS_Store"] = "x";
+    definitions.text["site/more/.f.yaml.swp"] = "x";
+    const inputDir = write(definitions);
+    mkdirSync(join(inputDir, "forms"));
+    expect(lintLoaded(inputDir, noChecks(inputDir)).findings).toEqual([]);
+  });
+
+  it("does not follow a link to a directory", () => {
+    const inputDir = write(valid());
+    symlinkSync("..", join(inputDir, "site/more/up"));
+    expect(
+      relativeTo(
+        inputDir,
+        lintLoaded(inputDir, noChecks(inputDir)).findings,
+      ).map((f) => `${f.file} ${f.rule}`),
+    ).toEqual(["site/more/up invalid-site-file"]);
+  });
+
+  it("reports an earlier release's layout alone, and what to do", () => {
+    const definitions = valid();
+    definitions.pages = {};
+    definitions.forms = {};
+    definitions.text["site.yaml"] = "defaultLocale: en\n";
+    definitions.text["forms/f.yaml"] = "formId: f\n";
     const findings = lint(definitions);
-    mkdirSync(join(work, "input/forms/x.yaml"));
-    expect((await lintDefinitions(join(work, "input"))).findings).toEqual(
-      findings,
-    );
+    expect(findings.map((f) => `${f.file} ${f.rule}`)).toEqual([
+      "site.yaml outdated-layout",
+      "forms outdated-layout",
+    ]);
+    expect(findings[0]?.message).toContain("Moving from an earlier layout");
+  });
+
+  it("does not report what is below a page file that is not valid YAML as unlisted", () => {
+    const definitions = valid();
+    definitions.text[SITE] = "title: [\n";
+    expect(lint(definitions).map((f) => f.rule)).toEqual(["yaml-syntax"]);
+  });
+
+  it("returns the navigation pages as a tree, with the forms of each folder", () => {
+    const definitions = valid();
+    definitions.forms["more/g.yaml"] = structuredClone(form(definitions));
+    more(definitions).choices.push({ label: "G", form: "g" });
+    const inputDir = write(definitions);
+    const { site, forms } = lintLoaded(inputDir, noChecks(inputDir));
+    expect(site).toEqual({
+      defaultLocale: "en",
+      top: {
+        title: { default: "Requests", ja: "依頼" },
+        description: "Choose.",
+        choices: [
+          { label: "A form", form: "f" },
+          {
+            label: "More",
+            description: "More choices",
+            page: { id: "more", ...more(definitions), forms: ["g"] },
+          },
+        ],
+        forms: ["f"],
+      },
+    });
+    expect([...forms].map(([id, { formId }]) => [id, formId])).toEqual([
+      ["f", "f"],
+      ["g", "g"],
+    ]);
   });
 
   it("places a finding at a key, for keys and null keys", () => {
     const definitions = valid();
-    definitions.text["site.yaml"] = [
+    definitions.text[SITE] = [
       "defaultLocale: en",
-      "top:",
-      "  id: top",
-      "  title: {default: T, en_US: x}",
-      "  description: D",
-      "  choices:",
-      "    - label: A form",
-      "      form: f",
+      "title: {default: T, en_US: x}",
+      "description: D",
+      "id: top",
+      "choices:",
+      "  - label: A form",
+      "    form: f",
+      "  - label: More",
+      "    page: more",
       "~: 1",
       "",
     ].join("\n");
@@ -2493,14 +2668,16 @@ describe("lintDefinitions", () => {
       lint(definitions)
         .filter((f) => f.rule === rule)
         .map((f) => [f.line, f.column, f.path]);
-    expect(at("top-page-id")).toEqual([[3, 3, "top.id"]]);
-    expect(at("invalid-locale")).toEqual([[4, 23, "top.title.en_US"]]);
-    expect(at("unknown-key")).toEqual([[9, 1, '""']]);
+    expect(at("invalid-locale")).toEqual([[2, 21, "title.en_US"]]);
+    expect(at("unknown-key")).toEqual([
+      [4, 1, "id"],
+      [10, 1, '""'],
+    ]);
   });
 
   it("does not report forms as untargeted when the site definition is unreadable", () => {
     const definitions = valid();
-    definitions.text["site.yaml"] = "top: [\n";
+    definitions.text[SITE] = "title: [\n";
     expect(lint(definitions).map((f) => f.rule)).toEqual(["yaml-syntax"]);
   });
 
@@ -2584,7 +2761,7 @@ describe("reference data", () => {
 
   it("does not report a reference data file as unreferenced while a form is not valid YAML", () => {
     const definitions = valid();
-    definitions.text["forms/f.yaml"] = "formId: f\npages: [\n";
+    definitions.text["site/f.yaml"] = "pages: [\n";
     expect(lint(definitions).map((f) => f.rule)).toEqual(["yaml-syntax"]);
   });
 
@@ -2660,7 +2837,7 @@ describe("reference data", () => {
 
 describe("supported properties", () => {
   // The project's own properties (decisions 20, 25, 26): the library has
-  // none of them, and `formId` and the others are registered by ./form.
+  // none of them, and `defaultLocale` and the others are registered by ./form.
   // Properties of the format that the library never receives: the linter
   // resolves or merges them first (src/reference-data.ts,
   // src/json-schema.ts).

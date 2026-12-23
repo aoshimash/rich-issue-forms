@@ -7,7 +7,6 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 ## Opting in
 
 ```yaml
-formId: new-environment
 emitIssueForm: true
 title: Request a new environment
 description: Tell us what the environment is for and what it needs.

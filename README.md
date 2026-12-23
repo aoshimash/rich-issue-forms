@@ -16,15 +16,15 @@ Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue For
 
 ## What a form can do
 
-Each sample form below is deployed at <https://aoshimash.github.io/rich-issue-forms/>, and its definition is in [rich-issue-forms/forms/](rich-issue-forms/forms).
+Each sample form below is deployed at <https://aoshimash.github.io/rich-issue-forms/>, and its definition is in [rich-issue-forms/site/](rich-issue-forms/site), whose folders are the pages of the menu.
 
 | Sample | What it shows |
 | --- | --- |
-| [Request a new environment](rich-issue-forms/forms/new-environment.yaml) | Validation while typing, a value filled in from other fields, choices filtered by another field, a choice that excludes the others, a page shown only for production, a rule written in JavaScript |
-| [Report a bug](rich-issue-forms/forms/bug-report.yaml) | Steps required only when the bug can be reproduced, a browser asked only for the web app, a severity that cannot be "Critical" while a workaround exists |
-| [Request access to a system](rich-issue-forms/forms/access-request.yaml) | Choices from data files with type-ahead filtering, "Permanent" offered only for read access, an approver who must not be the requester |
-| [DNS record change](rich-issue-forms/forms/dns-change.yaml) | A form written in Japanese with English translations, a value checked against the chosen record type, a confirmation page shown only for a deletion |
-| [Every input type](rich-issue-forms/forms/field-types.yaml) | One field of each type, to try them |
+| [Request a new environment](rich-issue-forms/site/infrastructure/new-environment.yaml) | Validation while typing, a value filled in from other fields, choices filtered by another field, a choice that excludes the others, a page shown only for production, a rule written in JavaScript |
+| [Report a bug](rich-issue-forms/site/bug-report.yaml) | Steps required only when the bug can be reproduced, a browser asked only for the web app, a severity that cannot be "Critical" while a workaround exists |
+| [Request access to a system](rich-issue-forms/site/access-request.yaml) | Choices from data files with type-ahead filtering, "Permanent" offered only for read access, an approver who must not be the requester |
+| [DNS record change](rich-issue-forms/site/infrastructure/dns-change.yaml) | A form written in Japanese with English translations, a value checked against the chosen record type, a confirmation page shown only for a deletion |
+| [Every input type](rich-issue-forms/site/field-types.yaml) | One field of each type, to try them |
 
 A field can be a line of text, a longer text, or a choice of one or several from a list. [What each input type looks like](docs/guide/field-types.md) shows a picture of every type.
 
@@ -107,7 +107,7 @@ This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints
 
 A new input type, or a setting that changes how an input looks, also goes into [What each input type looks like](docs/guide/field-types.md):
 
-1. Add a field to [field-types.yaml](rich-issue-forms/forms/field-types.yaml).
+1. Add a field to [field-types.yaml](rich-issue-forms/site/field-types.yaml).
 2. Add what the requester has done in the picture to `actions` in [scripts/field-images.ts](scripts/field-images.ts).
 3. Run `npm run build`, and then `npm run field-images -- <name>` with the field's `name`. It needs the Chromium of the pinned Playwright version (`npx playwright-core install chromium`).
 4. Add a section with the picture to the guide.

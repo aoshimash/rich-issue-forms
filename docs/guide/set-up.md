@@ -103,7 +103,7 @@ With the skill:
    - Copied directory: delete it, and copy the newer release.
 2. In each repository, ask the agent to update rich-issue-forms.
 
-The agent changes the version in the workflows, writes the emitted issue forms again, and never changes anything under `rich-issue-forms/`. It then runs the linter and the test cases on your forms and reports what they find; it does not change your definitions to fix a finding. Read the release notes for changes that need action in your definitions. Push the result to the default branch to redeploy the form site.
+The agent changes the version in the workflows, writes the emitted issue forms again, and changes nothing under `rich-issue-forms/`, except when you update [from 2.0.0 or earlier](#from-200-or-earlier). It then runs the linter and the test cases on your forms and reports what they find; it does not change your definitions to fix a finding. Read the release notes for changes that need action in your definitions. Push the result to the default branch to redeploy the form site.
 
 With Dependabot, which opens a pull request for each new version, add the actions to `.github/dependabot.yml`:
 
@@ -123,6 +123,15 @@ updates:
 - If it reports `issue-form-outdated`, the new version writes an emitted issue form differently: ask the agent to write the emitted issue forms again on that branch.
 - While rich-issue-forms is private, Dependabot needs access to it: an organization grants it in its settings, and a personal account gives Dependabot a token ([private registries for Dependabot](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/configure-access-to-private-registries)). This has not been tried yet.
 
+### From 2.0.0 or earlier
+
+In `rich-issue-forms/`, these releases read the menu from one file, `site.yaml`, and the forms from `forms/`. Later releases read both from folders that match the menu ([The files you edit](write-forms.md#the-files-you-edit)), and do not read the earlier layout.
+
+- **With the skill:** ask the agent to update the repository. It asks you first, then moves the files. URLs, texts, and existing issues stay as they are.
+- **By hand, or in a pull request by Dependabot,** where "Check forms" reports `outdated-layout`: follow [Moving from an earlier layout](../site-definition.md#moving-from-an-earlier-layout).
+
+If a form can be opened from several pages, its page now shows the way to the one page whose folder holds it, instead of only the top page.
+
 ### From 1.2.0 or earlier
 
-These releases copied their files into `.github/rich-issue-forms/`. Update the skill, and ask the agent to update the repository: it removes the copied files, and replaces the workflows with ones that run the actions. It asks first, because the repository then depends on the project as described above, and asks again before it deletes a copied file that was changed.
+These releases copied their files into `.github/rich-issue-forms/`. Update the skill, and ask the agent to update the repository: it removes the copied files, and replaces the workflows with ones that run the actions. It asks first, because the repository then depends on the project as described above, and asks again before it deletes a copied file that was changed. The section above applies as well.

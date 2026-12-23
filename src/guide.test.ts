@@ -207,7 +207,7 @@ describe("README.md", () => {
 // How to add a type: README.md, "Changing the source".
 describe("docs/guide/field-types.md", () => {
   const { pages } = parseYaml(
-    read(`${SAMPLE_DIR}/forms/field-types.yaml`),
+    read(`${SAMPLE_DIR}/site/field-types.yaml`),
   ) as FormDefinition;
   const fields = pages.flatMap((page) => page.elements);
   const names = fields.map((field) => field.name).sort();

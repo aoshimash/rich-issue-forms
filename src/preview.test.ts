@@ -25,7 +25,7 @@ const sampleDir = fileURLToPath(
   new URL("../rich-issue-forms", import.meta.url),
 );
 const REPOSITORY = "octo-org/forms";
-const FORM = join("forms", "new-environment.yaml");
+const FORM = join("site", "infrastructure", "new-environment.yaml");
 const ZONES = join("data", "zones.yaml");
 
 let work: string;
@@ -121,9 +121,9 @@ function previewDirs(): string[] {
 
 describe("isDefinitionChange", () => {
   it.each([
-    "site.yaml",
-    "forms",
-    join("forms", "a.yaml"),
+    "site",
+    join("site", "_page.yaml"),
+    join("site", "infrastructure", "a.yaml"),
     "data",
     join("data", "regions.yaml"),
     "checks",
@@ -136,8 +136,8 @@ describe("isDefinitionChange", () => {
 
   it.each([
     "README.md",
-    "site.yaml~",
-    "formsx",
+    "site.yaml",
+    "sitex",
     "checksx",
     "schemasx",
     join(".git", "index"),
@@ -350,7 +350,7 @@ describe("startPreview", () => {
   });
 
   it("starts with definition errors", async () => {
-    writeFileSync(join(inputDir, "site.yaml"), "top: [");
+    writeFileSync(join(inputDir, "site/_page.yaml"), "title: [");
     const current = await start();
     expect(current.error).toContain("yaml-syntax");
     expect((await fetch(current.url)).status).toBe(500);

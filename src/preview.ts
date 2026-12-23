@@ -21,10 +21,10 @@ import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { escapeHtml } from "./html";
 import { SCHEMAS_DIR } from "./json-schema";
-import { FORMS_DIR, SITE_FILE } from "./lint";
 import { CHECKS_DIR, onObservedError } from "./load-checks";
 import { parseRepository } from "./new-issue";
 import { DATA_DIR } from "./reference-data";
+import { SITE_DIR } from "./site-folders";
 import { ASSETS_DIR, generateSite, RUNTIME_STYLES } from "./site-generator";
 
 // Starts with `_`, so it cannot collide with a page (decision 19).
@@ -74,9 +74,8 @@ export function isDefinitionChange(relativePath: string | null): boolean {
   if (relativePath === null) return true;
   const path = relativePath.split(sep).join("/");
   return (
-    path === SITE_FILE ||
-    path === FORMS_DIR ||
-    path.startsWith(`${FORMS_DIR}/`) ||
+    path === SITE_DIR ||
+    path.startsWith(`${SITE_DIR}/`) ||
     path === DATA_DIR ||
     path.startsWith(`${DATA_DIR}/`) ||
     path === CHECKS_DIR ||

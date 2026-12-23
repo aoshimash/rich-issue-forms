@@ -191,23 +191,32 @@ describe("generateSite", () => {
     });
   });
 
-  it("shows only the top page on a form that several choices target", async () => {
+  it("shows the pages of its folder on a form that several choices target", async () => {
+    // The page infrastructure/environments/ also leads to this form.
     expect(trailIn(await generate(), "forms/new-environment/")).toEqual({
-      links: [["Requests", ""]],
+      links: [
+        ["Requests", ""],
+        ["Infrastructure requests", "infrastructure/"],
+      ],
       current: "Request a new environment",
     });
   });
 
-  it("shows no trail on a form that no choice targets", async () => {
+  it("shows the pages of its folder on a form that no choice targets", async () => {
     const inputDir = join(work, "input");
     cpSync(sampleDir, inputDir, { recursive: true });
+    const file = join(inputDir, "site/_page.yaml");
     writeFileSync(
-      join(inputDir, "site.yaml"),
-      "defaultLocale: en\ntop:\n  title: t\n  description: d\n  choices:\n    - label: x\n      form: dns-change\n",
+      file,
+      readFileSync(file, "utf8").replace(
+        "form: bug-report",
+        "form: dns-change",
+      ),
     );
     const outDir = await generate(inputDir);
-    expect(trailIn(outDir, "forms/bug-report/")).toBeUndefined();
-    expect(trailIn(outDir, "forms/dns-change/")?.links).toEqual([["t", ""]]);
+    expect(trailIn(outDir, "forms/bug-report/")?.links).toEqual([
+      ["Requests", ""],
+    ]);
   });
 
   it("copies each custom check a form uses byte for byte, and lists it in the form page", async () => {
@@ -244,7 +253,7 @@ describe("generateSite", () => {
     cpSync(sampleDir, inputDir, { recursive: true });
     rmSync(join(inputDir, "checks"), { recursive: true });
     for (const name of ["new-environment", "dns-change"]) {
-      const form = join(inputDir, `forms/${name}.yaml`);
+      const form = join(inputDir, `site/infrastructure/${name}.yaml`);
       writeFileSync(
         form,
         readFileSync(form, "utf8").replace(
@@ -322,9 +331,10 @@ describe("generateSite", () => {
   it("rejects a choice whose form does not exist", async () => {
     const inputDir = join(work, "input");
     cpSync(sampleDir, inputDir, { recursive: true });
+    const file = join(inputDir, "site/_page.yaml");
     writeFileSync(
-      join(inputDir, "site.yaml"),
-      "defaultLocale: en\ntop:\n  title: t\n  description: d\n  choices:\n    - label: x\n      form: missing\n",
+      file,
+      readFileSync(file, "utf8").replace("form: bug-report", "form: missing"),
     );
     await expect(generate(inputDir)).rejects.toThrow(DefinitionError);
   });
@@ -333,8 +343,8 @@ describe("generateSite", () => {
     const inputDir = join(work, "input");
     cpSync(sampleDir, inputDir, { recursive: true });
     cpSync(
-      join(inputDir, "forms/new-environment.yaml"),
-      join(inputDir, "forms/copy.yaml"),
+      join(inputDir, "site/infrastructure/new-environment.yaml"),
+      join(inputDir, "site/new-environment.yaml"),
     );
     await expect(generate(inputDir)).rejects.toThrow(DefinitionError);
   });
@@ -342,7 +352,7 @@ describe("generateSite", () => {
   it("rejects a form definition the linter reports an error for", async () => {
     const inputDir = join(work, "input");
     cpSync(sampleDir, inputDir, { recursive: true });
-    const form = join(inputDir, "forms/new-environment.yaml");
+    const form = join(inputDir, "site/infrastructure/new-environment.yaml");
     writeFileSync(
       form,
       readFileSync(form, "utf8").replace("type: comment", "type: rating"),
@@ -356,7 +366,7 @@ describe("generateSite", () => {
   ])("generates a form with %s, headed by its form ID", async (_, title) => {
     const inputDir = join(work, "input");
     cpSync(sampleDir, inputDir, { recursive: true });
-    const form = join(inputDir, "forms/bug-report.yaml");
+    const form = join(inputDir, "site/bug-report.yaml");
     writeFileSync(
       form,
       readFileSync(form, "utf8").replace(/^title:\n(?: {2}.*\n)+/m, title),
@@ -409,9 +419,9 @@ describe("generateSite", () => {
   it("keeps text from closing the data element", async () => {
     const inputDir = join(work, "input");
     cpSync(sampleDir, inputDir, { recursive: true });
-    const site = readFileSync(join(inputDir, "site.yaml"), "utf8");
+    const site = readFileSync(join(inputDir, "site/_page.yaml"), "utf8");
     writeFileSync(
-      join(inputDir, "site.yaml"),
+      join(inputDir, "site/_page.yaml"),
       site.replace("default: Requests", 'default: "</script><b>x"'),
     );
     const html = readFileSync(

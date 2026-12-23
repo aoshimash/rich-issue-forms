@@ -114,8 +114,8 @@ function installCopy(options: { issueCheck: boolean }): void {
     files[path] = sha256(path);
   }
   writeRecord({ version: "0.0.1", files });
-  file("rich-issue-forms/site.yaml", "own site definition");
-  file("rich-issue-forms/forms/mine.yaml", "own form");
+  file("rich-issue-forms/site/_page.yaml", "own site definition");
+  file("rich-issue-forms/site/mine.yaml", "own form");
   file("rich-issue-forms/checks/check.mjs", "own check");
 }
 
@@ -134,6 +134,19 @@ function reference(path: string, ref: string): void {
   );
 }
 
+describe("status", () => {
+  it("says whether the definitions are in the layout of an earlier release", () => {
+    expect(run("status").output).toContain(
+      "Definitions: rich-issue-forms/site/_page.yaml does not exist",
+    );
+    file("rich-issue-forms/site.yaml", "own");
+    file("rich-issue-forms/forms/mine.yaml", "own form");
+    expect(run("status").output).toContain(
+      "Definitions: rich-issue-forms/site.yaml and rich-issue-forms/forms, in the layout of an earlier release",
+    );
+  });
+});
+
 describe("setup", () => {
   it("writes workflows that run the release's actions, and the starting definitions, and nothing else", () => {
     const result = run("setup", "--issue-check-workflow", "no");
@@ -142,8 +155,8 @@ describe("setup", () => {
     expect(Object.keys(snapshot()).sort()).toEqual([
       CHECK_WORKFLOW,
       DEPLOY_WORKFLOW,
-      "rich-issue-forms/forms/example.yaml",
-      "rich-issue-forms/site.yaml",
+      "rich-issue-forms/site/_page.yaml",
+      "rich-issue-forms/site/example.yaml",
     ]);
     expect(references(DEPLOY_WORKFLOW)).toEqual([
       `generate-site@v${release.version}`,
@@ -161,12 +174,18 @@ describe("setup", () => {
     expect(run("status").output).toContain("Issue check workflow: installed");
   });
 
-  it("writes starting definitions that the skill's linter accepts", () => {
+  it("writes starting definitions that the linter accepts", () => {
     run("setup", "--issue-check-workflow", "no");
     const lint = spawnSync(
       process.execPath,
       [
-        join(SKILL, "assets/rich-issue-forms/lint-definitions.js"),
+        // The next release's assets: the skill's own are the last release's.
+        fileURLToPath(
+          new URL(
+            "../.github/rich-issue-forms/lint-definitions.js",
+            import.meta.url,
+          ),
+        ),
         "rich-issue-forms",
       ],
       { cwd: repo, encoding: "utf8" },
@@ -176,12 +195,12 @@ describe("setup", () => {
   });
 
   it("leaves an existing definitions directory alone", () => {
-    file("rich-issue-forms/site.yaml", "own");
+    file("rich-issue-forms/site/_page.yaml", "own");
     expect(run("setup", "--issue-check-workflow", "no").status).toBe(0);
     expect(Object.keys(snapshot("rich-issue-forms"))).toEqual([
-      "rich-issue-forms/site.yaml",
+      "rich-issue-forms/site/_page.yaml",
     ]);
-    expect(read("rich-issue-forms/site.yaml")).toBe("own");
+    expect(read("rich-issue-forms/site/_page.yaml")).toBe("own");
   });
 
   it("refuses an installed repository and files in its way, writing nothing", () => {

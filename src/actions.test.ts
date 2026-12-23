@@ -283,7 +283,10 @@ describe("the scripts of the issue check action", () => {
     cpSync(join(root, "rich-issue-forms"), join(checkout, "rich-issue-forms"), {
       recursive: true,
     });
-    const form = join(checkout, "rich-issue-forms/forms/new-environment.yaml");
+    const form = join(
+      checkout,
+      "rich-issue-forms/site/infrastructure/new-environment.yaml",
+    );
     writeFileSync(
       form,
       readFileSync(form, "utf8").replace("type: text", "type: rating"),

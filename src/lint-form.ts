@@ -80,7 +80,6 @@ const CHOICE_FIELD_PROPERTIES = [
 // src/lint.test.ts checks every name against the library's registry.
 export const SUPPORTED_PROPERTIES = {
   survey: [
-    "formId",
     "defaultLocale",
     "title",
     "description",
@@ -143,6 +142,9 @@ function checkProperties(
     if (place === "fixedValue" || place === "issueMetadata") {
       const what = place === "fixedValue" ? "a fixed value" : place;
       message = `"${key}" is not a property of ${what}; allowed: ${allowed.join(", ")}`;
+    } else if (place === "survey" && key === "formId") {
+      message =
+        "the form ID is the file's name without .yaml, and is not written in the file";
     } else if (Serializer.findProperty(place, key)) {
       message = `"${key}" is a form library property that form definitions do not support here`;
     } else {
@@ -176,12 +178,6 @@ class FormReader {
   read(value: UnknownRecord): FormOutline {
     const { outline, reporter } = this;
     checkProperties(value, "survey", [], reporter);
-    if (
-      expectKey(value, "formId", [], reporter) &&
-      checkIdentifier(value.formId, ["formId"], "a form ID", reporter)
-    ) {
-      outline.formId = value.formId;
-    }
     if (
       expectKey(value, "defaultLocale", [], reporter) &&
       checkLocale(value.defaultLocale, ["defaultLocale"], reporter)
@@ -976,8 +972,7 @@ class FormReader {
 
 // The result of checking one form definition: the findings, and what the
 // checks across files need to know of it.
-export interface FormCheck
-  extends Pick<FormOutline, "formId" | "references" | "checks"> {
+export interface FormCheck extends Pick<FormOutline, "references" | "checks"> {
   reporter: Reporter;
 }
 
