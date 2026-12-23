@@ -560,6 +560,7 @@ Conditions (`visibleIf`, `enableIf`, `requiredIf`, `choicesVisibleIf`, the `expr
 
 - Every condition and expression MUST be a string. YAML reads an unquoted `false` or `true` as a boolean, so quote it (`enableIf: "false"`).
 - A field reference `{name}` MUST be the `name` of a field of the form, written exactly as declared, case included. The form library itself resolves a reference regardless of case (observed with `survey-core` 3.2.7: `{Project}` reads the field `project`); a reference that differs from the `name` only in case is still not supported.
+- A string or number that a `dropdown`, `radiogroup`, `checkbox`, or `tagbox` is compared with SHOULD be the `value` of one of its choices, not a label. With any other one, such as a misspelled value or one that was renamed, the comparison has the same result whatever the requester chooses, and the field or page it controls never appears or always does. The linter reports it (`unknown-choice-value`), except for a field with [`allowCustomChoices`](#custom-entries).
 - Other names in braces, such as the library's own variables or paths into a value (`{name.length}`), are not field references and are not supported.
 
 The issue check evaluates them with the form library on the given values, so they mean the same in the form site and in the issue check.

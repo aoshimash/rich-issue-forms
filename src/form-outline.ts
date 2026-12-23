@@ -69,6 +69,9 @@ export interface OutlinedExpression {
 export interface ExpressionScope {
   // `{item}`: in `choicesVisibleIf`.
   item: boolean;
+  // The values of the field's choices, which `{item}` stands for, when they can
+  // be read.
+  itemValues?: ReadonlySet<string>;
   // `{$item.<attribute>}`: in the `choicesVisibleIf` of a field with
   // `referenceData` (docs/reference-data.md, Dependent choices), with the
   // attributes of that file, or "unknown" when they cannot be read. Absent

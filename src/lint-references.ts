@@ -13,6 +13,7 @@ import type {
   OutlinedExpression,
   OutlinedFields,
 } from "./form-outline";
+import { checkChoiceLiterals } from "./lint-choice-literals";
 import type { Path, Reporter } from "./lint-rules";
 
 const FUNCTIONS = ["iif"];
@@ -28,7 +29,7 @@ export function checkReferences(
 }
 
 // Parses the expression with the library's parser and checks what it
-// calls and refers to. Nothing is evaluated.
+// calls, refers to, and compares choice fields with. Nothing is evaluated.
 function checkExpression(
   { text, path, scope }: OutlinedExpression,
   fields: OutlinedFields,
@@ -60,6 +61,7 @@ function checkExpression(
       checkReference(operand.variable, path, scope, fields, reporter);
     }
   }
+  checkChoiceLiterals(ast, path, scope, fields, reporter);
 }
 
 function checkReference(

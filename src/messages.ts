@@ -11,10 +11,24 @@ const MESSAGES = {
       "The new-issue page opens in a new tab. Review the issue there and create it.",
     ja: "Issue の作成ページが新しいタブで開きます。内容を確認して Issue を作成してください。",
   },
+  // Shown before the new-issue page is opened, when the requester has to paste.
+  pasteTitle: {
+    default: "Next, paste the issue body on GitHub",
+    ja: "次に、GitHub で本文を貼り付けます",
+  },
+  paste: {
+    default:
+      "The issue body is too long to fill in automatically. Open the new-issue page, select its body field, and paste (Ctrl+V, or ⌘V on a Mac).",
+    ja: "Issue の本文が長いため、自動では入力できません。Issue の作成ページを開き、本文欄を選んで貼り付けてください（Ctrl+V、Mac では ⌘V）。",
+  },
+  openToPaste: {
+    default: "Open the new-issue page",
+    ja: "Issue の作成ページを開く",
+  },
   tooLong: {
     default:
-      "The issue body is too long to fill in automatically. The new-issue page opens in a new tab: paste the body below into its body field.",
-    ja: "Issue の本文が長いため、自動では入力できません。Issue の作成ページが新しいタブで開きます。下の本文を本文欄に貼り付けてください。",
+      "The issue body is not filled in automatically: paste it into the body field of the new-issue page.",
+    ja: "Issue の本文は自動では入力されません。Issue の作成ページの本文欄に貼り付けてください。",
   },
   titleTooLong: {
     default:
@@ -125,6 +139,14 @@ const MESSAGES = {
   edit: {
     default: "Edit your answers",
     ja: "入力内容を修正",
+  },
+  restored: {
+    default: "Your earlier input is still here.",
+    ja: "前回の入力内容が残っています。",
+  },
+  startOver: {
+    default: "Clear it and start over",
+    ja: "消して最初から入力",
   },
   // Above and below the form's own text on what to attach (`attachments`).
   attach: {

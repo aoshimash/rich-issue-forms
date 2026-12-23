@@ -994,6 +994,24 @@ const cases: Case[] = [
     },
   ],
   [
+    "a comparison with a value that no choice has",
+    "unknown-choice-value",
+    FORM,
+    `${FIELD(0)}.validators[1].expression`,
+    (d) => {
+      field(d, 0).validators[1].expression = "{name} empty or {pick} != 'c'";
+    },
+  ],
+  [
+    "a comparison of {item} with a value that no choice has",
+    "unknown-choice-value",
+    FORM,
+    `${FIELD(2)}.choicesVisibleIf`,
+    (d) => {
+      field(d, 2).choicesVisibleIf = "{item} != 'z' or {pick} notempty";
+    },
+  ],
+  [
     "{item} outside choicesVisibleIf",
     "misplaced-item-reference",
     FORM,
@@ -3075,5 +3093,72 @@ describe("custom checks", () => {
     ]);
     d.text["checks/ok.mjs"] = PASSING_CHECK;
     expect(await rulesOf(d)).toEqual([]);
+  });
+});
+
+// The choices of `pick` are a and b, those of `many` x, y, and none.
+describe("unknown-choice-value", () => {
+  const findings = (
+    expression: string,
+    change: (d: Definitions) => void = () => {},
+  ) => {
+    const definitions = valid();
+    field(definitions, 0).validators[1].expression = expression;
+    change(definitions);
+    return lint(definitions).filter((f) => f.rule === "unknown-choice-value");
+  };
+
+  it.each([
+    "{pick} = 'c'",
+    "'c' = {pick}",
+    "{pick} <> 'c'",
+    "{pick} anyof ['a', 'c']",
+    "{pick} contains 'c'",
+    "['a', 'c'] contains {pick}",
+    "{many} contains 'z'",
+    "{many} notcontains 'z'",
+    "{many} allof ['x', 'z']",
+    "{many} noneof ['z']",
+    // A part of a value is not one of several values.
+    "{many} contains 'no'",
+    "{name} notempty and ({pick} = 'a' or !({pick} = 'c'))",
+    "iif({pick} = 'c', 'a', 'b') = 'a'",
+    "{pick} = 1",
+  ])("reports %s", (expression) => {
+    expect(findings(expression)).toHaveLength(1);
+  });
+
+  it.each([
+    "{pick} = 'b'",
+    // The library compares without regard to case.
+    "{pick} = 'B'",
+    "{pick} = ''",
+    "{pick} notempty",
+    "{pick} = {name}",
+    "{pick} anyof ['a', 'b']",
+    "{many} contains 'none'",
+    "{many} = ['x', 'y']",
+    "{name} = 'c'",
+  ])("does not report %s", (expression) => {
+    expect(findings(expression)).toEqual([]);
+  });
+
+  it("names the values", () => {
+    expect(findings("{pick} = 'c'")[0]?.message).toBe(
+      '{pick} is compared with "c", which is not the value of a choice of "pick"; the values are a, b',
+    );
+  });
+
+  it("does not report a field that takes own entries", () => {
+    expect(
+      findings("{pick} = 'c'", (d) => {
+        field(d, 1).allowCustomChoices = true;
+      }),
+    ).toEqual([]);
+  });
+
+  it("reads the values of reference data", () => {
+    expect(findings("{region} = 'south'")).toEqual([]);
+    expect(findings("{region} = 'west'")).toHaveLength(1);
   });
 });

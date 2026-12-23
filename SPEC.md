@@ -110,6 +110,7 @@ A form MUST support:
 - **Localization.** The display locale is selected from the browser's preferred languages and can be switched manually. If no translation matches, the default locale is used.
 - **Help text** per field.
 - **Completion gating.** A form MUST NOT be completable while any validation error remains.
+- **Kept input.** When the requester reloads the page of a form, or leaves it and comes back in the same browser tab, the form MUST still hold the values entered, on the page it was left at, unless the requester has been sent to the new-issue URL or the form has changed in the meantime. The form site MUST then say so and offer to clear the form. The values MUST NOT leave the browser before completion.
 
 When the requester completes a form, the site MUST open the repository's new-issue URL with the `title` and `body` query parameters set and, for a form with issue metadata, a `template` query parameter that names the form's metadata template (6.5). The requester reviews the prefilled issue on GitHub and creates it with their own account.
 
@@ -117,7 +118,7 @@ After completion, the site MUST say that its page can be closed once the issue i
 
 The site MUST NOT require a server-side component, and MUST NOT obtain, store, or transmit any access token.
 
-If the prefilled URL would exceed the usable length, the site MUST still let the requester create the issue without re-entering the input.
+If the prefilled URL would exceed the usable length, the site MUST still let the requester create the issue without re-entering the input. It then MUST say what the requester has to paste before it opens the new-issue URL, and open it on the requester's next action.
 
 ### 6.2 Site definition and form definitions
 

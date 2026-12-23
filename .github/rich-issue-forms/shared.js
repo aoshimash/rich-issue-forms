@@ -90495,6 +90495,7 @@ var rules = {
 	"unsupported-function": "error",
 	"expression-syntax": "error",
 	"unknown-reference": "error",
+	"unknown-choice-value": "warning",
 	"misplaced-item-reference": "error",
 	"invalid-regex": "error",
 	"duplicate-page-name": "error",
@@ -91039,9 +91040,21 @@ var MESSAGES = {
 		default: "The new-issue page opens in a new tab. Review the issue there and create it.",
 		ja: "Issue の作成ページが新しいタブで開きます。内容を確認して Issue を作成してください。"
 	},
+	pasteTitle: {
+		default: "Next, paste the issue body on GitHub",
+		ja: "次に、GitHub で本文を貼り付けます"
+	},
+	paste: {
+		default: "The issue body is too long to fill in automatically. Open the new-issue page, select its body field, and paste (Ctrl+V, or ⌘V on a Mac).",
+		ja: "Issue の本文が長いため、自動では入力できません。Issue の作成ページを開き、本文欄を選んで貼り付けてください（Ctrl+V、Mac では ⌘V）。"
+	},
+	openToPaste: {
+		default: "Open the new-issue page",
+		ja: "Issue の作成ページを開く"
+	},
 	tooLong: {
-		default: "The issue body is too long to fill in automatically. The new-issue page opens in a new tab: paste the body below into its body field.",
-		ja: "Issue の本文が長いため、自動では入力できません。Issue の作成ページが新しいタブで開きます。下の本文を本文欄に貼り付けてください。"
+		default: "The issue body is not filled in automatically: paste it into the body field of the new-issue page.",
+		ja: "Issue の本文は自動では入力されません。Issue の作成ページの本文欄に貼り付けてください。"
 	},
 	titleTooLong: {
 		default: "The title is too long to fill in automatically as well: copy it into the title field of the new-issue page.",
@@ -91142,6 +91155,14 @@ var MESSAGES = {
 	edit: {
 		default: "Edit your answers",
 		ja: "入力内容を修正"
+	},
+	restored: {
+		default: "Your earlier input is still here.",
+		ja: "前回の入力内容が残っています。"
+	},
+	startOver: {
+		default: "Clear it and start over",
+		ja: "消して最初から入力"
 	},
 	attach: {
 		default: "You attach files on GitHub",
@@ -92615,6 +92636,69 @@ function checkCurrentValue(field, { fields, recordField }, referenceData, report
 	const others = invalid.length === 1 ? "" : ` (and ${invalid.length - 1} more rows)`;
 	reporter.report("invalid-current-value", path, isSingleChoice(field.type) && !field.custom || field.inputType !== void 0 ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which ${field.inputType === void 0 ? `is not a choice of "${field.name}"` : `the ${field.inputType} field "${field.name}" cannot hold`}` : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the ${field.type} field "${field.name}" cannot hold; use a comment field`);
 }
+// src/lint-choice-literals.ts
+var NAMED_CHOICES = 10;
+function checkChoiceLiterals(ast, path, scope, fields, reporter) {
+	const reported = /* @__PURE__ */ new Set();
+	for (const { name, literal, part } of comparisonsIn(ast)) {
+		const choices = choicesOf(name, scope, fields);
+		if (choices === void 0 || choices.size === 0) continue;
+		const { type = "" } = fields.get(name) ?? {};
+		const inPart = part && !isMultipleChoice(type);
+		if ([...choices].some((choice) => matches(choice, literal, inPart))) continue;
+		const finding = `{${name}} is compared with "${literal}", which is not the value of ${name === "item" ? "a choice of this field" : `a choice of "${name}"`}`;
+		if (reported.has(finding)) continue;
+		reported.add(finding);
+		const named = choices.size <= NAMED_CHOICES ? `; the values are ${[...choices].join(", ")}` : "";
+		reporter.report("unknown-choice-value", path, finding + named);
+	}
+}
+function choicesOf(name, scope, fields) {
+	if (name === "item") return scope.itemValues;
+	const field = fields.get(name);
+	return field?.custom ? void 0 : field?.choiceValues;
+}
+function* comparisonsIn(operand) {
+	if (operand instanceof UnaryOperand) yield* comparisonsIn(operand.expression);
+	else if (operand instanceof FunctionOperand) for (const value of operand.paramValues) yield* comparisonsIn(value);
+	else if (operand instanceof ArrayOperand) for (const value of operand.values) yield* comparisonsIn(value);
+	else if (operand instanceof BinaryOperand) {
+		const { leftOperand: left, rightOperand: right, operator } = operand;
+		yield* comparisonsIn(left);
+		yield* comparisonsIn(right);
+		if (operand.isConjunction) return;
+		if (EITHER_SIDE.includes(operator)) {
+			yield* compared(left, right, false);
+			yield* compared(right, left, false);
+		} else if (WHOLE.includes(operator)) yield* compared(left, right, false);
+		else if (PART.includes(operator)) {
+			yield* compared(left, right, true);
+			if (left instanceof ArrayOperand) yield* compared(right, left, false);
+		}
+	}
+}
+var EITHER_SIDE = ["equal", "notequal"];
+var WHOLE = ["anyof", "noneof"];
+var PART = [
+	"contains",
+	"notcontains",
+	"allof"
+];
+function* compared(reference, other, part) {
+	if (!(reference instanceof Variable)) return;
+	for (const operand of other instanceof ArrayOperand ? other.values : [other]) {
+		if (!(operand instanceof Const) || operand instanceof Variable) continue;
+		const literal = operand.correctValue;
+		if (typeof literal === "number" || typeof literal === "string" && literal) yield {
+			name: reference.variable,
+			literal,
+			part
+		};
+	}
+}
+function matches(choice, literal, part) {
+	return Helpers.isTwoValueEquals(choice, literal) || part && String(choice).toLowerCase().includes(String(literal).toLowerCase());
+}
 // src/lint-references.ts
 var FUNCTIONS = ["iif"];
 function checkReferences({ expressions, checkFields, fields }, reporter) {
@@ -92634,6 +92718,7 @@ function checkExpression({ text, path, scope }, fields, reporter) {
 	for (const operand of operands) if (operand instanceof FunctionOperand) {
 		if (!FUNCTIONS.includes(operand.functionName)) reporter.report("unsupported-function", path, `function "${operand.functionName}" is not supported; the only supported function is iif`);
 	} else if (operand instanceof Variable) checkReference(operand.variable, path, scope, fields, reporter);
+	checkChoiceLiterals(ast, path, scope, fields, reporter);
 }
 function checkReference(name, path, scope, fields, reporter) {
 	if (name === "item") {
@@ -93067,10 +93152,14 @@ var FormReader = class {
 		}
 		if (hasChoices ? hasReferenceData : !hasReferenceData && !(custom && type === "tagbox")) reporter.report("choices-or-reference-data", path, `a ${type} must have exactly one of "choices" and "referenceData", found ${hasChoices ? "both" : "neither"}`);
 		const attributes = hasReferenceData ? this.checkReferenceData(value.referenceData, [...path, "referenceData"]) : void 0;
-		if (has(value, "choicesVisibleIf")) this.queueExpression(value.choicesVisibleIf, [...path, "choicesVisibleIf"], attributes === void 0 ? { item: true } : {
-			item: true,
-			attributes
-		});
+		if (has(value, "choicesVisibleIf")) {
+			const itemValues = this.choiceValuesOf(value);
+			this.queueExpression(value.choicesVisibleIf, [...path, "choicesVisibleIf"], {
+				item: true,
+				...itemValues !== void 0 && { itemValues },
+				...attributes !== void 0 && { attributes }
+			});
+		}
 		if (hasChoices) this.checkChoices(value.choices, type, [...path, "choices"]);
 	}
 	checkChoices(value, type, path) {
