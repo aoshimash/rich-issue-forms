@@ -1,6 +1,7 @@
 import {
   Model,
   type Question,
+  type QuestionTextModel,
   Serializer,
   settings,
   surveyLocalization,
@@ -74,6 +75,11 @@ export function createForm(definition: FormDefinition): Model {
   model.textUpdateMode = "onTyping";
   model.clearInvisibleValues = "onComplete";
   model.clearDisabledChoices = true;
+  for (const question of model.getAllQuestions()) {
+    if (question.getType() === "text" && question.inputType === "date") {
+      nameBounds(question as QuestionTextModel);
+    }
+  }
   model.onCompleting.add((sender, options) => {
     for (const question of sender.getAllQuestions() as Question[]) {
       const type = question.getType();
@@ -90,6 +96,25 @@ export function createForm(definition: FormDefinition): Model {
     if (!sender.validate(true, true, undefined, true)) options.allow = false;
   });
   return model;
+}
+
+// The library's messages name a date as a JavaScript Date writes it ("Thu Jan 01
+// 2026"). These name it as it was declared, in each locale the library has. A
+// date without `max` has the library's own limit, the last year of four digits
+// that it accepts.
+function nameBounds(question: QuestionTextModel): void {
+  for (const locale of ["", ...Object.keys(surveyLocalization.locales)]) {
+    const text = (name: string, bound: unknown) =>
+      surveyLocalization.getString(name, locale).replace("{0}", String(bound));
+    question.locMinErrorText.setLocaleText(
+      locale,
+      text("minError", question.renderedMin),
+    );
+    question.locMaxErrorText.setLocaleText(
+      locale,
+      text("maxError", question.renderedMax),
+    );
+  }
 }
 
 // The attribute names that registerAttributes has added to the library's

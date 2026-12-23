@@ -38,6 +38,9 @@ const actions: Record<string, (field: Locator, page: Page) => Promise<void>> = {
       .fill(
         "TypeError: report is undefined\n    at exportReport (report.js:42)\n    at onClick (toolbar.js:17)",
       ),
+  date: (field) => field.locator("input").fill("2026-12-24"),
+  datetime: (field) => field.locator("input").fill("2026-12-24T14:30"),
+  number: (field) => field.locator("input").fill("12"),
   dropdown: (field) => openList(field),
   radiogroup: (field) => field.getByText("Sometimes").click(),
   checkbox: async (field) => {

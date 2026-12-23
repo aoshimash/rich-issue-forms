@@ -7,6 +7,7 @@ import type { Model, Question } from "survey-core";
 import type { FormDefinition } from "./definition";
 import { isIncluded } from "./included";
 import {
+  type CurrentValue,
   comparable,
   currentValuesOf,
   isSelectable,
@@ -16,7 +17,7 @@ import {
 
 export class RecordForm {
   private readonly tracked: Question[];
-  private currentValues: Map<string, string | null> | undefined;
+  private currentValues: Map<string, CurrentValue> | undefined;
   private selected: unknown;
   // The tracked fields that are shown, while a record is selected.
   private readonly shown = new Set<string>();
@@ -79,7 +80,7 @@ export class RecordForm {
 
   // The current value of a field that has one in the selected record; null
   // when it is empty.
-  currentOf(name: string): string | null | undefined {
+  currentOf(name: string): CurrentValue | undefined {
     return this.currentValues?.get(name);
   }
 
@@ -128,7 +129,7 @@ export class RecordForm {
     return values;
   }
 
-  private startOf(name: string): string | null {
+  private startOf(name: string): CurrentValue {
     return this.unavailable.has(name) ? null : (this.currentOf(name) ?? null);
   }
 
@@ -214,7 +215,7 @@ export class RecordForm {
 // The library validates the value as it is set. The requester has not entered
 // it, so its errors are shown only when they leave the page or complete the
 // form.
-function setWithoutErrors(question: Question, value: string | null): void {
+function setWithoutErrors(question: Question, value: CurrentValue): void {
   question.value = value ?? undefined;
   question.clearErrors();
 }

@@ -36,7 +36,7 @@ A case is a mapping with exactly these keys:
 | Key | Value |
 | --- | --- |
 | `name` | A string that is not empty or only white space. It MUST be unique within the file. It identifies the case in the result |
-| `values` | A mapping: the field values, in the shape draft mode takes ([issue-check.md](issue-check.md#draft-mode)). A string for `text`, `comment`, `dropdown`, and `radiogroup`; a sequence of strings for `checkbox` and `tagbox`; `null`, or no key, for an empty value. In a [record form](form-definition.md#record-forms), no key for a field with a current value means no change |
+| `values` | A mapping: the field values, in the shape draft mode takes ([issue-check.md](issue-check.md#draft-mode)). A string for `text`, `comment`, `dropdown`, and `radiogroup`, or a number for `text` with `inputType: number`; a sequence of strings for `checkbox` and `tagbox`; `null`, or no key, for an empty value. In a [record form](form-definition.md#record-forms), no key for a field with a current value means no change |
 | `expect` | `pass`, or a non-empty sequence of [expected violations](#expected-violation) |
 
 `values` is passed to draft mode as written. A YAML scalar that is not quoted can be a number, a boolean, or `null` rather than a string: `instances: 3` is the number 3, which a `text` field reports as `value-type`. Every string value SHOULD be quoted.

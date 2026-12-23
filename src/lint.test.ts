@@ -1253,6 +1253,38 @@ const cases: Case[] = [
     },
   ],
   [
+    "a currentValue on a date and time",
+    "misplaced-current-value",
+    FORM,
+    "pages[1].elements[0].currentValue",
+    (d) => {
+      useRecord(d);
+      field(d, 0, 1).inputType = "datetime-local";
+      delete field(d, 0, 1).validators;
+    },
+  ],
+  [
+    "a current value that a number field cannot hold",
+    "invalid-current-value",
+    FORM,
+    "pages[1].elements[0].currentValue",
+    (d) => {
+      for (const record of useRecord(d)) record.nameNow = "1,000";
+      field(d, 0, 1).inputType = "number";
+      delete field(d, 0, 1).validators;
+    },
+  ],
+  [
+    "a regex validator on a number",
+    "unsupported-validator-type",
+    FORM,
+    `${FIELD(0)}.validators[0].type`,
+    (d) => {
+      field(d, 0).inputType = "number";
+      field(d, 0).validators = [{ type: "regex", regex: "^1$" }];
+    },
+  ],
+  [
     "a codeLanguage with a space",
     "invalid-code-language",
     FORM,
@@ -1270,6 +1302,74 @@ const cases: Case[] = [
     (d) => {
       field(d, 0).type = "comment";
       field(d, 0).codeLanguage = 1;
+    },
+  ],
+  [
+    "an inputType that is not supported",
+    "invalid-input-type",
+    FORM,
+    `${FIELD(0)}.inputType`,
+    (d) => {
+      field(d, 0).inputType = "time";
+    },
+  ],
+  [
+    "an inputType that is not a string",
+    "invalid-input-type",
+    FORM,
+    `${FIELD(0)}.inputType`,
+    (d) => {
+      field(d, 0).inputType = 1;
+    },
+  ],
+  [
+    "a min on a field without inputType",
+    "invalid-bound",
+    FORM,
+    `${FIELD(0)}.min`,
+    (d) => {
+      field(d, 0).min = 1;
+    },
+  ],
+  [
+    "a min on a date and time",
+    "invalid-bound",
+    FORM,
+    `${FIELD(0)}.min`,
+    (d) => {
+      field(d, 0).inputType = "datetime-local";
+      field(d, 0).min = "2026-12-24";
+    },
+  ],
+  [
+    "a min that is not a date",
+    "invalid-bound",
+    FORM,
+    `${FIELD(0)}.min`,
+    (d) => {
+      field(d, 0).inputType = "date";
+      field(d, 0).min = "2026-02-31";
+    },
+  ],
+  [
+    "a max that is not a number",
+    "invalid-bound",
+    FORM,
+    `${FIELD(0)}.max`,
+    (d) => {
+      field(d, 0).inputType = "number";
+      field(d, 0).max = "10";
+    },
+  ],
+  [
+    "a max that is less than min",
+    "invalid-bound",
+    FORM,
+    `${FIELD(0)}.max`,
+    (d) => {
+      field(d, 0).inputType = "number";
+      field(d, 0).min = 10;
+      field(d, 0).max = 9;
     },
   ],
   [
@@ -1507,6 +1607,28 @@ const cases: Case[] = [
       const schema = useSchema(d);
       schema.additionalProperties = false;
       schema.properties.zones = { type: "array" };
+    },
+  ],
+  [
+    "a string property for a number field",
+    "schema-field-mismatch",
+    FORM,
+    `${FIELD(0)}.type`,
+    (d) => {
+      useSchema(d).properties.name = { type: "string" };
+      field(d, 0).inputType = "number";
+      delete field(d, 0).validators;
+    },
+  ],
+  [
+    "a pattern for a date and time",
+    "schema-field-mismatch",
+    FORM,
+    `${FIELD(0)}.type`,
+    (d) => {
+      useSchema(d).properties.name = { type: "string", pattern: "^2026" };
+      field(d, 0).inputType = "datetime-local";
+      delete field(d, 0).validators;
     },
   ],
   [

@@ -15,6 +15,7 @@ import type {
   FormOutline,
   OutlinedField,
 } from "./form-outline";
+import { INPUT_TYPES, type InputType, isDate, isInputType } from "./input-type";
 import { FORM_ID_LABEL } from "./issue-body";
 import { FORM_ID_ELEMENT_ID } from "./issue-form";
 import { boundedNames, requiredNames, type SchemaInfo } from "./json-schema";
@@ -90,7 +91,7 @@ export const SUPPORTED_PROPERTIES = {
     "pages",
   ],
   page: ["name", "title", "visibleIf", "elements"],
-  text: TEXT_FIELD_PROPERTIES,
+  text: [...TEXT_FIELD_PROPERTIES, "inputType", "min", "max"],
   comment: [...TEXT_FIELD_PROPERTIES, "codeLanguage"],
   dropdown: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
   radiogroup: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
@@ -501,6 +502,14 @@ class FormReader {
         `"${value.codeLanguage}" is not a language identifier, such as text, json, or c++`,
       );
     }
+    if (type === "text") {
+      const inputType = this.checkInputType(value, path);
+      if (inputType !== undefined) {
+        field.inputType = inputType;
+        // The notation bounds the length.
+        field.bounded = true;
+      }
+    }
     if (has(value, "isRequired") && typeof value.isRequired !== "boolean") {
       reporter.report(
         "invalid-type",
@@ -524,6 +533,7 @@ class FormReader {
         typeof value.name === "string" && value.name !== ""
           ? value.name
           : undefined,
+        field.inputType,
       )
     )
       field.bounded = true;
@@ -537,6 +547,13 @@ class FormReader {
       const currentPath = [...path, "currentValue"];
       if (!expectString(value.currentValue, currentPath, reporter)) return;
       field.currentValue = value.currentValue;
+      if (field.inputType === "datetime-local") {
+        reporter.report(
+          "misplaced-current-value",
+          currentPath,
+          `"${field.name}" has inputType datetime-local; such a field has no current value`,
+        );
+      }
       if (has(value, "codeLanguage")) {
         reporter.report(
           "misplaced-current-value",
@@ -552,6 +569,56 @@ class FormReader {
         );
       }
     }
+  }
+
+  // docs/form-definition.md, "Dates and numbers". Returns the input type when
+  // it is supported.
+  private checkInputType(
+    field: UnknownRecord,
+    path: Path,
+  ): InputType | undefined {
+    const reporter = this.reporter;
+    let inputType: InputType | undefined;
+    if (has(field, "inputType")) {
+      if (isInputType(field.inputType)) inputType = field.inputType;
+      else {
+        reporter.report(
+          "invalid-input-type",
+          [...path, "inputType"],
+          `${typeof field.inputType === "string" ? `"${field.inputType}"` : describe(field.inputType)} is not supported; supported: ${INPUT_TYPES.join(", ")}`,
+        );
+        return undefined;
+      }
+    }
+    const bounds = (["min", "max"] as const).filter((key) => has(field, key));
+    let valid = true;
+    for (const key of bounds) {
+      const bound = field[key];
+      let problem: string | undefined;
+      if (inputType !== "date" && inputType !== "number") {
+        problem = "needs a field with inputType date or number";
+      } else if (inputType === "date" && !isDate(bound)) {
+        problem = "must be a date such as 2026-12-24";
+      } else if (inputType === "number" && !Number.isFinite(bound)) {
+        problem = "must be a number";
+      }
+      if (problem === undefined) continue;
+      valid = false;
+      reporter.report("invalid-bound", [...path, key], `${key} ${problem}`);
+    }
+    // Dates in this notation are in the order of their text.
+    if (
+      valid &&
+      bounds.length === 2 &&
+      (field.min as string | number) > (field.max as string | number)
+    ) {
+      reporter.report(
+        "invalid-bound",
+        [...path, "max"],
+        `max ${field.max} is less than min ${field.min}`,
+      );
+    }
+    return inputType;
   }
 
   private choiceValuesOf(
@@ -574,6 +641,7 @@ class FormReader {
     value: unknown,
     path: Path,
     owner: string | undefined,
+    inputType: InputType | undefined,
   ): boolean {
     const reporter = this.reporter;
     if (!Array.isArray(value)) {
@@ -597,6 +665,14 @@ class FormReader {
           typeof type === "string"
             ? `validator type "${type}" is not supported; supported: regex, expression, check`
             : `expected a validator type, found ${describe(type)}`,
+        );
+        return;
+      }
+      if (type === "regex" && inputType !== undefined) {
+        reporter.report(
+          "unsupported-validator-type",
+          [...itemPath, "type"],
+          `a regex validator reads text, and this field has inputType ${inputType}; use min and max, or an expression validator`,
         );
         return;
       }

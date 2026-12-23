@@ -13,6 +13,7 @@ A form definition MUST use only the properties listed in this document, at the p
 | Entry | Kind | Applied only in the UI |
 | --- | --- | --- |
 | [`text`](#text) | Field type | Yes: single line |
+| [`inputType`, `min`, `max`](#dates-and-numbers) | Field properties (`text`) | Yes: a value in the notation |
 | [`comment`](#comment) | Field type | No |
 | [`dropdown`](#dropdown) | Field type | Yes: value among the choices |
 | [`radiogroup`](#radiogroup) | Field type | Yes: value among the choices |
@@ -200,13 +201,57 @@ The labels of a form's fields in the default locale MUST be distinct, so that a 
 
 ### `text`
 
-A single-line text field. `inputType` is not supported; the field is plain text.
+A single-line text field, or, with `inputType`, a field for a date, a date and time, or a number.
+
+| Property | Required | Value |
+| --- | --- | --- |
+| `inputType` | No | `date`, `datetime-local`, or `number`: see [Dates and numbers](#dates-and-numbers) |
+| `min`, `max` | No | The least and the greatest value allowed, for `date` and `number` |
+
+Without `inputType`:
 
 - **SPEC 6.1:** none on its own; it is the field for a single-line value, which every listed feature applies to.
 - **Kind:** text. JSON string.
 - **Human-readable part:** the layout of an `input` element: the text, as in `### Input` of [`all-filled.md`](../fixtures/github-issue-forms/bodies/all-filled.md); empty, as in `### Input` of [`all-empty.md`](../fixtures/github-issue-forms/bodies/all-empty.md).
 - **Issue check:** **applied only in the UI:** the input element holds one line, but the library accepts a value with a line break. The issue check MUST reject a line break (LF or CR) in the value, and a value that is not a JSON string (the library does not report one).
 - **Issue template output:** an `input` element, `id` from `name`, `label` from `title`.
+
+#### Dates and numbers
+
+```yaml
+- type: text
+  name: startDate
+  title: Start date
+  inputType: date
+  min: "2026-01-01"
+- type: text
+  name: seats
+  title: Number of seats
+  inputType: number
+  min: 1
+  max: 50
+  validators:
+    - type: expression
+      expression: "{seats} empty or {seats} % 1 = 0"
+      text: Enter a whole number.
+```
+
+The browser shows its own control for the type, such as a calendar.
+
+| `inputType` | Value in both parts of the body | JSON type | `min`, `max` |
+| --- | --- | --- | --- |
+| `date` | `2026-12-24` | string | A date in the same notation |
+| `datetime-local` | `2026-12-24T14:30+09:00`: the time as the requester entered it, and the offset of their time zone from UTC | string | Not supported |
+| `number` | `1.5` | number | A number |
+
+- **SPEC 6.1:** none on its own.
+- **Kind:** date, date and time, or number.
+- **Human-readable part:** the layout of an `input` element, as for a text.
+- **Rules:** `min` and `max` are allowed values themselves, and `max` MUST NOT be less than `min`. They are fixed: a bound relative to today is not supported, because the issue check can run on a later day. Without `max`, the latest date is 2999-12-31. A `regex` validator is not supported on these fields; an `expression` validator is. Values of the same type can be compared: `{endDate} empty or {endDate} >= {startDate}`. Expressions and [custom checks](custom-checks.md) read a date and time without its offset, in the form site and in the issue check.
+- **Numbers are for quantities.** A number is written without the zeros that do not change it (`1.50` as `1.5`, `007` as `7`), and one of more than 15 digits can lose digits. For an identifier, such as an account or a telephone number, use a `text` field without `inputType`.
+- **Issue check:** **applied only in the UI:** the control accepts only a date that exists, or a number, but the library accepts other values. The issue check MUST reject a value of another JSON type, and a date, or a date and time, that does not exist or is in another notation. The library enforces `min` and `max`.
+- **Issue template output:** an `input` element. A GitHub issue form has no control for dates or numbers, so the requester types the value; for a date, and a date and time, `placeholder` shows the notation. The issue check then reports a value in another notation.
+- **[Record forms](#record-forms):** a `date` or `number` field MAY have `currentValue`; a `datetime-local` field MUST NOT.
 
 ### `comment`
 
@@ -560,8 +605,8 @@ Here `group` starts at `ops` and `remarks` starts empty when the requester selec
 **`currentValue`** is a property of a `text`, `comment`, `dropdown`, or `radiogroup` field. It names the attribute ([reference-data.md](reference-data.md#row)) of the records that holds the field's current value. An empty string means that the field is empty. A `checkbox` or `tagbox` field cannot have a current value ([decision 46](decisions.md#46-a-form-that-changes-a-record-starts-at-its-current-values-and-writes-only-the-changes)).
 
 - The form MUST have a `recordField`, and the field MUST NOT be the record field.
-- The field MUST NOT have `defaultValueExpression` or `codeLanguage`.
-- Every record's value MUST be one the field can hold: for a `dropdown` or `radiogroup`, the `value` of one of its choices, from `choices` or `referenceData`, or the empty string; for a `text` field, without a line break.
+- The field MUST NOT have `defaultValueExpression`, `codeLanguage`, or `inputType: datetime-local`.
+- Every record's value MUST be one the field can hold: for a `dropdown` or `radiogroup`, the `value` of one of its choices, from `choices` or `referenceData`, or the empty string; for a `text` field, without a line break; for a field with `inputType`, a date or a number. The record holds a number as a string, such as `"25"`, as every attribute.
 - Every record's values SHOULD satisfy the field's rules. The requester has to correct one that does not before completing the form.
 - Current values are compared after the normalization of [SPEC 6.3](../SPEC.md#63-issue-body-format), so white space at either end is not a change.
 
@@ -611,8 +656,9 @@ Everything not listed above is unsupported. Common ones a form author may reach 
 | --- | --- |
 | `boolean` | `radiogroup` or `dropdown` with two choices |
 | `rating`, `ranking`, `imagepicker`, `matrix`, `multipletext`, `signaturepad`, `slider` | Not available |
-| `text` with `inputType` (`number`, `date`, `email`, …) | `text` with a `regex` validator. The value is a string |
-| `maxLength`, `min`, `max`, `minLength` | `regex` or `expression` validator; `minLength` and `maxLength` in the form's JSON Schema ([json-schema.md](json-schema.md)) |
+| `text` with another `inputType` (`email`, `url`, `tel`, `time`, …) | `text` with a `regex` validator |
+| `maxLength`, `minLength` | `regex` or `expression` validator; `minLength` and `maxLength` in the form's JSON Schema ([json-schema.md](json-schema.md)) |
+| `minValueExpression`, `maxValueExpression`, `step` | `expression` validator |
 | `panel` | Fields directly on a page |
 | `paneldynamic`, `matrixdynamic` | Not available: repeating groups are not part of v1 ([SPEC 11](../SPEC.md#11-scope-by-version)) |
 | `file` | Not available: file attachments are a non-goal ([SPEC 9](../SPEC.md#9-non-goals)) |

@@ -13,6 +13,7 @@ import {
 } from "./definition";
 import { createForm } from "./form";
 import { isIncluded } from "./included";
+import { type InputType, isDate, isDateTime, localPart } from "./input-type";
 import {
   currentValuesIn,
   fieldNames,
@@ -28,6 +29,7 @@ export const rules = [
   "unknown-field",
   "not-included",
   "value-type",
+  "invalid-date",
   "line-break",
   "not-a-choice",
   "hidden-choice",
@@ -36,6 +38,7 @@ export const rules = [
   "exclusive-choice",
   "value-not-held",
   "required",
+  "range",
   "regex",
   "expression",
   "check",
@@ -150,13 +153,23 @@ function evaluateValues(
   const found = new Violations();
 
   // The values whose JSON type fits their field are given to the library; any
-  // other is reported, and left out so that the library does not read it.
-  const assigned = new Map<string, string | string[]>();
+  // other is reported, and left out so that the library does not read it. So
+  // is a date that does not exist or is not in the notation of SPEC 6.3.
+  const assigned = new Map<string, HeldValue>();
   for (const question of questions) {
     if (!Object.hasOwn(values, question.name)) continue;
     const value = values[question.name];
     if (value === null) continue;
-    if (hasValueType(question, value)) assigned.set(question.name, value);
+    if (!hasValueType(question, value) || !isValidDate(question, value)) {
+      continue;
+    }
+    // The form site's control, and so its rules, have no UTC offset.
+    assigned.set(
+      question.name,
+      inputTypeOf(question) === "datetime-local"
+        ? localPart(value as string)
+        : value,
+    );
   }
   for (const name of Object.keys(values)) {
     if (!byName.has(name)) found.add(name, "unknown-field");
@@ -182,7 +195,10 @@ function evaluateValues(
     }
     const value = values[name];
     if (value !== null && !assigned.has(name)) {
-      found.add(name, "value-type");
+      found.add(
+        name,
+        hasValueType(question, value) ? "invalid-date" : "value-type",
+      );
       continue;
     }
     if (typeof value === "string" && question.getType() === "text") {
@@ -244,10 +260,25 @@ class Violations {
   }
 }
 
-function hasValueType(
-  question: Question,
-  value: unknown,
-): value is string | string[] {
+type HeldValue = string | number | string[];
+
+function inputTypeOf(question: Question): InputType | undefined {
+  return question.getType() === "text" ? question.inputType : undefined;
+}
+
+function isValidDate(question: Question, value: HeldValue): boolean {
+  switch (inputTypeOf(question)) {
+    case "date":
+      return isDate(value);
+    case "datetime-local":
+      return isDateTime(value);
+    default:
+      return true;
+  }
+}
+
+function hasValueType(question: Question, value: unknown): value is HeldValue {
+  if (inputTypeOf(question) === "number") return Number.isFinite(value);
   if (isMultipleChoice(question.getType())) {
     return (
       Array.isArray(value) && value.every((item) => typeof item === "string")
@@ -276,7 +307,7 @@ function isChoiceField(question: Question): question is QuestionSelectBase {
 function assign(
   form: Model,
   names: string[],
-  values: Map<string, string | string[]>,
+  values: Map<string, HeldValue>,
 ): Set<string> {
   const data: Record<string, unknown> = Object.create(null);
   for (const [name, value] of values) data[name] = value;
@@ -300,9 +331,9 @@ function assign(
   return left.size === 0 ? left : new Set([...previous, ...left]);
 }
 
-function same(held: unknown, given: string | string[] | undefined): boolean {
+function same(held: unknown, given: HeldValue | undefined): boolean {
   if (given === undefined) return held === undefined;
-  if (typeof given === "string") return held === given;
+  if (!Array.isArray(given)) return held === given;
   return (
     Array.isArray(held) &&
     held.length === given.length &&
@@ -363,7 +394,9 @@ function checkRules(question: Question, found: Violations) {
   const failing = question
     .getValidators()
     .filter((validator) => fails(question, validator));
-  if (failing.length !== errors.length) {
+  const outOfRange = question.isValueLessMin || question.isValueGreaterMax;
+  if (outOfRange) found.add(question.name, "range");
+  if (failing.length + (outOfRange ? 1 : 0) !== errors.length) {
     throw new Error(
       `field "${question.name}": the library reported ${errors.length} error(s) that its validators do not account for`,
     );

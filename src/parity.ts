@@ -261,10 +261,10 @@ function input(
   value: WrittenSection["value"],
 ): ElementInput {
   if (field.type === "text" || field.type === "comment") {
-    return (value as string | null) ?? "";
+    return value === null ? "" : String(value);
   }
   if (value === null) return [];
-  const chosen = typeof value === "string" ? [value] : value;
+  const chosen = Array.isArray(value) ? value : [value];
   return field.choices
     .filter((choice) => chosen.includes(choice.value))
     .map((choice) => choice.label);

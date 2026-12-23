@@ -20,7 +20,8 @@ import { isIncluded } from "./included";
 import { normalizeFieldText } from "./text";
 
 // A value as the data block's `fields` member holds it (SPEC 6.3).
-export type CheckValue = null | string | readonly string[];
+// A date and time comes without its UTC offset (docs/custom-checks.md).
+export type CheckValue = null | string | number | readonly string[];
 export type CheckValues = Readonly<Record<string, CheckValue>>;
 
 // A custom check module's default export.
@@ -91,6 +92,7 @@ export function checkValueOf(question: Question): CheckValue {
       ) as string[];
     return chosen.length === 0 ? null : Object.freeze(chosen);
   }
+  if (typeof value === "number") return value;
   if (typeof value !== "string") return null;
   const text =
     type === "text" || type === "comment"

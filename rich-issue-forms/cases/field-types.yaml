@@ -7,6 +7,9 @@ cases:
       text: "Export button does nothing"
       comment: "1. Open a report\n2. Select Export"
       code: "TypeError: report is undefined\n    at exportReport (report.js:42)"
+      date: "2026-12-24"
+      datetime: "2026-12-24T14:30+09:00"
+      number: 12
       dropdown: "payments"
       radiogroup: "sometimes"
       checkbox: ["windows", "macos"]
@@ -25,3 +28,22 @@ cases:
     expect:
       - field: checkbox
         rule: exclusive-choice
+
+  - name: a date before the first one, and a number that is too large
+    values:
+      text: "Export button does nothing"
+      date: "2025-12-31"
+      number: 51
+    expect:
+      - field: date
+        rule: range
+      - field: number
+        rule: range
+
+  - name: half a seat
+    values:
+      text: "Export button does nothing"
+      number: 1.5
+    expect:
+      - field: number
+        rule: expression

@@ -11,10 +11,14 @@ import {
 } from "./definition";
 import { createForm } from "./form";
 import { isIncluded } from "./included";
+import { parseNumber } from "./input-type";
 import type { Row } from "./reference-data";
 import { normalizeText } from "./text";
 
 type Values = Readonly<Record<string, unknown>>;
+
+// A current value: text, a choice, or a number; `null` for an empty one.
+export type CurrentValue = string | number | null;
 
 export function fieldNames(definition: FormDefinition): string[] {
   return fieldElements(definition).map(({ field }) => field.name);
@@ -39,7 +43,7 @@ export function trackedFields(definition: FormDefinition): Map<string, string> {
 export function currentValuesOf(
   definition: FormDefinition,
   value: unknown,
-): Map<string, string | null> | undefined {
+): Map<string, CurrentValue> | undefined {
   const { recordField } = definition;
   if (recordField === undefined) return undefined;
   const record = fieldElements(definition).find(
@@ -49,11 +53,22 @@ export function currentValuesOf(
     (choice) => typeof choice !== "string" && choice.value === value,
   ) as Row | undefined;
   if (row === undefined) return undefined;
-  const current = new Map<string, string | null>();
+  const numbers = new Set(
+    fieldElements(definition)
+      .filter(({ field }) => field.inputType === "number")
+      .map(({ field }) => field.name),
+  );
+  const current = new Map<string, CurrentValue>();
   for (const [name, attribute] of trackedFields(definition)) {
+    const own = comparable(
+      Object.hasOwn(row, attribute) ? row[attribute] : null,
+    );
+    // The attributes of a row are strings.
     current.set(
       name,
-      comparable(Object.hasOwn(row, attribute) ? row[attribute] : null),
+      numbers.has(name) && typeof own === "string"
+        ? (parseNumber(own) ?? null)
+        : own,
     );
   }
   return current;
@@ -63,7 +78,7 @@ export function currentValuesOf(
 export function currentValuesIn(
   definition: FormDefinition,
   values: Values,
-): Map<string, string | null> | undefined {
+): Map<string, CurrentValue> | undefined {
   const { recordField } = definition;
   if (recordField === undefined || !Object.hasOwn(values, recordField)) {
     return undefined;
@@ -73,7 +88,8 @@ export function currentValuesIn(
 
 // A value of a tracked field as it is compared with its current value: text
 // normalized (SPEC 6.3), and `null` for every empty value.
-export function comparable(value: unknown): string | null {
+export function comparable(value: unknown): CurrentValue {
+  if (typeof value === "number") return value;
   if (typeof value !== "string") return null;
   const normalized = normalizeText(value);
   return normalized === "" ? null : normalized;
@@ -126,10 +142,13 @@ export function withoutChanges(
 function fill(
   definition: FormDefinition,
   values: Values,
-): { state: Record<string, unknown>; unavailable: Map<string, string> } {
+): {
+  state: Record<string, unknown>;
+  unavailable: Map<string, string | number>;
+} {
   const state: Record<string, unknown> = Object.create(null);
   for (const name of Object.keys(values)) state[name] = values[name];
-  const unavailable = new Map<string, string>();
+  const unavailable = new Map<string, string | number>();
   const current = currentValuesIn(definition, values);
   if (current === undefined) return { state, unavailable };
   const questions = createForm(
@@ -196,6 +215,7 @@ function forConditions(
 
 function fieldValue(value: unknown): unknown {
   return typeof value === "string" ||
+    typeof value === "number" ||
     (Array.isArray(value) && value.every((item) => typeof item === "string"))
     ? value
     : undefined;
@@ -213,7 +233,10 @@ function emptied(value: unknown): unknown {
     : value;
 }
 
-export function isSelectable(question: Question, value: string): boolean {
+export function isSelectable(
+  question: Question,
+  value: string | number,
+): boolean {
   if (!isSingleChoice(question.getType())) return true;
   return (question as QuestionSelectBase).visibleChoices.some(
     (choice) => choice.value === value && choice.isEnabled,

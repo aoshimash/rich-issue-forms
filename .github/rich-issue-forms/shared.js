@@ -90337,6 +90337,7 @@ function checkValueOf(question) {
 		const chosen = question.choices.map((choice) => choice.value).filter((choice, index, all) => typeof choice === "string" && value.includes(choice) && all.indexOf(choice) === index);
 		return chosen.length === 0 ? null : Object.freeze(chosen);
 	}
+	if (typeof value === "number") return value;
 	if (typeof value !== "string") return null;
 	const text = type === "text" || type === "comment" ? normalizeFieldText(value, question.getPropertyValue("codeLanguage")) : value;
 	return text === "" ? null : text;
@@ -90449,6 +90450,8 @@ var rules = {
 	"duplicate-fixed-value": "error",
 	"invalid-issue-metadata": "error",
 	"invalid-code-language": "error",
+	"invalid-input-type": "error",
+	"invalid-bound": "error",
 	"issue-title-line-break": "error",
 	"issue-title-brace": "error",
 	"issue-title-reference": "error",
@@ -90723,6 +90726,7 @@ function checkAnnotations(value, path, reporter) {
 }
 var TYPE_NAMES = [
 	"string",
+	"number",
 	"array",
 	"null"
 ];
@@ -90731,7 +90735,7 @@ function checkTypes(value, path, reporter) {
 	const types = /* @__PURE__ */ new Set();
 	for (const name of names) if (typeof name === "string" && TYPE_NAMES.includes(name)) types.add(name);
 	else {
-		reporter.report("unsupported-schema-keyword", path, `type ${JSON.stringify(name)} is not supported; a field's value is a string, an array of strings, or null when empty`);
+		reporter.report("unsupported-schema-keyword", path, `type ${JSON.stringify(name)} is not supported; a field's value is a string, a number, an array of strings, or null when empty`);
 		return;
 	}
 	return types;
@@ -90879,8 +90883,19 @@ function checkFieldRules(field, rules, path, resolved, reporter) {
 	const { name, type } = field;
 	const mismatch = (message) => reporter.report("schema-field-mismatch", [...path, "type"], message);
 	const array = isMultipleChoice(type);
-	if (rules.types !== void 0 && !rules.types.has(array ? "array" : "string")) {
-		mismatch(`a ${type} field's value is ${array ? "an array of strings" : "a string"}, and the schema's property "${name}" does not allow ${array ? "an array" : "a string"}`);
+	const { inputType } = field;
+	const valueType = array ? "array" : inputType === "number" ? "number" : "string";
+	if (rules.types !== void 0 && !rules.types.has(valueType)) {
+		const allowed = {
+			array: "an array",
+			number: "a number",
+			string: "a string"
+		}[valueType];
+		mismatch(`a ${inputType ?? type} field's value is ${allowed}${array ? " of strings" : ""}, and the schema's property "${name}" does not allow ${allowed}`);
+		return;
+	}
+	if ((inputType === "number" || inputType === "datetime-local") && hasStringRule(rules)) {
+		mismatch(`enum, pattern, minLength, and maxLength are not supported for a field with inputType ${inputType}, and the schema's property "${name}" has one`);
 		return;
 	}
 	if (array) {
@@ -91169,6 +91184,7 @@ function createForm(definition) {
 	model.textUpdateMode = "onTyping";
 	model.clearInvisibleValues = "onComplete";
 	model.clearDisabledChoices = true;
+	for (const question of model.getAllQuestions()) if (question.getType() === "text" && question.inputType === "date") nameBounds(question);
 	model.onCompleting.add((sender, options) => {
 		for (const question of sender.getAllQuestions()) {
 			const type = question.getType();
@@ -91182,6 +91198,13 @@ function createForm(definition) {
 	});
 	return model;
 }
+function nameBounds(question) {
+	for (const locale of ["", ...Object.keys(surveyLocalization.locales)]) {
+		const text = (name, bound) => surveyLocalization.getString(name, locale).replace("{0}", String(bound));
+		question.locMinErrorText.setLocaleText(locale, text("minError", question.renderedMin));
+		question.locMaxErrorText.setLocaleText(locale, text("maxError", question.renderedMax));
+	}
+}
 var registeredAttributes = /* @__PURE__ */ new Set();
 function registerAttributes(definition) {
 	for (const { field } of fieldElements(definition)) for (const choice of field.choices ?? []) {
@@ -91192,6 +91215,33 @@ function registerAttributes(definition) {
 			registeredAttributes.add(key);
 		}
 	}
+}
+// src/input-type.ts
+var INPUT_TYPES = [
+	"date",
+	"datetime-local",
+	"number"
+];
+function isInputType(value) {
+	return INPUT_TYPES.includes(value);
+}
+function isDate(value) {
+	return typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && exists(`${value}T00:00`);
+}
+function isDateTime(value) {
+	return typeof value === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d[+-]([01]\d|2[0-3]):[0-5]\d$/.test(value) && exists(localPart(value));
+}
+function exists(minute) {
+	const date = /* @__PURE__ */ new Date(`${minute}Z`);
+	return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(minute);
+}
+function localPart(dateTime) {
+	return dateTime.slice(0, 16);
+}
+function parseNumber(text) {
+	if (!/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(text)) return void 0;
+	const number = Number(text);
+	return Number.isFinite(number) ? number : void 0;
 }
 // src/issue-title.ts
 function parseIssueTitle(template) {
@@ -91245,8 +91295,12 @@ function currentValuesOf(definition, value) {
 	if (recordField === void 0) return void 0;
 	const row = fieldElements(definition).find(({ field }) => field.name === recordField)?.field.choices?.find((choice) => typeof choice !== "string" && choice.value === value);
 	if (row === void 0) return void 0;
+	const numbers = new Set(fieldElements(definition).filter(({ field }) => field.inputType === "number").map(({ field }) => field.name));
 	const current = /* @__PURE__ */ new Map();
-	for (const [name, attribute] of trackedFields(definition)) current.set(name, comparable(Object.hasOwn(row, attribute) ? row[attribute] : null));
+	for (const [name, attribute] of trackedFields(definition)) {
+		const own = comparable(Object.hasOwn(row, attribute) ? row[attribute] : null);
+		current.set(name, numbers.has(name) && typeof own === "string" ? parseNumber(own) ?? null : own);
+	}
 	return current;
 }
 function currentValuesIn(definition, values) {
@@ -91255,6 +91309,7 @@ function currentValuesIn(definition, values) {
 	return currentValuesOf(definition, values[recordField]);
 }
 function comparable(value) {
+	if (typeof value === "number") return value;
 	if (typeof value !== "string") return null;
 	const normalized = normalizeText(value);
 	return normalized === "" ? null : normalized;
@@ -91327,7 +91382,7 @@ function forConditions(definition, values) {
 	};
 }
 function fieldValue(value) {
-	return typeof value === "string" || Array.isArray(value) && value.every((item) => typeof item === "string") ? value : void 0;
+	return typeof value === "string" || typeof value === "number" || Array.isArray(value) && value.every((item) => typeof item === "string") ? value : void 0;
 }
 function sameValue(held, value) {
 	return JSON.stringify(emptied(held)) === JSON.stringify(emptied(value));
@@ -91525,7 +91580,7 @@ var ESCAPES = /* @__PURE__ */ new Map([
 function fieldsOf(definition) {
 	const fields = [];
 	for (const { field } of fieldElements(definition)) {
-		const { type, name, codeLanguage } = field;
+		const { type, name, codeLanguage, inputType } = field;
 		if (fields.some((other) => other.name === name)) throw new Error(`field "${name}": declared twice`);
 		const label = labelText(field.title, name);
 		const choices = (field.choices ?? []).map((choice) => {
@@ -91545,7 +91600,8 @@ function fieldsOf(definition) {
 			type,
 			label,
 			choices,
-			...codeLanguage !== void 0 && { codeLanguage }
+			...codeLanguage !== void 0 && { codeLanguage },
+			...inputType !== void 0 && { inputType }
 		});
 	}
 	return fields;
@@ -91568,10 +91624,17 @@ function dataValue(field, value) {
 	switch (field.type) {
 		case "text":
 		case "comment": {
+			if (field.inputType === "number") {
+				if (typeof value !== "number" || !Number.isFinite(value)) throw new UnwritableValueError(field.name, "not a number");
+				return value;
+			}
 			if (typeof value !== "string") throw new UnwritableValueError(field.name, "not a string");
 			const normalized = normalizeFieldText(value, field.codeLanguage);
 			if (field.type === "text" && normalized.includes("\n")) throw new UnwritableValueError(field.name, "a line break in a text");
-			return normalized === "" ? null : normalized;
+			if (normalized === "") return null;
+			if (field.inputType === "date" && !isDate(normalized)) throw new UnwritableValueError(field.name, "not a date");
+			if (field.inputType === "datetime-local" && !isDateTime(normalized)) throw new UnwritableValueError(field.name, "not a date and time");
+			return normalized;
 		}
 		case "dropdown":
 		case "radiogroup":
@@ -91595,7 +91658,9 @@ function labelOf(field, value) {
 function renderedValue(field, value) {
 	switch (field.type) {
 		case "text":
-		case "comment": return field.codeLanguage === void 0 ? value ?? NO_RESPONSE : codeBlock(field.codeLanguage, value ?? "");
+		case "comment":
+			if (field.codeLanguage !== void 0) return codeBlock(field.codeLanguage, value ?? "");
+			return typeof value === "number" ? JSON.stringify(value) : value ?? NO_RESPONSE;
 		case "dropdown":
 		case "radiogroup": return value === null ? NONE : labelOf(field, value);
 		case "checkbox":
@@ -91885,10 +91950,15 @@ function readSection(field, text) {
 	const name = field.name;
 	if (field.type === "text" || field.type === "comment") {
 		const value = field.codeLanguage === void 0 ? text.trim() : normalizeFieldText(withoutCodeBlock(field.codeLanguage, text), field.codeLanguage);
+		if (value === "" || value === NO_RESPONSE) return {
+			name,
+			text,
+			value: null
+		};
 		return {
 			name,
 			text,
-			value: value === "" || value === NO_RESPONSE ? null : value
+			value: field.inputType === "number" ? parseNumber(value) ?? value : value
 		};
 	}
 	const rendered = withoutLineBreaksAtEnds(text);
@@ -91971,6 +92041,8 @@ function writeIssueForm(definition) {
 		const attributes = { label: field.label };
 		const help = defaultText(element.description);
 		if (nonBlank(help)) attributes.description = help;
+		if (field.inputType === "date") attributes.placeholder = "2026-12-24";
+		if (field.inputType === "datetime-local") attributes.placeholder = "2026-12-24T14:30+09:00";
 		if (field.codeLanguage !== void 0) attributes.render = field.codeLanguage;
 		if (isMultipleChoice(field.type)) attributes.multiple = true;
 		if (isChoiceType(field.type)) attributes.options = field.choices.map((choice) => choice.label);
@@ -92260,6 +92332,12 @@ function checkRecordField(name, outline, reporter) {
 	if (![...outline.fields.values()].some(hasCurrentValue)) reporter.report("unused-record-field", path, "no field has a currentValue, so the form changes no record");
 	if (outline.emitsIssueForm) reporter.report("issue-form-record-field", path, "a form with emitIssueForm: true cannot have a recordField; a GitHub issue form cannot show the current values of a record");
 }
+function holds(field, value) {
+	if (isSingleChoice(field.type)) return field.choiceValues?.has(value) ?? true;
+	if (field.inputType === "date") return isDate(value);
+	if (field.inputType === "number") return parseNumber(value) !== void 0;
+	return field.type !== "text" || !value.includes("\n");
+}
 function checkCurrentValue(field, { fields, recordField }, referenceData, reporter) {
 	const attribute = field.currentValue;
 	const path = [...field.path, "currentValue"];
@@ -92283,7 +92361,7 @@ function checkCurrentValue(field, { fields, recordField }, referenceData, report
 		if (typeof raw !== "string") return [];
 		const value = normalizeText(raw);
 		if (value === "") return [];
-		return (isSingleChoice(field.type) ? field.choiceValues?.has(value) ?? true : field.type !== "text" || !value.includes("\n")) ? [] : [{
+		return holds(field, value) ? [] : [{
 			record: row.value,
 			value
 		}];
@@ -92291,7 +92369,7 @@ function checkCurrentValue(field, { fields, recordField }, referenceData, report
 	const [first] = invalid;
 	if (first === void 0) return;
 	const others = invalid.length === 1 ? "" : ` (and ${invalid.length - 1} more rows)`;
-	reporter.report("invalid-current-value", path, isSingleChoice(field.type) ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which is not a choice of "${field.name}"` : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${field.name}" cannot hold; use a comment field`);
+	reporter.report("invalid-current-value", path, isSingleChoice(field.type) || field.inputType !== void 0 ? `the row "${String(first.record)}" of "${data}"${others} has the ${attribute} "${first.value}", which ${field.inputType === void 0 ? `is not a choice of "${field.name}"` : `the ${field.inputType} field "${field.name}" cannot hold`}` : `the row "${String(first.record)}" of "${data}"${others} has a line break in ${attribute}, which the text field "${field.name}" cannot hold; use a comment field`);
 }
 // src/lint-references.ts
 var FUNCTIONS = ["iif"];
@@ -92379,7 +92457,12 @@ var SUPPORTED_PROPERTIES = {
 		"visibleIf",
 		"elements"
 	],
-	text: TEXT_FIELD_PROPERTIES,
+	text: [
+		...TEXT_FIELD_PROPERTIES,
+		"inputType",
+		"min",
+		"max"
+	],
 	comment: [...TEXT_FIELD_PROPERTIES, "codeLanguage"],
 	dropdown: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
 	radiogroup: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
@@ -92602,6 +92685,13 @@ var FormReader = class {
 		if (has(value, "description")) checkLocalizable(value.description, [...path, "description"], reporter);
 		if (has(value, "patternText")) checkLocalizable(value.patternText, [...path, "patternText"], reporter);
 		if (type === "comment" && has(value, "codeLanguage") && expectString(value.codeLanguage, [...path, "codeLanguage"], reporter) && !CODE_LANGUAGE.test(value.codeLanguage)) reporter.report("invalid-code-language", [...path, "codeLanguage"], `"${value.codeLanguage}" is not a language identifier, such as text, json, or c++`);
+		if (type === "text") {
+			const inputType = this.checkInputType(value, path);
+			if (inputType !== void 0) {
+				field.inputType = inputType;
+				field.bounded = true;
+			}
+		}
 		if (has(value, "isRequired") && typeof value.isRequired !== "boolean") reporter.report("invalid-type", [...path, "isRequired"], `expected true or false, found ${describe(value.isRequired)}`);
 		for (const key of [
 			"requiredIf",
@@ -92609,7 +92699,7 @@ var FormReader = class {
 			"enableIf",
 			"defaultValueExpression"
 		]) if (has(value, key)) this.queueExpression(value[key], [...path, key]);
-		if (has(value, "validators") && this.checkValidators(value.validators, [...path, "validators"], typeof value.name === "string" && value.name !== "" ? value.name : void 0)) field.bounded = true;
+		if (has(value, "validators") && this.checkValidators(value.validators, [...path, "validators"], typeof value.name === "string" && value.name !== "" ? value.name : void 0, field.inputType)) field.bounded = true;
 		if (isChoiceType(type)) this.checkChoiceField(value, type, path);
 		if (outline.fields.get(field.name) !== field) return;
 		field.dependencies = dependenciesOf(value);
@@ -92618,16 +92708,42 @@ var FormReader = class {
 			const currentPath = [...path, "currentValue"];
 			if (!expectString(value.currentValue, currentPath, reporter)) return;
 			field.currentValue = value.currentValue;
+			if (field.inputType === "datetime-local") reporter.report("misplaced-current-value", currentPath, `"${field.name}" has inputType datetime-local; such a field has no current value`);
 			if (has(value, "codeLanguage")) reporter.report("misplaced-current-value", currentPath, `"${field.name}" also has codeLanguage; a code field has no current value`);
 			if (has(value, "defaultValueExpression")) reporter.report("misplaced-current-value", currentPath, `"${field.name}" also has defaultValueExpression; a field starts either at its current value or at a default`);
 		}
+	}
+	checkInputType(field, path) {
+		const reporter = this.reporter;
+		let inputType;
+		if (has(field, "inputType")) {
+			if (isInputType(field.inputType)) inputType = field.inputType;
+			else {
+				reporter.report("invalid-input-type", [...path, "inputType"], `${typeof field.inputType === "string" ? `"${field.inputType}"` : describe(field.inputType)} is not supported; supported: ${INPUT_TYPES.join(", ")}`);
+				return;
+			}
+		}
+		const bounds = ["min", "max"].filter((key) => has(field, key));
+		let valid = true;
+		for (const key of bounds) {
+			const bound = field[key];
+			let problem;
+			if (inputType !== "date" && inputType !== "number") problem = "needs a field with inputType date or number";
+			else if (inputType === "date" && !isDate(bound)) problem = "must be a date such as 2026-12-24";
+			else if (inputType === "number" && !Number.isFinite(bound)) problem = "must be a number";
+			if (problem === void 0) continue;
+			valid = false;
+			reporter.report("invalid-bound", [...path, key], `${key} ${problem}`);
+		}
+		if (valid && bounds.length === 2 && field.min > field.max) reporter.report("invalid-bound", [...path, "max"], `max ${field.max} is less than min ${field.min}`);
+		return inputType;
 	}
 	choiceValuesOf(field) {
 		const choices = typeof field.referenceData === "string" ? this.referenceData.get(field.referenceData)?.rows : field.choices;
 		if (!Array.isArray(choices)) return void 0;
 		return new Set(choices.map((choice) => isRecord(choice) ? choice.value : choice));
 	}
-	checkValidators(value, path, owner) {
+	checkValidators(value, path, owner, inputType) {
 		const reporter = this.reporter;
 		if (!Array.isArray(value)) {
 			reporter.report("invalid-type", path, `expected a sequence, found ${describe(value)}`);
@@ -92641,6 +92757,10 @@ var FormReader = class {
 			const type = validator.type;
 			if (!Object.hasOwn(VALIDATOR_CLASSES, type)) {
 				reporter.report("unsupported-validator-type", [...itemPath, "type"], typeof type === "string" ? `validator type "${type}" is not supported; supported: regex, expression, check` : `expected a validator type, found ${describe(type)}`);
+				return;
+			}
+			if (type === "regex" && inputType !== void 0) {
+				reporter.report("unsupported-validator-type", [...itemPath, "type"], `a regex validator reads text, and this field has inputType ${inputType}; use min and max, or an expression validator`);
 				return;
 			}
 			if (type === "check") {
@@ -93548,4 +93668,4 @@ function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;
 	return `${finding.file}${position}: ${finding.severity} ${finding.rule}: ${finding.message} (at ${finding.path})`;
 }
-export { formTitle as $, currentValuesIn as A, DefinitionError as B, fieldsOf as C, writeIssue as D, readSections as E, createForm as F, CheckValidator as G, pagesLeadingToForm as H, SchemaValidator as I, normalizeFieldText as J, checksOf as K, message as L, trackedFields as M, withCurrentValues as N, writeSections as O, withoutChanges as P, fieldElements as Q, SCHEMAS_DIR as R, compareParts as S, readFormIdSection as T, placePages as U, IDENTIFIER as V, formatPath as W, descriptionHtml as X, isIncluded as Y, escapeHtml as Z, emittedFiles as _, parseYamlDocument as a, require_dist as at, UnwritableValueError as b, guardExit as c, observedErrors as d, isChoiceType as et, onObservedError as f, compareEmittedFiles as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, localize as it, fieldNames as j, parseStrictJson as k, installGuard as l, untilIdle as m, SITE_FILE as n, defaultText as nt, DATA_DIR as o, ticks as p, registerCheck as q, formatFinding as r, localesOf as rt, CHECKS_DIR as s, FORMS_DIR as t, isMultipleChoice as tt, isLoading as u, issueFormDir as v, readBody as w, codeBlock as x, issueFormFileName as y, isRecord as z };
+export { descriptionHtml as $, currentValuesIn as A, message as B, fieldsOf as C, writeIssue as D, readSections as E, isDate as F, pagesLeadingToForm as G, isRecord as H, isDateTime as I, CheckValidator as J, placePages as K, localPart as L, trackedFields as M, withCurrentValues as N, writeSections as O, withoutChanges as P, isIncluded as Q, createForm as R, compareParts as S, readFormIdSection as T, DefinitionError as U, SCHEMAS_DIR as V, IDENTIFIER as W, registerCheck as X, checksOf as Y, normalizeFieldText as Z, emittedFiles as _, parseYamlDocument as a, defaultText as at, UnwritableValueError as b, guardExit as c, require_dist as ct, observedErrors as d, escapeHtml as et, onObservedError as f, compareEmittedFiles as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, isMultipleChoice as it, fieldNames as j, parseStrictJson as k, installGuard as l, untilIdle as m, SITE_FILE as n, formTitle as nt, DATA_DIR as o, localesOf as ot, ticks as p, formatPath as q, formatFinding as r, isChoiceType as rt, CHECKS_DIR as s, localize as st, FORMS_DIR as t, fieldElements as tt, isLoading as u, issueFormDir as v, readBody as w, codeBlock as x, issueFormFileName as y, SchemaValidator as z };
