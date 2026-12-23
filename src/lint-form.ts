@@ -91,7 +91,7 @@ export const SUPPORTED_PROPERTIES = {
   ],
   page: ["name", "title", "visibleIf", "elements"],
   text: TEXT_FIELD_PROPERTIES,
-  comment: TEXT_FIELD_PROPERTIES,
+  comment: [...TEXT_FIELD_PROPERTIES, "codeLanguage"],
   dropdown: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
   radiogroup: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
   checkbox: CHOICE_FIELD_PROPERTIES,
@@ -106,6 +106,10 @@ export const SUPPORTED_PROPERTIES = {
 } as const satisfies Record<string, readonly string[]>;
 
 type Place = keyof typeof SUPPORTED_PROPERTIES;
+
+// It ends the line that starts the code block, where a space would end the
+// language and a backtick the block.
+const CODE_LANGUAGE = /^[A-Za-z0-9][A-Za-z0-9+#._-]*$/;
 
 // The username of a managed user has an underscore before its short code.
 const LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
@@ -485,6 +489,18 @@ class FormReader {
       checkLocalizable(value.description, [...path, "description"], reporter);
     if (has(value, "patternText"))
       checkLocalizable(value.patternText, [...path, "patternText"], reporter);
+    if (
+      type === "comment" &&
+      has(value, "codeLanguage") &&
+      expectString(value.codeLanguage, [...path, "codeLanguage"], reporter) &&
+      !CODE_LANGUAGE.test(value.codeLanguage)
+    ) {
+      reporter.report(
+        "invalid-code-language",
+        [...path, "codeLanguage"],
+        `"${value.codeLanguage}" is not a language identifier, such as text, json, or c++`,
+      );
+    }
     if (has(value, "isRequired") && typeof value.isRequired !== "boolean") {
       reporter.report(
         "invalid-type",
@@ -521,6 +537,13 @@ class FormReader {
       const currentPath = [...path, "currentValue"];
       if (!expectString(value.currentValue, currentPath, reporter)) return;
       field.currentValue = value.currentValue;
+      if (has(value, "codeLanguage")) {
+        reporter.report(
+          "misplaced-current-value",
+          currentPath,
+          `"${field.name}" also has codeLanguage; a code field has no current value`,
+        );
+      }
       if (has(value, "defaultValueExpression")) {
         reporter.report(
           "misplaced-current-value",

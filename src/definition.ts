@@ -100,6 +100,8 @@ export interface FieldElement {
   choices?: ChoiceElement[];
   referenceData?: string;
   validators?: { type: string; [property: string]: unknown }[];
+  // `comment` only: the value is code in this language (SPEC 6.3, "Code").
+  codeLanguage?: string;
   [property: string]: unknown;
 }
 

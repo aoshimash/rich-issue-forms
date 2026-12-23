@@ -1,4 +1,4 @@
-import { $ as isChoiceType, A as fieldNames, B as IDENTIFIER, C as readBody, D as writeSections, E as writeIssue, F as SchemaValidator, J as isIncluded, K as registerCheck, M as withCurrentValues, N as withoutChanges, O as parseStrictJson, P as createForm, R as isRecord, S as fieldsOf, T as readSections, U as formatPath, W as CheckValidator, Z as fieldElements, a as parseYamlDocument, b as UnwritableValueError, d as observedErrors, et as isMultipleChoice, i as lintDefinitions, it as require_dist, j as trackedFields, k as currentValuesIn, l as installGuard, m as untilIdle, p as ticks, q as normalizeText, r as formatFinding, u as isLoading, v as issueFormDir, w as readFormIdSection, x as compareParts, y as issueFormFileName } from "./shared.js";
+import { A as currentValuesIn, C as fieldsOf, D as writeIssue, E as readSections, F as createForm, G as CheckValidator, I as SchemaValidator, J as normalizeFieldText, M as trackedFields, N as withCurrentValues, O as writeSections, P as withoutChanges, Q as fieldElements, S as compareParts, T as readFormIdSection, V as IDENTIFIER, W as formatPath, Y as isIncluded, a as parseYamlDocument, at as require_dist, b as UnwritableValueError, d as observedErrors, et as isChoiceType, i as lintDefinitions, j as fieldNames, k as parseStrictJson, l as installGuard, m as untilIdle, p as ticks, q as registerCheck, r as formatFinding, tt as isMultipleChoice, u as isLoading, v as issueFormDir, w as readBody, x as codeBlock, y as issueFormFileName, z as isRecord } from "./shared.js";
 import { parseArgs } from "node:util";
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -305,7 +305,7 @@ function unnormalizedTexts(definition, values) {
 		if (!Object.hasOwn(values, name)) continue;
 		const value = values[name];
 		if (typeof value !== "string") continue;
-		const normalized = normalizeText(value);
+		const normalized = normalizeFieldText(value, field.codeLanguage);
 		if (normalized !== value) found.set(name, normalized);
 	}
 	return found;
@@ -705,12 +705,10 @@ function modeledKind(element) {
 	switch (element.type) {
 		case "markdown": return null;
 		case "input": return "text";
-		case "textarea":
-			if (element.render !== void 0) break;
-			return "text";
+		case "textarea": return "text";
 		case "dropdown": return element.multiple ? "multiple" : "single";
 	}
-	throw new NotModeledError("element-not-modeled", `a ${element.type}${element.render === void 0 ? "" : " with render"} element is not modeled`);
+	throw new NotModeledError("element-not-modeled", `a ${element.type} element is not modeled`);
 }
 function githubSection(element, input) {
 	const kind = modeledKind(element);
@@ -722,6 +720,7 @@ function githubValue(element, kind, input) {
 		if (Array.isArray(input)) throw new NotModeledError("cannot-enter", "options for a text element");
 		const text = input ?? element.value ?? "";
 		if (element.type === "input" && /[\n\r]/.test(text)) throw new NotModeledError("cannot-enter", "a line break in an input");
+		if (element.type === "textarea" && element.render !== void 0) return codeBlock(element.render, normalizeFieldText(text, element.render));
 		return text === "" ? NO_RESPONSE : text;
 	}
 	const selected = input ?? initialSelection(element, kind);

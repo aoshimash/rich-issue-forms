@@ -308,7 +308,7 @@ Byte counts are of the text after `encodeURIComponent`, which is what the prefil
 
 Agreed by the maintainer on 2026-11-22.
 
-A form definition may use six field types (`text`, `comment`, `dropdown`, `checkbox`, and, since 2026-12-23, `tagbox`, decision 49, and `radiogroup`, decision 54) and the features listed in [form-definition.md](form-definition.md); anything else is unsupported. The form site clears a selected choice when it becomes disabled. A `checkbox` value is written as a multiple choice (SPEC 6.3: the chosen labels joined by `, `), so a choice label may contain neither `, ` nor be `None`, and field labels are distinct within a form.
+A form definition may use six field types (`text`, `comment`, `dropdown`, `checkbox`, and, since 2026-12-23, `tagbox`, decision 49, and `radiogroup`, decision 54; a `comment` can also hold code, decision 55) and the features listed in [form-definition.md](form-definition.md); anything else is unsupported. The form site clears a selected choice when it becomes disabled. A `checkbox` value is written as a multiple choice (SPEC 6.3: the chosen labels joined by `, `), so a choice label may contain neither `, ` nor be `None`, and field labels are distinct within a form.
 
 **Why.**
 
@@ -862,7 +862,7 @@ Agreed by the maintainer on 2026-11-22.
 - *Requiring captured issues per form.* The strongest evidence, but every form author would have to create issues by hand in GitHub's web UI for each change, and the skill cannot do it without a browser signed in to GitHub (SPEC 6.6 forbids requiring product-specific capabilities). Captures stay a project-level activity, done when GitHub's behavior is in question.
 - *Generating inputs for every choice of every field.* It would cover choices no case selects, but generated values meet the form's conditional logic: a value can make its own field hidden, so the generator would need to search for values that include each field. Not added; parity-test.md names the gap (occurrences of a choice label that differs only in an unused choice: not measured).
 
-**Verified** on 2026-11-22: the model reproduces every section of `input`, `textarea` without `render`, `dropdown`, and `dropdown` with `multiple` in `bodies/*.md` and `form-id/*.md`, and `form-id/issue-type.md` and `issue-template-output/sample-web-ui.md` whole (`src/github-issue-form.test.ts`). It also reproduces the pre-filled `value`, the `default` of a `dropdown`, and the first option preselected in a required single-selection `dropdown`, as `form-id/*.md` and `sample-web-ui.md` show them. For the sample form, every case gives no difference; a label or an option edited by hand in the emitted file, a multiple choice emitted as a single selection, a `default` or `required` added to an optional `dropdown`, a missing, extra, or reordered element, and a `render` added to an element are each reported with the field (`src/parity.test.ts`).
+**Verified** on 2026-11-22: the model reproduces every section of `input`, `textarea` without `render`, `dropdown`, and `dropdown` with `multiple` in `bodies/*.md` and `form-id/*.md`, and `form-id/issue-type.md` and `issue-template-output/sample-web-ui.md` whole (`src/github-issue-form.test.ts`). It also reproduces the pre-filled `value`, the `default` of a `dropdown`, and the first option preselected in a required single-selection `dropdown`, as `form-id/*.md` and `sample-web-ui.md` show them. For the sample form, every case gives no difference; a label or an option edited by hand in the emitted file, a multiple choice emitted as a single selection, a `default` or `required` added to an optional `dropdown`, a missing, extra, or reordered element, and a `render` added to an element are each reported with the field (`src/parity.test.ts`). Since decision 55, the model also reproduces every section of a `textarea` with `render` in these captures.
 
 **Revisit if** a capture shows GitHub writing a section the model does not reproduce, the emitter starts writing an element the model refuses, or a form author needs to compare values that no case gives.
 
@@ -1326,3 +1326,26 @@ The field type `radiogroup` shows every choice of a single choice with a radio b
 **Unverified:** Safari, Firefox, a real phone, and reading by a screen reader.
 
 **Revisit if** form authors keep choosing the type that the table does not suggest.
+
+## 55. A `comment` with `codeLanguage` is written as a code block
+
+Agreed by the maintainer on 2026-12-23, who asked for the input types that common form services have and rich-issue-forms lacks, and chose code, dates, numbers, and attachments from a comparison of Google Forms, Microsoft Forms, Typeform, Jira, and GitHub issue forms.
+
+A `comment` field may have `codeLanguage`, a language identifier. Its value is then of the kind *code* of SPEC 6.3: it is written as a fenced code block in the human-readable part, and as a plain string in the data block.
+
+**Why.**
+
+- *Pasted text is read as Markdown.* In a `comment`, a log line that starts with `#` becomes a heading and indentation is lost. GitHub issue forms have `render` for this. *Occurrences:* of the 8 `comment` fields in the forms of this repository, the sandbox, and the acceptance repository, 1 takes logs (`logs` of the bug report); the others take prose.
+- *The kind was already defined.* SPEC 6.3 states how a code value is normalized, written, and left empty, from captures of a `textarea` with `render`. Only a field that yields it was missing.
+- *A property of `comment`, not a field type.* The control and the JSON type are those of a `comment`. A type of its own would be one that the form library does not have, against decision 1.
+- *The name `codeLanguage`, not `render`.* It says what the value is. `render` is GitHub's word, and in a definition for the form library it reads as an instruction to the form.
+- *The language is required to have a code block*, with `text` for none. The captured layout has an identifier, and GitHub's output without one was not captured.
+- *Only the characters of the identifier are checked.* A list of the languages GitHub knows would have to be kept up to date. An unknown one costs the coloring in an issue. *Unverified:* whether GitHub accepts an issue form whose `render` it does not know.
+- *No current value in a record form.* Whether a value was changed is decided on its normalized text, which for code also lacks ` ``` `. No form needs it, and it can be added without breaking one.
+- *A code value without its code block is read as it is*, in a body without a data block. Such a body is written by hand, and the value is still legible; the form's rules decide whether it passes.
+
+**Verified** on 2026-12-23: the model of GitHub's output, with the same normalization, reproduces every captured section of a `textarea` with `render` byte for byte: white space at the ends, white space only, ` ``` ` and four backticks in the value, a pre-filled value, and empty (`src/github-issue-form.test.ts`). In Chromium, on the sample bug report, a log with an indented first line, a ` ``` ` line, and a line that starts with `#` was typed into `logs`; the prefilled body has it in one ` ```text ` block without the ` ``` ` line, and the issue check passes it.
+
+**Unverified:** Safari, Firefox, and a real phone.
+
+**Revisit if** a form needs a code block whose language the requester chooses.

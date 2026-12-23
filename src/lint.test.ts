@@ -1242,6 +1242,47 @@ const cases: Case[] = [
     },
   ],
   [
+    "a currentValue on a code field",
+    "misplaced-current-value",
+    FORM,
+    "pages[2].elements[0].currentValue",
+    (d) => {
+      useRecord(d);
+      field(d, 0, 2).type = "comment";
+      field(d, 0, 2).codeLanguage = "json";
+    },
+  ],
+  [
+    "a codeLanguage with a space",
+    "invalid-code-language",
+    FORM,
+    `${FIELD(0)}.codeLanguage`,
+    (d) => {
+      field(d, 0).type = "comment";
+      field(d, 0).codeLanguage = "plain text";
+    },
+  ],
+  [
+    "a codeLanguage that is not a string",
+    "invalid-type",
+    FORM,
+    `${FIELD(0)}.codeLanguage`,
+    (d) => {
+      field(d, 0).type = "comment";
+      field(d, 0).codeLanguage = 1;
+    },
+  ],
+  [
+    "a codeLanguage on a text field",
+    "unsupported-property",
+    FORM,
+    `${FIELD(0)}.codeLanguage`,
+    (d) => {
+      field(d, 0).type = "text";
+      field(d, 0).codeLanguage = "text";
+    },
+  ],
+  [
     "a currentValue that is not an attribute of the records",
     "unknown-attribute",
     FORM,

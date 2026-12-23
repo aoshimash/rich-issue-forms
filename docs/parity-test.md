@@ -53,6 +53,7 @@ The model reproduces only what was observed in the captures of [fixtures/github-
 | Element, as the emitter writes it | Observed | Captures |
 | --- | --- | --- |
 | `input`, `textarea` without `render` | The value as typed, without trimming or escaping; `_No response_` when empty | `bodies/*.md`, `form-id/*.md`, `issue-template-output/sample-web-ui.md` |
+| `textarea` with `render` | The value in a code block, without any ` ``` ` in it and without white space at either end; an empty code block when empty | `bodies/*.md`, `form-id/*.md` |
 | `dropdown` | The selected option's label; `None` when none is selected | the same |
 | `dropdown` with `multiple: true` | The selected options' labels, in the order of selection, joined by `, `; `_No response_` when none is selected | `bodies/*.md`, `issue-template-output/sample-web-ui.md` |
 | `markdown` | No section | `bodies/*.md`, `form-id/*.md` |
@@ -61,7 +62,7 @@ The model reproduces only what was observed in the captures of [fixtures/github-
 | A required single-selection `dropdown` without `default` | Shown with its first option selected. Whether the requester can return it to no option was not captured; the model treats it as not possible | `issue-template-output/sample-web-ui.md` |
 | The body | Sections separated by one empty line, `### <label>` and an empty line before each value, no line break at the end | every capture |
 
-`issue-template-output/sample-web-ui.md` is an issue created from this repository's emitted sample form, and the model reproduces it whole. Every field type a form can emit (`text`, `comment`, `dropdown`, `radiogroup`, `checkbox`, `tagbox`) maps to one of these elements. The model does not reproduce a `textarea` with `render`, `checkboxes`, or `upload`, which the emitter never writes; such an element is reported as `not-modeled`.
+`issue-template-output/sample-web-ui.md` is an issue created from this repository's emitted sample form, and the model reproduces it whole. Every field type a form can emit (`text`, `comment`, `dropdown`, `radiogroup`, `checkbox`, `tagbox`) maps to one of these elements. The model does not reproduce `checkboxes` or `upload`, which the emitter never writes; such an element is reported as `not-modeled`.
 
 ## What it can and cannot show
 

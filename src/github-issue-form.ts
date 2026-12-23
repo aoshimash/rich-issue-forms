@@ -6,6 +6,8 @@
 // are. It covers the elements the emitter writes (src/issue-form.ts) and
 // `markdown`, and refuses every other element rather than guess its layout.
 import { parse } from "yaml";
+import { codeBlock } from "./issue-body";
+import { normalizeFieldText } from "./text";
 
 // One element of an issue form's `body`, as far as the model reads it.
 export interface IssueFormElement {
@@ -153,17 +155,13 @@ export function modeledKind(
     case "input":
       return "text";
     case "textarea":
-      // With `render`, GitHub removes backticks and white space from the value
-      // (SPEC 6.3); the emitter never writes `render`, and the model does not
-      // reproduce it.
-      if (element.render !== undefined) break;
       return "text";
     case "dropdown":
       return element.multiple ? "multiple" : "single";
   }
   throw new NotModeledError(
     "element-not-modeled",
-    `a ${element.type}${element.render === undefined ? "" : " with render"} element is not modeled`,
+    `a ${element.type} element is not modeled`,
   );
 }
 
@@ -191,6 +189,15 @@ function githubValue(
     // An `input` is one line; no capture has a line break typed into one.
     if (element.type === "input" && /[\n\r]/.test(text)) {
       throw new NotModeledError("cannot-enter", "a line break in an input");
+    }
+    // GitHub removes the fences in the value and the white space at its ends
+    // (bodies/backticks-in-code.md, bodies/surrounding-white-space.md), and
+    // writes the code block around an empty value too (bodies/all-empty.md).
+    if (element.type === "textarea" && element.render !== undefined) {
+      return codeBlock(
+        element.render,
+        normalizeFieldText(text, element.render),
+      );
     }
     // As typed: GitHub neither trims nor escapes, and white space only is
     // written as it is (bodies/surrounding-white-space.md,

@@ -90298,6 +90298,9 @@ function isIncluded(question) {
 function normalizeText(value) {
 	return value.replace(/\r\n?/g, "\n").trim();
 }
+function normalizeFieldText(value, codeLanguage) {
+	return normalizeText(codeLanguage ? value.replaceAll("```", "") : value);
+}
 // src/custom-check.ts
 var registry = /* @__PURE__ */ new Map();
 function registerCheck(name, check) {
@@ -90335,7 +90338,7 @@ function checkValueOf(question) {
 		return chosen.length === 0 ? null : Object.freeze(chosen);
 	}
 	if (typeof value !== "string") return null;
-	const text = type === "text" || type === "comment" ? normalizeText(value) : value;
+	const text = type === "text" || type === "comment" ? normalizeFieldText(value, question.getPropertyValue("codeLanguage")) : value;
 	return text === "" ? null : text;
 }
 function checkValues(question, names) {
@@ -90445,6 +90448,7 @@ var rules = {
 	"non-ascii-value": "error",
 	"duplicate-fixed-value": "error",
 	"invalid-issue-metadata": "error",
+	"invalid-code-language": "error",
 	"issue-title-line-break": "error",
 	"issue-title-brace": "error",
 	"issue-title-reference": "error",
@@ -91152,6 +91156,10 @@ for (const type of [
 	name: "currentValue",
 	visible: false
 });
+if (!Serializer.findProperty("comment", "codeLanguage")) Serializer.addProperty("comment", {
+	name: "codeLanguage",
+	visible: false
+});
 settings.tagboxCloseOnSelect = true;
 function createForm(definition) {
 	surveyLocalization.defaultLocale = definition.defaultLocale;
@@ -91167,7 +91175,7 @@ function createForm(definition) {
 			if (type !== "text" && type !== "comment") continue;
 			const value = question.value;
 			if (typeof value !== "string") continue;
-			const normalized = normalizeText(value);
+			const normalized = normalizeFieldText(value, question.getPropertyValue("codeLanguage"));
 			if (normalized !== value) question.value = normalized;
 		}
 		if (!sender.validate(true, true, void 0, true)) options.allow = false;
@@ -91517,7 +91525,7 @@ var ESCAPES = /* @__PURE__ */ new Map([
 function fieldsOf(definition) {
 	const fields = [];
 	for (const { field } of fieldElements(definition)) {
-		const { type, name } = field;
+		const { type, name, codeLanguage } = field;
 		if (fields.some((other) => other.name === name)) throw new Error(`field "${name}": declared twice`);
 		const label = labelText(field.title, name);
 		const choices = (field.choices ?? []).map((choice) => {
@@ -91536,7 +91544,8 @@ function fieldsOf(definition) {
 			name,
 			type,
 			label,
-			choices
+			choices,
+			...codeLanguage !== void 0 && { codeLanguage }
 		});
 	}
 	return fields;
@@ -91560,7 +91569,7 @@ function dataValue(field, value) {
 		case "text":
 		case "comment": {
 			if (typeof value !== "string") throw new UnwritableValueError(field.name, "not a string");
-			const normalized = normalizeText(value);
+			const normalized = normalizeFieldText(value, field.codeLanguage);
 			if (field.type === "text" && normalized.includes("\n")) throw new UnwritableValueError(field.name, "a line break in a text");
 			return normalized === "" ? null : normalized;
 		}
@@ -91586,12 +91595,15 @@ function labelOf(field, value) {
 function renderedValue(field, value) {
 	switch (field.type) {
 		case "text":
-		case "comment": return value ?? NO_RESPONSE;
+		case "comment": return field.codeLanguage === void 0 ? value ?? NO_RESPONSE : codeBlock(field.codeLanguage, value ?? "");
 		case "dropdown":
 		case "radiogroup": return value === null ? NONE : labelOf(field, value);
 		case "checkbox":
 		case "tagbox": return value === null ? NO_RESPONSE : value.map((item) => labelOf(field, item)).join(", ");
 	}
+}
+function codeBlock(language, value) {
+	return `\`\`\`${language}\n${value}\n\`\`\``;
 }
 var NO_RESPONSE = "_No response_";
 var NONE = "None";
@@ -91872,7 +91884,7 @@ function readSections(definition, humanReadablePart) {
 function readSection(field, text) {
 	const name = field.name;
 	if (field.type === "text" || field.type === "comment") {
-		const value = text.trim();
+		const value = field.codeLanguage === void 0 ? text.trim() : normalizeFieldText(withoutCodeBlock(field.codeLanguage, text), field.codeLanguage);
 		return {
 			name,
 			text,
@@ -91912,6 +91924,10 @@ function readSection(field, text) {
 		text,
 		value: field.choices.map((item) => item.value).filter((value) => chosen.includes(value))
 	};
+}
+function withoutCodeBlock(language, text) {
+	const lines = withoutLineBreaksAtEnds(text).split("\n");
+	return lines.length > 2 && lines[0] === `\`\`\`${language}` && lines[lines.length - 1] === "```" ? lines.slice(1, -1).join("\n") : text;
 }
 function withoutLineBreaksAtEnds(text) {
 	let start = 0;
@@ -91955,6 +91971,7 @@ function writeIssueForm(definition) {
 		const attributes = { label: field.label };
 		const help = defaultText(element.description);
 		if (nonBlank(help)) attributes.description = help;
+		if (field.codeLanguage !== void 0) attributes.render = field.codeLanguage;
 		if (isMultipleChoice(field.type)) attributes.multiple = true;
 		if (isChoiceType(field.type)) attributes.options = field.choices.map((choice) => choice.label);
 		const required = element.isRequired === true && page.visibleIf === void 0 && element.visibleIf === void 0;
@@ -92363,7 +92380,7 @@ var SUPPORTED_PROPERTIES = {
 		"elements"
 	],
 	text: TEXT_FIELD_PROPERTIES,
-	comment: TEXT_FIELD_PROPERTIES,
+	comment: [...TEXT_FIELD_PROPERTIES, "codeLanguage"],
 	dropdown: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
 	radiogroup: [...CHOICE_FIELD_PROPERTIES, "currentValue"],
 	checkbox: CHOICE_FIELD_PROPERTIES,
@@ -92404,6 +92421,7 @@ var SUPPORTED_PROPERTIES = {
 		"type"
 	]
 };
+var CODE_LANGUAGE = /^[A-Za-z0-9][A-Za-z0-9+#._-]*$/;
 var LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 function isPlainName(text) {
 	return text !== "" && text === text.trim() && !/[\r\n]/.test(text);
@@ -92583,6 +92601,7 @@ var FormReader = class {
 		}
 		if (has(value, "description")) checkLocalizable(value.description, [...path, "description"], reporter);
 		if (has(value, "patternText")) checkLocalizable(value.patternText, [...path, "patternText"], reporter);
+		if (type === "comment" && has(value, "codeLanguage") && expectString(value.codeLanguage, [...path, "codeLanguage"], reporter) && !CODE_LANGUAGE.test(value.codeLanguage)) reporter.report("invalid-code-language", [...path, "codeLanguage"], `"${value.codeLanguage}" is not a language identifier, such as text, json, or c++`);
 		if (has(value, "isRequired") && typeof value.isRequired !== "boolean") reporter.report("invalid-type", [...path, "isRequired"], `expected true or false, found ${describe(value.isRequired)}`);
 		for (const key of [
 			"requiredIf",
@@ -92599,6 +92618,7 @@ var FormReader = class {
 			const currentPath = [...path, "currentValue"];
 			if (!expectString(value.currentValue, currentPath, reporter)) return;
 			field.currentValue = value.currentValue;
+			if (has(value, "codeLanguage")) reporter.report("misplaced-current-value", currentPath, `"${field.name}" also has codeLanguage; a code field has no current value`);
 			if (has(value, "defaultValueExpression")) reporter.report("misplaced-current-value", currentPath, `"${field.name}" also has defaultValueExpression; a field starts either at its current value or at a default`);
 		}
 	}
@@ -93528,4 +93548,4 @@ function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;
 	return `${finding.file}${position}: ${finding.severity} ${finding.rule}: ${finding.message} (at ${finding.path})`;
 }
-export { isChoiceType as $, fieldNames as A, IDENTIFIER as B, readBody as C, writeSections as D, writeIssue as E, SchemaValidator as F, checksOf as G, placePages as H, message as I, isIncluded as J, registerCheck as K, SCHEMAS_DIR as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, createForm as P, formTitle as Q, isRecord as R, fieldsOf as S, readSections as T, formatPath as U, pagesLeadingToForm as V, CheckValidator as W, escapeHtml as X, descriptionHtml as Y, fieldElements as Z, emittedFiles as _, parseYamlDocument as a, UnwritableValueError as b, guardExit as c, observedErrors as d, isMultipleChoice as et, onObservedError as f, compareEmittedFiles as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, require_dist as it, trackedFields as j, currentValuesIn as k, installGuard as l, untilIdle as m, SITE_FILE as n, localesOf as nt, DATA_DIR as o, ticks as p, normalizeText as q, formatFinding as r, localize as rt, CHECKS_DIR as s, FORMS_DIR as t, defaultText as tt, isLoading as u, issueFormDir as v, readFormIdSection as w, compareParts as x, issueFormFileName as y, DefinitionError as z };
+export { formTitle as $, currentValuesIn as A, DefinitionError as B, fieldsOf as C, writeIssue as D, readSections as E, createForm as F, CheckValidator as G, pagesLeadingToForm as H, SchemaValidator as I, normalizeFieldText as J, checksOf as K, message as L, trackedFields as M, withCurrentValues as N, writeSections as O, withoutChanges as P, fieldElements as Q, SCHEMAS_DIR as R, compareParts as S, readFormIdSection as T, placePages as U, IDENTIFIER as V, formatPath as W, descriptionHtml as X, isIncluded as Y, escapeHtml as Z, emittedFiles as _, parseYamlDocument as a, require_dist as at, UnwritableValueError as b, guardExit as c, observedErrors as d, isChoiceType as et, onObservedError as f, compareEmittedFiles as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, localize as it, fieldNames as j, parseStrictJson as k, installGuard as l, untilIdle as m, SITE_FILE as n, defaultText as nt, DATA_DIR as o, ticks as p, registerCheck as q, formatFinding as r, localesOf as rt, CHECKS_DIR as s, FORMS_DIR as t, isMultipleChoice as tt, isLoading as u, issueFormDir as v, readBody as w, codeBlock as x, issueFormFileName as y, isRecord as z };
