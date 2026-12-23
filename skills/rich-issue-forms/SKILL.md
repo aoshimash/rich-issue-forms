@@ -15,8 +15,8 @@ In the commands below, `SCRIPT` stands for `node <skill-directory>/scripts/insta
 
 These apply to every operation.
 
-1. Set up and update with `SCRIPT` only. Do not write the workflows or change the version in them yourself, except where a step says so. After setup the workflows are the repository's own: the maintainer may change them, and a later update changes nothing in them but the version. Only the update of an installation as copied files writes them anew.
-2. During update, write nothing under `rich-issue-forms/`: the site definition, the form definitions, the reference data, the custom checks in `rich-issue-forms/checks/`, and the case files are the repository's own. The one exception is [Move the definitions](#move-the-definitions), which the maintainer agrees to first. During setup, only `SCRIPT` writes there.
+1. Set up and update with `SCRIPT` only. Do not write the workflows or change the version in them yourself, except where a step says so. After setup the workflows are the repository's own: the maintainer may change them, and a later update changes nothing in them but the version.
+2. During update, write nothing under `rich-issue-forms/`: the site definition, the form definitions, the reference data, the custom checks in `rich-issue-forms/checks/`, and the case files are the repository's own. During setup, only `SCRIPT` writes there.
 3. Do not change repository settings (Pages, Actions, environments, branch protection). Tell the maintainer what to change, as the steps below say.
 4. Do not commit or push unless the user asks you to.
 5. When `SCRIPT` exits with status 1, it has written nothing. Show its output to the maintainer and follow the step that sent you there. Exit status 2 is an error: show the output and stop, unless the step says how to continue.
@@ -30,8 +30,6 @@ Run `SCRIPT status`.
 
 - `Installed: no` with no paths listed: follow [Setup](#setup). If the user asked for a form, do setup up to step 6 first, then [Authoring](#authoring), and then steps 7 and 8 of setup, so that the first deployment has the form instead of the example.
 - `Installed: <version>`: if the user asked to add, change, or remove a form or anything under `rich-issue-forms/`, follow [Authoring](#authoring); otherwise follow [Update](#update). If the user asked only for the state, report the status output and stop.
-- `Definitions: … in the layout of an earlier release`, together with an installed version: the programs in this skill do not read them. Update moves them; if the installed version is already the release in this skill, do only [Move the definitions](#move-the-definitions). Before that, no other operation can work on them.
-- `Installed: <version> (as copied files)`: an earlier release copied its files into the repository. Update replaces them with references to the actions. Choose as in the previous case.
 - `Installed: no` with paths that setup would write over: show the list, and stop. Setup does not overwrite these files; the maintainer decides whether to move or remove them.
 
 ## Setup
@@ -68,29 +66,17 @@ Steps 1 and 2 find out what you can yourself. Then send the maintainer one messa
 
 ## Update
 
-1. **Read the state** from `SCRIPT status`: the installed version, the release in this skill, and, for an installation as copied files, any that were locally modified, are missing, or are not in the version record. The release in this skill is the newest one you can update to. If the maintainer expects a newer one, tell them to update the skill first, as [Update the skill](#update-the-skill) says. Name both versions to the maintainer, and point to the release notes of the versions between them, at https://github.com/aoshimash/rich-issue-forms/releases.
+1. **Read the state** from `SCRIPT status`: the installed version and the release in this skill. The release in this skill is the newest one you can update to. If the maintainer expects a newer one, tell them to update the skill first, as [Update the skill](#update-the-skill) says. Name both versions to the maintainer, and point to the release notes of the versions between them, at https://github.com/aoshimash/rich-issue-forms/releases.
 
-2. **If the installation is as copied files**, first do step 1 of [Setup](#setup), which can end the update. Then tell the maintainer, before anything is written: "This update removes the files that rich-issue-forms copied into `.github/rich-issue-forms/`, and writes its workflows anew, without changes that were made to them here. The workflows run the programs from the project aoshimash/rich-issue-forms instead, at the version they name, so deploying the form site and checking issues depend on that project from now on. The published form site does not. A new workflow, 'Check forms', checks the forms in pull requests that change them. If the repository or its organization allows only selected actions, `aoshimash/rich-issue-forms/*` has to be one of them (Settings → Actions → General)." Ask the maintainer to confirm. If `status` lists modified, missing, or other files, show the list too, say that update will replace or delete every one of them, and run update with `--overwrite-modified` only after an explicit yes. If the maintainer does not agree, stop.
+2. **Run** `SCRIPT update`. It refuses a downgrade and does nothing when the installed version is the release; report that and stop. It also refuses a reference that names a commit, a branch, or a tag that is not one release: show the list, and change those references only as the maintainer says.
 
-3. **If `status` says that the definitions are in the layout of an earlier release**, do [Move the definitions](#move-the-definitions), which can end the update. Otherwise skip this step.
+3. **Write the emitted issue forms again.** Run `EMIT` (the table in [Files and commands](#files-and-commands)). A new version can change what it writes for the forms that emit an issue form; it writes only files of `.github/ISSUE_TEMPLATE/` whose names start with `rich-issue-forms-` and that it wrote itself. Report the files it wrote or removed. If it exits with status 1, report its output; it has written nothing.
 
-4. **Run** `SCRIPT update`, adding `--overwrite-modified` only as step 2 allows. It refuses a downgrade and does nothing when the installed version is the release; report that and stop. It also refuses a reference that names a commit, a branch, or a tag that is not one release: show the list, and change those references only as the maintainer says. If it stops with an error part way through replacing copied files, the version record still describes the old installation: run `SCRIPT status` and continue from step 2.
+4. **Check the existing forms.** Run `LINT`. If `rich-issue-forms/cases/` exists, also run `CASES`, and, if any form has `emitIssueForm: true`, `PARITY`. Report the results. A new version can report what the old one did not. An error fails the workflow "Check forms" and, except for one about an emitted issue form, stops the deployment; a warning does neither, so an update with warnings is complete. Say which of the two each finding is. Do not change the definitions to fix a finding.
 
-5. **Write the emitted issue forms again.** Run `EMIT` (the table in [Files and commands](#files-and-commands)). A new version can change what it writes for the forms that emit an issue form; it writes only files of `.github/ISSUE_TEMPLATE/` whose names start with `rich-issue-forms-` and that it wrote itself. Report the files it wrote or removed. If it exits with status 1, report its output; it has written nothing.
+5. **Report** the version change and the files, as `SCRIPT` printed them. Run `git status` and confirm that nothing outside `.github/` changed. Tell the maintainer that nothing is committed yet, which files to commit, new ones included, and that pushing them to the default branch redeploys the form site.
 
-6. **Check the existing forms.** Run `LINT`. If `rich-issue-forms/cases/` exists, also run `CASES`, and, if any form has `emitIssueForm: true`, `PARITY`. Report the results. A new version can report what the old one did not. An error fails the workflow "Check forms" and, except for one about an emitted issue form, stops the deployment; a warning does neither, so an update with warnings is complete. Say which of the two each finding is. Do not change the definitions to fix a finding.
-
-7. **Report** the version change and the files, as `SCRIPT` printed them. Run `git status` and confirm that nothing outside `.github/` changed, except for the files that step 3 moved. Tell the maintainer that nothing is committed yet, which files to commit, new ones included, and that pushing them to the default branch redeploys the form site.
-
-When a pull request by Dependabot changes the version instead, steps 3, 5, and 6 still apply to its branch: the workflow "Check forms" reports definitions that have to be moved as `outdated-layout`, and an emitted issue form that has to be written again as `issue-form-outdated`.
-
-### Move the definitions
-
-Releases up to 2.0.0 read the navigation pages from `rich-issue-forms/site.yaml` and the form definitions from `rich-issue-forms/forms/`. Later releases read both from the folders of `rich-issue-forms/site/`, which are the menu of the form site. This part is needed once per repository.
-
-1. **Ask first.** Tell the maintainer: "This version reads the form definitions from folders that match the menu of the form site: each page of the menu is a folder, and each form is a file in the folder of its page. I will move your definitions there. URLs, texts, issues that exist, and the files in `data/`, `checks/`, `schemas/`, and `cases/` stay as they are. Without the move, this version cannot deploy the form site." For each form that choices on several pages target, name these pages, say that the form's file goes into one of their folders and that the form's page then shows the way to that page above its title, and propose one. Ask the maintainer to confirm. If they do not agree, stop; the repository keeps running the installed version.
-2. **Move them** as "Moving from an earlier layout" in `references/site-definition.md` says. Use `git mv` for the form definitions, so that their history stays visible. Change nothing in a form definition but the line `formId`, and keep every text, translation, and comment of `site.yaml`.
-3. **Check the result.** `LINT` must report nothing that is about the site definition; findings about a form's content are for step 6 of Update. Then compare `git diff HEAD -M` and the old `site.yaml` (`git show HEAD:rich-issue-forms/site.yaml`) with the new page files: every page, choice, text, and translation is there, in the same order. Report which file went where.
+When a pull request by Dependabot changes the version instead, steps 3 and 4 still apply to its branch: the workflow "Check forms" reports an emitted issue form that has to be written again as `issue-form-outdated`.
 
 ### Update the skill
 

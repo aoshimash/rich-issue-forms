@@ -15,7 +15,6 @@ export const rules = {
   "invalid-identifier": "error",
 
   // Site definition
-  "outdated-layout": "error",
   "missing-site-definition": "error",
   "missing-page-file": "error",
   "invalid-site-file": "error",

@@ -13,7 +13,7 @@ node check-issue.js --cases <definitions-dir> <cases-path>
 node check-issue.js --parity <definitions-dir> <cases-path>
 ```
 
-- `<definitions-dir>` holds the site definition as `site.yaml`, the form definitions as `forms/*.yaml`, the reference data files as `data/*.yaml`, and the custom checks as `checks/*.mjs`, the layout the site generator and the linter read ([lint-rules.md](lint-rules.md)). A field with `referenceData` is checked against the rows of its file as read from this directory when the command runs ([reference-data.md](reference-data.md#how-the-form-site-and-the-issue-check-obtain-the-data)).
+- `<definitions-dir>` holds the site definition and the form definitions in `site/`, the reference data files as `data/*.yaml`, and the custom checks as `checks/*.mjs`, the layout the site generator and the linter read ([lint-rules.md](lint-rules.md)). A field with `referenceData` is checked against the rows of its file as read from this directory when the command runs ([reference-data.md](reference-data.md#how-the-form-site-and-the-issue-check-obtain-the-data)).
 - Without `<body-file>` or `<values-file>`, or with `-`, the input is read from standard input, as UTF-8.
 - `--job-summary <file>` also appends the result to `<file>` as Markdown ([Job summary](#job-summary)). It is accepted only when checking an issue body, not with `--draft`, `--cases`, or `--parity`.
 - The command needs no network access and changes nothing: it reads its input and prints its result, and with `--job-summary` appends to that one file. The custom checks it loads are repository code and run in its process ([custom-checks.md](custom-checks.md#what-the-format-does-not-guarantee)); this holds only for checks that keep to their format.
@@ -27,7 +27,7 @@ The command prints its result once, when Node.js has nothing left to run. A cust
 
 The input is the issue body as GitHub stores it. The body is data: it is parsed, never evaluated ([SPEC 8](../SPEC.md#8-trust-and-visibility)). The body is read as [SPEC 6.3](../SPEC.md#63-issue-body-format), "Reading a body", defines.
 
-**How the form is identified.** The form is the one whose `formId` equals the data block's `form` member. In a body without a data block (an issue created from an emitted issue form, or written by hand), it is the one whose `formId` equals the value of the form ID section: the text after the last line that is exactly `### Form ID`, without white space at either end ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Form ID section"). A body with a data block is identified by its data block only, even when it also has a line `### Form ID`.
+**How the form is identified.** The form is the one whose form ID, its file's name, equals the data block's `form` member. In a body without a data block (an issue created from an emitted issue form, or written by hand), it is the one whose form ID equals the value of the form ID section: the text after the last line that is exactly `### Form ID`, without white space at either end ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Form ID section"). A body with a data block is identified by its data block only, even when it also has a line `### Form ID`.
 
 - A body without a data block and without a line `### Form ID` is `unidentified-form` with the reason `no-data-block`, whatever its other sections say.
 - A body without a data block whose form ID section's value is not a form ID (lowercase ASCII letters and digits in groups joined by single hyphens) is `unidentified-form` with the reason `invalid-form-id-section`, and `form` is `null`. This is the case when more text or sections follow the last `### Form ID` line, or when the section is empty.
@@ -36,7 +36,7 @@ The input is the issue body as GitHub stores it. The body is data: it is parsed,
 
 For a body with a data block and the form identified, the result lists, in this order: the disagreements between the two parts, the violations of the form's rules, and the violations of its fixed values. The rules are evaluated on the normalized text values; a `text` or `comment` value in the data block that is not normalized is itself a violation (`not-normalized`).
 
-**A body without a data block.** With the form identified, its sections are read from the part before the form ID section, as SPEC 6.3, "Reading a body", defines: for each field in declaration order, the first line `### <label>` (the label in the form's default locale) after the previous section's heading; a text value without white space at either end; `_No response_` for an empty text or multiple choice and `None` for an empty single choice; a multiple choice's labels in any order. The result lists, in this order:
+**A body without a data block.** With the form identified, its sections are read from the part before the form ID section, as SPEC 6.3, "Reading a body", defines: for each field in declaration order, the first line `### <label>` (the label in the form's default locale) after the previous section's heading; a text value without white space at either end; a [code](form-definition.md#code) value without its code block; `_No response_` for an empty text or multiple choice and `None` for an empty single choice; a multiple choice's labels in any order. The result lists, in this order:
 
 - `unread-text`, if there is text other than white space before the first section, which belongs to no field;
 - the violations of the form's rules, evaluated on the values read. A section with an empty value is left out before the rules are evaluated, so the empty section of a field that is not an included field is not a violation, and a field without a section is evaluated as having an empty value. A section of a field that is not an included field with a value is a violation (`not-included`). A choice section that names a label the field does not have, or names one twice, is a violation (`unknown-label`, `repeated-label`), and the field is then evaluated as having an empty value. In a [record form](form-definition.md#record-forms), the empty section of a field with a current value is a request to empty the field and is evaluated as `null`, unless the field is not an included field; a field without a section is evaluated on its current value, as [issue-check-rules.md](issue-check-rules.md) states.
@@ -50,13 +50,13 @@ Further, for a body without a data block:
 
 ### Draft mode
 
-`--draft <form-id>` checks field values for an issue that does not exist yet and writes its title and body. The input is one JSON object with one member per field name, of the same shape as the data block's `fields` member ([SPEC 6.3](../SPEC.md#63-issue-body-format)): a string for `text`, `comment`, and `dropdown`, an array of strings for `checkbox` and `tagbox`, `null` or no member for an empty value (for a field with a current value, see below).
+`--draft <form-id>` checks field values for an issue that does not exist yet and writes its title and body. The input is one JSON object with one member per field name, of the same shape as the data block's `fields` member ([SPEC 6.3](../SPEC.md#63-issue-body-format)): a string for `text`, `comment`, `dropdown`, and `radiogroup`, a number for `text` with `inputType: number`, an array of strings for `checkbox` and `tagbox`, `null` or no member for an empty value (for a field with a current value, see below).
 
 ```json
 {"project":"web","stage":"production","services":["database","cache"]}
 ```
 
-- The string value of each `text` and `comment` field is normalized as SPEC 6.3 defines (line breaks as LF, white space at either end removed), as the form site does on completion. The rules are then evaluated on the values as given: a member for a field that is not an included field under the values is a violation (`not-included`), even when it is `null`, and so is a name the form does not declare (`unknown-field`).
+- The string value of each `text` and `comment` field is normalized as SPEC 6.3 defines (line breaks as LF, white space at either end removed, and, in a [code](form-definition.md#code) field, every ` ``` ` removed), as the form site does on completion. The rules are then evaluated on the values as given: a member for a field that is not an included field under the values is a violation (`not-included`), even when it is `null`, and so is a name the form does not declare (`unknown-field`).
 - In a [record form](form-definition.md#record-forms), a missing member means no change, and `null` asks to empty the field. The members that equal the current value are not written into the body, so a draft whose only such members equal the current values is a `fail` with the violation `no-change`.
 - When the values have no violation, the result is the check of the written body, so a pass in draft mode is the result the issue check gives the issue created with that body.
 - The title and body are written as the form site writes them, byte for byte. They are written whenever the values can be written, also for a `fail`; values that cannot be written (for example, a number for a `text` field) give `issue` `null`.
@@ -181,7 +181,7 @@ Disagreement reasons:
 
 | `reason` | Meaning |
 | --- | --- |
-| `trailing-text` | The body has text after the data block. The LF that ends the `</details>` line is not text after it |
+| `trailing-text` | The body has text after the data block. The LF that ends the `</details>` line is not text after it, and neither are the attachments of a form that asks for them ([Attachments](form-definition.md#attachments)) |
 | `parts-differ` | The human-readable part differs from the one written from the data block's values with the form definition |
 | `unrenderable-value` | The member of `fields` for `field` has a value that cannot be written, so the parts are not compared. The value itself is also reported as a violation |
 

@@ -50,7 +50,6 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 
 | Identifier | Severity | Reported for | Defined in |
 | --- | --- | --- | --- |
-| `outdated-layout` | error | A `site.yaml`, or form definitions in `forms/`, which releases up to 2.0.0 read. They are not checked | [Moving from an earlier layout](site-definition.md#moving-from-an-earlier-layout) |
 | `missing-site-definition` | error | An input directory without `site/`, or whose `site/` has no `_page.yaml` | [SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions) |
 | `missing-page-file` | error | A folder below `site/` without `_page.yaml` | [Structure](site-definition.md#structure) |
 | `invalid-site-file` | error | A file in `site/` or a folder in it that is neither `_page.yaml` nor named `<form-id>.yaml`, and a symbolic link to a directory. Not reported for a name that starts with `.` | [Structure](site-definition.md#structure) |

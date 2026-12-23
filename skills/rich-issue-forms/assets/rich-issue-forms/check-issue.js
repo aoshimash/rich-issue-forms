@@ -1,4 +1,4 @@
-import { $ as isChoiceType, A as fieldNames, B as IDENTIFIER, C as readBody, D as writeSections, E as writeIssue, F as SchemaValidator, J as isIncluded, K as registerCheck, M as withCurrentValues, N as withoutChanges, O as parseStrictJson, P as createForm, R as isRecord, S as fieldsOf, T as readSections, U as formatPath, W as CheckValidator, Z as fieldElements, a as parseYamlDocument, b as UnwritableValueError, d as observedErrors, et as isMultipleChoice, i as lintDefinitions, it as require_dist, j as trackedFields, k as currentValuesIn, l as installGuard, m as untilIdle, p as ticks, q as normalizeText, r as formatFinding, u as isLoading, v as issueFormDir, w as readFormIdSection, x as compareParts, y as issueFormFileName } from "./shared.js";
+import { $ as normalizeFieldText, A as fieldNames, C as readBody, D as writeSections, E as writeIssue, F as isDateTime, H as isRecord, I as localPart, J as CheckValidator, L as createForm, M as withCurrentValues, N as withoutChanges, O as parseStrictJson, P as isDate, Q as areCustomEntries, R as namedChoices, S as fieldsOf, T as readSections, W as IDENTIFIER, X as registerCheck, Z as isIncluded, _ as issueFormDir, at as isMultipleChoice, b as codeBlock, c as installGuard, f as ticks, it as isChoiceType, j as trackedFields, k as currentValuesIn, l as isLoading, lt as require_dist, n as lintDefinitions, nt as fieldElements, p as untilIdle, q as formatPath, r as parseYamlDocument, t as formatFinding, u as observedErrors, v as issueFormFileName, w as readFormIdSection, x as compareParts, y as UnwritableValueError, z as SchemaValidator } from "./shared.js";
 import { parseArgs } from "node:util";
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -9,14 +9,17 @@ var rules = [
 	"unknown-field",
 	"not-included",
 	"value-type",
+	"invalid-date",
 	"line-break",
 	"not-a-choice",
+	"invalid-custom-choice",
 	"hidden-choice",
 	"disabled-choice",
 	"repeated-choice",
 	"exclusive-choice",
 	"value-not-held",
 	"required",
+	"range",
 	"regex",
 	"expression",
 	"check",
@@ -75,7 +78,8 @@ function evaluateValues(definition, values) {
 		if (!Object.hasOwn(values, question.name)) continue;
 		const value = values[question.name];
 		if (value === null) continue;
-		if (hasValueType(question, value)) assigned.set(question.name, value);
+		if (!hasValueType(question, value) || !isValidDate(question, value)) continue;
+		assigned.set(question.name, inputTypeOf(question) === "datetime-local" ? localPart(value) : value);
 	}
 	for (const name of Object.keys(values)) if (!byName.has(name)) found.add(name, "unknown-field");
 	const notHeld = assign(form, questions.map((question) => question.name), assigned);
@@ -92,7 +96,7 @@ function evaluateValues(definition, values) {
 		}
 		const value = values[name];
 		if (value !== null && !assigned.has(name)) {
-			found.add(name, "value-type");
+			found.add(name, hasValueType(question, value) ? "invalid-date" : "value-type");
 			continue;
 		}
 		if (typeof value === "string" && question.getType() === "text") {
@@ -136,7 +140,18 @@ var Violations = class {
 		});
 	}
 };
+function inputTypeOf(question) {
+	return question.getType() === "text" ? question.inputType : void 0;
+}
+function isValidDate(question, value) {
+	switch (inputTypeOf(question)) {
+		case "date": return isDate(value);
+		case "datetime-local": return isDateTime(value);
+		default: return true;
+	}
+}
 function hasValueType(question, value) {
+	if (inputTypeOf(question) === "number") return Number.isFinite(value);
 	if (isMultipleChoice(question.getType())) return Array.isArray(value) && value.every((item) => typeof item === "string");
 	return typeof value === "string";
 }
@@ -159,33 +174,37 @@ function assign(form, names, values) {
 }
 function same(held, given) {
 	if (given === void 0) return held === void 0;
-	if (typeof given === "string") return held === given;
+	if (!Array.isArray(given)) return held === given;
 	return Array.isArray(held) && held.length === given.length && held.every((item, index) => item === given[index]);
 }
 function checkChoices(question, value, found) {
 	const name = question.name;
 	const elements = typeof value === "string" ? [value] : value;
 	const visible = question.visibleChoices;
+	const custom = question.allowCustomChoices === true;
 	for (const element of elements) {
-		const choice = visible.find((item) => item.value === element);
-		if (choice === void 0) {
-			const declared = question.choices.some((item) => item.value === element);
-			found.add(name, declared ? "hidden-choice" : "not-a-choice");
-		} else if (!choice.isEnabled) found.add(name, "disabled-choice");
+		const declared = question.choices.find((item) => item.value === element);
+		if (declared === void 0) {
+			if (!custom) found.add(name, "not-a-choice");
+		} else if (!visible.includes(declared)) found.add(name, "hidden-choice");
+		else if (!declared.isEnabled) found.add(name, "disabled-choice");
 	}
+	if (custom && !areCustomEntries(elements, question.getType(), namedChoices(question))) found.add(name, "invalid-custom-choice");
 	if (new Set(elements).size !== elements.length) found.add(name, "repeated-choice");
 	if (elements.some((element) => visible.find((item) => item.value === element)?.isExclusive === true) && new Set(elements).size > 1) found.add(name, "exclusive-choice");
 }
 function checkRules(question, found) {
 	question.validate(true);
-	const errors = question.errors;
+	const errors = question.errors.filter((error) => error.getErrorType() !== "otherempty");
 	if (errors.length === 0) return;
 	if (errors.some((error) => error.getErrorType() === "required")) {
 		found.add(question.name, "required");
 		return;
 	}
 	const failing = question.getValidators().filter((validator) => fails(question, validator));
-	if (failing.length !== errors.length) throw new Error(`field "${question.name}": the library reported ${errors.length} error(s) that its validators do not account for`);
+	const outOfRange = question.isValueLessMin || question.isValueGreaterMax;
+	if (outOfRange) found.add(question.name, "range");
+	if (failing.length + (outOfRange ? 1 : 0) !== errors.length) throw new Error(`field "${question.name}": the library reported ${errors.length} error(s) that its validators do not account for`);
 	const validators = question.getValidators();
 	const checks = /* @__PURE__ */ new Set();
 	for (const validator of failing) {
@@ -204,6 +223,7 @@ function ruleOf(validator) {
 	if (type === "regexvalidator") return "regex";
 	if (type === "expressionvalidator") return "expression";
 	if (type === "checkvalidator") return "check";
+	if (type === "customentryvalidator") return "invalid-custom-choice";
 	if (validator instanceof SchemaValidator) return validator.rule;
 	throw new Error(`unsupported validator "${type}"`);
 }
@@ -305,7 +325,7 @@ function unnormalizedTexts(definition, values) {
 		if (!Object.hasOwn(values, name)) continue;
 		const value = values[name];
 		if (typeof value !== "string") continue;
-		const normalized = normalizeText(value);
+		const normalized = normalizeFieldText(value, field.codeLanguage);
 		if (normalized !== value) found.set(name, normalized);
 	}
 	return found;
@@ -705,12 +725,10 @@ function modeledKind(element) {
 	switch (element.type) {
 		case "markdown": return null;
 		case "input": return "text";
-		case "textarea":
-			if (element.render !== void 0) break;
-			return "text";
+		case "textarea": return "text";
 		case "dropdown": return element.multiple ? "multiple" : "single";
 	}
-	throw new NotModeledError("element-not-modeled", `a ${element.type}${element.render === void 0 ? "" : " with render"} element is not modeled`);
+	throw new NotModeledError("element-not-modeled", `a ${element.type} element is not modeled`);
 }
 function githubSection(element, input) {
 	const kind = modeledKind(element);
@@ -722,6 +740,7 @@ function githubValue(element, kind, input) {
 		if (Array.isArray(input)) throw new NotModeledError("cannot-enter", "options for a text element");
 		const text = input ?? element.value ?? "";
 		if (element.type === "input" && /[\n\r]/.test(text)) throw new NotModeledError("cannot-enter", "a line break in an input");
+		if (element.type === "textarea" && element.render !== void 0) return codeBlock(element.render, normalizeFieldText(text, element.render));
 		return text === "" ? NO_RESPONSE : text;
 	}
 	const selected = input ?? initialSelection(element, kind);
@@ -878,9 +897,9 @@ function compareSections(sections, byField, file, name) {
 	return found;
 }
 function input(field, value) {
-	if (field.type === "text" || field.type === "comment") return value ?? "";
+	if (field.type === "text" || field.type === "comment") return value === null ? "" : String(value);
 	if (value === null) return [];
-	const chosen = typeof value === "string" ? [value] : value;
+	const chosen = Array.isArray(value) ? value : [value];
 	return field.choices.filter((choice) => chosen.includes(choice.value)).map((choice) => choice.label);
 }
 // src/issue-check-command.ts

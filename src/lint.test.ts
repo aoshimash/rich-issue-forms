@@ -739,24 +739,6 @@ const cases: Case[] = [
 
   // Site definition
   [
-    "the site definition of an earlier release",
-    "outdated-layout",
-    "site.yaml",
-    "(root)",
-    (d) => {
-      d.text["site.yaml"] = "defaultLocale: en\n";
-    },
-  ],
-  [
-    "the form definitions of an earlier release",
-    "outdated-layout",
-    "forms",
-    "(root)",
-    (d) => {
-      d.text["forms/f.yaml"] = "formId: f\n";
-    },
-  ],
-  [
     "no site definition",
     "missing-site-definition",
     "site",
@@ -2599,20 +2581,6 @@ describe("lintDefinitions", () => {
         lintLoaded(inputDir, noChecks(inputDir)).findings,
       ).map((f) => `${f.file} ${f.rule}`),
     ).toEqual(["site/more/up invalid-site-file"]);
-  });
-
-  it("reports an earlier release's layout alone, and what to do", () => {
-    const definitions = valid();
-    definitions.pages = {};
-    definitions.forms = {};
-    definitions.text["site.yaml"] = "defaultLocale: en\n";
-    definitions.text["forms/f.yaml"] = "formId: f\n";
-    const findings = lint(definitions);
-    expect(findings.map((f) => `${f.file} ${f.rule}`)).toEqual([
-      "site.yaml outdated-layout",
-      "forms outdated-layout",
-    ]);
-    expect(findings[0]?.message).toContain("Moving from an earlier layout");
   });
 
   it("does not report what is below a page file that is not valid YAML as unlisted", () => {

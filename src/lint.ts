@@ -62,10 +62,6 @@ import {
 import { parseStrictJson } from "./strict-json";
 import { parseYamlDocument } from "./yaml";
 
-// What releases up to 2.0.0 read instead of `site/`.
-const OUTDATED_SITE_FILE = "site.yaml";
-const OUTDATED_FORMS_DIR = "forms";
-
 export interface Finding {
   // The file's path: the input directory joined with the file's name.
   file: string;
@@ -414,34 +410,19 @@ interface SitePage {
 interface Site {
   // Findings that belong to no page file.
   findings: Finding[];
-  // Whether the directory still has the layout of an earlier release.
-  outdated: boolean;
   // The top page first, each page before the pages below it.
   pages: SitePage[];
 }
 
 function lintSite(inputDir: string): Site {
-  const siteFile = join(inputDir, OUTDATED_SITE_FILE);
-  const formsDir = join(inputDir, OUTDATED_FORMS_DIR);
-  const outdated = [
-    ...(existsSync(siteFile) ? [siteFile] : []),
-    ...(yamlFiles(formsDir).length > 0 ? [formsDir] : []),
-  ];
-  const findings = outdated.map((path) =>
-    finding(
-      path,
-      "outdated-layout",
-      `this is the layout of an earlier release, and is not read; move the definitions to ${SITE_DIR}/ as "Moving from an earlier layout" in site-definition.md of rich-issue-forms says`,
-    ),
-  );
-  const site: Site = { findings, outdated: outdated.length > 0, pages: [] };
+  const site: Site = { findings: [], pages: [] };
   const siteDir = join(inputDir, SITE_DIR);
   const isFolder =
     lstatSync(siteDir, { throwIfNoEntry: false })?.isDirectory() === true;
   if (isFolder) {
     lintFolder(readSiteFolder(siteDir, SITE_DIR), 0, site);
-  } else if (!site.outdated) {
-    findings.push(
+  } else {
+    site.findings.push(
       finding(
         siteDir,
         "missing-site-definition",
@@ -772,8 +753,7 @@ export function lintLoaded(
   // A form definition that is not valid YAML, or that has an error, may refer
   // to a file from a part that was not checked. One in the layout of an earlier
   // release is not read at all.
-  const formsChecked =
-    !site.outdated && forms.every(({ source }) => !source.hasErrors);
+  const formsChecked = forms.every(({ source }) => !source.hasErrors);
   if (formsChecked) checkUnreferencedData(data.files, forms);
   const checkFindings = customCheckFindings(
     loaded,

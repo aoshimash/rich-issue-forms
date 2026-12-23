@@ -1,14 +1,12 @@
 // Installs, inspects, and updates rich-issue-forms in a repository. A
 // repository runs it through GitHub Actions of a release: its workflows name
 // them as `uses: aoshimash/rich-issue-forms/actions/<name>@v<version>`, and
-// that version is the installed one. Releases up to 1.2.0 copied the
-// prebuilt files into the repository instead; update replaces such a copy
-// with the workflows. Needs only Node.js; imports only Node.js built-in
-// modules and installs nothing.
+// that version is the installed one. Needs only Node.js; imports only Node.js
+// built-in modules and installs nothing.
 //
 //   node installation.mjs status [<repository>]
 //   node installation.mjs setup --issue-check-workflow yes|no [<repository>]
-//   node installation.mjs update [--overwrite-modified] [<repository>]
+//   node installation.mjs update [<repository>]
 //
 // <repository> is the root of the repository's working tree; it defaults to
 // the current directory. Exit statuses: 0 done (or nothing to do), 1 refused
@@ -23,8 +21,6 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
-  rmdirSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -41,36 +37,11 @@ const DEPLOY_WORKFLOW = `${WORKFLOWS_DIR}/rich-issue-forms-deploy.yml`;
 const CHECK_WORKFLOW = `${WORKFLOWS_DIR}/rich-issue-forms-check.yml`;
 const ISSUE_CHECK_WORKFLOW = `${WORKFLOWS_DIR}/rich-issue-forms-issue-check.yml`;
 
-// Where releases up to 1.2.0 copied the prebuilt files, and the record
-// they kept of them.
-const COPY_DIR = ".github/rich-issue-forms";
-const COPY_RECORD = `${COPY_DIR}/version.json`;
-
 class Refusal extends Error {}
 class Failure extends Error {}
 
 function sha256(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
-}
-
-// A path that a version record may list: a file under the directory of the
-// copied files or one of the two workflows copied with them, with no `.` or
-// `..` segment. The record of a copy is a file of the repository, so nothing
-// it lists is deleted unless it passes this check.
-function isCopiedPath(path) {
-  if (path === DEPLOY_WORKFLOW || path === ISSUE_CHECK_WORKFLOW) {
-    return true;
-  }
-  if (!path.startsWith(`${COPY_DIR}/`) || path === COPY_RECORD) {
-    return false;
-  }
-  return (
-    path
-      .slice(COPY_DIR.length + 1)
-      .split("/")
-      // A segment cannot start with `.`, which rules out `.` and `..`.
-      .every((segment) => /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(segment))
-  );
 }
 
 // A SemVer version without build metadata.
@@ -79,8 +50,15 @@ const VERSION = new RegExp(
   `^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-(${PRERELEASE_ID}(?:\\.${PRERELEASE_ID})*))?$`,
 );
 
-// Reads and checks a version record; `where` names it in messages.
-function readRecord(path, where) {
+// Where the version record names the prebuilt files; the skill has them in
+// assets/ instead of .github/.
+const PREBUILT_PREFIX = ".github/";
+
+// The release's version record, which is in the skill's assets.
+function readReleaseRecord() {
+  const path = join(ASSETS_DIR, "rich-issue-forms", "version.json");
+  const where =
+    "the skill's release record (assets/rich-issue-forms/version.json)";
   let record;
   try {
     record = JSON.parse(readFileSync(path, "utf8"));
@@ -97,7 +75,7 @@ function readRecord(path, where) {
     !Array.isArray(record.files) &&
     Object.entries(record.files).every(
       ([file, hash]) =>
-        isCopiedPath(file) &&
+        file.startsWith(PREBUILT_PREFIX) &&
         typeof hash === "string" &&
         /^[0-9a-f]{64}$/.test(hash),
     );
@@ -138,12 +116,9 @@ function compareVersions(a, b) {
 // The version of the release in this skill, after checking every asset against
 // the release's record: authoring runs the assets.
 function readReleaseVersion() {
-  const release = readRecord(
-    join(ASSETS_DIR, "rich-issue-forms", "version.json"),
-    "the skill's release record (assets/rich-issue-forms/version.json)",
-  );
+  const release = readReleaseRecord();
   for (const [path, hash] of Object.entries(release.files)) {
-    const asset = join(ASSETS_DIR, path.slice(".github/".length));
+    const asset = join(ASSETS_DIR, path.slice(PREBUILT_PREFIX.length));
     if (!existsSync(asset) || sha256(asset) !== hash) {
       throw new Failure(
         `the skill is damaged: ${relative(SKILL_DIR, asset)} does not match its release record`,
@@ -200,51 +175,18 @@ function references(root) {
   );
 }
 
-// How rich-issue-forms is installed in `root`: as a copy of the prebuilt files
-// ("copied"), through references to its actions ("referenced"), or not
-// ("none", with the paths that setup would write over). An update from a copy
-// that stopped part way has both, and is still a copy.
+// How rich-issue-forms is installed in `root`: through references to its
+// actions, or not, with the workflows that setup would write over.
 function inspect(root) {
-  const recordPath = join(root, COPY_RECORD);
-  if (existsSync(recordPath)) {
-    const record = readRecord(recordPath, COPY_RECORD);
-    const modified = [];
-    const missing = [];
-    for (const [path, hash] of Object.entries(record.files)) {
-      const file = join(root, path);
-      if (!existsSync(file)) missing.push(path);
-      else if (sha256(file) !== hash) modified.push(path);
-    }
-    const unlisted = [
-      ...filesUnder(root, COPY_DIR),
-      ...(existsSync(join(root, CHECK_WORKFLOW)) ? [CHECK_WORKFLOW] : []),
-    ].filter((path) => path !== COPY_RECORD && !(path in record.files));
-    return {
-      kind: "copied",
-      version: record.version,
-      record,
-      issueCheck: ISSUE_CHECK_WORKFLOW in record.files,
-      modified,
-      missing,
-      unlisted,
-    };
-  }
   const found = references(root);
-  if (found.length > 0) {
-    return {
-      kind: "referenced",
-      references: found,
-      issueCheck: found.some(({ action }) => action === "check-issue"),
-    };
-  }
   return {
-    kind: "none",
-    present: [
-      ...filesUnder(root, COPY_DIR),
-      ...[DEPLOY_WORKFLOW, CHECK_WORKFLOW, ISSUE_CHECK_WORKFLOW].filter(
-        (path) => existsSync(join(root, path)),
-      ),
-    ],
+    references: found,
+    present:
+      found.length > 0
+        ? []
+        : [DEPLOY_WORKFLOW, CHECK_WORKFLOW, ISSUE_CHECK_WORKFLOW].filter(
+            (path) => existsSync(join(root, path)),
+          ),
   };
 }
 
@@ -281,63 +223,31 @@ function list(title, paths) {
   for (const path of paths) console.log(`  ${path}`);
 }
 
-function listConflicts(state) {
-  list("Locally modified copied files", state.modified);
-  list("Copied files missing", state.missing);
-  list("Files in the way, not in the version record", state.unlisted);
-}
-
 function describe({ path, action, ref }) {
   return `${path}: ${action}@${ref}`;
 }
 
 function status(root) {
   const release = readReleaseVersion();
-  const state = inspect(root);
+  const { references: found, present } = inspect(root);
   console.log(`Release in this skill: ${release}`);
-  if (state.kind === "none") {
+  if (found.length === 0) {
     console.log("Installed: no");
-    list("Paths that setup would write over", state.present);
+    list("Paths that setup would write over", present);
   } else {
-    const versions =
-      state.kind === "copied"
-        ? [state.version]
-        : [
-            ...new Set(
-              state.references.map(({ version, ref }) => version ?? ref),
-            ),
-          ];
+    const versions = new Set(found.map(({ version, ref }) => version ?? ref));
+    const issueCheck = found.some(({ action }) => action === "check-issue");
+    console.log(`Installed: ${[...versions].join(", ")}`);
     console.log(
-      `Installed: ${versions.join(", ")}${state.kind === "copied" ? " (as copied files)" : ""}`,
+      `Issue check workflow: ${issueCheck ? "installed" : "not installed"}`,
     );
-    console.log(
-      `Issue check workflow: ${state.issueCheck ? "installed" : "not installed"}`,
-    );
-    if (state.kind === "copied") {
-      const newer = compareVersions(state.version, release) > 0;
-      console.log(
-        `Update: ${newer ? `none (the installed version is newer than ${release})` : `available (${state.version} -> ${release}), which replaces the copied files with references to the actions`}`,
-      );
-      listConflicts(state);
-    } else {
-      console.log(`Update: ${updateOf(state.references, release)}`);
-      list("References", state.references.map(describe));
-    }
-  }
-  console.log(`Definitions: ${definitionsOf(root)}`);
-}
-
-// Releases up to 2.0.0 read the site definition from `site.yaml` and the form
-// definitions from `forms/`; later ones read both from `site/`.
-function definitionsOf(root) {
-  const outdated = ["site.yaml", "forms"]
-    .map((name) => `${DEFINITIONS_DIR}/${name}`)
-    .filter((path) => existsSync(join(root, path)));
-  if (outdated.length > 0) {
-    return `${outdated.join(" and ")}, in the layout of an earlier release`;
+    console.log(`Update: ${updateOf(found, release)}`);
+    list("References", found.map(describe));
   }
   const page = `${DEFINITIONS_DIR}/site/_page.yaml`;
-  return `${page} ${existsSync(join(root, page)) ? "exists" : "does not exist"}`;
+  console.log(
+    `Definitions: ${page} ${existsSync(join(root, page)) ? "exists" : "does not exist"}`,
+  );
 }
 
 // What update would do with the references, for the status output.
@@ -356,14 +266,14 @@ function updateOf(found, release) {
 
 function setup(root, issueCheck) {
   const release = readReleaseVersion();
-  const state = inspect(root);
-  if (state.kind !== "none") {
+  const { references: found, present } = inspect(root);
+  if (found.length > 0) {
     throw new Refusal(
       "rich-issue-forms is already installed. Use update instead.",
     );
   }
-  if (state.present.length > 0) {
-    list("Paths that setup would write over", state.present);
+  if (present.length > 0) {
+    list("Paths that setup would write over", present);
     throw new Refusal(
       "Setup does not overwrite these files. Move or remove them, then run setup again.",
     );
@@ -386,22 +296,12 @@ function setup(root, issueCheck) {
   }
 }
 
-function update(root, overwriteModified) {
+function update(root) {
   const release = readReleaseVersion();
-  const state = inspect(root);
-  switch (state.kind) {
-    case "none":
-      throw new Refusal(
-        "rich-issue-forms is not installed. Use setup instead.",
-      );
-    case "copied":
-      return replaceCopy(root, release, state, overwriteModified);
-    case "referenced":
-      return updateReferences(root, release, state.references);
+  const found = references(root);
+  if (found.length === 0) {
+    throw new Refusal("rich-issue-forms is not installed. Use setup instead.");
   }
-}
-
-function updateReferences(root, release, found) {
   const unnamed = found.filter(({ version }) => version === undefined);
   if (unnamed.length > 0) {
     list("References that do not name a release", unnamed.map(describe));
@@ -439,53 +339,9 @@ function updateReferences(root, release, found) {
   console.log(`Nothing under ${DEFINITIONS_DIR}/ was read or written.`);
 }
 
-// Replaces the prebuilt files that an earlier release copied into the
-// repository with workflows that run the actions of this one.
-function replaceCopy(root, release, state, overwriteModified) {
-  if (compareVersions(state.version, release) > 0) {
-    throw new Refusal(
-      `The installed version ${state.version} is newer than this skill's release ${release}. Update does not downgrade.`,
-    );
-  }
-  const { modified, missing, unlisted } = state;
-  if (
-    modified.length + missing.length + unlisted.length > 0 &&
-    !overwriteModified
-  ) {
-    listConflicts(state);
-    throw new Refusal(
-      "Update would overwrite or delete these files, so nothing was written. Run update with --overwrite-modified to replace them anyway.",
-    );
-  }
-  // The workflows first and the record last: if this stops part way, the
-  // record still says that a copy is installed, and update with
-  // --overwrite-modified completes it.
-  const written = writeWorkflows(root, release, state.issueCheck);
-  const removed = [...Object.keys(state.record.files), ...unlisted].filter(
-    (path) => !written.includes(path),
-  );
-  for (const path of removed) rmSync(join(root, path), { force: true });
-  rmSync(join(root, COPY_RECORD));
-  removeEmptyDirectories(join(root, COPY_DIR));
-  console.log(
-    `Updated rich-issue-forms from ${state.version} to ${release}. The repository now runs its actions, and the copied files are removed.`,
-  );
-  list("Written", written);
-  list("Removed", [...removed, COPY_RECORD]);
-  console.log(`Nothing under ${DEFINITIONS_DIR}/ was read or written.`);
-}
-
-// Removes `dir` and every directory in it, which hold no files any more.
-function removeEmptyDirectories(dir) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.isDirectory()) removeEmptyDirectories(join(dir, entry.name));
-  }
-  rmdirSync(dir);
-}
-
 function usage(message) {
   throw new Failure(
-    `${message}\nusage: installation.mjs status [<repository>]\n       installation.mjs setup --issue-check-workflow yes|no [<repository>]\n       installation.mjs update [--overwrite-modified] [<repository>]`,
+    `${message}\nusage: installation.mjs status [<repository>]\n       installation.mjs setup --issue-check-workflow yes|no [<repository>]\n       installation.mjs update [<repository>]`,
   );
 }
 
@@ -497,8 +353,6 @@ function main(argv) {
     const arg = rest[i];
     if (arg === "--issue-check-workflow" && command === "setup") {
       options.issueCheckWorkflow = rest[++i];
-    } else if (arg === "--overwrite-modified" && command === "update") {
-      options.overwriteModified = true;
     } else if (arg.startsWith("-")) {
       usage(`unknown option: ${arg}`);
     } else {
@@ -512,7 +366,7 @@ function main(argv) {
       `${root} is not the root of a git working tree (it has no .git)`,
     );
   }
-  for (const dir of [".github", WORKFLOWS_DIR, COPY_DIR]) {
+  for (const dir of [".github", WORKFLOWS_DIR]) {
     if (
       existsSync(join(root, dir)) &&
       lstatSync(join(root, dir)).isSymbolicLink()
@@ -536,7 +390,7 @@ function main(argv) {
       }
       return setup(root, options.issueCheckWorkflow === "yes");
     case "update":
-      return update(root, options.overwriteModified === true);
+      return update(root);
     default:
       usage(
         command === undefined

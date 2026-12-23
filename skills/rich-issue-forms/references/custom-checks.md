@@ -14,7 +14,7 @@ A custom check decides one thing: whether the values it is given satisfy its rul
 
 ## Files
 
-Each custom check is one file in the `checks` directory of the repository's definitions directory, `rich-issue-forms/` at the root of the repository ([decision 31](decisions.md#31-layout-of-a-repository-and-how-the-vendored-files-are-packaged-and-released)): `rich-issue-forms/checks/`, next to `forms/` and `data/` ([reference-data.md](reference-data.md#files)). Its name is its *check name* followed by `.mjs`.
+Each custom check is one file in the `checks` directory of the repository's definitions directory, `rich-issue-forms/` at the root of the repository ([decision 31](decisions.md#31-layout-of-a-repository-and-how-the-vendored-files-are-packaged-and-released)): `rich-issue-forms/checks/`, next to `site/` and `data/` ([reference-data.md](reference-data.md#files)). Its name is its *check name* followed by `.mjs`.
 
 A check name MUST match `^[a-z0-9]+(-[a-z0-9]+)*$`, the pattern of a form ID ([site-definition.md](site-definition.md#identifiers)). Every regular file in the `checks` directory whose name ends with `.mjs` is a custom check; a directory in it is not read.
 
@@ -70,8 +70,9 @@ Each value is the one the data block's `fields` member would hold for it ([SPEC 
 
 | Field type | Value |
 | --- | --- |
-| `text`, `comment` | The normalized text (line breaks as LF, white space at either end removed), a string |
-| `dropdown` | The chosen choice's `value`, a string |
+| `text`, `comment` | The normalized text (line breaks as LF, white space at either end removed, and, in a [code](form-definition.md#code) field, every ` ``` ` removed), a string |
+| `text` with `inputType` | `date`: a string such as `"2026-12-24"`. `datetime-local`: a string such as `"2026-12-24T14:30"`, without the UTC offset that the data block has. `number`: a number |
+| `dropdown`, `radiogroup` | The chosen choice's `value`, a string |
 | `checkbox`, `tagbox` | The chosen choices' `value`s, an array of strings in the order of the field's choice list |
 | Any, when the value is empty | `null` |
 | Any, when the field is not an included field at that moment: hidden, or on a hidden page | `null` |
