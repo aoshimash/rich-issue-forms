@@ -50,7 +50,7 @@ Further, for a body without a data block:
 
 ### Draft mode
 
-`--draft <form-id>` checks field values for an issue that does not exist yet and writes its title and body. The input is one JSON object with one member per field name, of the same shape as the data block's `fields` member ([SPEC 6.3](../SPEC.md#63-issue-body-format)): a string for `text`, `comment`, and `dropdown`, an array of strings for `checkbox`, `null` or no member for an empty value (for a field with a current value, see below).
+`--draft <form-id>` checks field values for an issue that does not exist yet and writes its title and body. The input is one JSON object with one member per field name, of the same shape as the data block's `fields` member ([SPEC 6.3](../SPEC.md#63-issue-body-format)): a string for `text`, `comment`, and `dropdown`, an array of strings for `checkbox` and `tagbox`, `null` or no member for an empty value (for a field with a current value, see below).
 
 ```json
 {"project":"web","stage":"production","services":["database","cache"]}
@@ -206,10 +206,10 @@ An identifier, of a result, a finding type, a reason, or a rule, MUST NOT change
 
 ## The issue check workflow
 
-`.github/workflows/rich-issue-forms-issue-check.yml` is the vendored workflow that runs the command on an issue ([SPEC 6.4](../SPEC.md#64-issue-check)). A repository has it only if the maintainer chooses it; its version record then lists it ([decision 31](decisions.md#31-layout-of-a-repository-and-how-the-vendored-files-are-packaged-and-released)). The reasons are in [decision 34](decisions.md#34-the-issue-check-workflow-runs-on-opened-and-edited-issues-reads-the-body-from-the-event-payload-and-fails-only-for-fail-and-could-not-run).
+`.github/workflows/rich-issue-forms-issue-check.yml` is the workflow that runs the command on an issue ([SPEC 6.4](../SPEC.md#64-issue-check)), through the action `check-issue` of the installed version ([decision 51](decisions.md#51-a-repository-runs-the-actions-of-a-release-instead-of-copied-files)). A repository has it only if the maintainer chooses it. The reasons are in [decision 34](decisions.md#34-the-issue-check-workflow-runs-on-opened-and-edited-issues-reads-the-body-from-the-event-payload-and-fails-only-for-fail-and-could-not-run).
 
 - **When it runs.** When an issue is opened or edited (the `issues` event's `opened` and `edited` activity types). Not when it is reopened, transferred, labeled, or anything else.
-- **What it checks against.** The definitions in `rich-issue-forms/` and the vendored files on the default branch: a workflow run started by an `issues` event runs on the last commit of the default branch.
+- **What it checks against.** The definitions in `rich-issue-forms/` and the installed version, both as on the default branch: a workflow run started by an `issues` event runs on the last commit of the default branch.
 - **What it shows.** The run's job summary holds the [job summary](#job-summary) of the result; the run's log holds the summary and then the JSON object. The run's name is `Issue check of issue <number>`.
 - **Whether the run fails.**
 
@@ -225,11 +225,11 @@ An identifier, of a result, a finding type, a reason, or a rule, MUST NOT change
   A run that succeeds is therefore not a pass. Automation that needs the result reads the JSON object in the run's log or runs the command itself, not the run's conclusion or the job summary.
 - **It only reports.** It has the `contents: read` permission and no other, uses no secret, and does not comment on, label, close, or change the issue.
 
-**What the issue author controls.** The body, the title, and every other string of the issue. The workflow never puts one of them into a script through an expression or onto a command line:
+**What the issue author controls.** The body, the title, and every other string of the issue. Neither the workflow nor the action puts one of them into a script through an expression or onto a command line:
 
 - The body is read from the event payload file (`$GITHUB_EVENT_PATH`) by a script that writes it, unchanged, to a file, which the command reads. The title is not read.
 - The only expression in the workflow is the issue number, in the run's name.
-- While the command runs, the workflow stops the processing of workflow commands (`::stop-commands::` with a random token), so no line it prints, on standard output or standard error, can be taken as a workflow command. The command also prints every string from the body, including the form ID, as a JSON string, so a line break in it never starts a new line.
+- While the command runs, the action stops the processing of workflow commands (`::stop-commands::` with a random token), so no line it prints, on standard output or standard error, can be taken as a workflow command. The command also prints every string from the body, including the form ID, as a JSON string, so a line break in it never starts a new line.
 - The job summary escapes every issue-controlled string, as above.
 
 The issue author cannot change which commit the run checks out, what it executes, its permissions, or the definitions it checks against.

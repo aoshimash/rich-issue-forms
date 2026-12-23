@@ -7,7 +7,7 @@ The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described
 ## Running the linter
 
 ```sh
-node lint-definitions.js <input-dir>
+node lint-definitions.js [--allow-warnings] <input-dir>
 ```
 
 `<input-dir>` holds the site definition as `site.yaml`, the form definitions as `forms/*.yaml`, the reference data files as `data/*.yaml`, the custom checks as `checks/*.mjs`, and the JSON Schema files as `schemas/*.json`, the layout the site generator reads. The `data`, `checks`, and `schemas` directories MAY be absent. The linter reads every file, loads every custom check in Node.js, which runs its top-level code ([custom-checks.md](custom-checks.md#what-the-linter-reports)), and reports every finding of the run, one per line, once Node.js has nothing left to run:
@@ -23,7 +23,7 @@ node lint-definitions.js <input-dir>
 | Exit status | Meaning |
 | --- | --- |
 | 0 | No finding |
-| 1 | At least one finding, error or warning |
+| 1 | At least one finding, error or warning. With `--allow-warnings`, at least one error; warnings are printed and do not count |
 | 2 | The linter could not run: wrong arguments, the input directory does not exist, or a file cannot be read |
 
 The linter also compares the emitted issue forms ([issue-template-output.md](issue-template-output.md)) in `.github/ISSUE_TEMPLATE/` of the repository, the parent directory of `<input-dir>`, with the forms that opt in, and reports the findings under [Emitted issue forms](#emitted-issue-forms).
@@ -64,8 +64,9 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | Identifier | Severity | Reported for | Defined in |
 | --- | --- | --- | --- |
 | `duplicate-form-id` | error | A form ID that an earlier form definition, in file name order, already declares | [SPEC section 4](../SPEC.md#4-terminology), Form ID |
+| `missing-form-title` | warning | A form without `title`, or whose `title` in the default locale is empty or only white space. Not reported for a form with `emitIssueForm: true`, which `missing-key` or `issue-form-blank-text` reports | [Form](form-definition.md#form) |
 | `unsupported-property` | error | A property not listed in form-definition.md at the place it appears, including a listed property at another place (`isExclusive` on a `dropdown` choice, `referenceData` on a `text`). The message says whether the form library has the property. Also a row of a reference data file with `visibleIf`, `enableIf`, or `isExclusive` | [Rule](form-definition.md#rule), [Row](reference-data.md#row) |
-| `unsupported-field-type` | error | A field `type` other than `text`, `comment`, `dropdown`, `checkbox`. The field's other properties are not checked | [Field types](form-definition.md#field-types) |
+| `unsupported-field-type` | error | A field `type` other than `text`, `comment`, `dropdown`, `checkbox`, `tagbox`. The field's other properties are not checked | [Field types](form-definition.md#field-types) |
 | `unsupported-validator-type` | error | A validator `type` other than `regex`, `expression`, and `check` | [`validators`](form-definition.md#validators-regex-and-expression), [The `check` validator](custom-checks.md#the-check-validator) |
 | `unsupported-function` | error | A function other than `iif` in a condition or expression | [Expressions](form-definition.md#expressions) |
 | `expression-syntax` | error | A condition or expression that the form library's parser cannot parse | [Expressions](form-definition.md#expressions) |
@@ -77,7 +78,7 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | `duplicate-field-name` | error | Two fields of the form, on any pages, with the same `name` | [Field types](form-definition.md#field-types) |
 | `duplicate-field-label` | error | Two fields of the form with the same label in the default locale | [Field types](form-definition.md#field-types) |
 | `label-line-break` | error | A field label or a choice label in the default locale that contains LF or CR, including a choice without `text` whose `value` contains one, and the same for a row of a reference data file | [Field types](form-definition.md#field-types), [Choices](form-definition.md#choices), [Row](reference-data.md#row) |
-| `choices-or-reference-data` | error | A `dropdown` or `checkbox` with both or neither of `choices` and `referenceData` | [`dropdown`](form-definition.md#dropdown), [`checkbox`](form-definition.md#checkbox) |
+| `choices-or-reference-data` | error | A `dropdown`, `checkbox`, or `tagbox` with both or neither of `choices` and `referenceData` | [`dropdown`](form-definition.md#dropdown), [`checkbox`](form-definition.md#checkbox), [`tagbox`](form-definition.md#tagbox) |
 | `missing-reference-data` | error | A `referenceData` that names no file in the `data` directory | [Consistency checks](reference-data.md#consistency-checks) |
 | `reference-data-locale` | error | A `referenceData` naming a file whose `defaultLocale` differs from the form's. Not reported while either is not a locale code | [Structure](reference-data.md#structure) |
 | `duplicate-choice-value` | error | Two choices of a field with the same `value`, and two rows of a reference data file with the same `value`. Reported at the second | [Choices](form-definition.md#choices), [Row](reference-data.md#row) |
@@ -105,11 +106,11 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | `missing-schema` | error | A `schema` that names no file `<schema>.json` in the `schemas` directory | [Files](json-schema.md#files) |
 | `schema-property-without-field` | error | A property of the form's JSON Schema, or a name in its `required`, that is the `name` of no field and of no fixed value of the form. Reported at `schema` | [How the rules combine](json-schema.md#how-the-rules-combine) |
 | `field-not-in-schema` | error | A field that is not a property of a JSON Schema with `additionalProperties: false`. Reported at the field's `name` | [How the rules combine](json-schema.md#how-the-rules-combine) |
-| `schema-field-mismatch` | error | A property whose `type`, `items`, or keywords do not fit the field's type: `type` without `string` (`text`, `comment`, `dropdown`) or `array` (`checkbox`), `items` on a field that is not a `checkbox`, `enum`, `pattern`, `minLength`, or `maxLength` directly on a `checkbox`'s property, `enum` on a `text` or `comment` field. Reported at the field's `type`. For a fixed value: a property without `string` in `type`, or with `items`, reported at its `value` | [Supported keywords](json-schema.md#supported-keywords) |
-| `schema-loosened` | error | A form rule that loosens a rule of the JSON Schema: `isRequired: false` or `requiredIf` on a field the schema requires; a choice, or a row of the field's reference data, that breaks the property's `enum`, `pattern`, `minLength`, or `maxLength` (through `items` for a `checkbox`); a fixed value that breaks them. Reported at the property, choice `value`, `referenceData`, or fixed value `value` | [How the rules combine](json-schema.md#how-the-rules-combine) |
+| `schema-field-mismatch` | error | A property whose `type`, `items`, or keywords do not fit the field's type: `type` without `string` (`text`, `comment`, `dropdown`) or `array` (`checkbox`, `tagbox`), `items` on a field that is not one of these two, `enum`, `pattern`, `minLength`, or `maxLength` directly on the property of one of these two, `enum` on a `text` or `comment` field. Reported at the field's `type`. For a fixed value: a property without `string` in `type`, or with `items`, reported at its `value` | [Supported keywords](json-schema.md#supported-keywords) |
+| `schema-loosened` | error | A form rule that loosens a rule of the JSON Schema: `isRequired: false` or `requiredIf` on a field the schema requires; a choice, or a row of the field's reference data, that breaks the property's `enum`, `pattern`, `minLength`, or `maxLength` (through `items` for a `checkbox` or `tagbox`); a fixed value that breaks them. Reported at the property, choice `value`, `referenceData`, or fixed value `value` | [How the rules combine](json-schema.md#how-the-rules-combine) |
 | `invalid-record-field` | error | A `recordField` that is not the `name` of a `dropdown` of the form with `referenceData` that is required, by `isRequired: true` or by the form's JSON Schema | [Record forms](form-definition.md#record-forms) |
 | `unused-record-field` | error | A `recordField` in a form without a field that has `currentValue` | [Record forms](form-definition.md#record-forms) |
-| `misplaced-current-value` | error | A `currentValue` in a form without `recordField`, on the record field, or on a field with `defaultValueExpression`. On a `checkbox` it is `unsupported-property` | [Record forms](form-definition.md#record-forms) |
+| `misplaced-current-value` | error | A `currentValue` in a form without `recordField`, on the record field, or on a field with `defaultValueExpression`. On a `checkbox` or `tagbox` it is `unsupported-property` | [Record forms](form-definition.md#record-forms) |
 | `invalid-current-value` | error | A `currentValue` whose attribute holds, in at least one record, a value the field cannot hold: not among the choices of a `dropdown`, or with a line break for a `text` field. Reported once per field; the message names the first such record and the number of others. Whether a current value satisfies the field's rules is not checked | [Record forms](form-definition.md#record-forms) |
 | `issue-form-record-field` | error | A `recordField` in a form with `emitIssueForm: true` | [Record forms](form-definition.md#record-forms), [Restrictions](issue-template-output.md#restrictions) |
 | `pattern-text-without-pattern` | error | A `patternText` on a field whose property in the JSON Schema has no `pattern`, or that the schema has no property for | [Messages](json-schema.md#messages) |
@@ -167,7 +168,7 @@ Rules stated in the format references that the linter does not check:
 | A validator SHOULD NOT depend on leading or trailing white space or on CR ([`validators`](form-definition.md#validators-regex-and-expression)) | It is a property of what a regular expression or an expression accepts, not of how it is written |
 | The `regex` validator of a `text` field referenced by `issueTitle` SHOULD bound the length of its value ([Issue title](form-definition.md#issue-title)) | Only the presence of a `regex` validator is checked (`issue-title-unbounded`). Whether a regular expression bounds the length of what it matches is not decided |
 | A current value SHOULD satisfy the rules of its field ([Record forms](form-definition.md#record-forms)). A requester who selects a record that breaks one has to correct the value before completing the form | A rule can depend on other fields, and a record that breaks one is a reason to request a change |
-| A long list SHOULD be a `dropdown` rather than a `checkbox` ([Type-ahead filtering](reference-data.md#type-ahead-filtering)) | The format does not say how long a list is long |
+| A long list SHOULD be a `dropdown` or a `tagbox` rather than a `checkbox` ([Type-ahead filtering](reference-data.md#type-ahead-filtering)) | The format does not say how long a list is long |
 | Reference data MUST NOT hold anything that may not be public ([Visibility](reference-data.md#visibility)) | Whether a value may be public is not a property of the file |
 | What a custom check's function returns, whether it is deterministic, whether it throws, and whether it uses `import()` when called ([custom-checks.md](custom-checks.md#what-the-linter-reports)) | The linter loads a check and does not call it |
 | An emitted issue form's `name` is distinct from the names of the repository's other issue templates ("Syntax for issue forms") | The linter compares the emitted issue forms with each other (`duplicate-issue-form-name`); it does not read templates the repository wrote itself |

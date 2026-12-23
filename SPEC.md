@@ -1,6 +1,6 @@
 # rich-issue-forms — Specification
 
-Status: v1, released as 1.2.0.
+Status: v1, released as 2.0.0.
 
 This document defines what the project provides, for whom, and where it stops. Technology choices and their reasons are in [docs/decisions.md](docs/decisions.md). Implementation details (file layout, function names, workflow syntax) are not specified.
 

@@ -80341,8 +80341,32 @@ function $C(e) {
 z.platform = "js-ui", z.prototype.render = function(e = null) {
 	this.renderCallback ? this.renderCallback() : JC(this, e);
 }, Jv("3.2.7", "survey-js-ui");
-// src/definition.ts
+// src/locale.ts
 function ew(e) {
+	if (typeof e == "string") return e;
+	let t = e?.default;
+	return typeof t == "string" ? t : void 0;
+}
+function tw(e) {
+	let t = e.indexOf("-");
+	return t > 0 ? e.slice(0, t) : e;
+}
+function nw(e, t, n) {
+	return typeof e == "string" || t === n ? typeof e == "string" ? e : e.default : e[t] ?? e[tw(t)] ?? e.default;
+}
+function rw(e, t, n) {
+	let r = new Map(t.map((e) => [e.toLowerCase(), e]));
+	for (let t of e) {
+		let e = r.get(t.toLowerCase()) ?? r.get(tw(t).toLowerCase());
+		if (e !== void 0) return e;
+	}
+	return n;
+}
+// src/definition.ts
+function iw(e) {
+	return e === "checkbox" || e === "tagbox";
+}
+function aw(e) {
 	return e.pages.flatMap((e, t) => e.elements.map((n, r) => ({
 		field: n,
 		page: e,
@@ -80355,31 +80379,31 @@ function ew(e) {
 	})));
 }
 // src/included.ts
-function tw(e) {
+function ow(e) {
 	return e.isVisible && e.isParentVisible;
 }
 // src/text.ts
-function nw(e) {
+function sw(e) {
 	return e.replace(/\r\n?/g, "\n").trim();
 }
 // src/custom-check.ts
-var rw = /* @__PURE__ */ new Map();
-function iw(e, t) {
-	rw.set(e, t);
+var cw = /* @__PURE__ */ new Map();
+function lw(e, t) {
+	cw.set(e, t);
 }
-var aw = class extends Error {
+var uw = class extends Error {
 	check;
 	field;
 	constructor(e, t, n, r) {
 		super(`custom check "${e}" on field "${t}" ${n}`, r), this.check = e, this.field = t, this.name = "CheckFault";
 	}
-}, ow = (e) => {
+}, dw = (e) => {
 	throw e;
 };
-function sw(e) {
-	ow = e;
+function fw(e) {
+	dw = e;
 }
-function cw(e) {
+function pw(e) {
 	let t;
 	try {
 		t = e instanceof Error ? e.message : String(e);
@@ -80388,27 +80412,27 @@ function cw(e) {
 	}
 	return JSON.stringify(t);
 }
-function lw(e) {
-	if (!tw(e)) return null;
+function mw(e) {
+	if (!ow(e)) return null;
 	let t = e.value, n = e.getType();
-	if (n === "checkbox") {
+	if (iw(n)) {
 		if (!Array.isArray(t)) return null;
 		let n = e.choices.map((e) => e.value).filter((e, n, r) => typeof e == "string" && t.includes(e) && r.indexOf(e) === n);
 		return n.length === 0 ? null : Object.freeze(n);
 	}
 	if (typeof t != "string") return null;
-	let r = n === "text" || n === "comment" ? nw(t) : t;
+	let r = n === "text" || n === "comment" ? sw(t) : t;
 	return r === "" ? null : r;
 }
-function uw(e, t) {
+function hw(e, t) {
 	let n = Object.create(null), r = e.survey;
 	for (let i of [e.name, ...t]) {
 		let t = i === e.name ? e : r?.getQuestionByName(i);
-		n[i] = t == null ? null : lw(t);
+		n[i] = t == null ? null : mw(t);
 	}
 	return Object.freeze(n);
 }
-var dw = class extends Di {
+var gw = class extends Di {
 	getType() {
 		return "checkvalidator";
 	}
@@ -80426,17 +80450,17 @@ var dw = class extends Di {
 		this.setPropertyValue("fields", e);
 	}
 	validate(e, t) {
-		let n = this.errorOwner, r = n?.name ?? t ?? "", i = this.errorOwner, a = rw.get(this.check), o, s;
-		if (a === void 0) s = new aw(this.check, r, "is not loaded");
+		let n = this.errorOwner, r = n?.name ?? t ?? "", i = this.errorOwner, a = cw.get(this.check), o, s;
+		if (a === void 0) s = new uw(this.check, r, "is not loaded");
 		else {
-			let e = uw(n, this.fields);
+			let e = hw(n, this.fields);
 			try {
-				o = a(e[n.name] ?? null, e), typeof o != "boolean" && (s = new aw(this.check, r, `returned ${o === null ? "null" : typeof o}, not true or false`));
+				o = a(e[n.name] ?? null, e), typeof o != "boolean" && (s = new uw(this.check, r, `returned ${o === null ? "null" : typeof o}, not true or false`));
 			} catch (e) {
-				s = new aw(this.check, r, `threw ${cw(e)}`, { cause: e });
+				s = new uw(this.check, r, `threw ${pw(e)}`, { cause: e });
 			}
 		}
-		return s === void 0 ? o === !0 ? null : new Ei(e, new wi(this.getErrorText(r), i)) : new Ei(e, new wi(ow(s), i));
+		return s === void 0 ? o === !0 ? null : new Ei(e, new wi(this.getErrorText(r), i)) : new Ei(e, new wi(dw(s), i));
 	}
 };
 S.findClass("checkvalidator") || S.addClass("checkvalidator", [{
@@ -80445,59 +80469,38 @@ S.findClass("checkvalidator") || S.addClass("checkvalidator", [{
 }, {
 	name: "fields",
 	type: "string[]"
-}], () => new dw(), "surveyvalidator");
-function fw(e) {
+}], () => new gw(), "surveyvalidator");
+function _w(e) {
 	let t = (t) => {
-		for (let n of e.getAllQuestions()) t.includes(n.name) || n.validators.some((e) => e instanceof dw && e.fields.some((e) => t.includes(e))) && (n.isEmpty() && n.errors.length === 0 || n.validate(!0));
+		for (let n of e.getAllQuestions()) t.includes(n.name) || n.validators.some((e) => e instanceof gw && e.fields.some((e) => t.includes(e))) && (n.isEmpty() && n.errors.length === 0 || n.validate(!0));
 	};
 	e.onValueChanged.add((e, n) => t([n.name])), e.onQuestionVisibleChanged.add((e, n) => t([n.name])), e.onPageVisibleChanged.add((e, n) => t(n.page.questions.map((e) => e.name)));
 }
 // src/json-schema.ts
-var pw = [
+var vw = [
 	"$comment",
 	"title",
 	"description",
 	"examples"
 ];
-[...pw];
-var mw = [
+[...vw];
+var yw = [
 	"enum",
 	"pattern",
 	"minLength",
 	"maxLength"
 ];
-[...pw, ...mw], [...pw, ...mw];
-function hw(e) {
+[...vw, ...yw], [...vw, ...yw];
+function bw(e) {
 	return new RegExp(e, "u");
 }
-function gw(e) {
+function xw(e) {
 	let t = 0;
 	for (let n of e) t++;
 	return t;
 }
-// src/locale.ts
-function _w(e) {
-	if (typeof e == "string") return e;
-	let t = e?.default;
-	return typeof t == "string" ? t : void 0;
-}
-function vw(e) {
-	let t = e.indexOf("-");
-	return t > 0 ? e.slice(0, t) : e;
-}
-function yw(e, t, n) {
-	return typeof e == "string" || t === n ? typeof e == "string" ? e : e.default : e[t] ?? e[vw(t)] ?? e.default;
-}
-function bw(e, t, n) {
-	let r = new Map(t.map((e) => [e.toLowerCase(), e]));
-	for (let t of e) {
-		let e = r.get(t.toLowerCase()) ?? r.get(vw(t).toLowerCase());
-		if (e !== void 0) return e;
-	}
-	return n;
-}
 // src/messages.ts
-var xw = {
+var Sw = {
 	opened: {
 		default: "The new-issue page opens in a new tab. Review the issue there and create it.",
 		ja: "Issue の作成ページが新しいタブで開きます。内容を確認して Issue を作成してください。"
@@ -80574,6 +80577,38 @@ var xw = {
 		default: "Current value, which cannot be selected: {value}",
 		ja: "現在の値（選択できません）: {value}"
 	},
+	handoverTitle: {
+		default: "Create the issue on GitHub to finish",
+		ja: "GitHub で Issue を作成すると完了です"
+	},
+	edit: {
+		default: "Edit your answers",
+		ja: "入力内容を修正"
+	},
+	steps: {
+		default: "Steps",
+		ja: "手順"
+	},
+	step: {
+		default: "Step {number}",
+		ja: "ステップ {number}"
+	},
+	fillIn: {
+		default: "Fill in the form",
+		ja: "フォームに入力"
+	},
+	createIssue: {
+		default: "Create the issue on GitHub",
+		ja: "GitHub で Issue を作成"
+	},
+	complete: {
+		default: "Continue to GitHub",
+		ja: "GitHub へ進む"
+	},
+	trail: {
+		default: "Breadcrumb",
+		ja: "パンくずリスト"
+	},
 	schemaPattern: {
 		default: "The value is not in the expected format.",
 		ja: "入力の形式が正しくありません。"
@@ -80591,11 +80626,14 @@ var xw = {
 		ja: "{max} 文字以内で入力してください。"
 	}
 };
-function Sw(e, t) {
-	return yw(xw[e], t, "en");
+function Cw(e, t) {
+	return nw(Sw[e], t, "en");
+}
+function ww(e) {
+	return ["en", "ja"].includes(tw(e));
 }
 // src/schema-validator.ts
-var Cw = class extends Di {
+var Tw = class extends Di {
 	getType() {
 		return "schemavalidator";
 	}
@@ -80623,25 +80661,25 @@ var Cw = class extends Di {
 	validate(e, t) {
 		if (typeof e != "string" || e === "") return null;
 		let n = this.pattern, r;
-		if (n !== void 0) r = hw(n).test(e);
+		if (n !== void 0) r = bw(n).test(e);
 		else {
-			let t = gw(e);
+			let t = xw(e);
 			r = (this.minLength === void 0 || t >= this.minLength) && (this.maxLength === void 0 || t <= this.maxLength);
 		}
 		return r ? null : new Ei(e, new wi(this.getErrorText(t ?? ""), this.errorOwner));
 	}
 	getDefaultErrorText() {
 		let e = this.getLocale() || Te.defaultLocale;
-		if (this.pattern !== void 0) return Sw("schemaPattern", e);
+		if (this.pattern !== void 0) return Cw("schemaPattern", e);
 		let { minLength: t, maxLength: n } = this;
-		return t !== void 0 && n !== void 0 ? Sw("schemaLength", e).replace("{min}", String(t)).replace("{max}", String(n)) : t === void 0 ? Sw("schemaMaxLength", e).replace("{max}", String(n)) : Sw("schemaMinLength", e).replace("{min}", String(t));
+		return t !== void 0 && n !== void 0 ? Cw("schemaLength", e).replace("{min}", String(t)).replace("{max}", String(n)) : t === void 0 ? Cw("schemaMaxLength", e).replace("{max}", String(n)) : Cw("schemaMinLength", e).replace("{min}", String(t));
 	}
 };
 S.findClass("schemavalidator") || S.addClass("schemavalidator", [
 	{ name: "pattern" },
 	{ name: "minLength:number" },
 	{ name: "maxLength:number" }
-], () => new Cw(), "surveyvalidator");
+], () => new Tw(), "surveyvalidator");
 // src/form.ts
 for (let e of [
 	"formId",
@@ -80662,8 +80700,9 @@ for (let e of [
 	name: "currentValue",
 	visible: !1
 });
-function ww(e) {
-	Te.defaultLocale = e.defaultLocale, Ew(e);
+i.tagboxCloseOnSelect = !0;
+function Ew(e) {
+	Te.defaultLocale = e.defaultLocale, Ow(e);
 	let t = new z(e);
 	return t.checkErrorsMode = "onValueChanged", t.textUpdateMode = "onTyping", t.clearInvisibleValues = "onComplete", t.clearDisabledChoices = !0, t.onCompleting.add((e, t) => {
 		for (let t of e.getAllQuestions()) {
@@ -80671,18 +80710,18 @@ function ww(e) {
 			if (e !== "text" && e !== "comment") continue;
 			let n = t.value;
 			if (typeof n != "string") continue;
-			let r = nw(n);
+			let r = sw(n);
 			r !== n && (t.value = r);
 		}
 		e.validate(!0, !0, void 0, !0) || (t.allow = !1);
 	}), t;
 }
-var Tw = /* @__PURE__ */ new Set();
-function Ew(e) {
-	for (let { field: t } of ew(e)) for (let e of t.choices ?? []) if (typeof e != "string") for (let t of Object.keys(e)) S.findProperty("checkboxitem", t) || (S.addProperty("itemvalue", { name: t }), Tw.add(t));
+var Dw = /* @__PURE__ */ new Set();
+function Ow(e) {
+	for (let { field: t } of aw(e)) for (let e of t.choices ?? []) if (typeof e != "string") for (let t of Object.keys(e)) S.findProperty("checkboxitem", t) || (S.addProperty("itemvalue", { name: t }), Dw.add(t));
 }
 // src/issue-title.ts
-function Dw(e) {
+function kw(e) {
 	let t = [], n = 0;
 	for (; n < e.length;) {
 		let r = /[{}]/.exec(e.slice(n)), i = r === null ? e.length : n + r.index;
@@ -80714,63 +80753,63 @@ function Dw(e) {
 	return t;
 }
 // src/record.ts
-function Ow(e) {
+function Aw(e) {
 	let t = /* @__PURE__ */ new Map();
 	if (e.recordField === void 0) return t;
-	for (let { field: n } of ew(e)) n.currentValue !== void 0 && t.set(n.name, n.currentValue);
+	for (let { field: n } of aw(e)) n.currentValue !== void 0 && t.set(n.name, n.currentValue);
 	return t;
 }
-function kw(e, t) {
+function jw(e, t) {
 	let { recordField: n } = e;
 	if (n === void 0) return;
-	let r = ew(e).find(({ field: e }) => e.name === n)?.field.choices?.find((e) => typeof e != "string" && e.value === t);
+	let r = aw(e).find(({ field: e }) => e.name === n)?.field.choices?.find((e) => typeof e != "string" && e.value === t);
 	if (r === void 0) return;
 	let i = /* @__PURE__ */ new Map();
-	for (let [t, n] of Ow(e)) i.set(t, jw(Object.hasOwn(r, n) ? r[n] : null));
+	for (let [t, n] of Aw(e)) i.set(t, Nw(Object.hasOwn(r, n) ? r[n] : null));
 	return i;
 }
-function Aw(e, t) {
+function Mw(e, t) {
 	let { recordField: n } = e;
-	if (n !== void 0 && Object.hasOwn(t, n)) return kw(e, t[n]);
+	if (n !== void 0 && Object.hasOwn(t, n)) return jw(e, t[n]);
 }
-function jw(e) {
+function Nw(e) {
 	if (typeof e != "string") return null;
-	let t = nw(e);
+	let t = sw(e);
 	return t === "" ? null : t;
 }
-function Mw(e, t) {
-	let { state: n, unavailable: r } = Pw(e, t);
+function Pw(e, t) {
+	let { state: n, unavailable: r } = Iw(e, t);
 	if (r.size > 0) {
-		let i = Nw(e, t);
+		let i = Fw(e, t);
 		for (let [e, t] of r) i[e] === t && (n[e] = t);
 	}
 	return n;
 }
-function Nw(e, t) {
-	let n = Ow(e), r = Object.create(null);
+function Fw(e, t) {
+	let n = Aw(e), r = Object.create(null);
 	for (let e of Object.keys(t)) n.has(e) || (r[e] = t[e]);
-	return Pw(e, r).state;
+	return Iw(e, r).state;
 }
-function Pw(e, t) {
+function Iw(e, t) {
 	let n = Object.create(null);
 	for (let e of Object.keys(t)) n[e] = t[e];
-	let r = /* @__PURE__ */ new Map(), i = Aw(e, t);
+	let r = /* @__PURE__ */ new Map(), i = Mw(e, t);
 	if (i === void 0) return {
 		state: n,
 		unavailable: r
 	};
-	let a = ww(Fw(e, t)).getAllQuestions();
+	let a = Ew(Lw(e, t)).getAllQuestions();
 	for (let e = 0; e <= a.length; e++) {
 		let e = !1;
 		for (let o of a) {
 			let { name: a } = o, s;
-			if (Object.hasOwn(t, a)) s = Iw(t[a]);
+			if (Object.hasOwn(t, a)) s = Rw(t[a]);
 			else {
 				delete n[a], r.delete(a);
 				let e = i.get(a) ?? null;
-				e !== null && tw(o) && (zw(o, e) ? (n[a] = e, s = e) : r.set(a, e));
+				e !== null && ow(o) && (Vw(o, e) ? (n[a] = e, s = e) : r.set(a, e));
 			}
-			Lw(o.value, s) || (o.value = s, e ||= Lw(o.value, s));
+			zw(o.value, s) || (o.value = s, e ||= zw(o.value, s));
 		}
 		if (!e) break;
 	}
@@ -80779,7 +80818,7 @@ function Pw(e, t) {
 		unavailable: r
 	};
 }
-function Fw(e, t) {
+function Lw(e, t) {
 	let { recordField: n } = e;
 	return {
 		...e,
@@ -80792,25 +80831,25 @@ function Fw(e, t) {
 		}))
 	};
 }
-function Iw(e) {
+function Rw(e) {
 	return typeof e == "string" || Array.isArray(e) && e.every((e) => typeof e == "string") ? e : void 0;
 }
-function Lw(e, t) {
-	return JSON.stringify(Rw(e)) === JSON.stringify(Rw(t));
+function zw(e, t) {
+	return JSON.stringify(Bw(e)) === JSON.stringify(Bw(t));
 }
-function Rw(e) {
+function Bw(e) {
 	return e === void 0 || e === "" || Array.isArray(e) && e.length === 0 ? null : e;
 }
-function zw(e, t) {
+function Vw(e, t) {
 	return e.getType() !== "dropdown" || e.visibleChoices.some((e) => e.value === t && e.isEnabled);
 }
 // src/issue-body.ts
-function Bw(e) {
+function Hw(e) {
 	let t = [];
-	for (let { field: n } of ew(e)) {
+	for (let { field: n } of aw(e)) {
 		let { type: e, name: r } = n;
 		if (t.some((e) => e.name === r)) throw Error(`field "${r}": declared twice`);
-		let i = Vw(n.title, r), a = (n.choices ?? []).map((e) => {
+		let i = Uw(n.title, r), a = (n.choices ?? []).map((e) => {
 			if (typeof e == "string") return {
 				value: e,
 				label: e
@@ -80818,7 +80857,7 @@ function Bw(e) {
 			let { value: t, text: n } = e;
 			return {
 				value: t,
-				label: n === void 0 ? t : Vw(n, r)
+				label: n === void 0 ? t : Uw(n, r)
 			};
 		});
 		for (let e of [i, ...a.map((e) => e.label)]) if (/[\n\r]/.test(e)) throw Error(`field "${r}": a line break in a label`);
@@ -80831,71 +80870,73 @@ function Bw(e) {
 	}
 	return t;
 }
-function Vw(e, t) {
-	let n = _w(e);
+function Uw(e, t) {
+	let n = ew(e);
 	if (n === void 0) throw Error(`field "${t}": no text in the default locale`);
 	return n;
 }
-var Hw = class extends Error {
+var Ww = class extends Error {
 	field;
 	constructor(e, t) {
 		super(`field "${e}": ${t}`), this.field = e, this.name = "UnwritableValueError";
 	}
 };
-function Uw(e, t) {
+function Gw(e, t) {
 	if (t == null) return null;
 	switch (e.type) {
 		case "text":
 		case "comment": {
-			if (typeof t != "string") throw new Hw(e.name, "not a string");
-			let n = nw(t);
-			if (e.type === "text" && n.includes("\n")) throw new Hw(e.name, "a line break in a text");
+			if (typeof t != "string") throw new Ww(e.name, "not a string");
+			let n = sw(t);
+			if (e.type === "text" && n.includes("\n")) throw new Ww(e.name, "a line break in a text");
 			return n === "" ? null : n;
 		}
 		case "dropdown":
-			if (typeof t != "string") throw new Hw(e.name, "not a string");
-			if (!e.choices.some((e) => e.value === t)) throw new Hw(e.name, `no choice "${t}"`);
+			if (typeof t != "string") throw new Ww(e.name, "not a string");
+			if (!e.choices.some((e) => e.value === t)) throw new Ww(e.name, `no choice "${t}"`);
 			return t;
 		case "checkbox":
-			if (!Array.isArray(t) || !t.every((e) => typeof e == "string")) throw new Hw(e.name, "not an array of strings");
-			if (new Set(t).size !== t.length) throw new Hw(e.name, "a repeated choice");
-			for (let n of t) if (!e.choices.some((e) => e.value === n)) throw new Hw(e.name, `no choice "${n}"`);
+		case "tagbox":
+			if (!Array.isArray(t) || !t.every((e) => typeof e == "string")) throw new Ww(e.name, "not an array of strings");
+			if (new Set(t).size !== t.length) throw new Ww(e.name, "a repeated choice");
+			for (let n of t) if (!e.choices.some((e) => e.value === n)) throw new Ww(e.name, `no choice "${n}"`);
 			return t.length === 0 ? null : e.choices.map((e) => e.value).filter((e) => t.includes(e));
 	}
 }
-function Ww(e, t) {
+function Kw(e, t) {
 	let n = e.choices.find((e) => e.value === t);
 	if (n === void 0) throw Error(`no choice "${t}"`);
 	return n.label;
 }
-function Gw(e, t) {
+function qw(e, t) {
 	switch (e.type) {
 		case "text":
-		case "comment": return t ?? Kw;
-		case "dropdown": return t === null ? qw : Ww(e, t);
-		case "checkbox": return t === null ? Kw : t.map((t) => Ww(e, t)).join(", ");
+		case "comment": return t ?? Jw;
+		case "dropdown": return t === null ? Yw : Kw(e, t);
+		case "checkbox":
+		case "tagbox": return t === null ? Jw : t.map((t) => Kw(e, t)).join(", ");
 	}
 }
-var Kw = "_No response_", qw = "None";
-function Jw(e, t) {
-	let n = Bw(e), r = Yw(e, n, t);
+var Jw = "_No response_", Yw = "None";
+function Xw(e, t) {
+	let n = Hw(e), r = Zw(e, n, t);
 	return {
-		title: iT(e, n, new Map(r.map(([e, t]) => [e.name, t]))),
-		body: Zw(e, r)
+		title: oT(e, n, new Map(r.map(([e, t]) => [e.name, t]))),
+		body: $w(e, r)
 	};
 }
-function Yw(e, t, n) {
-	let r = Mw(e, n), i = /* @__PURE__ */ new Map(), a = /* @__PURE__ */ new Map();
+function Zw(e, t, n) {
+	let r = Pw(e, n), i = /* @__PURE__ */ new Map(), a = /* @__PURE__ */ new Map();
 	for (let e of t) {
 		let t = Object.hasOwn(r, e.name) ? r[e.name] : void 0;
 		try {
-			i.set(e.name, Uw(e, t));
+			i.set(e.name, Gw(e, t));
 		} catch (t) {
-			if (!(t instanceof Hw)) throw t;
+			if (!(t instanceof Ww)) throw t;
 			a.set(e.name, t);
 		}
 	}
-	let { included: o, kept: s } = Xw(e, t.map((e) => e.name), i), c = [];
+	let { included: o, kept: s } = Qw(e, t.map((e) => e.name), i), c = [];
 	for (let e of t) {
 		if (!o.has(e.name)) continue;
 		if (!s.has(e.name)) {
@@ -80906,16 +80947,16 @@ function Yw(e, t, n) {
 		if (t !== void 0) throw t;
 		c.push([e, i.get(e.name) ?? null]);
 	}
-	let l = Aw(e, n);
-	return l === void 0 ? c : c.filter(([{ name: e }, t]) => !l.has(e) || Object.hasOwn(n, e) && jw(t) !== l.get(e));
+	let l = Mw(e, n);
+	return l === void 0 ? c : c.filter(([{ name: e }, t]) => !l.has(e) || Object.hasOwn(n, e) && Nw(t) !== l.get(e));
 }
-function Xw(e, t, n) {
+function Qw(e, t, n) {
 	let r = new Set(t);
 	for (;;) {
-		let t = ww(e), i = Object.create(null);
+		let t = Ew(e), i = Object.create(null);
 		for (let [e, t] of n) t !== null && r.has(e) && (i[e] = t);
 		t.data = i, t.data = i;
-		let a = new Set(t.getAllQuestions().filter(tw).map((e) => e.name)), o = new Set([...r].filter((e) => a.has(e)));
+		let a = new Set(t.getAllQuestions().filter(ow).map((e) => e.name)), o = new Set([...r].filter((e) => a.has(e)));
 		if (o.size === r.size) return {
 			included: a,
 			kept: r
@@ -80923,91 +80964,91 @@ function Xw(e, t, n) {
 		r = o;
 	}
 }
-function Zw(e, t) {
-	let n = nT(e, t);
-	return t.length === 0 ? n : `${Qw(t)}\n\n${n}`;
-}
-function Qw(e) {
-	return e.map(([e, t]) => $w(e, t)).join("\n\n");
-}
 function $w(e, t) {
-	return `### ${e.label}\n\n${Gw(e, t)}`;
+	let n = iT(e, t);
+	return t.length === 0 ? n : `${eT(t)}\n\n${n}`;
 }
-var eT = [
+function eT(e) {
+	return e.map(([e, t]) => tT(e, t)).join("\n\n");
+}
+function tT(e, t) {
+	return `### ${e.label}\n\n${qw(e, t)}`;
+}
+var nT = [
 	"<details>",
 	"<summary>Form data</summary>",
 	"",
 	"```json"
-], tT = [
+], rT = [
 	"```",
 	"",
 	"</details>"
 ];
-function nT(e, t) {
+function iT(e, t) {
 	if (typeof e.formId != "string") throw Error("the definition has no formId");
-	let n = [["form", JSON.stringify(e.formId)], ["fields", rT(t.map(([e, t]) => [e.name, JSON.stringify(t)]))]], r = e.fixedValues;
+	let n = [["form", JSON.stringify(e.formId)], ["fields", aT(t.map(([e, t]) => [e.name, JSON.stringify(t)]))]], r = e.fixedValues;
 	if (r !== void 0 && r.length > 0) {
 		for (let { name: e, value: t } of r) if (typeof e != "string" || typeof t != "string") throw Error("a fixed value's name or value is not a string");
-		n.push(["fixed", rT(r.map(({ name: e, value: t }) => [e, JSON.stringify(t)]))]);
+		n.push(["fixed", aT(r.map(({ name: e, value: t }) => [e, JSON.stringify(t)]))]);
 	}
 	return [
-		...eT,
-		rT(n),
-		...tT
+		...nT,
+		aT(n),
+		...rT
 	].join("\n");
 }
-function rT(e) {
+function aT(e) {
 	return `{${e.map(([e, t]) => `${JSON.stringify(e)}:${t}`).join(",")}}`;
 }
-function iT(e, t, n) {
+function oT(e, t, n) {
 	let r = e.issueTitle;
 	if (typeof r != "string") throw Error("the definition has no issueTitle");
 	let i = "";
-	for (let e of Dw(r)) {
+	for (let e of kw(r)) {
 		if (e.kind === "text") {
 			i += e.text;
 			continue;
 		}
 		if (e.kind !== "reference") throw Error("issueTitle: a brace outside a reference");
 		let { name: r } = e, a = t.find((e) => e.name === r);
-		if (a === void 0 || a.type === "comment") throw Error(`issueTitle: "{${r}}" does not refer to a text, dropdown, or checkbox field`);
+		if (a === void 0 || a.type === "comment") throw Error(`issueTitle: "{${r}}" does not refer to a text, dropdown, checkbox, or tagbox field`);
 		let o = n.get(r);
-		o != null && (i += Gw(a, o));
+		o != null && (i += qw(a, o));
 	}
 	return i.trim();
 }
-function aT(e, t, n) {
+function sT(e, t, n) {
 	let r = [];
 	t !== void 0 && r.push(`title=${encodeURIComponent(t)}`), n !== void 0 && r.push(`body=${encodeURIComponent(n)}`);
 	let i = `https://github.com/${e.owner}/${e.name}/issues/new`;
 	return r.length === 0 ? i : `${i}?${r.join("&")}`;
 }
-function oT(e, t) {
-	let n = aT(e, t.title, t.body);
+function cT(e, t) {
+	let n = sT(e, t.title, t.body);
 	if (n.length <= 8191) return {
 		kind: "prefilled",
 		url: n
 	};
-	let r = aT(e, t.title);
+	let r = sT(e, t.title);
 	return r.length <= 8191 ? {
 		kind: "clipboard",
 		url: r,
 		body: t.body
 	} : {
 		kind: "clipboard",
-		url: aT(e),
+		url: sT(e),
 		body: t.body,
 		title: t.title
 	};
 }
 // src/completion.ts
-function sT(e, t, n, r, i) {
+function lT(e, t, n, r, i) {
 	let a;
 	e.onCompleting.add((e, o) => {
 		if (a = void 0, o.allow) {
 			if (r?.isUnchanged) o.allow = !1, i.noChange();
 			else try {
-				a = oT(n, Jw(t, r?.requestedValues() ?? e.data));
+				a = cT(n, Xw(t, r?.requestedValues() ?? e.data));
 			} catch (e) {
 				o.allow = !1, i.failed(e);
 			}
@@ -81016,8 +81057,102 @@ function sT(e, t, n, r, i) {
 		a !== void 0 && i.written(a);
 	});
 }
+function uT(e) {
+	e.clear(!1, !1);
+}
+// src/html.ts
+function dT(e) {
+	return e.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;");
+}
+// src/description.ts
+var fT = /^(#{1,3})\s+(\S.*)$/, pT = /^[-*]\s+(\S.*)$/, mT = /^\\(?=[#*-])/;
+function hT(e) {
+	let t = [], n = !1;
+	for (let r of e.split(/\r\n?|\n/).map((e) => e.trim())) {
+		let e = t.at(-1), i = fT.exec(r), a = pT.exec(r)?.[1];
+		if (r === "") n = !1;
+		else if (i !== null) {
+			let [, e = "", r = ""] = i;
+			t.push({
+				kind: "heading",
+				level: e.length === 3 ? 3 : 2,
+				text: r
+			}), n = !1;
+		} else if (a !== void 0) e?.kind === "list" ? e.items.push(a) : t.push({
+			kind: "list",
+			items: [a]
+		}), n = !0;
+		else {
+			let i = r.replace(mT, "");
+			n && e?.kind === "list" ? e.items.push(`${e.items.pop()}\n${i}`) : n && e?.kind === "paragraph" ? e.text += `\n${i}` : (t.push({
+				kind: "paragraph",
+				text: i
+			}), n = !0);
+		}
+	}
+	return t;
+}
+function gT(e) {
+	switch (e.kind) {
+		case "heading": return `<h${e.level}>${dT(e.text)}</h${e.level}>`;
+		case "paragraph": return `<p>${dT(e.text)}</p>`;
+		case "list": return `<ul>${e.items.map((e) => `<li>${dT(e)}</li>`).join("")}</ul>`;
+	}
+}
+function _T(e) {
+	return `<div class="rif-description">${hT(e).map(gT).join("")}</div>`;
+}
+// src/form-steps.ts
+function vT(e, t) {
+	let n = e.visiblePages, r = e.state === "completed", i = r ? n.length : e.currentPageNo, a = n.map((e, r) => {
+		let a = e.locTitle.renderedHtml.trim(), o = n.length === 1 ? Cw("fillIn", t) : Cw("step", t).replace("{number}", String(r + 1));
+		return {
+			label: a === "" ? o : a,
+			state: r < i ? "done" : r === i ? "current" : "next",
+			page: e
+		};
+	});
+	return a.push({
+		label: Cw("createIssue", t),
+		state: r ? "current" : "next"
+	}), a;
+}
+function yT(e, t, n) {
+	let r = document.createElement("nav");
+	r.className = "rif-steps";
+	let i = document.createElement("ol");
+	r.append(i);
+	let a = () => i.querySelector("[aria-current]")?.focus(), o = ({ label: e, state: t, page: r }) => {
+		let i = document.createElement("li");
+		i.className = `rif-step rif-step-${t}`;
+		let o;
+		if (t === "done" && r !== void 0) {
+			let e = document.createElement("button");
+			e.type = "button", e.addEventListener("click", () => {
+				n(r), a();
+			}), o = e;
+		} else o = document.createElement("span");
+		return o.className = "rif-step-label", o.textContent = e, t === "current" && (o.setAttribute("aria-current", "step"), o.tabIndex = -1), i.append(o), i;
+	}, s = () => {
+		r.setAttribute("aria-label", Cw("steps", t())), i.replaceChildren(...vT(e, t()).map(o));
+	};
+	return e.onCurrentPageChanged.add(s), e.onPageVisibleChanged.add(s), e.onComplete.add(s), s(), {
+		element: r,
+		redraw: s,
+		focusCurrent: a
+	};
+}
+// src/page-header.ts
+function bT(e, t, n) {
+	if (e === void 0) return "";
+	let r = e.pages.map(({ title: t, href: r }) => {
+		let i = nw(t, n, e.defaultLocale);
+		return `<li><a href="${dT(r)}">${dT(i)}</a></li>`;
+	});
+	return `<nav class="rif-trail" aria-label="${dT(Cw("trail", n))}"><ol>${r.join("")}<li><span aria-current="page">${dT(t)}</span></li></ol></nav>`;
+}
 // src/record-form.ts
-var cT = class {
+var xT = class {
 	model;
 	definition;
 	tracked;
@@ -81033,7 +81168,7 @@ var cT = class {
 	syncing = !1;
 	constructor(e, t) {
 		this.model = e, this.definition = t;
-		let n = Ow(t);
+		let n = Aw(t);
 		this.tracked = e.getAllQuestions().filter((e) => n.has(e.name)), e.clearInvisibleValues = "onHiddenContainer", e.onValueChanged.add((e, { question: t }) => {
 			this.syncing || (this.starting.delete(t), this.sync(), this.starting.clear());
 		}), e.onQuestionVisibleChanged.add(() => this.sync()), e.onPageVisibleChanged.add(() => this.sync()), this.sync();
@@ -81043,17 +81178,17 @@ var cT = class {
 	}
 	isChanged(e) {
 		if (!this.shown.has(e)) return !1;
-		let t = jw(this.model.getValue(e));
+		let t = Nw(this.model.getValue(e));
 		return t === null && this.unavailable.has(e) ? this.withoutChanges()[e] === this.currentOf(e) : t !== this.currentOf(e);
 	}
 	currentOf(e) {
 		return this.currentValues?.get(e);
 	}
 	isUnavailable(e) {
-		return this.unavailable.has(e) && jw(this.model.getValue(e)) === null && !this.isChanged(e);
+		return this.unavailable.has(e) && Nw(this.model.getValue(e)) === null && !this.isChanged(e);
 	}
 	canUndo(e) {
-		return this.isChanged(e) && jw(this.model.getValue(e)) !== this.startOf(e);
+		return this.isChanged(e) && Nw(this.model.getValue(e)) !== this.startOf(e);
 	}
 	undo(e) {
 		this.canUndo(e) && (this.model.getQuestionByName(e).value = this.startOf(e) ?? void 0);
@@ -81078,7 +81213,7 @@ var cT = class {
 		let t = JSON.stringify(e);
 		return t !== this.unchangedState.key && (this.unchangedState = {
 			key: t,
-			values: Nw(this.definition, e)
+			values: Fw(this.definition, e)
 		}), this.unchangedState.values;
 	}
 	sync() {
@@ -81087,8 +81222,8 @@ var cT = class {
 			try {
 				let { recordField: e } = this.definition, t = this.model.getValue(e);
 				if (t !== this.selected) {
-					this.selected = t, this.currentValues = kw(this.definition, t), this.shown.clear(), this.unavailable.clear(), this.starting.clear();
-					for (let e of this.tracked) lT(e, null);
+					this.selected = t, this.currentValues = jw(this.definition, t), this.shown.clear(), this.unavailable.clear(), this.starting.clear();
+					for (let e of this.tracked) ST(e, null);
 				}
 				for (let e = 0; e <= this.tracked.length; e++) if (!this.syncOnce()) return;
 			} finally {
@@ -81100,25 +81235,25 @@ var cT = class {
 		let e = !1;
 		for (let t of this.tracked) {
 			let { name: n } = t;
-			if (this.currentValues === void 0 || !tw(t)) {
+			if (this.currentValues === void 0 || !ow(t)) {
 				if (!this.shown.delete(n)) continue;
-				this.unavailable.delete(n), this.starting.delete(t), lT(t, null), e = !0;
+				this.unavailable.delete(n), this.starting.delete(t), ST(t, null), e = !0;
 				continue;
 			}
 			this.shown.has(n) || (this.shown.add(n), this.starting.add(t));
 			let r = this.isUnavailable(n), i = this.currentOf(n) ?? null;
-			i === null || zw(t, i) ? (r && this.starting.add(t), this.unavailable.delete(n)) : this.unavailable.add(n);
+			i === null || Vw(t, i) ? (r && this.starting.add(t), this.unavailable.delete(n)) : this.unavailable.add(n);
 			let a = this.startOf(n);
-			this.starting.has(t) && jw(t.value) !== a && (lT(t, a), e = !0);
+			this.starting.has(t) && Nw(t.value) !== a && (ST(t, a), e = !0);
 		}
 		return e;
 	}
 };
-function lT(e, t) {
+function ST(e, t) {
 	e.value = t ?? void 0, e.clearErrors();
 }
 // src/record-notes.ts
-function uT(e, t, n) {
+function CT(e, t, n) {
 	let r = /* @__PURE__ */ new Map(), i = (e) => {
 		let { name: i } = e, a = r.get(i);
 		if (a === void 0) return;
@@ -81128,13 +81263,13 @@ function uT(e, t, n) {
 			return;
 		}
 		let l = document.createElement("button");
-		l.type = "button", l.className = "rif-record-note-text", l.textContent = Sw(c ? "changedFrom" : "unavailable", n()).replace("{value}", () => dT(e, t, n()));
+		l.type = "button", l.className = "rif-record-note-text", l.textContent = Cw(c ? "changedFrom" : "unavailable", n()).replace("{value}", () => wT(e, t, n()));
 		let u = s.classList.contains("rif-record-note-open");
 		if (l.setAttribute("aria-expanded", String(u)), l.addEventListener("click", () => {
 			s.classList.toggle("rif-record-note-open"), l.setAttribute("aria-expanded", String(s.classList.contains("rif-record-note-open")));
 		}), s.replaceChildren(l), !t.canUndo(i)) return;
 		let d = document.createElement("button");
-		d.type = "button", d.className = "rif-record-note-undo", d.textContent = Sw("undo", n()), d.setAttribute("aria-label", `${d.textContent}: ${e.locTitle.renderedHtml}`), d.addEventListener("click", () => {
+		d.type = "button", d.className = "rif-record-note-undo", d.textContent = Cw("undo", n()), d.setAttribute("aria-label", `${d.textContent}: ${e.locTitle.renderedHtml}`), d.addEventListener("click", () => {
 			t.undo(i), e.focus();
 		}), s.append(d);
 	}, a = () => {
@@ -81149,12 +81284,12 @@ function uT(e, t, n) {
 		}), i(n);
 	}), e.onValueChanged.add(a), a;
 }
-function dT(e, t, n) {
+function wT(e, t, n) {
 	let r = t.currentOf(e.name) ?? null;
-	return r === null ? Sw("emptyValue", n) : e.getType() === "dropdown" ? e.choices.find((e) => e.value === r)?.text ?? r : r;
+	return r === null ? Cw("emptyValue", n) : e.getType() === "dropdown" ? e.choices.find((e) => e.value === r)?.text ?? r : r;
 }
 // src/theme.ts
-var fT = {
+var TT = {
 	themeName: "rich-issue-forms",
 	colorPalette: "light",
 	isPanelless: !0,
@@ -81163,7 +81298,9 @@ var fT = {
 		"--sjs2-typography-font-size-default": "var(--rif-text-md)",
 		"--sjs2-typography-line-height-default": "var(--rif-line)",
 		"--sjs2-typography-font-size-component-page-title": "var(--rif-text-lg)",
-		"--sjs2-typography-line-height-component-page-title": "1.5",
+		"--sjs2-typography-line-height-component-page-title": "1.4",
+		"--sjs2-typography-font-size-component-input-content": "var(--rif-text-control)",
+		"--sjs2-typography-font-size-component-label-content": "var(--rif-text-control)",
 		"--sjs2-color-project-brand-600": "var(--rif-accent)",
 		"--sjs2-color-bg-brand-primary-dim": "var(--rif-accent-strong)",
 		"--sjs2-color-fg-brand-primary": "var(--rif-accent)",
@@ -81176,7 +81313,7 @@ var fT = {
 		"--sjs2-color-fg-basic-secondary": "var(--rif-text-muted)",
 		"--sjs2-color-fg-basic-tertiary": "var(--rif-text-muted)",
 		"--sjs2-color-border-basic-secondary": "var(--rif-control-border)",
-		"--sjs2-border-effect-floating-default": "0px 0px 0px 1px var(--rif-control-border)",
+		"--sjs2-border-effect-floating-default": "var(--rif-shadow-popup)",
 		"--sjs2-color-utility-a11y": "var(--rif-accent)",
 		"--sjs2-border-width-a11y": "2px",
 		"--sjs2-color-component-formbox-readonly-bg": "var(--rif-fill-disabled)",
@@ -81190,17 +81327,12 @@ var fT = {
 		"--sjs2-color-component-message-error-text": "var(--rif-danger)",
 		"--sjs2-layout-component-message-box-padding-horizontal": "0px",
 		"--sjs2-layout-component-message-box-padding-vertical": "0px",
-		"--sjs2-color-component-action-brand-tertiary-surface-default-bg": "var(--rif-accent)",
-		"--sjs2-color-component-action-brand-tertiary-surface-default-label": "var(--rif-on-accent)",
-		"--sjs2-color-component-action-brand-tertiary-surface-hovered-bg": "var(--rif-accent-strong)",
-		"--sjs2-color-component-action-brand-tertiary-surface-hovered-label": "var(--rif-on-accent)",
-		"--sjs2-layout-component-action-large-box-padding-vertical": "var(--rif-control-padding-y)",
-		"--sjs2-layout-component-action-large-box-padding-horizontal": "var(--rif-space-4)",
-		"--sjs2-layout-component-action-large-label-padding-horizontal": "0px",
-		"--sjs2-color-component-formbox-default-bg": "var(--rif-page)",
-		"--sjs2-color-component-formbox-hovered-bg": "var(--rif-page)",
-		"--sjs2-color-component-formbox-invalid-bg": "var(--rif-page)",
+		"--sjs2-color-component-formbox-default-bg": "var(--rif-surface)",
+		"--sjs2-color-component-formbox-hovered-bg": "var(--rif-surface)",
+		"--sjs2-color-component-formbox-hovered-border": "var(--rif-text-muted)",
+		"--sjs2-color-component-formbox-invalid-bg": "var(--rif-surface)",
 		"--sjs2-color-component-formbox-focused-bg": "var(--rif-surface)",
+		"--sjs2-size-component-checkbox-box": "1.125rem",
 		"--sjs2-layout-component-input-medium-content-padding-vertical": "var(--rif-control-padding-y)",
 		"--sjs2-layout-component-input-medium-content-padding-horizontal": "var(--rif-space-3)",
 		"--sjs2-layout-component-labeled-group-box-padding-vertical": "var(--rif-space-1)",
@@ -81209,6 +81341,7 @@ var fT = {
 		"--sjs2-layout-component-formbox-medium-padding-vertical": "0px",
 		"--sjs2-layout-component-action-small-box-padding-vertical": "var(--rif-control-padding-y)",
 		"--sjs2-radius-form": "var(--rif-radius)",
+		"--sjs2-radius-component-checkbox": "4px",
 		"--sjs2-radius-component-panel": "var(--rif-radius)",
 		"--sjs2-radius-component-drop": "var(--rif-radius)",
 		"--sjs2-radius-component-drop-item": "var(--rif-radius)",
@@ -81216,62 +81349,73 @@ var fT = {
 		"--sjs2-layout-component-page-header-padding-horizontal": "0px",
 		"--sjs2-layout-component-page-content-area-gap-vertical": "var(--rif-space-5)",
 		"--sjs2-layout-component-question-box-gap-vertical": "var(--rif-space-2)",
+		"--sjs2-layout-component-panel-simple-box-gap-vertical": "var(--rif-space-1)",
 		"--sjs2-layout-component-survey-footer-padding-horizontal": "0px",
-		"--sjs2-layout-component-survey-box-gap-vertical": "var(--rif-space-4)",
-		"--sjs2-layout-component-page-box-gap-vertical": "var(--rif-space-3)"
+		"--sjs2-layout-component-survey-box-gap-vertical": "var(--rif-space-6)",
+		"--sjs2-layout-component-page-box-gap-vertical": "var(--rif-space-4)"
 	}
-}, pT = "rich-issue-forms:locale";
-function mT() {
+}, ET = "rich-issue-forms:locale";
+function DT() {
 	try {
-		return localStorage.getItem(pT);
+		return localStorage.getItem(ET);
 	} catch {
 		return null;
 	}
 }
-function hT(e) {
+function OT(e) {
 	try {
-		localStorage.setItem(pT, e);
+		localStorage.setItem(ET, e);
 	} catch {}
 }
-function gT(e, t) {
-	let n = mT();
-	return n !== null && e.includes(n) ? n : bw(navigator.languages, e, t);
+function kT(e, t) {
+	let n = DT();
+	return n !== null && e.includes(n) ? n : rw(navigator.languages, e, t);
 }
 function $(e, t, n) {
 	let r = document.createElement(e);
 	return r.className = t, n !== void 0 && (r.textContent = n), r;
 }
-function _T(e) {
+function AT(e) {
+	let t = document.createElement("template");
+	return t.innerHTML = e, [...t.content.childNodes];
+}
+function jT(e) {
 	try {
 		return new Intl.DisplayNames([e], { type: "language" }).of(e) ?? e;
 	} catch {
 		return e;
 	}
 }
-function vT(e, t, n) {
-	let r = $("select", "rif-locale");
-	r.setAttribute("aria-label", "Language");
+function MT(e, t, n) {
+	let r = $("div", "rif-locale"), i = $("select", "rif-locale-select");
+	i.setAttribute("aria-label", "Language");
 	for (let n of e) {
 		let e = document.createElement("option");
-		e.value = n, e.textContent = _T(n), e.selected = n === t, r.append(e);
+		e.value = n, e.textContent = jT(n), e.selected = n === t, i.append(e);
 	}
-	return r.addEventListener("change", () => {
-		hT(r.value), n(r.value);
-	}), r;
+	return i.addEventListener("change", () => {
+		OT(i.value), n(i.value);
+	}), r.append(i), r;
 }
-function yT(e) {
+function NT(e, t, n) {
+	let r = $("div", "rif-guide");
+	r.append(...t);
+	let i = $("div", "rif-work");
+	i.append(...n), e.replaceChildren(r, i);
+}
+function PT(e) {
 	let t = Te.localeDirections;
-	return t[e] ?? t[vw(e)] ?? "ltr";
+	return t[e] ?? t[tw(e)] ?? "ltr";
 }
-function bT(e) {
-	document.documentElement.lang = e, document.documentElement.dir = yT(e);
+function FT(e) {
+	document.documentElement.lang = e, document.documentElement.dir = PT(e);
 }
-function xT(e, t) {
+function IT(e, t) {
 	let n = (r) => {
-		let i = (e) => yw(e, r, t.defaultLocale);
-		bT(r), document.title = i(t.title);
+		let i = (e) => nw(e, r, t.defaultLocale);
+		FT(r), document.title = i(t.title);
 		let a = $("header", "rif-header");
-		a.append($("h1", "rif-title", i(t.title))), t.locales.length > 1 && a.append(vT(t.locales, r, n));
+		a.append($("h1", "rif-title", i(t.title))), t.locales.length > 1 && a.append(MT(t.locales, r, n));
 		let o = $("ul", "rif-choices");
 		for (let e of t.choices) {
 			let t = $("a", "rif-choice");
@@ -81279,120 +81423,147 @@ function xT(e, t) {
 			let n = document.createElement("li");
 			n.append(t), o.append(n);
 		}
-		e.replaceChildren(a, $("p", "rif-description", i(t.description)), o);
+		NT(e, [
+			...AT(bT(t.trail, i(t.title), r)),
+			a,
+			...AT(_T(i(t.description)))
+		], [o]);
 	};
-	n(gT(t.locales, t.defaultLocale));
+	n(kT(t.locales, t.defaultLocale));
 }
-function ST(e) {
+function LT(e) {
 	try {
 		return navigator.clipboard.writeText(e).then(() => !0, () => !1);
 	} catch {
 		return Promise.resolve(!1);
 	}
 }
-function CT(e) {
+function RT(e) {
 	e.select();
 	try {
 		if (document.execCommand("copy")) return Promise.resolve(!0);
 	} catch {}
-	return ST(e.value);
+	return LT(e.value);
 }
-var wT = 0;
-function TT(e, t, n, r, i) {
-	let a = `rif-outcome-text-${++wT}`, o = $("label", "rif-outcome-label", e);
+var zT = 0;
+function BT(e, t, n, r, i) {
+	let a = `rif-outcome-text-${++zT}`, o = $("label", "rif-outcome-label", e);
 	o.htmlFor = a;
 	let s;
 	r ? (s = $("textarea", "rif-outcome-body"), s.rows = 12) : s = $("input", "rif-outcome-title"), s.id = a, s.readOnly = !0, s.value = n;
-	let c = $("button", "rif-outcome-copy", t);
+	let c = $("button", "rif-button rif-outcome-copy", t);
 	return c.type = "button", c.addEventListener("click", () => {
-		CT(s).then((e) => i?.(e));
+		RT(s).then((e) => i?.(e));
 	}), [
 		o,
 		s,
 		c
 	];
 }
-function ET(e, t, n) {
-	let r = (e) => Sw(e, t), i = $("section", "rif-outcome");
-	if (e.kind !== "written") return i.classList.add("rif-outcome-failed"), i.setAttribute("role", "alert"), e.kind === "failed" ? i.append($("p", "rif-outcome-text", r("failed")), $("pre", "rif-outcome-detail", e.detail)) : i.append($("p", "rif-outcome-text", r(e.kind))), i;
-	i.setAttribute("role", "status");
-	let { handover: a } = e;
-	i.append($("p", "rif-outcome-text", r(a.kind === "prefilled" ? "opened" : "tooLong")));
-	let o = $("a", "rif-outcome-link", r("openPage"));
-	if (o.href = a.url, o.target = "_blank", o.rel = "noopener", i.append(o), a.kind === "prefilled") return i;
-	let s = $("p", "rif-outcome-status");
-	e.copied !== void 0 && (s.textContent = r(e.copied ? "copied" : "notCopied"));
-	let c = (t) => {
-		e.copied = t, s.isConnected ? s.textContent = r(t ? "copied" : "notCopied") : n();
+function VT(e, t, n, r) {
+	let i = (e) => Cw(e, t), a = $("section", "rif-outcome");
+	if (e.kind !== "written") return a.classList.add("rif-outcome-failed"), a.setAttribute("role", "alert"), e.kind === "failed" ? a.append($("p", "rif-outcome-text", i("failed")), $("pre", "rif-outcome-detail", e.detail)) : a.append($("p", "rif-outcome-text", i(e.kind))), a;
+	a.setAttribute("role", "status");
+	let { handover: o } = e;
+	a.append($("h2", "rif-outcome-heading", i("handoverTitle")), $("p", "rif-outcome-text", i(o.kind === "prefilled" ? "opened" : "tooLong")));
+	let s = $("div", "rif-outcome-actions"), c = $("a", "rif-button rif-button-primary rif-outcome-link", i("openPage"));
+	c.href = o.url, c.target = "_blank", c.rel = "noopener";
+	let l = $("button", "rif-button", i("edit"));
+	if (l.type = "button", l.addEventListener("click", r), s.append(c, l), a.append(s), o.kind === "prefilled") return a;
+	let u = $("p", "rif-outcome-status");
+	e.copied !== void 0 && (u.textContent = i(e.copied ? "copied" : "notCopied"));
+	let d = (t) => {
+		e.copied = t, u.isConnected ? u.textContent = i(t ? "copied" : "notCopied") : n();
 	};
-	return a.title !== void 0 && i.append($("p", "rif-outcome-text", r("titleTooLong")), ...TT(r("title"), r("copyTitle"), a.title, !1)), i.append(s, ...TT(r("body"), r("copy"), a.body, !0, c)), i;
+	return o.title !== void 0 && a.append($("p", "rif-outcome-text", i("titleTooLong")), ...BT(i("title"), i("copyTitle"), o.title, !1)), a.append(u, ...BT(i("body"), i("copy"), o.body, !0, d)), a;
 }
-function DT(e, t) {
-	let n = ww(t.definition);
-	fw(n);
-	let r = t.definition.recordField === void 0 ? void 0 : new cT(n, t.definition);
-	n.showCompletedPage = !1, n.showTitle = !1, n.widthMode = "responsive", n.questionErrorLocation = "bottom", n.fitToContainer = !1, n.applyTheme(fT);
-	let i = $("h1", "rif-title"), a = $("p", "rif-description"), o = t.definition.defaultLocale, s = [o, ...n.getUsedLocales().filter((e) => e !== o)], c = $("div", "rif-outcome-area"), l, u = gT(s, o), d = () => {
-		c.replaceChildren(...l === void 0 ? [] : [ET(l, u, d)]);
-	}, f = r === void 0 ? void 0 : uT(n, r, () => u);
-	sw((e) => (console.error(e), Sw("checkFault", u)));
-	let p = (e) => {
-		u = e, n.locale = e, bT(e), document.title = n.locTitle.renderedHtml || t.definition.formId, i.textContent = document.title, a.textContent = n.locDescription.renderedHtml, a.hidden = a.textContent === "", d(), f?.();
+function HT(e, t) {
+	let n = Ew(t.definition);
+	_w(n);
+	let r = t.definition.recordField === void 0 ? void 0 : new xT(n, t.definition);
+	n.showCompletedPage = !1, n.showTitle = !1, n.widthMode = "responsive", n.questionErrorLocation = "bottom", n.fitToContainer = !1, n.applyTheme(TT), n.onUpdateQuestionCssClasses.add((e, { question: t, cssClasses: n }) => {
+		t.getType() === "tagbox" && (n.controlValue += " rif-tags", n.tagItem += " rif-tag", n.cleanItem += " rif-tag-remove");
+	});
+	let { prev: i, next: a, complete: o } = n.css.navigation;
+	n.css = { navigation: {
+		prev: `${i} rif-button`,
+		next: `${a} rif-button rif-button-primary`,
+		complete: `${o} rif-button rif-button-primary`
+	} };
+	let s = $("div", "rif-trail-area"), c = $("h1", "rif-title"), l = $("div", "rif-description-area"), u = t.definition.defaultLocale, d = [u, ...n.getUsedLocales().filter((e) => e !== u)], f = $("div", "rif-outcome-area"), p, m = kT(d, u), h = () => {
+		f.replaceChildren(...p === void 0 ? [] : [VT(p, m, h, () => {
+			g(), _.focusCurrent();
+		})]);
+	}, g = (e) => {
+		n.state === "completed" && (p = void 0, h(), uT(n)), e !== void 0 && (n.currentPage = e), _.redraw();
+	}, _ = yT(n, () => m, g), v = r === void 0 ? void 0 : CT(n, r, () => m);
+	fw((e) => (console.error(e), Cw("checkFault", m)));
+	let ee = (e) => {
+		m = e, n.locale = e, ww(e) && (n.completeText = Cw("complete", e)), FT(e);
+		let r = n.locTitle.renderedHtml;
+		document.title = r.trim() === "" ? t.definition.formId : r, s.replaceChildren(...AT(bT(t.trail, document.title, e))), c.textContent = document.title;
+		let i = n.locDescription.renderedHtml;
+		l.replaceChildren(...i.trim() === "" ? [] : AT(_T(i))), h(), _.redraw(), v?.();
 	};
-	p(u), n.onCompleting.add(() => {
-		l = void 0, d();
-	}), sT(n, t.definition, t.repository, r, {
+	ee(m), n.onCompleting.add(() => {
+		p = void 0, h();
+	}), lT(n, t.definition, t.repository, r, {
 		written(e) {
 			let t = {
 				kind: "written",
 				handover: e
 			};
-			l = t, e.kind === "clipboard" && ST(e.body).then((e) => {
-				l === t && t.copied === void 0 && (t.copied = e, d());
-			}), window.open(e.url, "_blank", "noopener"), d();
+			p = t, e.kind === "clipboard" && LT(e.body).then((e) => {
+				p === t && t.copied === void 0 && (t.copied = e, h());
+			}), window.open(e.url, "_blank", "noopener"), h();
 		},
 		noChange() {
-			l = { kind: "noChange" }, d(), c.scrollIntoView({ block: "center" });
+			p = { kind: "noChange" }, h(), f.scrollIntoView({ block: "center" });
 		},
 		failed(e) {
-			e instanceof URIError ? l = { kind: "unencodable" } : (console.error(e), l = {
+			e instanceof URIError ? p = { kind: "unencodable" } : (console.error(e), p = {
 				kind: "failed",
 				detail: e instanceof Error ? e.message : String(e)
-			}), d();
+			}), h();
 		}
 	});
-	let m = $("header", "rif-header");
-	m.append(i), s.length > 1 && m.append(vT(s, u, p));
-	let h = $("div", "rif-form");
-	e.replaceChildren(m, a, c, h), JC(n, h);
+	let te = $("header", "rif-header");
+	te.append(c), d.length > 1 && te.append(MT(d, m, ee));
+	let ne = $("div", "rif-form");
+	NT(e, [
+		s,
+		te,
+		l,
+		_.element
+	], [f, ne]), JC(n, ne);
 }
-async function OT(e) {
+async function UT(e) {
 	for (let { name: t, url: n } of e) {
 		let e = await import(
 			/* @vite-ignore */
 			new URL(n, document.baseURI).href
 );
 		if (typeof e.default != "function") throw Error(`the default export of the custom check "${t}" is not a function`);
-		iw(t, e.default);
+		lw(t, e.default);
 	}
 }
-function kT(e, t, n) {
+function WT(e, t, n) {
 	console.error(n);
-	let r = gT([
+	let r = kT([
 		t.definition.defaultLocale,
 		"en",
 		"ja"
 	], t.definition.defaultLocale);
-	bT(r);
+	FT(r);
 	let i = $("section", "rif-outcome rif-outcome-failed");
-	i.setAttribute("role", "alert"), i.append($("p", "rif-outcome-text", Sw("loadFailed", r)), $("pre", "rif-outcome-detail", n instanceof Error ? n.message : String(n)));
+	i.setAttribute("role", "alert"), i.append($("p", "rif-outcome-text", Cw("loadFailed", r)), $("pre", "rif-outcome-detail", n instanceof Error ? n.message : String(n)));
 	let { defaultLocale: a } = t.definition;
-	for (let t of e.querySelectorAll(".rif-header, .rif-description")) t.lang = a, t.dir = yT(a);
+	for (let t of e.querySelectorAll(".rif-trail, .rif-header, .rif-description")) t.lang = a, t.dir = PT(a);
 	let o = e.querySelector(".rif-form");
 	o === null ? e.replaceChildren(i) : o.replaceWith(i);
 }
-var AT = document.getElementById("form-site"), jT = document.getElementById("form-site-data");
-if (AT !== null && jT?.textContent) {
-	let e = JSON.parse(jT.textContent);
-	e.kind === "navigation" ? xT(AT, e) : OT(e.checks).then(() => DT(AT, e), (t) => kT(AT, e, t));
+var GT = document.getElementById("form-site"), KT = document.getElementById("form-site-data");
+if (GT !== null && KT?.textContent) {
+	let e = JSON.parse(KT.textContent);
+	e.kind === "navigation" ? IT(GT, e) : UT(e.checks).then(() => HT(GT, e), (t) => WT(GT, e, t));
 }
