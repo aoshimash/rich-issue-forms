@@ -1125,3 +1125,22 @@ Every navigation page but the top page, and every form that a choice targets, ha
 **Considered and left out.** Page transition animations, and progress inside a form with several pages.
 
 **Revisit if** form authors ask for a form with several trails to show more than the top page.
+
+## 48. A page's description is a small subset of Markdown, read by the project's own parser
+
+The description of a navigation page and of a form can have headings, paragraphs, and bulleted lists (#102). The syntax is in [site-definition.md](site-definition.md#descriptions). The descriptions of a field and of a choice stay plain text.
+
+**Why.**
+
+- *A subset of Markdown.* Form authors and agents know it, and a description stays one string per locale, as the form library's localizable strings are (decision 13). Structure in YAML would be a second way to write a localizable text. Paragraphs alone would not show a list as one. *Occurrences:* reported by one maintainer; not measured.
+- *Headings, paragraphs, and bulleted lists only.* Those are what the reported description needed. Links, emphasis, inline code, and numbered lists were not asked for; adding one later breaks only descriptions that already contain its characters, and without links there is no URL to check.
+- *Only the start of a line has a meaning.* The characters of the syntax have to be followed by a space, so `#general` or `-1` in an existing description stays text. An existing description with a line that starts with `- ` or `# ` changes; it was most likely meant that way, and a backslash gives the character back.
+- *The project's own parser.* Three rules about the start of a line are about 50 lines of code. A Markdown library would have to be bundled into the runtime and the generator, with everything but these rules, and raw HTML, turned off.
+- *Every text is escaped, and one function writes the HTML* for the site generator and the runtime (`src/description.ts`), so a description cannot add HTML to the page, and the page does not change when the runtime loads.
+- *`#` and `##` are the same heading.* The page's title is its only top heading. Authors write either for their first heading, and with both directly below the title neither skips a level.
+- *Not on a choice.* A choice's description is inside the link that the choice is, where a heading or a list would become part of the link's name. *Not on a field:* the library draws it, line breaks included, and nobody has asked for more.
+- *An emitted issue form gets the first paragraph.* GitHub documents the top-level `description` as the text of the template chooser (["Syntax for issue forms"](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms), read 2026-12-23), one line per template. A `markdown` element at the start of the form could hold the rest; it was left out because no form needs it yet.
+
+**Verified** on 2026-12-23 in headless Chromium with a site that has a heading of each level, two paragraphs, a list, and HTML in its descriptions: the generated page and the runtime show the same structure, the headings come after the title in the heading order, HTML is shown as text and no script runs, each translation shows its own structure, and at 320 px wide nothing scrolls sideways, in English, Japanese, and Arabic (right to left). A field's description shows its line breaks and shows Markdown and HTML as typed.
+
+**Revisit if** a description needs a link, or a form that emits an issue form needs its whole description there.

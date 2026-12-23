@@ -150,6 +150,39 @@ body {
   padding-bottom: var(--rif-space-4);
   border-bottom: 1px solid var(--rif-hairline);
   color: var(--rif-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.rif-description > * {
+  margin: 0;
+}
+
+.rif-description > * + * {
+  margin-top: var(--rif-space-2);
+}
+
+.rif-description :is(h2, h3) {
+  font-size: var(--rif-text-lg);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--rif-text);
+}
+
+.rif-description h3 {
+  font-size: var(--rif-text-md);
+}
+
+.rif-description > * + :is(h2, h3) {
+  margin-top: var(--rif-space-4);
+}
+
+/* A heading belongs to what follows it. */
+.rif-description > :is(h2, h3) + * {
+  margin-top: var(--rif-space-1);
+}
+
+.rif-description ul {
+  padding-inline-start: var(--rif-space-5);
 }
 
 /* Navigation page choices: one bordered list, a row per choice. */

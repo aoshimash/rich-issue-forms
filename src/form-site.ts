@@ -14,6 +14,7 @@ import {
   revalidateDependents,
   setFaultPolicy,
 } from "./custom-check";
+import { descriptionHtml } from "./description";
 import { createForm } from "./form";
 import { baseLanguage, localize, pickLocale } from "./locale";
 import { type MessageKey, message } from "./messages";
@@ -64,7 +65,8 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-// The nodes of HTML that src/page-header.ts wrote, which escapes every text.
+// The nodes of HTML that trailHtml or descriptionHtml wrote. Both escape every
+// text; nothing else may be passed here.
 function nodesOf(html: string): Node[] {
   const template = document.createElement("template");
   template.innerHTML = html;
@@ -150,7 +152,7 @@ function renderNavigation(root: HTMLElement, data: NavigationData): void {
     root.replaceChildren(
       ...nodesOf(trailHtml(data.trail, text(data.title), locale)),
       header,
-      element("p", "rif-description", text(data.description)),
+      ...nodesOf(descriptionHtml(text(data.description))),
       list,
     );
   };
@@ -307,7 +309,7 @@ function renderForm(root: HTMLElement, data: FormData): void {
   model.applyTheme(formTheme);
   const trail = element("div", "rif-trail-area");
   const title = element("h1", "rif-title");
-  const description = element("p", "rif-description");
+  const description = element("div", "rif-description-area");
   const defaultLocale = data.definition.defaultLocale;
   const available = [
     defaultLocale,
@@ -345,8 +347,10 @@ function renderForm(root: HTMLElement, data: FormData): void {
       ...nodesOf(trailHtml(data.trail, document.title, locale)),
     );
     title.textContent = document.title;
-    description.textContent = model.locDescription.renderedHtml;
-    description.hidden = description.textContent === "";
+    const intro = model.locDescription.renderedHtml;
+    description.replaceChildren(
+      ...(intro.trim() === "" ? [] : nodesOf(descriptionHtml(intro))),
+    );
     drawOutcome();
     redrawNotes?.();
   };

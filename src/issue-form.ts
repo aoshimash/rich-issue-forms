@@ -11,6 +11,7 @@ import {
   fieldElements,
   type PlacedField,
 } from "./definition";
+import { descriptionSummary } from "./description";
 import { FORM_ID_LABEL, fieldsOf, issueTitleWithoutValues } from "./issue-body";
 import { defaultText } from "./locale";
 
@@ -66,7 +67,10 @@ function nonBlank(text: string | undefined): text is string {
 // element, and GitHub's YAML 1.1 parser cannot read it as a boolean or number.
 export function writeIssueForm(definition: FormDefinition): string {
   const name = defaultText(definition.title);
-  const description = defaultText(definition.description);
+  // GitHub shows it as plain text, not as Markdown.
+  const description = descriptionSummary(
+    defaultText(definition.description) ?? "",
+  );
   if (!nonBlank(name) || !nonBlank(description)) {
     throw new Error(
       "a form that emits an issue form needs a title and a description",

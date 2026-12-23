@@ -1,6 +1,6 @@
 # Site definition format
 
-The structure of the site definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) and the rule that derives the form site's URLs from it. Readers: form authors who edit the file by hand, the skill that edits it, and whoever implements the form site and the linter. The reasons for this format are in [docs/decisions.md](decisions.md), entry 13; for the breadcrumb trail, entry 47.
+The structure of the site definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) and the rule that derives the form site's URLs from it. Readers: form authors who edit the file by hand, the skill that edits it, and whoever implements the form site and the linter. The reasons for this format are in [docs/decisions.md](decisions.md), entry 13; for the breadcrumb trail, entry 47; for descriptions, entry 48.
 
 The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described in RFC 2119. Terms are used as defined in [SPEC section 4](../SPEC.md#4-terminology).
 
@@ -19,7 +19,7 @@ The site definition is one YAML file. Its root is a mapping with these keys:
 | --- | --- | --- |
 | `id` | Yes, except on the top page, where it MUST NOT appear | The page's [identifier](#identifiers). It is the page's segment in its URL path |
 | `title` | Yes | Localizable string |
-| `description` | Yes | Localizable string |
+| `description` | Yes | Localizable string, with headings, paragraphs, and lists if needed ([Descriptions](#descriptions)) |
 | `choices` | Yes | A non-empty sequence of [choices](#choice). The form site shows them in this order |
 
 ### Choice
@@ -27,7 +27,7 @@ The site definition is one YAML file. Its root is a mapping with these keys:
 | Key | Required | Value |
 | --- | --- | --- |
 | `label` | Yes | Localizable string |
-| `description` | No | Localizable string |
+| `description` | No | Localizable string, shown as plain text: a line break is shown as a space ([Descriptions](#descriptions)) |
 | `page` | Exactly one of `page` and `form` | A navigation page, written inline. It is a child of the page that holds this choice |
 | `form` | Exactly one of `page` and `form` | A form ID. The form is declared by its own form definition |
 
@@ -58,6 +58,39 @@ A locale code, as a key here and as the value of `defaultLocale`, MUST be a well
 When a string has no translation for the display locale, the form site shows the text for the locale's base language if one is present (`pt` for `pt-BR`), and otherwise the `default` text.
 
 This mirrors the form library's own localizable strings: a plain string or an object keyed by locale code, with the `default` key as the fallback, and the same fallback from a regional locale to its base language. Checked against the library's [localization documentation](https://github.com/surveyjs/survey-library/blob/12123f42f38d113258d785cb42c7da49f0ee8abe/docs/survey-localization.md) and the `pureText` getter in its [`localizablestring.ts`](https://github.com/surveyjs/survey-library/blob/12123f42f38d113258d785cb42c7da49f0ee8abe/packages/survey-core/src/localizablestring.ts) (commit `12123f4`, read 2026-11-22). A form library definition has no property that names the locale of the `default` text; the library's fallback locale is a global setting in code (`surveyLocalization.defaultLocale`, documented in the same file). The site definition names it in the file, with `defaultLocale`.
+
+### Descriptions
+
+The description of a navigation page, and of a form ([form-definition.md](form-definition.md#form)), can be structured with a subset of Markdown:
+
+| Written | Shown as |
+| --- | --- |
+| Lines of text | A paragraph. A line break inside it is shown as a space |
+| An empty line | The end of the paragraph |
+| A line that starts with `# ` or `## ` | A heading |
+| A line that starts with `### ` | A smaller heading |
+| Lines that start with `- ` or `* ` | A bulleted list, one item per line. A line of text right after an item continues it. Lists cannot be nested |
+
+- Both `# ` and `## ` give a heading directly below the page's title, which is the top heading of the page.
+- White space at the start and end of a line has no meaning.
+- Anything else is shown as typed: HTML, links, emphasis, code, and numbered lists have no syntax.
+- To start a line of text with one of these characters followed by a space, write a backslash before it: `\- `, `\* `, `\# `.
+- Each translation has its own structure.
+
+Write a description of several lines as a YAML literal block (`|`), which keeps the line breaks. A folded block (`>`) turns them into spaces.
+
+```yaml
+description:
+  default: |
+    Environments for the services of one team.
+
+    ## Before you start
+
+    - Agree on the name with your team.
+    - Look for an environment that you can share.
+```
+
+The descriptions of a choice and of a field are plain text without this syntax. A choice's description shows a line break as a space; a field's shows it as a line break ([form-definition.md](form-definition.md#title-and-description-help-text)).
 
 ## URLs
 

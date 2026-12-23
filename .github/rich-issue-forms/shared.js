@@ -6624,6 +6624,68 @@ function fieldElements(definition) {
 		]
 	})));
 }
+// src/html.ts
+function escapeHtml(text) {
+	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;");
+}
+// src/description.ts
+var HEADING = /^(#{1,3})\s+(\S.*)$/;
+var ITEM = /^[-*]\s+(\S.*)$/;
+var ESCAPE = /^\\(?=[#*-])/;
+function parseDescription(description) {
+	const blocks = [];
+	let open = false;
+	for (const line of description.split(/\r\n?|\n/).map((l) => l.trim())) {
+		const last = blocks.at(-1);
+		const heading = HEADING.exec(line);
+		const item = ITEM.exec(line)?.[1];
+		if (line === "") open = false;
+		else if (heading !== null) {
+			const [, marks = "", text = ""] = heading;
+			blocks.push({
+				kind: "heading",
+				level: marks.length === 3 ? 3 : 2,
+				text
+			});
+			open = false;
+		} else if (item !== void 0) {
+			if (last?.kind === "list") last.items.push(item);
+			else blocks.push({
+				kind: "list",
+				items: [item]
+			});
+			open = true;
+		} else {
+			const text = line.replace(ESCAPE, "");
+			if (open && last?.kind === "list") last.items.push(`${last.items.pop()}\n${text}`);
+			else if (open && last?.kind === "paragraph") last.text += `\n${text}`;
+			else {
+				blocks.push({
+					kind: "paragraph",
+					text
+				});
+				open = true;
+			}
+		}
+	}
+	return blocks;
+}
+function blockHtml(block) {
+	switch (block.kind) {
+		case "heading": return `<h${block.level}>${escapeHtml(block.text)}</h${block.level}>`;
+		case "paragraph": return `<p>${escapeHtml(block.text)}</p>`;
+		case "list": return `<ul>${block.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+	}
+}
+function descriptionHtml(description) {
+	return `<div class="rif-description">${parseDescription(description).map(blockHtml).join("")}</div>`;
+}
+function descriptionSummary(description) {
+	const blocks = parseDescription(description);
+	const block = blocks.find(({ kind }) => kind === "paragraph") ?? blocks[0];
+	if (block === void 0) return "";
+	return (block.kind === "list" ? block.items[0] ?? "" : block.text).replaceAll("\n", " ");
+}
 // node_modules/survey-core/fesm/survey-core.mjs
 /*!
 * surveyjs - Survey JavaScript library v3.2.7
@@ -91821,7 +91883,7 @@ function nonBlank(text) {
 }
 function writeIssueForm(definition) {
 	const name = defaultText(definition.title);
-	const description = defaultText(definition.description);
+	const description = descriptionSummary(defaultText(definition.description) ?? "");
 	if (!nonBlank(name) || !nonBlank(description)) throw new Error("a form that emits an issue form needs a title and a description");
 	const placed = fieldElements(definition);
 	const body = fieldsOf(definition).map((field, index) => {
@@ -93347,4 +93409,4 @@ function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;
 	return `${finding.file}${position}: ${finding.severity} ${finding.rule}: ${finding.message} (at ${finding.path})`;
 }
-export { localize as $, fieldNames as A, IDENTIFIER as B, readBody as C, writeSections as D, writeIssue as E, SchemaValidator as F, checksOf as G, placePages as H, message as I, isIncluded as J, registerCheck as K, SCHEMAS_DIR as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, createForm as P, localesOf as Q, isRecord as R, fieldsOf as S, readSections as T, formatPath as U, pagesLeadingToForm as V, CheckValidator as W, formTitle as X, fieldElements as Y, defaultText as Z, emittedIssueForms as _, parseYamlDocument as a, UnwritableValueError as b, guardExit as c, observedErrors as d, require_dist as et, onObservedError as f, compareIssueForms as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, trackedFields as j, currentValuesIn as k, installGuard as l, untilIdle as m, SITE_FILE as n, DATA_DIR as o, ticks as p, normalizeText as q, formatFinding as r, CHECKS_DIR as s, FORMS_DIR as t, isLoading as u, issueFormDir as v, readFormIdSection as w, compareParts as x, issueFormFileName as y, DefinitionError as z };
+export { defaultText as $, fieldNames as A, IDENTIFIER as B, readBody as C, writeSections as D, writeIssue as E, SchemaValidator as F, checksOf as G, placePages as H, message as I, isIncluded as J, registerCheck as K, SCHEMAS_DIR as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, createForm as P, formTitle as Q, isRecord as R, fieldsOf as S, readSections as T, formatPath as U, pagesLeadingToForm as V, CheckValidator as W, escapeHtml as X, descriptionHtml as Y, fieldElements as Z, emittedIssueForms as _, parseYamlDocument as a, UnwritableValueError as b, guardExit as c, observedErrors as d, localesOf as et, onObservedError as f, compareIssueForms as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, trackedFields as j, currentValuesIn as k, installGuard as l, untilIdle as m, SITE_FILE as n, require_dist as nt, DATA_DIR as o, ticks as p, normalizeText as q, formatFinding as r, CHECKS_DIR as s, FORMS_DIR as t, localize as tt, isLoading as u, issueFormDir as v, readFormIdSection as w, compareParts as x, issueFormFileName as y, DefinitionError as z };

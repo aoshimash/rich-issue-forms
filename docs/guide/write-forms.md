@@ -56,7 +56,7 @@ description:
   ja: 何が起きたか、どうすれば再現できるかを教えてください。
 ```
 
-The form ID is also the form's URL path, `forms/bug-report/`. The issue title is written from the field `summary`. The fixed value `queue` is written into every issue from this form, for automation that routes on it ([Issue title](../form-definition.md#issue-title), [Fixed values](../form-definition.md#fixed-values)).
+The description can also have headings, paragraphs, and lists ([Descriptions](../site-definition.md#descriptions)). The form ID is also the form's URL path, `forms/bug-report/`. The issue title is written from the field `summary`. The fixed value `queue` is written into every issue from this form, for automation that routes on it ([Issue title](../form-definition.md#issue-title), [Fixed values](../form-definition.md#fixed-values)).
 
 ## What a form can do
 

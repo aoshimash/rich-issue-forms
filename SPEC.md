@@ -74,7 +74,7 @@ A static site, served by GitHub Pages from the repository. It MUST render the na
 
 **Navigation.**
 
-- The navigation pages MUST form a tree rooted at the top page. A navigation page has a title, a description, and an ordered list of choices. Each choice has a label, an optional description, and exactly one target: a navigation page or a form.
+- The navigation pages MUST form a tree rooted at the top page. A navigation page has a title, a description, and an ordered list of choices. The description can be structured with headings, paragraphs, and bulleted lists, as can that of a form. Each choice has a label, an optional description, and exactly one target: a navigation page or a form.
 - A form MAY be the target of more than one choice.
 - Every navigation page MUST have its own URL, whose path reflects the page's position in the tree. Opening that URL MUST show that navigation page directly, so that a person can be pointed to a point partway through the navigation.
 - Every form MUST have one canonical URL, independent of the choices that lead to it.

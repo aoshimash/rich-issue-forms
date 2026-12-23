@@ -1,4 +1,4 @@
-import { $ as localize, G as checksOf, H as placePages, I as message, Q as localesOf, V as pagesLeadingToForm, X as formTitle, Z as defaultText, _ as emittedIssueForms, c as guardExit, f as onObservedError, g as compareIssueForms, i as lintDefinitions, l as installGuard, m as untilIdle, r as formatFinding, v as issueFormDir, y as issueFormFileName, z as DefinitionError } from "./shared.js";
+import { $ as defaultText, G as checksOf, H as placePages, I as message, Q as formTitle, V as pagesLeadingToForm, X as escapeHtml, Y as descriptionHtml, _ as emittedIssueForms, c as guardExit, et as localesOf, f as onObservedError, g as compareIssueForms, i as lintDefinitions, l as installGuard, m as untilIdle, r as formatFinding, tt as localize, v as issueFormDir, y as issueFormFileName, z as DefinitionError } from "./shared.js";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -59,10 +59,6 @@ function repositoryFromRemote(url) {
 	if (match?.[1] === void 0) throw new RepositoryError("the remote is not a github.com repository");
 	return parseRepository(match[1]);
 }
-// src/html.ts
-function escapeHtml(text) {
-	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;");
-}
 // src/page-header.ts
 function trailHtml(trail, current, locale) {
 	if (trail === void 0) return "";
@@ -79,7 +75,7 @@ var RUNTIME_STYLES = "form-site.css";
 var CHECKS_ASSETS_DIR = "checks";
 function pageHtml(root, lang, title, description, data) {
 	const json = JSON.stringify(data).replaceAll("<", "\\u003c");
-	const intro = description === void 0 ? "" : `\n<p class="rif-description">${escapeHtml(description)}</p>`;
+	const intro = description === void 0 ? "" : `\n${descriptionHtml(description)}`;
 	const trail = trailHtml(data.trail, title, lang);
 	const formArea = data.kind === "form" ? `\n<div class="rif-form rif-loading" aria-busy="true"></div>` : "";
 	return `<!doctype html>
@@ -99,6 +95,9 @@ function pageHtml(root, lang, title, description, data) {
 </body>
 </html>
 `;
+}
+function nonBlank(text) {
+	return text === void 0 || text.trim() === "" ? void 0 : text;
 }
 function collectStrings(page, into) {
 	into.push(page.title, page.description);
@@ -166,7 +165,7 @@ async function generateSite({ inputDir, outDir, runtimeDir, repository: reposito
 				url: `../../${ASSETS_DIR}/${CHECKS_ASSETS_DIR}/${name}.js`
 			};
 		});
-		const html = pageHtml("../../", definition.defaultLocale, formTitle(definition), defaultText(definition.description), {
+		const html = pageHtml("../../", definition.defaultLocale, formTitle(definition), nonBlank(defaultText(definition.description)), {
 			kind: "form",
 			trail: trailOf("../../", pagesLeadingToForm(placed, formId)),
 			definition,
@@ -208,7 +207,8 @@ function isDefinitionChange(relativePath) {
 }
 function previewAdditions(repository, build) {
 	const { owner, name } = parseRepository(repository);
-	return `<p id="rich-issue-forms-preview">Local preview. Completing a form opens the real new-issue page of <a href="${escapeHtml(`https://github.com/${owner}/${name}/issues`)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.</p>
+	const issues = `https://github.com/${owner}/${name}/issues`;
+	return `<p id="rich-issue-forms-preview">Local preview. Completing a form opens the real new-issue page of <a href="${escapeHtml(issues)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.</p>
 <script type="module">
 const build = "${build}";
 new EventSource("${EVENTS_PATH}").onmessage = (event) => {

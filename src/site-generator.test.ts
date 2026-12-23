@@ -150,7 +150,7 @@ describe("generateSite", () => {
     const top = readFileSync(join(outDir, "index.html"), "utf8");
     expect(top).toContain('<h1 class="rif-title">Requests</h1>');
     expect(top).toContain(
-      '<p class="rif-description">Choose what you need. Each choice leads to the right form.</p>',
+      '<div class="rif-description"><p>Choose what you need. Each choice leads to the right form.</p></div>',
     );
     const form = readFileSync(
       join(outDir, "forms/new-environment/index.html"),

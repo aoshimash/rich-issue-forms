@@ -63,7 +63,7 @@ The root of a form definition is the form library's survey object with these pro
 | `formId` | Yes | The form ID ([decision 20](decisions.md#20-a-form-definition-declares-its-form-id-and-default-locale-as-two-added-survey-properties)) |
 | `defaultLocale` | Yes | A locale code, written as in the site definition ([Translations](site-definition.md#translations)). The locale of every `default` text in the file ([decision 20](decisions.md#20-a-form-definition-declares-its-form-id-and-default-locale-as-two-added-survey-properties)) |
 | `title` | When the form emits an issue form ([SPEC 6.5](../SPEC.md#65-issue-template-output)); SHOULD be present otherwise | [Localizable string](#localizable-strings). The form's title: the page's heading and its name in the browser tab. If it is absent, or blank in the default locale, the form site shows the form ID instead |
-| `description` | When the form emits an issue form | [Localizable string](#localizable-strings). Shown under the title |
+| `description` | When the form emits an issue form | [Localizable string](#localizable-strings). Shown under the title. It can have headings, paragraphs, and lists, written as in a navigation page's description ([Descriptions](site-definition.md#descriptions)) |
 | `issueTitle` | Yes | The [issue title](#issue-title) ([decision 25](decisions.md#25-a-form-definition-declares-the-issue-title-and-fixed-values-as-two-added-survey-properties)) |
 | `fixedValues` | No | A non-empty sequence of [fixed values](#fixed-values) ([decision 25](decisions.md#25-a-form-definition-declares-the-issue-title-and-fixed-values-as-two-added-survey-properties)) |
 | `emitIssueForm` | No | `true` or `false`; absent is `false`. Whether the form emits a GitHub issue form ([issue-template-output.md](issue-template-output.md), [decision 35](decisions.md#35-an-emitted-issue-form-is-a-committed-file-written-by-a-command-and-checked-by-the-linter)) |
@@ -71,7 +71,7 @@ The root of a form definition is the form library's survey object with these pro
 | `schema` | No | A JSON Schema name: the form's fields are also checked against the rules of `schemas/<schema>.json` ([json-schema.md](json-schema.md)) |
 | `pages` | Yes | A non-empty sequence of [pages](#pages) |
 
-**Issue template output.** `title` and `description` in the default locale become the issue form's `name` and `description`, which GitHub requires ("Syntax for issue forms", read 2026-11-22). For a form with `emitIssueForm: true`, neither may be empty or only white space, and the form ID MUST NOT be `none` in any letter case, because it is the only option of the `Form ID` element and GitHub refuses that option ([issue-template-output.md](issue-template-output.md#restrictions)). `emitIssueForm` itself is not part of the issue form.
+**Issue template output.** `title` in the default locale becomes the issue form's `name`, and the first paragraph of `description` in the default locale, on one line, its `description`; without a paragraph, the first heading or list item. GitHub requires both ("Syntax for issue forms", read 2026-11-22). For a form with `emitIssueForm: true`, neither may be empty or only white space, and the form ID MUST NOT be `none` in any letter case, because it is the only option of the `Form ID` element and GitHub refuses that option ([issue-template-output.md](issue-template-output.md#restrictions)). `emitIssueForm` itself is not part of the issue form.
 
 ### Issue title
 
@@ -246,7 +246,7 @@ choices:
 
 ### `title` and `description` (help text)
 
-`title` is the field's label; `description` is its help text, shown with the field.
+`title` is the field's label; `description` is its help text, shown with the field. The help text is plain text: a line break is shown as one, and Markdown and HTML are shown as typed. It does not have the syntax of a form's description.
 
 - **SPEC 6.1:** help text per field (`description`).
 - **Issue body:** the label in the default locale is the field's heading in the human-readable part ([SPEC 6.3](../SPEC.md#63-issue-body-format)). `description` does not appear.
@@ -511,7 +511,7 @@ Everything not listed above is unsupported. Common ones a form author may reach 
 | `panel` | Fields directly on a page |
 | `paneldynamic`, `matrixdynamic` | Not available: repeating groups are not part of v1 ([SPEC 11](../SPEC.md#11-scope-by-version)) |
 | `file` | Not available: file attachments are a non-goal ([SPEC 9](../SPEC.md#9-non-goals)) |
-| `html`, `image`, `expression` (field type) | `description` for help text |
+| `html`, `image`, `expression` (field type) | `description` for help text; the form's `description`, with headings and lists, for an introduction |
 | `showNoneItem`, `showSelectAllItem`, `showOtherItem`, `showCommentArea` | A choice with `isExclusive` for "None"; a separate `text` field for "Other" |
 | `defaultValue` | `defaultValueExpression` with a literal (`"'value'"`); `currentValue` for the values of an existing record ([Record forms](#record-forms)) |
 | `readOnly` | `enableIf: "false"` |

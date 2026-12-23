@@ -173,6 +173,28 @@ describe("writeIssueForm", () => {
     ]);
   });
 
+  it("writes the first paragraph of the form's description, and a field's description as it is", () => {
+    const description = "One.\n\n- not a list";
+    const form = parse(
+      writeIssueForm({
+        formId: "f",
+        defaultLocale: "en",
+        emitIssueForm: true,
+        title: "t",
+        description: "## When\n\nTo change\nsomething.\n\n- item",
+        issueTitle: "t",
+        pages: [
+          {
+            name: "p",
+            elements: [{ type: "text", name: "a", title: "A", description }],
+          },
+        ],
+      }),
+    );
+    expect(form.description).toBe("To change something.");
+    expect(form.body[0].attributes.description).toBe(description);
+  });
+
   it("keeps a value from the definition a string, whatever it contains", async () => {
     const hostile = [
       'Label"\nbody:\n  - type: markdown',
@@ -201,6 +223,7 @@ describe("writeIssueForm", () => {
               type: "dropdown",
               name: "d",
               title: hostile[6],
+              description: hostile[0],
               choices: hostile.slice(1),
             },
           ],
@@ -211,7 +234,9 @@ describe("writeIssueForm", () => {
     for (const version of ["1.1", "1.2"] as const) {
       const form = parse(text, { version });
       expect(form.name).toBe("Yes");
-      expect(form.description).toBe(hostile[0]);
+      // The first paragraph: the next line starts a list.
+      expect(form.description).toBe('Label" body:');
+      expect(form.body[0].attributes.description).toBe(hostile[0]);
       expect(form.title).toBe("# not a comment");
       expect(form.body).toHaveLength(2);
       expect(form.body[0].attributes.label).toBe("key: value");

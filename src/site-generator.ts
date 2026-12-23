@@ -8,6 +8,7 @@ import {
 import { join } from "node:path";
 import { checksOf } from "./custom-check";
 import { formTitle } from "./definition";
+import { descriptionHtml } from "./description";
 import { escapeHtml } from "./html";
 import { formatFinding, type LintOptions, lintDefinitions } from "./lint";
 import {
@@ -66,9 +67,7 @@ function pageHtml(
   // Escaping `<` keeps `</script>` in a definition from closing the element.
   const json = JSON.stringify(data).replaceAll("<", "\\u003c");
   const intro =
-    description === undefined
-      ? ""
-      : `\n<p class="rif-description">${escapeHtml(description)}</p>`;
+    description === undefined ? "" : `\n${descriptionHtml(description)}`;
   const trail = trailHtml(data.trail, title, lang);
   const formArea =
     data.kind === "form"
@@ -91,6 +90,11 @@ function pageHtml(
 </body>
 </html>
 `;
+}
+
+// The runtime shows no description for a form whose description is blank.
+function nonBlank(text: string | undefined): string | undefined {
+  return text === undefined || text.trim() === "" ? undefined : text;
 }
 
 function collectStrings(page: NavigationPage, into: LocalizableString[]): void {
@@ -200,7 +204,7 @@ export async function generateSite({
       "../../",
       definition.defaultLocale,
       formTitle(definition),
-      defaultText(definition.description),
+      nonBlank(defaultText(definition.description)),
       {
         kind: "form",
         trail: trailOf("../../", pagesLeadingToForm(placed, formId)),
