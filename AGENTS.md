@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Rules for agents and contributors working in this repository.
+Rules for agents and maintainers working in this repository. Everyone else contributes through issues ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Read first
 

@@ -2,9 +2,11 @@
 
 Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue Forms cannot express: validation while typing, branching, completion, multiple pages, and multiple languages.
 
-> **Status: 0.1.0, the first public version.** While the version starts with 0, a release that raises the second number can need changes in your repository ([RELEASING.md](RELEASING.md#which-number-to-raise)). Every feature of [SPEC.md](SPEC.md) section 6 is implemented, and every flow of its section 7 passed the acceptance ([docs/acceptance/v1.md](docs/acceptance/v1.md)). What has not been tried is listed in the acceptance record and in [SPEC.md](SPEC.md#12-open-questions).
+![On the left, a form that asks for access to a system: the team, one of its systems, the access level, for how long, and a reason that is required for admin access. On the right, the GitHub issue made from it, with one section per answer and the same answers as JSON](docs/images/form-to-issue.png)
 
-![A form that checks the project name while it is typed, fills in the environment name from the project and the stage, filters the regions as you type, and lists only the zones of the chosen region](docs/images/demo.gif)
+[Try it](#try-it-in-a-few-minutes) in your browser, or [set it up](#get-started) in your repository.
+
+> **Status: 0.1.0, the first public version.** While the version starts with 0, a release that raises the second number can need changes in your repository ([RELEASING.md](RELEASING.md#which-number-to-raise)). Every feature of [SPEC.md](SPEC.md) section 6 is implemented, and every flow of its section 7 passed the acceptance ([docs/acceptance/v1.md](docs/acceptance/v1.md)). What has not been tried is listed in the acceptance record and in [SPEC.md](SPEC.md#12-open-questions).
 
 ## What it is
 
@@ -14,7 +16,35 @@ Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue For
 - An optional issue check tells whether an issue violates its form's rules, as a command or as a workflow that runs when an issue is opened or edited and shows the result in the run's summary ([docs/issue-check.md](docs/issue-check.md#the-issue-check-workflow)).
 - Each form is one definition file.
 
+## Try it in a few minutes
+
+1. Open [Request access to a system](https://aoshimash.github.io/rich-issue-forms/forms/access-request/) on the sample form site.
+2. Choose a team, and the list of systems changes. Choose the access level "Admin", and a reason becomes required. On the second page, name yourself as the approver, and the form objects.
+3. Select **Continue to GitHub**. GitHub's new-issue page opens with the title and the body filled in. Nothing is created unless you submit it there; close the tab instead.
+
+To see the issues arrive in a repository of your own, run the sample form site on your computer. It needs Git and Node.js 26, and installs nothing. Replace `<owner>/<name>` with your repository:
+
+```sh
+git clone https://github.com/aoshimash/rich-issue-forms.git
+cd rich-issue-forms
+node .github/rich-issue-forms/generate-site.js --preview rich-issue-forms <owner>/<name>
+```
+
+Open the URL it prints, complete a form, and submit the issue.
+
+## Good to know
+
+- **No server receives the input.** A form site is static files. What the requester types stays in their browser tab until they continue to GitHub, and then goes to GitHub only: the new-issue page is opened with the issue in its address. The form site loads nothing from other sites, and has no analytics. The exception is a [custom check](docs/custom-checks.md) that your repository adds, which is your own code.
+- **No token or app.** The requester needs a GitHub account that can open issues in the repository, and creates the issue as themselves.
+- **The definitions are public.** Form definitions and reference data are published with the site, also from a private repository, unless your organization publishes Pages privately (GitHub Enterprise Cloud). Keep internal information out of them.
+- **Long issues need one paste.** GitHub opens a new-issue address of up to 8,191 bytes. That was about 2,500 characters of English in the free-text field of one sample form, and about 390 of Japanese. When an issue is longer, the form copies it, and the requester pastes it on GitHub ([decision 22](docs/decisions.md#22-input-too-long-for-a-prefilled-url-is-handed-over-through-the-clipboard)).
+- **The form cannot stop issues written without it.** The optional [issue check](docs/guide/read-issues.md#check-issues) reports the ones that break the form's rules.
+- **Files are attached on GitHub.** A form can ask for them, but cannot take them.
+- **Only github.com.** The forms do not open GitHub Enterprise Server or another GitHub host.
+
 ## What a form can do
+
+![A form that checks the project name while it is typed, fills in the environment name from the project and the stage, filters the regions as you type, and lists only the zones of the chosen region](docs/images/demo.gif)
 
 Each sample form below is deployed at <https://aoshimash.github.io/rich-issue-forms/>, and its definition is in [rich-issue-forms/site/](rich-issue-forms/site), whose folders are the pages of the menu.
 
@@ -58,8 +88,6 @@ You can also [copy the skill's directory](docs/guide/set-up.md#copy-the-director
 
 Then ask your agent: "Set up rich-issue-forms in this repository."
 
-Form definitions and reference data are published with the Pages site. Unless your organization publishes Pages privately (GitHub Enterprise Cloud), assume the site is publicly readable, and keep internal information out of it.
-
 The guides explain the rest:
 
 - [Set up rich-issue-forms in a repository](docs/guide/set-up.md): for the maintainer. Installing the skill for one repository or for all of yours, publishing the form site, and updating.
@@ -69,7 +97,7 @@ The guides explain the rest:
 
 Setting up and writing forms are verified with Claude Code on macOS. Other agent products and other operating systems have not been tried ([decision 36](docs/decisions.md#36-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form), [decision 39](docs/decisions.md#39-the-skill-carries-a-byte-identical-copy-of-the-format-references-and-authoring-runs-the-vendored-commands)).
 
-## Try the sample
+## Work with the sample
 
 The sample form site is deployed at <https://aoshimash.github.io/rich-issue-forms/>.
 
@@ -126,7 +154,11 @@ The skill's assets and references change only in a release. [RELEASING.md](RELEA
 - [SPEC.md](SPEC.md): what the project provides, for whom, and where it stops
 - [docs/decisions.md](docs/decisions.md): technology choices and their reasons
 - [RELEASING.md](RELEASING.md): which changes make a major, minor, or patch version, and how to release
-- [AGENTS.md](AGENTS.md): rules for agents and contributors working in this repository
+- [AGENTS.md](AGENTS.md): rules for agents and maintainers working in this repository
+
+## Questions, bugs, and ideas
+
+[Open an issue](https://github.com/aoshimash/rich-issue-forms/issues/new/choose). Pull requests are not accepted; [CONTRIBUTING.md](CONTRIBUTING.md) says what to do instead. Report a security problem privately, as [SECURITY.md](SECURITY.md) says.
 
 ## License
 

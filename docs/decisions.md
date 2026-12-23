@@ -1619,7 +1619,7 @@ The local preview (decision 11) adds to the pages it serves:
 
 ## 65. The public versions start at 0.1.0
 
-Decided by the maintainer on 2026-12-23: "Start from 0.1.0." The way to number versions that start with 0, and the removal of the code for earlier versions, are proposed with this change.
+Decided by the maintainer on 2026-12-23: "Start from 0.1.0." The maintainer also agreed to the way to number versions that start with 0, and to deleting the earlier tags and releases. The removal of the code for earlier versions is proposed with this change.
 
 The first version published for others is 0.1.0. The versions made before it are not continued, and their tags and GitHub Releases are deleted. While the version starts with 0, a breaking change raises the second number, and everything else the third ([RELEASING.md](../RELEASING.md#which-number-to-raise)).
 

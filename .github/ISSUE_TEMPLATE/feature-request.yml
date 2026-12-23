@@ -1,0 +1,16 @@
+name: Suggest a change
+description: Something is missing or could work better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to do, and what stops you today?
+      description: Describe the real case, such as the form you want to build.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you change?
+      description: Optional. An example of the definition or the screen helps.

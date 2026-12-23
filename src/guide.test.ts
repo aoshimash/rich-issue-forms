@@ -125,6 +125,14 @@ describe.each(documents)("%s", (document) => {
     }
   });
 
+  it("starts only workflows that the skill installs and that can be started", () => {
+    for (const match of text.matchAll(/gh workflow run ([\w.-]+)/g)) {
+      const path = `skills/rich-issue-forms/templates/workflows/${match[1]}`;
+      expect(existsSync(join(root, path)), path).toBe(true);
+      expect(parseYaml(read(path))).toHaveProperty("on.workflow_dispatch");
+    }
+  });
+
   it("names only sample files that exist", () => {
     for (const match of split(text).prose.matchAll(
       /`(rich-issue-forms\/[\w./-]+\.(?:yaml|mjs))`/g,
