@@ -287,6 +287,25 @@ describe("generateSite", () => {
     await expect(generate(inputDir)).rejects.toThrow(/unsupported-field-type/);
   });
 
+  it.each([
+    ["no title", ""],
+    ["a blank title", 'title: " "\n'],
+  ])("generates a form with %s, headed by its form ID", async (_, title) => {
+    const inputDir = join(work, "input");
+    cpSync(sampleDir, inputDir, { recursive: true });
+    const form = join(inputDir, "forms/bug-report.yaml");
+    writeFileSync(
+      form,
+      readFileSync(form, "utf8").replace(/^title:\n(?: {2}.*\n)+/m, title),
+    );
+    const html = readFileSync(
+      join(await generate(inputDir), "forms/bug-report/index.html"),
+      "utf8",
+    );
+    expect(html).toContain('<h1 class="rif-title">bug-report</h1>');
+    expect(html).toContain("<title>bug-report</title>");
+  });
+
   it("refuses an output directory that is not empty", async () => {
     const outDir = await generate();
     await expect(

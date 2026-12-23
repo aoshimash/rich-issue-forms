@@ -1,4 +1,4 @@
-import { I as defaultText, K as checksOf, L as localesOf, R as localize, U as placePages, V as DefinitionError, _ as emittedIssueForms, c as guardExit, f as onObservedError, g as compareIssueForms, i as lintDefinitions, l as installGuard, m as untilIdle, r as formatFinding, v as issueFormDir, y as issueFormFileName } from "./shared.js";
+import { B as placePages, J as formTitle, R as DefinitionError, U as checksOf, X as localesOf, Y as defaultText, Z as localize, _ as emittedIssueForms, c as guardExit, f as onObservedError, g as compareIssueForms, i as lintDefinitions, l as installGuard, m as untilIdle, r as formatFinding, v as issueFormDir, y as issueFormFileName } from "./shared.js";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -147,7 +147,7 @@ async function generateSite({ inputDir, outDir, runtimeDir, repository: reposito
 				url: `../../${ASSETS_DIR}/${CHECKS_ASSETS_DIR}/${name}.js`
 			};
 		});
-		const html = pageHtml("../../", definition.defaultLocale, defaultText(definition.title) ?? formId, defaultText(definition.description), {
+		const html = pageHtml("../../", definition.defaultLocale, formTitle(definition), defaultText(definition.description), {
 			kind: "form",
 			definition,
 			repository,

@@ -7,6 +7,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { checksOf } from "./custom-check";
+import { formTitle } from "./definition";
 import { escapeHtml } from "./html";
 import { formatFinding, type LintOptions, lintDefinitions } from "./lint";
 import {
@@ -180,7 +181,7 @@ export async function generateSite({
     const html = pageHtml(
       "../../",
       definition.defaultLocale,
-      defaultText(definition.title) ?? formId,
+      formTitle(definition),
       defaultText(definition.description),
       { kind: "form", definition, repository, checks: used },
     );

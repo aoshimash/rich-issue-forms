@@ -64,6 +64,7 @@ An identifier MUST NOT change meaning. A rule added later gets a new identifier.
 | Identifier | Severity | Reported for | Defined in |
 | --- | --- | --- | --- |
 | `duplicate-form-id` | error | A form ID that an earlier form definition, in file name order, already declares | [SPEC section 4](../SPEC.md#4-terminology), Form ID |
+| `missing-form-title` | warning | A form without `title`, or whose `title` in the default locale is empty or only white space. Not reported for a form with `emitIssueForm: true`, which `missing-key` or `issue-form-blank-text` reports | [Form](form-definition.md#form) |
 | `unsupported-property` | error | A property not listed in form-definition.md at the place it appears, including a listed property at another place (`isExclusive` on a `dropdown` choice, `referenceData` on a `text`). The message says whether the form library has the property. Also a row of a reference data file with `visibleIf`, `enableIf`, or `isExclusive` | [Rule](form-definition.md#rule), [Row](reference-data.md#row) |
 | `unsupported-field-type` | error | A field `type` other than `text`, `comment`, `dropdown`, `checkbox`. The field's other properties are not checked | [Field types](form-definition.md#field-types) |
 | `unsupported-validator-type` | error | A validator `type` other than `regex`, `expression`, and `check` | [`validators`](form-definition.md#validators-regex-and-expression), [The `check` validator](custom-checks.md#the-check-validator) |

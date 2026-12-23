@@ -6588,8 +6588,30 @@ var require_dist = /* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.visit = visit.visit;
 	exports.visitAsync = visit.visitAsync;
 }));
-// src/definition.ts
+// src/locale.ts
 var import_dist = require_dist();
+function defaultText(value) {
+	if (typeof value === "string") return value;
+	const text = value?.default;
+	return typeof text === "string" ? text : void 0;
+}
+function baseLanguage(locale) {
+	const index = locale.indexOf("-");
+	return index > 0 ? locale.slice(0, index) : locale;
+}
+function localize(text, locale, defaultLocale) {
+	if (typeof text === "string" || locale === defaultLocale) return typeof text === "string" ? text : text.default;
+	return text[locale] ?? text[baseLanguage(locale)] ?? text.default;
+}
+function localesOf(text, defaultLocale) {
+	if (typeof text === "string") return [defaultLocale];
+	return Object.keys(text).map((key) => key === "default" ? defaultLocale : key);
+}
+// src/definition.ts
+function formTitle(definition) {
+	const title = defaultText(definition.title) ?? "";
+	return title.trim() === "" ? definition.formId : title;
+}
 function fieldElements(definition) {
 	return definition.pages.flatMap((page, p) => page.elements.map((field, f) => ({
 		field,
@@ -90319,6 +90341,7 @@ var rules = {
 	"missing-form": "error",
 	"untargeted-form": "warning",
 	"duplicate-form-id": "error",
+	"missing-form-title": "warning",
 	"unsupported-property": "error",
 	"unsupported-field-type": "error",
 	"unsupported-validator-type": "error",
@@ -90831,24 +90854,6 @@ function mergeSchema(resolved, schema) {
 		if (added.length > 0) field.validators = [...field.validators ?? [], ...added];
 	}
 	return merged;
-}
-// src/locale.ts
-function defaultText(value) {
-	if (typeof value === "string") return value;
-	const text = value?.default;
-	return typeof text === "string" ? text : void 0;
-}
-function baseLanguage(locale) {
-	const index = locale.indexOf("-");
-	return index > 0 ? locale.slice(0, index) : locale;
-}
-function localize(text, locale, defaultLocale) {
-	if (typeof text === "string" || locale === defaultLocale) return typeof text === "string" ? text : text.default;
-	return text[locale] ?? text[baseLanguage(locale)] ?? text.default;
-}
-function localesOf(text, defaultLocale) {
-	if (typeof text === "string") return [defaultLocale];
-	return Object.keys(text).map((key) => key === "default" ? defaultLocale : key);
 }
 // src/messages.ts
 var MESSAGES = {
@@ -92285,6 +92290,7 @@ var FormReader = class {
 			checkLocalizable(value[key], [key], reporter);
 			this.checkIssueFormText(defaultText(value[key]), [key], `the form's ${key}`);
 		}
+		this.checkFormTitle(value);
 		if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
 		if (has(value, "schema")) checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter);
 		if (has(value, "recordField") && expectString(value.recordField, ["recordField"], reporter)) outline.recordField = value.recordField;
@@ -92292,6 +92298,11 @@ var FormReader = class {
 			this.checkPage(page, index);
 		});
 		return outline;
+	}
+	checkFormTitle(value) {
+		if (this.outline.emitsIssueForm) return;
+		if (!has(value, "title")) this.reporter.report("missing-form-title", [], "the form has no title; the form site shows its form ID instead");
+		else if (defaultText(value.title)?.trim() === "") this.reporter.report("missing-form-title", ["title"], "the form's title in the default locale is empty or only white space; the form site shows its form ID instead");
 	}
 	checkFixedValues(value) {
 		const reporter = this.reporter;
@@ -93323,4 +93334,4 @@ function formatFinding(finding) {
 	const position = finding.line === void 0 ? "" : `:${finding.line}:${finding.column}`;
 	return `${finding.file}${position}: ${finding.severity} ${finding.rule}: ${finding.message} (at ${finding.path})`;
 }
-export { fieldNames as A, isRecord as B, readBody as C, writeSections as D, writeIssue as E, SchemaValidator as F, CheckValidator as G, IDENTIFIER as H, defaultText as I, normalizeText as J, checksOf as K, localesOf as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, createForm as P, localize as R, fieldsOf as S, readSections as T, placePages as U, DefinitionError as V, formatPath as W, fieldElements as X, isIncluded as Y, require_dist as Z, emittedIssueForms as _, parseYamlDocument as a, UnwritableValueError as b, guardExit as c, observedErrors as d, onObservedError as f, compareIssueForms as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, trackedFields as j, currentValuesIn as k, installGuard as l, untilIdle as m, SITE_FILE as n, DATA_DIR as o, ticks as p, registerCheck as q, formatFinding as r, CHECKS_DIR as s, FORMS_DIR as t, isLoading as u, issueFormDir as v, readFormIdSection as w, compareParts as x, issueFormFileName as y, SCHEMAS_DIR as z };
+export { fieldNames as A, placePages as B, readBody as C, writeSections as D, writeIssue as E, SchemaValidator as F, normalizeText as G, CheckValidator as H, SCHEMAS_DIR as I, formTitle as J, isIncluded as K, isRecord as L, withCurrentValues as M, withoutChanges as N, parseStrictJson as O, createForm as P, require_dist as Q, DefinitionError as R, fieldsOf as S, readSections as T, checksOf as U, formatPath as V, registerCheck as W, localesOf as X, defaultText as Y, localize as Z, emittedIssueForms as _, parseYamlDocument as a, UnwritableValueError as b, guardExit as c, observedErrors as d, onObservedError as f, compareIssueForms as g, FORM_ID_ELEMENT_ID as h, lintDefinitions as i, trackedFields as j, currentValuesIn as k, installGuard as l, untilIdle as m, SITE_FILE as n, DATA_DIR as o, ticks as p, fieldElements as q, formatFinding as r, CHECKS_DIR as s, FORMS_DIR as t, isLoading as u, issueFormDir as v, readFormIdSection as w, compareParts as x, issueFormFileName as y, IDENTIFIER as z };

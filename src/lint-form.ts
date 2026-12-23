@@ -186,6 +186,7 @@ class FormReader {
         `the form's ${key}`,
       );
     }
+    this.checkFormTitle(value);
     if (has(value, "fixedValues")) this.checkFixedValues(value.fixedValues);
     if (has(value, "schema"))
       checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter);
@@ -202,6 +203,26 @@ class FormReader {
       });
     }
     return outline;
+  }
+
+  // Without a title, the form site shows the form ID as the page heading. A
+  // form that emits an issue form has an error for it already, and so does a
+  // title that is not a localizable string.
+  private checkFormTitle(value: UnknownRecord): void {
+    if (this.outline.emitsIssueForm) return;
+    if (!has(value, "title")) {
+      this.reporter.report(
+        "missing-form-title",
+        [],
+        "the form has no title; the form site shows its form ID instead",
+      );
+    } else if (defaultText(value.title)?.trim() === "") {
+      this.reporter.report(
+        "missing-form-title",
+        ["title"],
+        "the form's title in the default locale is empty or only white space; the form site shows its form ID instead",
+      );
+    }
   }
 
   private checkFixedValues(value: unknown): void {

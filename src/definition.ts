@@ -1,6 +1,6 @@
 // The shape of a form definition without lint errors, and the one walk over
 // its fields.
-import type { LocalizableString } from "./locale";
+import { defaultText, type LocalizableString } from "./locale";
 
 // A form definition is the form library's survey JSON with six properties
 // added: `formId`, `defaultLocale`, `issueTitle`, `fixedValues`,
@@ -64,6 +64,13 @@ export interface FieldElement {
 export type ChoiceElement =
   | string
   | { value: string; text?: LocalizableString; [property: string]: unknown };
+
+// The form's title in its default locale: the page heading. The form ID stands
+// in for a title that is absent or blank, which the linter warns about.
+export function formTitle(definition: FormDefinition): string {
+  const title = defaultText(definition.title) ?? "";
+  return title.trim() === "" ? definition.formId : title;
+}
 
 export interface PlacedField {
   field: FieldElement;

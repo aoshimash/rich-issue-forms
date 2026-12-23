@@ -727,6 +727,24 @@ const cases: [string, RuleId, string, string, (d: Definitions) => void][] = [
 
   // Form definitions
   [
+    "a form without a title",
+    "missing-form-title",
+    FORM,
+    "(root)",
+    (d) => {
+      delete form(d).title;
+    },
+  ],
+  [
+    "a form whose title in the default locale is blank",
+    "missing-form-title",
+    FORM,
+    "title",
+    (d) => {
+      form(d).title = { default: " ", ja: "依頼" };
+    },
+  ],
+  [
     "two forms with one form ID",
     "duplicate-form-id",
     "forms/g.yaml",
@@ -1979,6 +1997,22 @@ describe("lintDefinitions", () => {
       expect.objectContaining({ file, path, severity: rules[rule] }),
     ]);
   });
+
+  it.each([
+    ["absent", undefined, "missing-key"],
+    ["blank", " ", "issue-form-blank-text"],
+  ])(
+    "reports only the error for an %s title of a form that emits an issue form",
+    async (_, title, rule) => {
+      const d = valid();
+      form(d).emitIssueForm = true;
+      if (title === undefined) delete form(d).title;
+      else form(d).title = title;
+      const found = (await lintWithChecks(d)).map((f) => f.rule);
+      expect(found).toContain(rule);
+      expect(found).not.toContain("missing-form-title");
+    },
+  );
 
   it("accepts a label in another script with an ASCII value", async () => {
     const d = valid();

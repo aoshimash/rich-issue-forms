@@ -62,7 +62,7 @@ The root of a form definition is the form library's survey object with these pro
 | --- | --- | --- |
 | `formId` | Yes | The form ID ([decision 20](decisions.md#20-a-form-definition-declares-its-form-id-and-default-locale-as-two-added-survey-properties)) |
 | `defaultLocale` | Yes | A locale code, written as in the site definition ([Translations](site-definition.md#translations)). The locale of every `default` text in the file ([decision 20](decisions.md#20-a-form-definition-declares-its-form-id-and-default-locale-as-two-added-survey-properties)) |
-| `title` | When the form emits an issue form ([SPEC 6.5](../SPEC.md#65-issue-template-output)) | [Localizable string](#localizable-strings). The form's title |
+| `title` | When the form emits an issue form ([SPEC 6.5](../SPEC.md#65-issue-template-output)); SHOULD be present otherwise | [Localizable string](#localizable-strings). The form's title: the page's heading and its name in the browser tab. If it is absent, or blank in the default locale, the form site shows the form ID instead |
 | `description` | When the form emits an issue form | [Localizable string](#localizable-strings). Shown under the title |
 | `issueTitle` | Yes | The [issue title](#issue-title) ([decision 25](decisions.md#25-a-form-definition-declares-the-issue-title-and-fixed-values-as-two-added-survey-properties)) |
 | `fixedValues` | No | A non-empty sequence of [fixed values](#fixed-values) ([decision 25](decisions.md#25-a-form-definition-declares-the-issue-title-and-fixed-values-as-two-added-survey-properties)) |

@@ -328,7 +328,9 @@ function renderForm(root: HTMLElement, data: FormData): void {
     current = locale;
     model.locale = locale;
     setDocumentLocale(locale);
-    document.title = model.locTitle.renderedHtml || data.definition.formId;
+    // As formTitle (src/definition.ts), in the display locale.
+    const shown = model.locTitle.renderedHtml;
+    document.title = shown.trim() === "" ? data.definition.formId : shown;
     title.textContent = document.title;
     description.textContent = model.locDescription.renderedHtml;
     description.hidden = description.textContent === "";
