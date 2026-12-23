@@ -92,6 +92,7 @@ A form with `emitIssueForm: true` additionally:
 - MUST have field names that consist only of ASCII letters, digits, `-`, and `_`, and no field named `form-id`;
 - MUST NOT have a field label, choice label, or row label of referenced reference data that is empty or only white space in the default locale;
 - MUST NOT have a choice label, or a form ID, that is `none` in any letter case;
+- MUST NOT have a `recordField` ([Record forms](form-definition.md#record-forms));
 - MUST NOT have the same `title` in the default locale as another form that emits an issue form, and SHOULD NOT have the same name as an issue template the repository wrote itself.
 
 Every form, whether or not it emits an issue form, MUST NOT have a field labeled `Form ID` ([form-definition.md](form-definition.md#field-types)).

@@ -1,6 +1,6 @@
 # Form definition: supported field types and features
 
-The field types and features of the form library that a form definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) may use, and for each one: the SPEC requirement it serves, the value it yields and how that value appears in the issue body, how the issue check enforces it, and what the issue template output does with it. Readers: form authors, the skill that writes form definitions, and whoever implements the linter, the body writer, the issue check, and the issue template output. The emitted issue form as a whole, and the complete list of what it drops, are in [issue-template-output.md](issue-template-output.md). The reasons for including and excluding are in [docs/decisions.md](decisions.md), entry 24; for the issue title and fixed values, entry 25.
+The field types and features of the form library that a form definition ([SPEC 6.2](../SPEC.md#62-site-definition-and-form-definitions)) may use, and for each one: the SPEC requirement it serves, the value it yields and how that value appears in the issue body, how the issue check enforces it, and what the issue template output does with it. Readers: form authors, the skill that writes form definitions, and whoever implements the linter, the body writer, the issue check, and the issue template output. The emitted issue form as a whole, and the complete list of what it drops, are in [issue-template-output.md](issue-template-output.md). The reasons for including and excluding are in [docs/decisions.md](decisions.md), entry 24; for the issue title and fixed values, entry 25; for forms that change a record, entry 46.
 
 The key words MUST, MUST NOT, SHOULD, and MAY are to be interpreted as described in RFC 2119. Terms are used as defined in [SPEC section 4](../SPEC.md#4-terminology). Field types, properties, and functions are named as the form library ([decision 1](decisions.md#1-form-library-surveyjs-form-library-definition-format-unchanged)) names them, at the version pinned in `package.json` (`survey-core` 3.2.7).
 
@@ -23,6 +23,7 @@ A form definition MUST use only the properties listed in this document, at the p
 | [`visibleIf`](#visibleif-on-a-field-or-a-page) | Field and page property | Yes: no value while hidden |
 | [`enableIf`](#enableif-on-a-field) | Field property | Yes: no editing while read-only; no rule applies |
 | [`defaultValueExpression`](#defaultvalueexpression) | Field property | No |
+| [`recordField`, `currentValue`](#record-forms) | Survey property; field property (`text`, `comment`, `dropdown`) | Yes: at least one change |
 | [Choice `visibleIf`, `choicesVisibleIf`](#choice-visibleif-and-choicesvisibleif) | Choice and field properties | Yes: hidden choice not selectable |
 | [Choice `enableIf`](#choice-enableif) | Choice property | Yes: disabled choice not selectable |
 | [Choice `isExclusive`](#choice-isexclusive) | Choice property (`checkbox`) | Yes: excludes every other choice |
@@ -47,6 +48,7 @@ Every item a form MUST support ([SPEC 6.1](../SPEC.md#61-form-site), Forms) and 
 | Choice lists from reference data, with type-ahead filtering | [`dropdown`](#dropdown) (type-ahead filtering is on by default) with `referenceData` ([reference-data.md](reference-data.md)) |
 | Dependent choices | [`choicesVisibleIf`, choice `visibleIf`](#choice-visibleif-and-choicesvisibleif) referring to another field; over reference data, with `{$item.<attribute>}` ([reference-data.md](reference-data.md#dependent-choices)) |
 | Computed default values | [`defaultValueExpression`](#defaultvalueexpression) |
+| Changing a record | [`recordField`, `currentValue`](#record-forms) |
 | Multi-page forms with conditional page visibility | [`pages`](#pages); [`visibleIf`](#visibleif-on-a-field-or-a-page) on a page |
 | Localization | [Localizable strings](#localizable-strings); the form's `defaultLocale` ([decision 20](decisions.md#20-a-form-definition-declares-its-form-id-and-default-locale-as-two-added-survey-properties)) |
 | Help text per field | [`description`](#title-and-description-help-text) |
@@ -65,6 +67,7 @@ The root of a form definition is the form library's survey object with these pro
 | `issueTitle` | Yes | The [issue title](#issue-title) ([decision 25](decisions.md#25-a-form-definition-declares-the-issue-title-and-fixed-values-as-two-added-survey-properties)) |
 | `fixedValues` | No | A non-empty sequence of [fixed values](#fixed-values) ([decision 25](decisions.md#25-a-form-definition-declares-the-issue-title-and-fixed-values-as-two-added-survey-properties)) |
 | `emitIssueForm` | No | `true` or `false`; absent is `false`. Whether the form emits a GitHub issue form ([issue-template-output.md](issue-template-output.md), [decision 35](decisions.md#35-an-emitted-issue-form-is-a-committed-file-written-by-a-command-and-checked-by-the-linter)) |
+| `recordField` | No | The `name` of the field that selects the record the form changes ([Record forms](#record-forms)) |
 | `schema` | No | A JSON Schema name: the form's fields are also checked against the rules of `schemas/<schema>.json` ([json-schema.md](json-schema.md)) |
 | `pages` | Yes | A non-empty sequence of [pages](#pages) |
 
@@ -82,7 +85,7 @@ issueTitle: "New environment: {environmentName}"
 
 **Producing the issue title.** On completion, with the final values:
 
-1. Each reference is replaced by the referenced field's rendered value in the human-readable part ([SPEC 6.3](../SPEC.md#63-issue-body-format)) if the field is an included field and its value is not empty, and by the empty string otherwise. The rendered value of a `text` field is the normalized text; of a `dropdown`, the chosen choice's label in the default locale; of a `checkbox`, the chosen choices' labels in the default locale, in the order of the choice list, joined by `, `.
+1. Each reference is replaced by the referenced field's rendered value in the human-readable part ([SPEC 6.3](../SPEC.md#63-issue-body-format)) if the field is a written field and its value is not empty, and by the empty string otherwise. A reference to an unchanged field of a [record form](#record-forms) is therefore replaced by the empty string. The rendered value of a `text` field is the normalized text; of a `dropdown`, the chosen choice's label in the default locale; of a `checkbox`, the chosen choices' labels in the default locale, in the order of the choice list, joined by `, `.
 2. The characters that ECMAScript's `String.prototype.trim` removes are removed from the start and end of the result.
 
 With the definition above, `environmentName` = `web-production` gives `New environment: web-production`; an empty `environmentName` gives `New environment:`.
@@ -149,7 +152,7 @@ Every field has these properties, plus those of its type:
 | `name` | Yes | A non-empty string of ASCII letters, digits, `-`, and `_`: the field's name, unique within the form. It is the field's key in the data block ([SPEC 6.3](../SPEC.md#63-issue-body-format)) and how expressions refer to it (`{name}`) |
 | `title` | Yes | [Localizable string](#localizable-strings). The field's label |
 
-and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf`, `enableIf`, and `defaultValueExpression`, described under [Features](#features). A `text` or `comment` field MAY also have `patternText`, the message for a rule of the form's JSON Schema ([json-schema.md](json-schema.md#messages)).
+and MAY have `description`, `isRequired`, `requiredIf`, `validators`, `visibleIf`, `enableIf`, and `defaultValueExpression`, described under [Features](#features). A `text` or `comment` field MAY also have `patternText`, the message for a rule of the form's JSON Schema ([json-schema.md](json-schema.md#messages)). A `text`, `comment`, or `dropdown` field MAY also have `currentValue` ([Record forms](#record-forms)).
 
 The issue body format ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Kinds of value") defines, for each kind of value, how it is normalized, how it is rendered in the human-readable part (empty or not), and how it is written in the data block, where an empty value is `null`. Below, each type states which of those kinds it yields, the JSON type of a non-empty value, and the GitHub issue form element whose layout it shares, citing the captured body in [`fixtures/github-issue-forms/bodies/`](../fixtures/github-issue-forms/bodies/) that shows it. No supported type yields the kinds *code* or *boolean set*.
 
@@ -279,7 +282,7 @@ A condition under which the field, or every field of the page, is shown.
 
 - **SPEC 6.1:** conditional visibility of fields and pages; skip logic (on a page).
 - **Issue body:** a field that is hidden under the final values, or on a page that is, is not an included field and appears in neither part ([SPEC 6.3](../SPEC.md#63-issue-body-format), "Included fields").
-- **Issue check:** **applied only in the UI:** a hidden field takes no input, and on completion the library removes the value of every hidden field, but the library's validation accepts a value for a hidden field and does not validate it. The issue check MUST reject a value for a field that is hidden under the given values (a member in the data block, or a section with a value that is not empty), and MUST NOT apply a hidden field's other rules.
+- **Issue check:** **applied only in the UI:** a hidden field takes no input, and on completion the library removes the value of every hidden field (in a [record form](#record-forms), as soon as the field is hidden), but the library's validation accepts a value for a hidden field and does not validate it. The issue check MUST reject a value for a field that is hidden under the given values (a member in the data block, or a section with a value that is not empty), and MUST NOT apply a hidden field's other rules.
 - **Issue template output:** dropped; the field is always emitted, and not required ([SPEC 6.5](../SPEC.md#65-issue-template-output); [`isRequired`](#isrequired-and-requiredif)).
 
 A field that depends on another field of its page SHOULD have a `visibleIf` that hides it until that field is answered: see [Dependent fields](#dependent-fields).
@@ -353,12 +356,13 @@ The issue check evaluates them with the form library on the given values, so the
 
 A field whose choices, value, requiredness, or rules depend on another field SHOULD NOT be shown before that field is answered, so that the requester does not read or fill in something that is about to change. The linter reports a field that does not follow this rule as a warning ([lint-rules.md](lint-rules.md): `dependent-field-not-hidden`, `dependency-on-later-page`). The reasons are in [decision 41](decisions.md#41-a-field-is-hidden-until-the-fields-it-depends-on-are-answered-a-rule-for-form-authors-checked-by-a-lint-warning).
 
-**Depends on.** A field *depends on* another field of the form, its *dependency*, when one of these refers to that field, by `{name}` in an expression or by name in `fields`:
+**Depends on.** A field *depends on* another field of the form, its *dependency*, when one of these refers to that field, by `{name}` in an expression or by name in `fields`, or when the field has a `currentValue` and the other field is the record field:
 
 | Property of the field | Counts | What changes with the dependency |
 | --- | --- | --- |
 | `choicesVisibleIf`, a choice's `visibleIf`, a choice's `enableIf` | Yes | The choices offered |
 | `defaultValueExpression` | Yes | The value |
+| `currentValue` | Yes, on the record field | The value |
 | `requiredIf` | Yes | Whether a value is required |
 | An `expression` validator's `expression` | Yes | Whether the value is accepted |
 | A `check` validator's `fields` | Yes | Whether the value is accepted |
@@ -397,9 +401,89 @@ The rule is about direct dependencies. In a chain, where C depends on B and B de
 
 Any other condition is reported, including one that happens to be false while `a` is empty, such as `{a} > 0`, `{a} != 'x'`, `!({a} empty)`, a comparison with another field, or `iif`. Prefix it with `{a} notempty and`.
 
-**When the field appears.** When the field becomes visible, its `defaultValueExpression` is applied, and recomputed while its dependencies change, until the requester edits the field. Hidden again, the field is not an included field; a value the requester entered is kept while the form is open and is removed on completion if the field is still hidden. (Verified with `survey-core` 3.2.7 without a browser and in a browser; pinned in [`src/supported-subset.test.ts`](../src/supported-subset.test.ts).)
+**When the field appears.** When the field becomes visible, its `defaultValueExpression` is applied, and recomputed while its dependencies change, until the requester edits the field. Hidden again, the field is not an included field; a value the requester entered is kept while the form is open and is removed on completion if the field is still hidden. In a [record form](#record-forms), the value is removed when the field is hidden. (Verified with `survey-core` 3.2.7 without a browser and in a browser; pinned in [`src/supported-subset.test.ts`](../src/supported-subset.test.ts).)
 
 **Consequences.** A field that follows the rule has `visibleIf`, so everything stated for [`visibleIf`](#visibleif-on-a-field-or-a-page) applies: it is not an included field while hidden, its rules are not applied while hidden, the issue check rejects a value for it when the given values hide it, and in an emitted issue form it is not required ([issue-template-output.md](issue-template-output.md#what-an-emitted-issue-form-drops)).
+
+## Record forms
+
+A *record form* changes an existing record: the requester selects the record, sees its current values, and edits only what should change. The issue contains only the changes. Record, record field, current value, and unchanged field are defined in [SPEC section 4](../SPEC.md#4-terminology); the reasons for this design are in [decision 46](decisions.md#46-a-form-that-changes-a-record-starts-at-its-current-values-and-writes-only-the-changes).
+
+```yaml
+recordField: account
+pages:
+  - name: target
+    elements:
+      - type: dropdown
+        name: account
+        title: Account
+        isRequired: true
+        referenceData: accounts
+  - name: settings
+    elements:
+      - type: dropdown
+        name: group
+        title: Group
+        currentValue: groupNow
+        choices: [ops, dev]
+      - type: comment
+        name: remarks
+        title: Remarks
+        currentValue: remarksNow
+      - type: text
+        name: reason
+        title: Reason for the change
+```
+
+with the records in `data/accounts.yaml`:
+
+```yaml
+defaultLocale: en
+choices:
+  - value: web-admin
+    text: Web administrator
+    groupNow: ops
+    remarksNow: ""
+```
+
+Here `group` starts at `ops` and `remarks` starts empty when the requester selects "Web administrator". `reason` has no current value and behaves as in any other form.
+
+**`recordField`** is a property of the form. It MUST be the `name` of a `dropdown` with `referenceData` that is required, by `isRequired: true` or by the form's JSON Schema. The file's rows are the records. At least one field of the form MUST have `currentValue`.
+
+**`currentValue`** is a property of a `text`, `comment`, or `dropdown` field. It names the attribute ([reference-data.md](reference-data.md#row)) of the records that holds the field's current value. An empty string means that the field is empty.
+
+- The form MUST have a `recordField`, and the field MUST NOT be the record field.
+- The field MUST NOT have `defaultValueExpression`.
+- Every record's value MUST be one the field can hold: for a `dropdown`, the `value` of one of its choices, from `choices` or `referenceData`, or the empty string; for a `text` field, without a line break.
+- Every record's values SHOULD satisfy the field's rules. The requester has to correct one that does not before completing the form.
+- Current values are compared after the normalization of [SPEC 6.3](../SPEC.md#63-issue-body-format), so white space at either end is not a change.
+
+A field with a current value depends on the record field ([Dependent fields](#dependent-fields)). The record field SHOULD be alone on the first page.
+
+**In the form site.**
+
+- Selecting a record gives every shown field with a current value that value. Selecting another record replaces the values and discards the requester's edits to these fields, without asking. Other fields keep their values.
+- A hidden field holds no value, so a condition that refers to it reads an empty value. When the field is shown, it starts at its current value again, without an earlier edit.
+- If the current value is a choice that is hidden or disabled when the field is shown, the field starts empty and shows a notice with the current value. Left empty, it is an unchanged field, so the requester cannot ask in the form to empty it; a draft can, with `null`. If a change to another field makes the choice available, an empty field is set to its current value.
+- While a field is changed, it is marked, and the current value and an undo button are shown below it. This moves no other field.
+- When a change to another field with a current value hides or disables a field's choice, the field becomes empty and counts as changed. Undoing the other change does not restore it; its own undo button does.
+- The rules apply to every shown field, unchanged fields included. A current value that breaks a rule has to be corrected before the form can be completed.
+- The form cannot be completed while no field with a current value has changed, even if other fields have been filled in.
+
+**In the values of an issue.** The members of the data block's `fields`, the values of a draft ([issue-check.md](issue-check.md#draft-mode)), and those of a fixture case ([fixture-tests.md](fixture-tests.md#case)) have the same meaning for a field with a current value:
+
+| Member | Meaning |
+| --- | --- |
+| Absent | No change is requested. This includes a field that the requested values hide |
+| `null` | A request to empty the field |
+| A value | A request to set the field to that value |
+
+Every other field is written as in any form, `null` when it is empty.
+
+- **SPEC 6.1:** changing a record.
+- **Issue body:** an unchanged field appears in neither part.
+- **Issue check:** the form's rules are evaluated on the values the issue states, together with the current values of the shown fields it leaves out. For a field it leaves out, only the violations that the changes to fields with a current value cause are reported, not those that are there without them. **Applied only in the UI:** the requester cannot complete the form without a change; the issue check MUST reject an issue that selects a record and states no field with a current value (`no-change`, [issue-check-rules.md](issue-check-rules.md)). A stated value MAY equal the current value; the form's rules apply to it as to any stated value.
+- **Issue template output:** none. A form with `recordField` MUST NOT have `emitIssueForm: true`.
 
 ## Set by the form site
 
@@ -409,7 +493,7 @@ These library settings are set by the form site and the browserless evaluation, 
 | --- | --- | --- |
 | `checkErrorsMode` | `onValueChanged` | [Decision 21](decisions.md#21-the-form-site-not-the-definition-sets-when-rules-are-evaluated) |
 | `textUpdateMode` | `onTyping` | [Decision 21](decisions.md#21-the-form-site-not-the-definition-sets-when-rules-are-evaluated) |
-| `clearInvisibleValues` | `onComplete` (the library's default): hidden fields' values are removed on completion | [Decision 24](decisions.md#24-supported-field-types-and-features) |
+| `clearInvisibleValues` | `onComplete` (the library's default): hidden fields' values are removed on completion. In a [record form](#record-forms), `onHiddenContainer`: a field's value is removed when the field or its page is hidden | [Decision 24](decisions.md#24-supported-field-types-and-features) |
 | `clearDisabledChoices` | `true`: a selected choice is removed when it becomes disabled. It is not a definition property in the library | [Decision 24](decisions.md#24-supported-field-types-and-features) |
 
 ## Not supported
@@ -429,7 +513,7 @@ Everything not listed above is unsupported. Common ones a form author may reach 
 | `file` | Not available: file attachments are a non-goal ([SPEC 9](../SPEC.md#9-non-goals)) |
 | `html`, `image`, `expression` (field type) | `description` for help text |
 | `showNoneItem`, `showSelectAllItem`, `showOtherItem`, `showCommentArea` | A choice with `isExclusive` for "None"; a separate `text` field for "Other" |
-| `defaultValue` | `defaultValueExpression` with a literal (`"'value'"`) |
+| `defaultValue` | `defaultValueExpression` with a literal (`"'value'"`); `currentValue` for the values of an existing record ([Record forms](#record-forms)) |
 | `readOnly` | `enableIf: "false"` |
 | `setValueIf`, `setValueExpression`, `resetValueIf`, `triggers`, `calculatedValues` | `defaultValueExpression` |
 | `choicesByUrl` | `referenceData` ([reference-data.md](reference-data.md)) |

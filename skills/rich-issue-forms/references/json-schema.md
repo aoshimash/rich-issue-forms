@@ -77,7 +77,7 @@ For each keyword:
 
 ### Hidden and read-only fields
 
-The schema's rules apply where the form's own rules do: not to a field that is hidden ([`visibleIf`](form-definition.md#visibleif-on-a-field-or-a-page)) or read-only ([`enableIf`](form-definition.md#enableif-on-a-field)) under the values. A field the schema requires that the form hides is therefore not an included field, and its member is absent from the data block. The data made from such an issue can fail the schema's `required`; a form that hides a field the schema requires accepts that, and the check of that data is the issue consumer's.
+The schema's rules apply where the form's own rules do: not to a field that is hidden ([`visibleIf`](form-definition.md#visibleif-on-a-field-or-a-page)) or read-only ([`enableIf`](form-definition.md#enableif-on-a-field)) under the values. A field the schema requires that the form hides is therefore not an included field, and its member is absent from the data block. The data made from such an issue can fail the schema's `required`; a form that hides a field the schema requires accepts that, and the check of that data is the issue consumer's. In a [record form](form-definition.md#record-forms), the member of an unchanged field is absent too, so the data has to be completed from the record before it is checked against the schema.
 
 ### Messages
 
