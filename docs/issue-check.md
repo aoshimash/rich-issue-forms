@@ -181,7 +181,7 @@ Disagreement reasons:
 
 | `reason` | Meaning |
 | --- | --- |
-| `trailing-text` | The body has text after the data block. The LF that ends the `</details>` line is not text after it |
+| `trailing-text` | The body has text after the data block. The LF that ends the `</details>` line is not text after it, and neither are the attachments of a form that asks for them ([Attachments](form-definition.md#attachments)) |
 | `parts-differ` | The human-readable part differs from the one written from the data block's values with the form definition |
 | `unrenderable-value` | The member of `fields` for `field` has a value that cannot be written, so the parts are not compared. The value itself is also reported as a violation |
 

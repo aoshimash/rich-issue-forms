@@ -625,6 +625,43 @@ button.rif-step-label:hover {
   margin: var(--rif-space-2) 0 var(--rif-space-4);
 }
 
+/* What to attach on GitHub, at the end of a form's last page and in the
+   notice after completion. */
+.rif-attach-area {
+  width: 100%;
+}
+
+.rif-attach-area:empty {
+  display: none;
+}
+
+.rif-attach {
+  padding: var(--rif-space-4);
+  border-radius: var(--rif-radius);
+  background: var(--rif-page);
+}
+
+.rif-outcome .rif-attach {
+  margin: var(--rif-space-5) 0;
+}
+
+.rif-attach-heading {
+  margin: 0 0 var(--rif-space-1);
+  font-size: var(--rif-text-md);
+  font-weight: 600;
+  line-height: var(--rif-line);
+}
+
+.rif-attach-what {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rif-attach-how {
+  margin: var(--rif-space-1) 0 0;
+  color: var(--rif-text-muted);
+}
+
 /* A code field: the text as its code block shows it. */
 #form-site .rif-code textarea {
   font-family: var(--rif-font-mono);

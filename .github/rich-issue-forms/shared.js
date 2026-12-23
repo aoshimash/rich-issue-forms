@@ -6703,6 +6703,42 @@ function descriptionSummary(description) {
 	if (block === void 0) return "";
 	return (block.kind === "list" ? block.items[0] ?? "" : block.text).replaceAll("\n", " ");
 }
+// src/attachments.ts
+var ATTACHMENTS_COMMENT = "<!-- Attach files below this line. -->";
+var URL = String.raw`https://github\.com/user-attachments/(?:assets/[0-9A-Fa-f-]{36}|files/\d+/[^\s()<>"]+)`;
+var ELEMENT = /<img((?: [a-z]+="[^"<>\r\n]*")+) ?\/?>/y;
+var ELEMENT_SOURCE = new RegExp(` src="${URL}"`);
+var MARKDOWN = new RegExp(String.raw`!?\[(?:\\.|[^\\\[\]\r\n])*\]\(${URL}\)`, "y");
+var VIDEO = new RegExp(String.raw`${URL}(?=\s|$|### )`, "y");
+var SPACE = /\s+/y;
+function attachmentsLength(text) {
+	let end = 0;
+	const skip = (expression) => {
+		expression.lastIndex = end;
+		const match = expression.exec(text);
+		if (match !== null) end += match[0].length;
+		return match;
+	};
+	for (;;) {
+		skip(SPACE);
+		const start = end;
+		const image = skip(ELEMENT);
+		if (image !== null) {
+			if (ELEMENT_SOURCE.test(image[1] ?? "")) continue;
+			return start;
+		}
+		if (skip(MARKDOWN) === null && skip(VIDEO) === null) return end;
+	}
+}
+function withoutLeadingAttachments(text) {
+	const length = attachmentsLength(text);
+	return text.slice(0, length).trim() === "" ? text : text.slice(length);
+}
+function isAttachments(text) {
+	const start = text.trimStart();
+	const rest = start.startsWith("<!-- Attach files below this line. -->") ? start.slice(38) : start;
+	return attachmentsLength(rest) === rest.length;
+}
 // src/text.ts
 function normalizeText(value) {
 	return value.replace(/\r\n?/g, "\n").trim();
@@ -91107,6 +91143,14 @@ var MESSAGES = {
 		default: "Edit your answers",
 		ja: "入力内容を修正"
 	},
+	attach: {
+		default: "You attach files on GitHub",
+		ja: "ファイルは GitHub の画面で添付します"
+	},
+	howToAttach: {
+		default: "On the new-issue page, drag them to the end of the issue body, or paste them there.",
+		ja: "Issue の作成ページで、本文のいちばん下にドラッグするか、貼り付けてください。"
+	},
 	steps: {
 		default: "Steps",
 		ja: "手順"
@@ -91302,6 +91346,11 @@ for (const name of [
 	"recordField"
 ]) if (!Serializer.findProperty("survey", name)) Serializer.addProperty("survey", {
 	name,
+	visible: false
+});
+if (!Serializer.findProperty("survey", "attachments")) Serializer.addProperty("survey", {
+	name: "attachments:text",
+	isLocalizable: true,
 	visible: false
 });
 for (const type of [
@@ -91898,9 +91947,10 @@ function completion(definition, names, values) {
 	}
 }
 function body(definition, written) {
-	const block = dataBlock(definition, written);
-	if (written.length === 0) return block;
-	return `${humanReadablePart(written)}\n\n${block}`;
+	const parts = [dataBlock(definition, written)];
+	if (written.length > 0) parts.unshift(humanReadablePart(written));
+	if (definition.attachments !== void 0) parts.push(`${ATTACHMENTS_COMMENT}\n`);
+	return parts.join("\n\n");
 }
 function humanReadablePart(written) {
 	return written.map(([field, value]) => section(field, value)).join("\n\n");
@@ -92045,7 +92095,8 @@ function isFieldValue(value) {
 }
 function compareParts(definition, read) {
 	const found = [];
-	if (read.trailingText !== null) found.push({
+	const attachments = definition.attachments !== void 0;
+	if (read.trailingText !== null && !(attachments && isAttachments(read.trailingText))) found.push({
 		reason: "trailing-text",
 		text: read.trailingText
 	});
@@ -92066,7 +92117,7 @@ function compareParts(definition, read) {
 	}
 	if (renderable) {
 		const expected = humanReadablePart(written);
-		if (expected !== read.humanReadablePart) found.push({
+		if (expected !== (attachments ? withoutLeadingAttachments(read.humanReadablePart) : read.humanReadablePart)) found.push({
 			reason: "parts-differ",
 			expected
 		});
@@ -92642,6 +92693,7 @@ var SUPPORTED_PROPERTIES = {
 		"issueMetadata",
 		"emitIssueForm",
 		"recordField",
+		"attachments",
 		"schema",
 		"pages"
 	],
@@ -92760,6 +92812,7 @@ var FormReader = class {
 		if (has(value, "issueMetadata")) this.checkIssueMetadata(value.issueMetadata);
 		if (has(value, "schema")) checkIdentifier(value.schema, ["schema"], "a JSON Schema name", reporter);
 		if (has(value, "recordField") && expectString(value.recordField, ["recordField"], reporter)) outline.recordField = value.recordField;
+		if (has(value, "attachments")) checkLocalizable(value.attachments, ["attachments"], reporter);
 		if (expectKey(value, "pages", [], reporter)) expectSequence(value.pages, ["pages"], reporter)?.forEach((page, index) => {
 			this.checkPage(page, index);
 		});

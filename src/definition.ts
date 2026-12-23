@@ -3,10 +3,10 @@
 import type { InputType } from "./input-type";
 import { defaultText, type LocalizableString } from "./locale";
 
-// A form definition is the form library's survey JSON with seven properties
+// A form definition is the form library's survey JSON with eight properties
 // added: `formId`, `defaultLocale`, `issueTitle`, `fixedValues`,
-// `issueMetadata`, `emitIssueForm`, and `recordField` (decisions 20, 25, 52, 35,
-// and 46), and one on a field, `currentValue` (decision 46). src/form.ts registers them with the
+// `issueMetadata`, `emitIssueForm`, `recordField`, and `attachments` (decisions
+// 20, 25, 52, 35, 46, and 58), and one on a field, `currentValue` (decision 46). src/form.ts registers them with the
 // library, which keeps their values as written and does not interpret them.
 //
 // Typed here are the properties this project reads; the library reads the rest.
@@ -24,6 +24,8 @@ export interface FormDefinition {
   emitIssueForm?: boolean;
   // The field that selects the record the form changes (src/record.ts).
   recordField?: string;
+  // What the requester is asked to attach on GitHub.
+  attachments?: LocalizableString;
   pages: PageElement[];
   [property: string]: unknown;
 }

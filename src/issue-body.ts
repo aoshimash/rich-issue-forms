@@ -10,6 +10,11 @@
 // (`checkbox`, `tagbox`).
 import type { Question } from "survey-core";
 import {
+  ATTACHMENTS_COMMENT,
+  isAttachments,
+  withoutLeadingAttachments,
+} from "./attachments";
+import {
   areCustomEntries,
   ENTRY_SEPARATOR,
   type NamedChoice,
@@ -400,9 +405,13 @@ function completion(
 }
 
 function body(definition: FormDefinition, written: [Field, DataValue][]) {
-  const block = dataBlock(definition, written);
-  if (written.length === 0) return block;
-  return `${humanReadablePart(written)}\n\n${block}`;
+  const parts = [dataBlock(definition, written)];
+  if (written.length > 0) parts.unshift(humanReadablePart(written));
+  // It ends with an LF, so that a file attached at the end is on its own line.
+  if (definition.attachments !== undefined) {
+    parts.push(`${ATTACHMENTS_COMMENT}\n`);
+  }
+  return parts.join("\n\n");
 }
 
 function humanReadablePart(written: [Field, DataValue][]): string {
@@ -665,7 +674,8 @@ function isFieldValue(value: JsonValue): value is FieldValue {
 
 // Why the two parts of a body with a well-formed data block disagree.
 export type Disagreement =
-  // SPEC 6.3: text after the data block.
+  // SPEC 6.3: text after the data block, other than the attachments of a form
+  // that asks for them.
   | { reason: "trailing-text"; text: string }
   // The human-readable part differs from the one written from the data block.
   | { reason: "parts-differ"; expected: string }
@@ -685,7 +695,11 @@ export function compareParts(
   read: Extract<ReadBody, { kind: "data-block" }>,
 ): Disagreement[] {
   const found: Disagreement[] = [];
-  if (read.trailingText !== null) {
+  const attachments = definition.attachments !== undefined;
+  if (
+    read.trailingText !== null &&
+    !(attachments && isAttachments(read.trailingText))
+  ) {
     found.push({ reason: "trailing-text", text: read.trailingText });
   }
   const written: [Field, DataValue][] = [];
@@ -702,7 +716,10 @@ export function compareParts(
   }
   if (renderable) {
     const expected = humanReadablePart(written);
-    if (expected !== read.humanReadablePart) {
+    const given = attachments
+      ? withoutLeadingAttachments(read.humanReadablePart)
+      : read.humanReadablePart;
+    if (expected !== given) {
       found.push({ reason: "parts-differ", expected });
     }
   }

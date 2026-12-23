@@ -82,6 +82,7 @@ Each row names a sample that shows the feature, and the section of the format re
 | Choices from a data file, filtered by another field | [access-request](../../rich-issue-forms/forms/access-request.yaml): the systems of the chosen team | [Reference data](../reference-data.md#a-field-that-takes-its-choices-from-reference-data), [dependent choices](../reference-data.md#dependent-choices) |
 | A few choices, all in view, selected with one click | [bug-report](../../rich-issue-forms/forms/bug-report.yaml): whether the bug can be reproduced | [`radiogroup`](../form-definition.md#radiogroup) |
 | A date, a date and time, or a number | [field-types](../../rich-issue-forms/forms/field-types.yaml): the start date and the number of seats | [Dates and numbers](../form-definition.md#dates-and-numbers) |
+| Screenshots or other files | [bug-report](../../rich-issue-forms/forms/bug-report.yaml): screenshots, attached on GitHub | [Attachments](../form-definition.md#attachments) |
 | A log or a file's text, shown in the issue as it was pasted | [bug-report](../../rich-issue-forms/forms/bug-report.yaml): the logs | [Code](../form-definition.md#code) |
 | A list built one entry at a time, by typing part of a name | [field-types](../../rich-issue-forms/forms/field-types.yaml): the systems | [`tagbox`](../form-definition.md#tagbox) |
 | A change to something that exists: its current values filled in, only the changes in the issue | None. Example in the reference | [Record forms](../form-definition.md#record-forms) |

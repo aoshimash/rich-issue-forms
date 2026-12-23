@@ -15,6 +15,7 @@ import {
   setFaultPolicy,
 } from "./custom-check";
 import { addTypedEntriesOnLeave, typedEntryFields } from "./custom-entries";
+import type { FormDefinition } from "./definition";
 import { descriptionHtml } from "./description";
 import { createForm } from "./form";
 import { drawSteps } from "./form-steps";
@@ -283,8 +284,28 @@ function pasteBlocks(
   ];
 }
 
+// What the requester is asked to attach on GitHub, if anything.
+function attachmentNote(
+  { attachments, defaultLocale }: FormDefinition,
+  locale: string,
+): HTMLElement[] {
+  if (attachments === undefined) return [];
+  const note = element("section", "rif-attach");
+  note.append(
+    element("h2", "rif-attach-heading", message("attach", locale)),
+    element(
+      "p",
+      "rif-attach-what",
+      localize(attachments, locale, defaultLocale),
+    ),
+    element("p", "rif-attach-how", message("howToAttach", locale)),
+  );
+  return [note];
+}
+
 function outcomePanel(
   outcome: Outcome,
+  definition: FormDefinition,
   locale: string,
   redraw: () => void,
   edit: () => void,
@@ -317,6 +338,7 @@ function outcomePanel(
   if (handover.kind === "clipboard") {
     panel.append(...pasteBlocks(outcome, handover, text, redraw));
   }
+  panel.append(...attachmentNote(definition, locale));
   // Requesters come back to this page after creating the issue, and the page
   // cannot tell whether they did. What leads to a second issue is therefore
   // offered only for an issue not created yet, and not as the primary action
@@ -402,13 +424,30 @@ function renderForm(root: HTMLElement, data: FormData): void {
       ...(outcome === undefined
         ? []
         : [
-            outcomePanel(outcome, current, drawOutcome, () => {
+            outcomePanel(outcome, data.definition, current, drawOutcome, () => {
               edit();
               steps.focusCurrent();
             }),
           ]),
     );
   };
+  // GitHub's page opens at once on completion, so the last page says already
+  // what follows there.
+  const attachArea = element("div", "rif-attach-area");
+  const drawAttach = () => {
+    const last = model.state === "running" && model.isLastPage;
+    attachArea.replaceChildren(
+      ...(last ? attachmentNote(data.definition, current) : []),
+    );
+  };
+  // At the end of the page that is shown, above its buttons. Empty except on the
+  // last page, which can change with the requester's answers.
+  model.onAfterRenderPage.add((_, { htmlElement }) => {
+    htmlElement.append(attachArea);
+  });
+  model.onCurrentPageChanged.add(drawAttach);
+  model.onPageVisibleChanged.add(drawAttach);
+  model.onComplete.add(drawAttach);
   // Shows the completed form again with its values, so that a mistake noticed
   // on GitHub does not mean filling in the form from the start.
   const edit = (page?: PageModel) => {
@@ -418,6 +457,7 @@ function renderForm(root: HTMLElement, data: FormData): void {
       reopen(model);
     }
     if (page !== undefined) model.currentPage = page;
+    drawAttach();
     steps.redraw();
   };
   const steps = drawSteps(model, () => current, edit);
@@ -456,6 +496,7 @@ function renderForm(root: HTMLElement, data: FormData): void {
       ...(intro.trim() === "" ? [] : nodesOf(descriptionHtml(intro))),
     );
     drawOutcome();
+    drawAttach();
     steps.redraw();
     redrawNotes?.();
   };

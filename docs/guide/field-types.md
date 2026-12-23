@@ -87,3 +87,7 @@ With [`allowCustomChoices: true`](../form-definition.md#custom-entries), the req
 With `allowCustomChoices: true` and no choices, the requester types each entry. Use it for values that you cannot list, such as host names. A `regex` validator checks the format of every entry.
 
 <img src="../images/field-types/tagbox-custom.png" alt="A field named Host names with three entries added: web-1, web-2, and db-1" width="600">
+
+## Files
+
+A form has no field for a file: the requester attaches files on GitHub's new-issue page. With [`attachments`](../form-definition.md#attachments), the form's last page and the page after it say what to attach and where.

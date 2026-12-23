@@ -25,6 +25,10 @@ title:
 description:
   default: Tell us what went wrong and how to see it happen.
   ja: 何が起きたか、どうすれば再現できるかを教えてください。
+# Attached on GitHub's new-issue page; a form site cannot take files.
+attachments:
+  default: Screenshots or a screen recording that show the problem.
+  ja: 問題が分かるスクリーンショットや画面の録画。
 
 pages:
   - name: problem
