@@ -1,0 +1,47 @@
+# What each input type looks like
+
+This guide is for the form author who is deciding which type to give a field. It shows a picture of every input type that a form can have. To try them, open the sample form [Every input type](https://aoshimash.github.io/rich-issue-forms/forms/field-types/). Its definition, [field-types.yaml](../../rich-issue-forms/forms/field-types.yaml), has the YAML of every field below.
+
+Each heading is the `type` that you write in the form definition, and links to its section in the format reference. For the four types with a list of choices, [Choosing a type for a choice list](../form-definition.md#choosing-a-type-for-a-choice-list) says which one fits.
+
+## Written by the requester
+
+### [`text`](../form-definition.md#text)
+
+One line of text, such as a summary, a name, or a version. Add a rule to check the format while the requester types ([`validators`](../form-definition.md#validators-regex-and-expression)).
+
+<img src="../images/field-types/text.png" alt="A field named Summary with one line of text" width="600">
+
+### [`comment`](../form-definition.md#comment)
+
+Text of several lines, such as steps or a reason.
+
+<img src="../images/field-types/comment.png" alt="A field named Steps to reproduce with three lines of text in a taller box" width="600">
+
+## One choice from a list
+
+### [`radiogroup`](../form-definition.md#radiogroup)
+
+Every choice is on the page from the start, and one click selects it. Use it for a few choices.
+
+<img src="../images/field-types/radiogroup.png" alt="A field named How often does it happen? with three radio buttons, the second one selected" width="600">
+
+### [`dropdown`](../form-definition.md#dropdown)
+
+The list opens when the requester selects the field, and typing filters it. Use it for a list too long to read.
+
+<img src="../images/field-types/dropdown.png" alt="A field named Team with its list open, showing five teams" width="600">
+
+## Several choices from a list
+
+### [`checkbox`](../form-definition.md#checkbox)
+
+Every choice is on the page from the start. Use it for a few choices. A choice such as "Every platform" can exclude the others ([choice `isExclusive`](../form-definition.md#choice-isexclusive)).
+
+<img src="../images/field-types/checkbox.png" alt="A field named Affected platforms with four checkboxes, two of them checked" width="600">
+
+### [`tagbox`](../form-definition.md#tagbox)
+
+The field shows only what the requester has added. Typing part of a name lists the choices that match. Use it for a list too long to read.
+
+<img src="../images/field-types/tagbox.png" alt="A field named Systems with two entries added, and the typed text search listing the two systems that match" width="600">

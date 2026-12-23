@@ -1,0 +1,26 @@
+# Fixture tests for the sample with every input type (docs/fixture-tests.md).
+form: field-types
+
+cases:
+  - name: every field filled in
+    values:
+      text: "Export button does nothing"
+      comment: "1. Open a report\n2. Select Export"
+      dropdown: "payments"
+      radiogroup: "sometimes"
+      checkbox: ["windows", "macos"]
+      tagbox: ["billing-api", "payments-db"]
+    expect: pass
+
+  - name: only the required field
+    values:
+      text: "Export button does nothing"
+    expect: pass
+
+  - name: every platform excludes the others
+    values:
+      text: "Export button does nothing"
+      checkbox: ["windows", "all"]
+    expect:
+      - field: checkbox
+        rule: exclusive-choice
