@@ -1,0 +1,16 @@
+# Sample navigation page that leads to a form of another page: the file
+# new-environment.yaml is in the folder above.
+title:
+  default: Environment requests
+  ja: 環境の依頼
+description:
+  default: Choose what to do with an environment.
+  ja: 環境に対して行うことを選んでください。
+choices:
+  - label:
+      default: Create a new environment
+      ja: 新しい環境を作成
+    description:
+      default: Uses the same form as "A new environment".
+      ja: 「新しい環境」と同じフォームを使います。
+    form: new-environment

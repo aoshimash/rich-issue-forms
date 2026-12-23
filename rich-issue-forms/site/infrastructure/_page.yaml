@@ -1,0 +1,27 @@
+# Sample navigation page: its forms are the files next to this one, and the
+# page below it is the folder environments/.
+title:
+  default: Infrastructure requests
+  ja: インフラの依頼
+description:
+  default: Choose the kind of infrastructure you need.
+  ja: 必要なインフラの種類を選んでください。
+choices:
+  - label:
+      default: A new environment
+      ja: 新しい環境
+    form: new-environment
+  - label:
+      default: A DNS record change
+      ja: DNS レコードの変更
+    description:
+      default: This form's default language is Japanese.
+      ja: このフォームの既定の言語は日本語です。
+    form: dns-change
+  - label:
+      default: Environments
+      ja: 環境
+    description:
+      default: Everything about environments
+      ja: 環境に関するすべて
+    page: environments

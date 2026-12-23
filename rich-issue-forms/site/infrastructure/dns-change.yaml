@@ -5,7 +5,6 @@
 # depends on another field (rich-issue-forms/checks/dns-record-value.mjs), a
 # computed default value, and a page shown only when a record is deleted.
 # The format is described in docs/form-definition.md.
-formId: dns-change
 defaultLocale: ja
 
 issueTitle: "DNS {action}: {hostname} ({recordType})"

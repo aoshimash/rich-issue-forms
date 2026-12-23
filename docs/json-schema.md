@@ -12,7 +12,7 @@ The form definition stays the source of everything else: pages, `visibleIf`, `re
 
 ## Files
 
-Each JSON Schema file is one JSON file in the `schemas` directory next to the `forms` directory that holds the form definitions. Its name is its *JSON Schema name* followed by `.json`. A JSON Schema name MUST match `^[a-z0-9]+(-[a-z0-9]+)*$`, the pattern of a form ID ([site-definition.md](site-definition.md#identifiers)).
+Each JSON Schema file is one JSON file in the `schemas` directory next to the `site` directory that holds the form definitions. Its name is its *JSON Schema name* followed by `.json`. A JSON Schema name MUST match `^[a-z0-9]+(-[a-z0-9]+)*$`, the pattern of a form ID ([site-definition.md](site-definition.md#identifiers)).
 
 A form definition names its schema with the survey property `schema`:
 
@@ -21,7 +21,6 @@ A form definition names its schema with the survey property `schema`:
 | `schema` | No | A JSON Schema name. The form's fields are checked against `schemas/<schema>.json` |
 
 ```yaml
-formId: new-environment
 schema: environment-request
 ```
 

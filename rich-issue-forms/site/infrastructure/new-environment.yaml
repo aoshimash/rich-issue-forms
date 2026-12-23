@@ -2,7 +2,6 @@
 # written in YAML (decision 2). `formId`, `defaultLocale`, `issueTitle`,
 # `fixedValues`, and `emitIssueForm` are the five properties the form site adds
 # to the library's survey object (decisions 20, 25, and 35).
-formId: new-environment
 defaultLocale: en
 
 # The title of the created issue, in the default locale. `{environmentName}`

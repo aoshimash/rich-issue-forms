@@ -39,8 +39,7 @@ export const RUNTIME_LICENSES = "licenses.txt";
 export const CHECKS_ASSETS_DIR = "checks";
 
 export interface GenerateOptions {
-  // Holds `site.yaml` (the site definition), `forms/*.yaml` (form
-  // definitions), `data/*.yaml` (reference data files), and `checks/*.mjs`
+  // Holds `site/` (the site definition and the form definitions), `data/*.yaml` (reference data files), and `checks/*.mjs`
   // (custom checks).
   inputDir: string;
   // Must not exist yet, or be empty.

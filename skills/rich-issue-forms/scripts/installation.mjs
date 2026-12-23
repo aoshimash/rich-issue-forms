@@ -324,9 +324,20 @@ function status(root) {
       list("References", state.references.map(describe));
     }
   }
-  console.log(
-    `Definitions: ${existsSync(join(root, DEFINITIONS_DIR, "site.yaml")) ? `${DEFINITIONS_DIR}/site.yaml exists` : `${DEFINITIONS_DIR}/site.yaml does not exist`}`,
-  );
+  console.log(`Definitions: ${definitionsOf(root)}`);
+}
+
+// Releases up to 2.0.0 read the site definition from `site.yaml` and the form
+// definitions from `forms/`; later ones read both from `site/`.
+function definitionsOf(root) {
+  const outdated = ["site.yaml", "forms"]
+    .map((name) => `${DEFINITIONS_DIR}/${name}`)
+    .filter((path) => existsSync(join(root, path)));
+  if (outdated.length > 0) {
+    return `${outdated.join(" and ")}, in the layout of an earlier release`;
+  }
+  const page = `${DEFINITIONS_DIR}/site/_page.yaml`;
+  return `${page} ${existsSync(join(root, page)) ? "exists" : "does not exist"}`;
 }
 
 // What update would do with the references, for the status output.

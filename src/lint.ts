@@ -1,7 +1,13 @@
 // The linter: reads the site definition and the form definitions from an
 // input directory and reports every finding, with its file and location
 // (SPEC 6.2, 6.6). docs/lint-rules.md lists the findings.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 import { isMap, isScalar, isSeq, LineCounter, type Node } from "yaml";
 import type { CheckFunction } from "./custom-check";
@@ -32,7 +38,7 @@ import {
   rules,
   type Severity,
 } from "./lint-rules";
-import { checkSiteDefinition, type FormTarget } from "./lint-site";
+import { checkPageFile, type PageCheck } from "./lint-site";
 import { isRecord } from "./lint-values";
 import { isUsable, type LoadedChecks, loadChecks, ticks } from "./load-checks";
 import { defaultText } from "./locale";
@@ -41,12 +47,24 @@ import {
   type ReferenceData,
   resolveReferenceData,
 } from "./reference-data";
-import { IDENTIFIER, type SiteDefinition } from "./site-definition";
+import {
+  IDENTIFIER,
+  type NavigationPage,
+  type PageFile,
+  type SiteDefinition,
+} from "./site-definition";
+import {
+  PAGE_FILE,
+  readSiteFolder,
+  SITE_DIR,
+  type SiteFolder,
+} from "./site-folders";
 import { parseStrictJson } from "./strict-json";
 import { parseYamlDocument } from "./yaml";
 
-export const SITE_FILE = "site.yaml";
-export const FORMS_DIR = "forms";
+// What releases up to 2.0.0 read instead of `site/`.
+const OUTDATED_SITE_FILE = "site.yaml";
+const OUTDATED_FORMS_DIR = "forms";
 
 export interface Finding {
   // The file's path: the input directory joined with the file's name.
@@ -65,7 +83,7 @@ export interface LintResult {
   findings: Finding[];
   // Set when the site definition has no error.
   site?: SiteDefinition;
-  // Every form definition without an error, by form ID, in file name order,
+  // Every form definition without an error, by form ID, in folder order,
   // with its reference data resolved into choices (src/reference-data.ts).
   // A form that refers to a reference data file with an error, or names a
   // custom check that cannot be used, is left out.
@@ -214,6 +232,10 @@ function finding(file: string, rule: RuleId, message: string): Finding {
   };
 }
 
+// What IDENTIFIER accepts, for messages.
+const IDENTIFIER_RULE =
+  "lowercase ASCII letters and digits in groups joined by single hyphens";
+
 // The `.yaml` files of a directory, by name, in name order.
 function yamlFiles(dir: string): string[] {
   return existsSync(dir)
@@ -294,7 +316,7 @@ function lintReferenceData(inputDir: string): {
       source.addIssue({
         rule: "invalid-identifier",
         path: [],
-        message: `reference data name "${dataName}" (the file name without .yaml) must be lowercase ASCII letters and digits in groups joined by single hyphens`,
+        message: `reference data name "${dataName}" (the file name without .yaml) must be ${IDENTIFIER_RULE}`,
       });
       continue;
     }
@@ -312,16 +334,21 @@ function lintReferenceData(inputDir: string): {
 // A form definition file, checked on its own.
 interface FormFile {
   source: SourceFile;
+  // The file's name without `.yaml`; absent when it is not a valid form ID.
+  formId?: string;
+  // The page whose folder holds the file.
+  page: SitePage;
   // Absent when the file is not valid YAML.
   check?: FormCheck;
   // The JSON Schema file it names, if it names one with a valid name.
   schema?: SchemaFile;
 }
 
-// Reads and checks the form definition files of `forms/`, in name order, and
-// the JSON Schema files they name, each once however many forms name it.
+// Reads and checks the form definition files in the folders of `pages`, and the
+// JSON Schema files they name, each once however many forms name it.
 function lintForms(
   inputDir: string,
+  pages: readonly SitePage[],
   data: ReadonlyMap<string, DataFile>,
   loaded: LoadedChecks,
 ): { forms: FormFile[]; schemas: SchemaFile[] } {
@@ -337,10 +364,18 @@ function lintForms(
     }
     return schema;
   };
-  const formsDir = join(inputDir, FORMS_DIR);
-  const forms = yamlFiles(formsDir).map((name): FormFile => {
-    const source = new SourceFile(join(formsDir, name));
-    if (!source.parsed) return { source };
+  const lintFile = (page: SitePage, file: string, name: string): FormFile => {
+    const source = new SourceFile(file);
+    const valid = IDENTIFIER.test(name);
+    if (!valid) {
+      source.addIssue({
+        rule: "invalid-identifier",
+        path: [],
+        message: `form ID "${name}" (the file name without .yaml) must be ${IDENTIFIER_RULE}`,
+      });
+    }
+    const form: FormFile = { source, page, ...(valid && { formId: name }) };
+    if (!source.parsed) return form;
     const schema = schemaOf(source.value);
     const check = checkFormDefinition(source.value, lookup, schema?.info);
     source.add(check.reporter.issues);
@@ -359,47 +394,165 @@ function lintForms(
         message: `no file ${use.name}.mjs in ${loaded.dir}`,
       });
     }
-    return { source, check, ...(schema && { schema }) };
-  });
+    return { ...form, check, ...(schema && { schema }) };
+  };
+  const forms = pages.flatMap((page) =>
+    page.folder.forms.map(({ path, name }) => lintFile(page, path, name)),
+  );
   return { forms, schemas: [...schemas.values()] };
 }
 
-// The site definition file, checked on its own.
-interface SiteFile {
-  findings: readonly Finding[];
-  // Absent when there is no file.
+// A navigation page: its folder, and its file, checked on its own.
+interface SitePage {
+  folder: SiteFolder;
+  // Absent when the folder has no page file.
   source?: SourceFile;
-  // The choices that target a form; absent when the file cannot be read.
-  targets?: FormTarget[];
+  // Absent also when the file is not valid YAML.
+  check?: PageCheck;
 }
 
-function lintSite(inputDir: string): SiteFile {
-  const file = join(inputDir, SITE_FILE);
-  if (!existsSync(file)) {
-    return {
-      findings: [
-        finding(
-          file,
-          "missing-site-definition",
-          "the input directory has no site definition",
-        ),
-      ],
-    };
+interface Site {
+  // Findings that belong to no page file.
+  findings: Finding[];
+  // Whether the directory still has the layout of an earlier release.
+  outdated: boolean;
+  // The top page first, each page before the pages below it.
+  pages: SitePage[];
+}
+
+function lintSite(inputDir: string): Site {
+  const siteFile = join(inputDir, OUTDATED_SITE_FILE);
+  const formsDir = join(inputDir, OUTDATED_FORMS_DIR);
+  const outdated = [
+    ...(existsSync(siteFile) ? [siteFile] : []),
+    ...(yamlFiles(formsDir).length > 0 ? [formsDir] : []),
+  ];
+  const findings = outdated.map((path) =>
+    finding(
+      path,
+      "outdated-layout",
+      `this is the layout of an earlier release, and is not read; move the definitions to ${SITE_DIR}/ as "Moving from an earlier layout" in site-definition.md of rich-issue-forms says`,
+    ),
+  );
+  const site: Site = { findings, outdated: outdated.length > 0, pages: [] };
+  const siteDir = join(inputDir, SITE_DIR);
+  const isFolder =
+    lstatSync(siteDir, { throwIfNoEntry: false })?.isDirectory() === true;
+  if (isFolder) {
+    lintFolder(readSiteFolder(siteDir, SITE_DIR), 0, site);
+  } else if (!site.outdated) {
+    findings.push(
+      finding(
+        siteDir,
+        "missing-site-definition",
+        "the input directory has no site definition",
+      ),
+    );
   }
-  const source = new SourceFile(file);
-  const { findings } = source;
-  if (!source.parsed) return { findings, source };
-  const { reporter, targets } = checkSiteDefinition(source.value);
-  source.add(reporter.issues);
-  return { findings, source, targets };
+  return site;
 }
 
-// The form definitions by form ID, in file name order. The first file that
+// Checks a folder of the site definition, and every folder in it, against the
+// page files. `depth` is 0 for the top page.
+function lintFolder(folder: SiteFolder, depth: number, site: Site): void {
+  const { findings } = site;
+  for (const path of folder.others) {
+    findings.push(
+      finding(
+        path,
+        "invalid-site-file",
+        `every file of the site definition is ${PAGE_FILE} or a form definition named <form ID>.yaml`,
+      ),
+    );
+  }
+  const page: SitePage = { folder };
+  site.pages.push(page);
+  if (folder.hasPageFile) {
+    page.source = new SourceFile(join(folder.path, PAGE_FILE));
+    if (page.source.parsed) {
+      page.check = checkPageFile(page.source.value, depth === 0);
+      page.source.add(page.check.reporter.issues);
+    }
+  } else {
+    findings.push(
+      finding(
+        join(folder.path, PAGE_FILE),
+        depth === 0 ? "missing-site-definition" : "missing-page-file",
+        `the folder has no ${PAGE_FILE}, which holds the page's title, description, and choices`,
+      ),
+    );
+  }
+  for (const { id, path } of page.check?.pages ?? []) {
+    if (folder.folders.some(({ name }) => name === id)) continue;
+    page.source?.addIssue({
+      rule: "missing-page",
+      path,
+      message: `no folder "${id}" next to this file`,
+    });
+  }
+  for (const child of folder.folders) {
+    if (!IDENTIFIER.test(child.name)) {
+      findings.push(
+        finding(
+          child.path,
+          "invalid-identifier",
+          `page identifier "${child.name}" (the folder's name) must be ${IDENTIFIER_RULE}`,
+        ),
+      );
+    } else if (depth === 0 && child.name === "forms") {
+      findings.push(
+        finding(
+          child.path,
+          "reserved-page-id",
+          'a child of the top page must not have the identifier "forms", the first segment of every form URL',
+        ),
+      );
+    } else if (page.check?.pages.every(({ id }) => id !== child.name)) {
+      findings.push(
+        finding(
+          child.path,
+          "unlisted-page",
+          `no choice of ${page.source?.file} leads to this page`,
+        ),
+      );
+    }
+    lintFolder(child, depth + 1, site);
+  }
+}
+
+// The tree of navigation pages, from page files and folders without an error.
+function siteDefinition(pages: readonly SitePage[]): SiteDefinition {
+  const byFolder = new Map(pages.map((page) => [page.folder, page]));
+  const fileOf = (folder: SiteFolder) =>
+    byFolder.get(folder)?.source?.value as PageFile;
+  const build = (folder: SiteFolder): NavigationPage => {
+    const { title, description, choices } = fileOf(folder);
+    return {
+      title,
+      description,
+      choices: choices.map(({ page, ...choice }) => {
+        const child = folder.folders.find(({ name }) => name === page);
+        return child === undefined
+          ? choice
+          : { ...choice, page: { id: child.name, ...build(child) } };
+      }),
+      forms: folder.forms.map(({ name }) => name),
+    };
+  };
+  const [top] = pages;
+  if (top === undefined) throw new Error("unreachable: no top page");
+  return {
+    defaultLocale: fileOf(top.folder).defaultLocale as string,
+    top: build(top.folder),
+  };
+}
+
+// The form definitions by form ID, in folder order. The first file that
 // declares a form ID has it; another one is reported.
 function declareForms(forms: readonly FormFile[]): Map<string, FormFile> {
   const declared = new Map<string, FormFile>();
   for (const form of forms) {
-    const formId = form.check?.formId;
+    const { formId } = form;
     if (formId === undefined) continue;
     const first = declared.get(formId);
     if (first === undefined) {
@@ -408,8 +561,8 @@ function declareForms(forms: readonly FormFile[]): Map<string, FormFile> {
     }
     form.source.addIssue({
       rule: "duplicate-form-id",
-      path: ["formId"],
-      message: `form ID "${formId}" is already declared in ${first.source.file}`,
+      path: [],
+      message: `form ID "${formId}" is already declared by ${first.source.file}`,
     });
   }
   return declared;
@@ -420,8 +573,8 @@ function declareForms(forms: readonly FormFile[]): Map<string, FormFile> {
 function checkIssueFormNames(declared: ReadonlyMap<string, FormFile>): void {
   const names = new Map<string, SourceFile>();
   for (const { source } of declared.values()) {
-    const definition = source.value as Record<string, unknown>;
-    if (definition.emitIssueForm !== true) continue;
+    const definition = source.value;
+    if (!isRecord(definition) || definition.emitIssueForm !== true) continue;
     const name = defaultText(definition.title);
     if (name === undefined) continue;
     const first = names.get(name);
@@ -437,35 +590,48 @@ function checkIssueFormNames(declared: ReadonlyMap<string, FormFile>): void {
   }
 }
 
-// Checks that each choice targets a form and each form is targeted.
+// Checks that each choice targets a form, and that each form is a choice of the
+// page whose folder holds it.
 function checkTargets(
-  { source: site, targets }: SiteFile,
+  { pages }: Site,
   forms: readonly FormFile[],
   declared: ReadonlyMap<string, FormFile>,
 ): void {
-  // Without a readable site definition, every form would be reported; the
-  // missing file or its syntax error is reported instead.
-  if (site === undefined || targets === undefined) return;
-  // A choice may target a form whose form ID is not known, because its file is
-  // not valid YAML or its formId is not valid.
-  if (forms.every(({ check }) => check?.formId !== undefined)) {
-    for (const { formId, path } of targets) {
-      if (declared.has(formId)) continue;
-      site.addIssue({
-        rule: "missing-form",
-        path,
-        message: `no form definition declares the form ID "${formId}"`,
-      });
+  // A choice may target a form whose file name is not a valid form ID.
+  if (forms.every(({ formId }) => formId !== undefined)) {
+    for (const { source, check } of pages) {
+      for (const { id, path } of check?.forms ?? []) {
+        if (declared.has(id)) continue;
+        source?.addIssue({
+          rule: "missing-form",
+          path,
+          message: `no form definition has the form ID "${id}"`,
+        });
+      }
     }
   }
-  const targeted = new Set(targets.map(({ formId }) => formId));
-  for (const [formId, { source }] of declared) {
-    if (targeted.has(formId)) continue;
-    source.addIssue({
-      rule: "untargeted-form",
-      path: ["formId"],
-      message: `no choice of the site definition targets the form "${formId}"`,
-    });
+  const targeted = new Set(
+    pages.flatMap(({ check }) => check?.forms.map(({ id }) => id) ?? []),
+  );
+  const allRead = pages.every(({ check }) => check !== undefined);
+  for (const [formId, { source, page }] of declared) {
+    // Without a readable page file, every form would be reported; the missing
+    // file or its syntax error is reported instead.
+    if (page.check === undefined) continue;
+    if (page.check.forms.some(({ id }) => id === formId)) continue;
+    if (targeted.has(formId)) {
+      source.addIssue({
+        rule: "unlisted-form",
+        path: [],
+        message: `other pages lead to the form "${formId}", and ${page.source?.file}, the page of its folder, does not; add a choice there, or move the file to the folder of a page that leads to it`,
+      });
+    } else if (allRead) {
+      source.addIssue({
+        rule: "untargeted-form",
+        path: [],
+        message: `no choice of the site definition targets the form "${formId}"`,
+      });
+    }
   }
 }
 
@@ -555,7 +721,10 @@ function resolveForms(
     // A form whose JSON Schema has an error is left out, like one whose
     // reference data has.
     if (schema !== undefined && schema.info === undefined) continue;
-    const definition = source.value as FormDefinition;
+    const definition = {
+      formId,
+      ...(source.value as Omit<FormDefinition, "formId">),
+    } as FormDefinition;
     const resolved = resolveReferenceData(definition, usable);
     if (definition.emitIssueForm === true)
       checkIssueFormOptions(definition, resolved, source);
@@ -567,8 +736,8 @@ function resolveForms(
   return resolvedForms;
 }
 
-// Lints the definitions in `inputDir`: `site.yaml`, `forms/*.yaml`,
-// `data/*.yaml`, and `checks/*.mjs`, the layout the site generator reads.
+// Lints the definitions in `inputDir`: the folders of `site/`, `data/*.yaml`,
+// and `checks/*.mjs`, the layout the site generator reads.
 // Loading the custom checks runs their top-level code (docs/custom-checks.md).
 // Throws only when a file cannot be read.
 export async function lintDefinitions(
@@ -589,15 +758,22 @@ export function lintLoaded(
   options: Pick<LintOptions, "issueForms"> = {},
 ): LintResult {
   const data = lintReferenceData(inputDir);
-  const { forms, schemas } = lintForms(inputDir, data.files, loaded);
   const site = lintSite(inputDir);
+  const { forms, schemas } = lintForms(
+    inputDir,
+    site.pages,
+    data.files,
+    loaded,
+  );
 
   const declared = declareForms(forms);
   checkIssueFormNames(declared);
   checkTargets(site, forms, declared);
   // A form definition that is not valid YAML, or that has an error, may refer
-  // to a file from a part that was not checked.
-  const formsChecked = forms.every(({ source }) => !source.hasErrors);
+  // to a file from a part that was not checked. One in the layout of an earlier
+  // release is not read at all.
+  const formsChecked =
+    !site.outdated && forms.every(({ source }) => !source.hasErrors);
   if (formsChecked) checkUnreferencedData(data.files, forms);
   const checkFindings = customCheckFindings(
     loaded,
@@ -609,8 +785,12 @@ export function lintLoaded(
     if (isUsable(check)) checks.set(name, { file: check.file, run: check.run });
   }
   const resolved = resolveForms(declared, data.files, checks);
-  const findings = [
+  const siteFindings = [
     ...site.findings,
+    ...site.pages.flatMap(({ source }) => source?.findings ?? []),
+  ];
+  const findings = [
+    ...siteFindings,
     ...forms.flatMap(({ source }) => source.findings),
     ...data.sources.flatMap((source) => source.findings),
     ...schemas.flatMap((schema) => schema.findings),
@@ -629,8 +809,8 @@ export function lintLoaded(
   }
   return {
     findings,
-    ...(site.source?.hasErrors === false && {
-      site: site.source.value as SiteDefinition,
+    ...(!siteFindings.some(({ severity }) => severity === "error") && {
+      site: siteDefinition(site.pages),
     }),
     forms: resolved,
     checks,
@@ -687,7 +867,7 @@ function checkIssueFormOptions(
   if (reserved(definition.formId)) {
     source.addIssue({
       rule: "issue-form-reserved-option",
-      path: ["formId"],
+      path: [],
       message: `the form ID "${definition.formId}" is the only option of the issue form's Form ID element, and GitHub does not accept "None" in any case as an option`,
     });
   }

@@ -1,7 +1,7 @@
 // Fixture tests (docs/fixture-tests.md): the sample form's case files, the
 // reading of case files, the comparison, and the `--cases` mode of the issue
 // check command with its exit statuses.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -489,7 +489,8 @@ describe("the --cases command", () => {
   });
 
   it("could not run on definitions with a lint error", async () => {
-    write("site.yaml", "defaultLocale: en\n");
+    mkdirSync(join(dir, "site"));
+    write("site/_page.yaml", "defaultLocale: en\n");
     const result = await runIssueCheck(["--cases", dir, sampleCases]);
     expect(result.status).toBe(exitStatus["could-not-run"]);
   });

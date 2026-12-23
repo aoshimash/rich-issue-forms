@@ -912,7 +912,7 @@ describe("the command", () => {
   it("exits 2 and does not check against definitions that do not lint clean", async () => {
     const dir = join(work, "definitions");
     cpSync(sampleDir, dir, { recursive: true });
-    const formFile = join(dir, "forms/new-environment.yaml");
+    const formFile = join(dir, "site/infrastructure/new-environment.yaml");
     writeFileSync(
       formFile,
       readFileSync(formFile, "utf8").replace("type: text", "type: rating"),

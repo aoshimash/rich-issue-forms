@@ -5,8 +5,6 @@ import type { InputType } from "./input-type";
 import type { Path } from "./lint-rules";
 
 export interface FormOutline {
-  // Set when the definition declares a valid form ID.
-  formId?: string;
   // Set when the definition declares a valid locale code.
   defaultLocale?: string;
   // Whether the form emits an issue form (decision 35).

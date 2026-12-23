@@ -16,15 +16,15 @@ Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue For
 
 ## What a form can do
 
-Each sample form below is deployed at <https://aoshimash.github.io/rich-issue-forms/>, and its definition is in [rich-issue-forms/forms/](rich-issue-forms/forms).
+Each sample form below is deployed at <https://aoshimash.github.io/rich-issue-forms/>, and its definition is in [rich-issue-forms/site/](rich-issue-forms/site), whose folders are the pages of the menu.
 
 | Sample | What it shows |
 | --- | --- |
-| [Request a new environment](rich-issue-forms/forms/new-environment.yaml) | Validation while typing, a value filled in from other fields, choices filtered by another field, a choice that excludes the others, a page shown only for production, a rule written in JavaScript |
-| [Report a bug](rich-issue-forms/forms/bug-report.yaml) | Steps required only when the bug can be reproduced, a browser asked only for the web app, a severity that cannot be "Critical" while a workaround exists |
-| [Request access to a system](rich-issue-forms/forms/access-request.yaml) | Choices from data files with type-ahead filtering, "Permanent" offered only for read access, an approver who must not be the requester |
-| [DNS record change](rich-issue-forms/forms/dns-change.yaml) | A form written in Japanese with English translations, a value checked against the chosen record type, a confirmation page shown only for a deletion |
-| [Every input type](rich-issue-forms/forms/field-types.yaml) | One field of each type, to try them |
+| [Request a new environment](rich-issue-forms/site/infrastructure/new-environment.yaml) | Validation while typing, a value filled in from other fields, choices filtered by another field, a choice that excludes the others, a page shown only for production, a rule written in JavaScript |
+| [Report a bug](rich-issue-forms/site/bug-report.yaml) | Steps required only when the bug can be reproduced, a browser asked only for the web app, a severity that cannot be "Critical" while a workaround exists |
+| [Request access to a system](rich-issue-forms/site/access-request.yaml) | Choices from data files with type-ahead filtering, "Permanent" offered only for read access, an approver who must not be the requester |
+| [DNS record change](rich-issue-forms/site/infrastructure/dns-change.yaml) | A form written in Japanese with English translations, a value checked against the chosen record type, a confirmation page shown only for a deletion |
+| [Every input type](rich-issue-forms/site/field-types.yaml) | One field of each type, to try them |
 
 A field can be a line of text, a longer text, or a choice of one or several from a list. [What each input type looks like](docs/guide/field-types.md) shows a picture of every type.
 
@@ -42,22 +42,32 @@ A rule that the expressions cannot express is written as a small JavaScript file
 
 ## Get started
 
-Install the skill, then ask your coding agent to set up rich-issue-forms in your repository (in Claude Code, `/rich-issue-forms set up`):
+You set up rich-issue-forms, and write forms, by asking a coding agent that has its skill. The skill is in the open [Agent Skills](https://agentskills.io) format, and is not tied to one agent. In your repository, install it with [`skills`](https://github.com/vercel-labs/skills), which needs Node.js and asks which agents to install it for:
 
 ```sh
-gh skill install aoshimash/rich-issue-forms rich-issue-forms --agent claude-code --scope user
+npx skills add aoshimash/rich-issue-forms@v2.0.0
 ```
+
+Or with [GitHub CLI](https://cli.github.com/) 2.90.0 or later, which asks the same (`gh skill` is a preview feature):
+
+```sh
+gh skill install aoshimash/rich-issue-forms rich-issue-forms
+```
+
+You can also [copy the skill's directory](docs/guide/set-up.md#copy-the-directory). While this repository is private, each way needs a GitHub account that can read it.
+
+Then ask your agent: "Set up rich-issue-forms in this repository."
 
 Form definitions and reference data are published with the Pages site. Unless your organization publishes Pages privately (GitHub Enterprise Cloud), assume the site is publicly readable, and keep internal information out of it.
 
 The guides explain the rest:
 
-- [Set up rich-issue-forms in a repository](docs/guide/set-up.md): for the maintainer. Installing the skill for other agents or without `gh skill`, publishing the form site, and updating.
+- [Set up rich-issue-forms in a repository](docs/guide/set-up.md): for the maintainer. Installing the skill for one repository or for all of yours, publishing the form site, and updating.
 - [Write and change forms](docs/guide/write-forms.md): for the form author. Asking the agent for a form, the files a form is made of, what a form can do, and changing a form safely.
 - [What each input type looks like](docs/guide/field-types.md): for the form author. A picture of every type of field.
 - [Read and check issues](docs/guide/read-issues.md): for whoever reads the issues. The issue body, reading it in automation, and the issue check.
 
-Verified with Claude Code on macOS. Other agent products and other operating systems have not been tried ([decision 36](docs/decisions.md#36-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form), [decision 39](docs/decisions.md#39-the-skill-carries-a-byte-identical-copy-of-the-format-references-and-authoring-runs-the-vendored-commands)).
+Setting up and writing forms are verified with Claude Code on macOS. Other agent products and other operating systems have not been tried ([decision 36](docs/decisions.md#36-the-skills-setup-and-update-are-one-bundled-nodejs-script-setup-writes-starting-definitions-with-an-example-form), [decision 39](docs/decisions.md#39-the-skill-carries-a-byte-identical-copy-of-the-format-references-and-authoring-runs-the-vendored-commands)).
 
 ## Try the sample
 
@@ -97,7 +107,7 @@ This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints
 
 A new input type, or a setting that changes how an input looks, also goes into [What each input type looks like](docs/guide/field-types.md):
 
-1. Add a field to [field-types.yaml](rich-issue-forms/forms/field-types.yaml).
+1. Add a field to [field-types.yaml](rich-issue-forms/site/field-types.yaml).
 2. Add what the requester has done in the picture to `actions` in [scripts/field-images.ts](scripts/field-images.ts).
 3. Run `npm run build`, and then `npm run field-images -- <name>` with the field's `name`. It needs the Chromium of the pinned Playwright version (`npx playwright-core install chromium`).
 4. Add a section with the picture to the guide.
@@ -106,7 +116,7 @@ A new input type, or a setting that changes how an input looks, also goes into [
 
 The files in `.github/rich-issue-forms/` are build output and are committed. After changing anything under `src/` or the build configuration, run `npm run build` and commit the result; CI fails a pull request whose committed files differ from a build of its source.
 
-A release is a pull request that sets `version` in `package.json`, runs `npm run build` and `npm run copy-release` (which copies the prebuilt files into `skills/rich-issue-forms/assets/` and the format references in `docs/` into `skills/rich-issue-forms/references/`), and is tagged `v<version>` when merged. The workflows that the skill writes name that tag, so a release works only once the tag exists. The skill's assets and references change only in a release. CI fails a pull request that changes the skill's assets or references unless they are a copy of the prebuilt files and format references committed with them.
+The skill's assets and references change only in a release. [RELEASING.md](RELEASING.md) says how to make one and how to choose its version number.
 
 ## Documents
 
@@ -114,6 +124,7 @@ A release is a pull request that sets `version` in `package.json`, runs `npm run
 - The format references in [docs/](docs), such as [docs/form-definition.md](docs/form-definition.md): what each file may contain, and what each command reports. The skill carries a copy of them from its release
 - [SPEC.md](SPEC.md): what the project provides, for whom, and where it stops
 - [docs/decisions.md](docs/decisions.md): technology choices and their reasons
+- [RELEASING.md](RELEASING.md): which changes make a major, minor, or patch version, and how to release
 - [AGENTS.md](AGENTS.md): rules for agents and contributors working in this repository
 
 ## License

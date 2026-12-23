@@ -15,13 +15,18 @@ export const rules = {
   "invalid-identifier": "error",
 
   // Site definition
+  "outdated-layout": "error",
   "missing-site-definition": "error",
+  "missing-page-file": "error",
+  "invalid-site-file": "error",
   "unknown-key": "error",
-  "top-page-id": "error",
   "choice-target": "error",
   "duplicate-page-id": "error",
   "reserved-page-id": "error",
+  "missing-page": "error",
+  "unlisted-page": "error",
   "missing-form": "error",
+  "unlisted-form": "error",
   "untargeted-form": "warning",
 
   // Form definitions

@@ -188,22 +188,26 @@ describe.each(guides)("YAML in %s", (guide) => {
 });
 
 describe("README.md", () => {
-  it("installs the skill with the command the setup guide gives", () => {
+  // `npx skills` installs the default branch when no version is named
+  // (docs/decisions.md, decision 62).
+  it("installs the skill of this release with the commands the setup guide gives", () => {
+    const { version } = JSON.parse(read("package.json")) as { version: string };
     const install = (path: string) =>
       split(read(path))
         .blocks.flatMap((block) => block.lines)
-        .filter((line) => line.startsWith("gh skill install "));
-    expect(install("README.md")).toHaveLength(1);
-    expect(install(`${GUIDE_DIR}/set-up.md`)).toContain(
-      install("README.md")[0],
-    );
+        .filter((line) => /^(npx skills add|gh skill install) /.test(line));
+    expect(install("README.md")).toEqual([
+      `npx skills add aoshimash/rich-issue-forms@v${version}`,
+      "gh skill install aoshimash/rich-issue-forms rich-issue-forms",
+    ]);
+    expect(install(`${GUIDE_DIR}/set-up.md`)).toEqual(install("README.md"));
   });
 });
 
 // How to add a type: README.md, "Changing the source".
 describe("docs/guide/field-types.md", () => {
   const { pages } = parseYaml(
-    read(`${SAMPLE_DIR}/forms/field-types.yaml`),
+    read(`${SAMPLE_DIR}/site/field-types.yaml`),
   ) as FormDefinition;
   const fields = pages.flatMap((page) => page.elements);
   const names = fields.map((field) => field.name).sort();

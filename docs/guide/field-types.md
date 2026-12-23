@@ -1,6 +1,6 @@
 # What each input type looks like
 
-This guide is for the form author who is deciding which type to give a field. It shows a picture of every input type that a form can have. To try them, open the sample form [Every input type](https://aoshimash.github.io/rich-issue-forms/forms/field-types/). Its definition, [field-types.yaml](../../rich-issue-forms/forms/field-types.yaml), has the YAML of every field below.
+This guide is for the form author who is deciding which type to give a field. It shows a picture of every input type that a form can have. To try them, open the sample form [Every input type](https://aoshimash.github.io/rich-issue-forms/forms/field-types/). Its definition, [field-types.yaml](../../rich-issue-forms/site/field-types.yaml), has the YAML of every field below.
 
 Each heading is the `type` that you write in the form definition, and links to its section in the format reference. For the four types with a list of choices, [Choosing a type for a choice list](../form-definition.md#choosing-a-type-for-a-choice-list) says which one fits.
 

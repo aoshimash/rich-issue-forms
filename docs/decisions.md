@@ -96,6 +96,8 @@ Form rules cover input values and reference data. They are not generated from, o
 
 ## 13. Site definition: one nested tree, URLs from identifiers
 
+**Changed** by [decision 63](#63-the-folders-of-the-site-definition-are-the-menu): the tree is written as folders with one page file each, not nested in one file, and a page's identifier is its folder's name. The tree, the URLs, the identifier pattern, and the localizable strings stand.
+
 The site definition nests each navigation page inside the choice that leads to it and refers to forms by form ID. A navigation page's URL path is the chain of page identifiers from the top page; a form's URL path is `forms/<form-id>/`. Navigation text uses the form library's localizable strings. The format and the URL rule are in [site-definition.md](site-definition.md).
 
 **Why.**
@@ -207,6 +209,8 @@ The site generator writes one HTML file for each navigation page and each form, 
 **Revisit if** the form site must be served by a host that does not serve directory index files.
 
 ## 20. A form definition declares its form ID and default locale as two added survey properties
+
+**Changed** by [decision 63](#63-the-folders-of-the-site-definition-are-the-menu): the form ID is the file's name, and `formId` is not written in the file. The linter adds it to the definition it hands on, so the library still knows the property.
 
 A form definition is the form library's survey object with two more top-level properties: `formId` (the form ID) and `defaultLocale` (the locale of every `default` text in the file). They are registered with the library's own property registry (`Serializer.addProperty`), so the library reads the definition without reporting them as unknown.
 
@@ -529,6 +533,8 @@ Safari and Firefox are not checked (decision 42).
 **Revisit if** a form needs a rule that depends on reference data inside a check, a check has to run asynchronously, or a check that did not return is observed.
 
 ## 31. Layout of a repository, and how the vendored files are packaged and released
+
+**Changed** by [decision 63](#63-the-folders-of-the-site-definition-are-the-menu): `site/` replaces `site.yaml` and `forms/`.
 
 **Changed** by [decision 51](#51-a-repository-runs-the-actions-of-a-release-instead-of-copied-files): a repository has the workflows and its definitions, and no `.github/rich-issue-forms/` or version record. The layout of the definitions, the build, and the release stand; the version record lists the prebuilt files only.
 
@@ -1033,6 +1039,8 @@ Field names and fixed value names consist only of ASCII letters, digits, `-`, an
 
 Agreed by the maintainer on 2026-11-23.
 
+**Changed by [decision 62](#62-the-readme-installs-the-skill-with-npx-skills-at-a-version-and-names-gh-skill-as-the-alternative)** on 2026-12-23: the README gives `npx skills add` first and `gh skill install` second, and neither names an agent. That each release is a GitHub Release stays.
+
 The README's install command is `gh skill install aoshimash/rich-issue-forms rich-issue-forms --agent claude-code --scope user`, without a version. Copying the directory from a release tag with `git clone` stays in the README as the way without GitHub CLI. Every release tag `v<version>` is published as a GitHub Release, so that the command resolves to it.
 
 **Why.**
@@ -1129,6 +1137,8 @@ A form definition names the field that selects a record (`recordField`), and eac
 **Revisit if** a form needs a multiple choice with a current value, or issue consumers need the values the requester saw.
 
 ## 47. A page shows the pages that lead to it, from the site definition alone
+
+**Changed** by [decision 63](#63-the-folders-of-the-site-definition-are-the-menu): a form shows the page whose folder holds it and the pages above that one, whichever and however many choices target it.
 
 Every navigation page but the top page, and every form that a choice targets, has a breadcrumb trail above its title (#99): the pages that lead to it, from the top page down, each a link, then the page itself. A form that several choices target shows the top page only. A form that no choice targets shows no trail. The rule for each page is in [site-definition.md](site-definition.md#breadcrumb-trail).
 
@@ -1264,7 +1274,13 @@ A repository's workflows call `aoshimash/rich-issue-forms/actions/<name>@v<versi
 - The issue check started by editing the title of a real issue passed a valid issue, and failed one that breaks a custom check.
 - A pull request that changed a form was checked, and failed for a case that no longer matched.
 
-**Unverified:** a pull request by Dependabot, with this repository private or public; a repository of another owner.
+**Verified** on 2026-12-23 with release 2.0.0:
+
+- "Check forms" passed in the same test repository with `check-definitions@v2.0.0`.
+- Two agents (Claude Code) that had only the skill directory and a request followed the skill in local clones. One updated an installation of 0.1.2 as copied files; one set up an empty repository and wrote a form with a condition. Both ended with `Installed: 2.0.0`, no error from the linter, and passing cases. Nothing was pushed, so no workflow ran from these clones.
+- Both reported that the instructions did not say how to find out whether the repository is private, and what to do when a request to GitHub is refused. The agent that updated also reported that the notice before an update left out the new workflow and the rewriting of the others. The instructions were changed after this, and have not been followed by an agent since.
+
+**Unverified:** a pull request by Dependabot, with this repository private or public; a repository of another owner. While this repository is private, Dependabot needs a token from the maintainer of each repository, so it is to be tried once this repository is public.
 
 **Revisit if** a repository that cannot depend on this project wants to use it, or the templates change often enough that maintainers have to edit their workflows.
 
@@ -1493,3 +1509,69 @@ The linter reports a string or number in a condition or expression that is compa
 - *Compared as the form library compares*, so without regard to case. `contains` on a single choice looks for a part of the value, as the library does.
 
 **Considered and left out.** Values that a condition can never see because of another condition: the linter evaluates nothing.
+
+## 62. The README installs the skill with `npx skills` at a version, and names `gh skill` as the alternative
+
+Agreed by the maintainer on 2026-12-23, except for naming the version, which was found necessary while testing and is proposed with this change.
+
+The README and the setup guide give three ways: `npx skills add aoshimash/rich-issue-forms@v<version>`, `gh skill install aoshimash/rich-issue-forms rich-issue-forms`, and copying the directory from a release tag. The version in the first is the one in `package.json`, and a test compares them.
+
+**Why.**
+
+- *`npx skills` first.* The skill's script needs Node.js, so whoever can use the skill has `npx`. `gh skill` needs GitHub CLI 2.90.0 or later, signed in, and is still a preview ("in preview and subject to change without notice", `gh skill --help`, 2.108.0).
+- *No agent in the commands (decision 11).* Both commands ask for the agents and the place when they are run in a terminal. The earlier command named Claude Code.
+- *A version in the `npx` command.* `skills` has no notion of a release: without a ref it installs the default branch. The skill's assets and references change only in a release, but its instructions change with the features, so the skill on the default branch can describe features that the programs beside it do not have. On 2026-12-23 it told the agent to set `codeLanguage`, and the linter in its assets rejected that as `unsupported-property`.
+- *The skill names the way to update that fits how it was installed.* `npx skills update` stays at the installed ref, so updating is running the install command with the new version.
+
+**Verified** on 2026-12-23 on Linux, with `skills` 1.12.2 and this repository while it was private:
+
+- `npx skills add aoshimash/rich-issue-forms@v2.0.0`, answered in a terminal, installed the skill into `.agents/skills/` of the repository, with a symbolic link in `.claude/skills/`. The files were identical to those of the tag (`diff -r`). With `-g`, it did the same in the home directory, and replaced a skill installed from the default branch.
+- Without a ref, it installed the commit at the head of the default branch.
+- `npx skills update` left the skill installed at `v2.0.0` as it was. Running the install command with `v2.0.0` over `v1.2.0` replaced the skill, and left no file of `v1.2.0`.
+- The skill's script, run through the link in `.claude/skills/`, reported the state of an empty repository and set it up.
+- GitHub CLI 2.89.0 has no `gh skill`; 2.90.0 has it. `gh skill install` of 2.108.0, with `--from-local`, put the skill into `.agents/skills/` for Codex, Cursor, Gemini CLI, and GitHub Copilot at project scope, and into `.claude/skills/` for Claude Code.
+
+**Unverified:** an agent product other than Claude Code using the installed skill; `gh skill install` from GitHub with 2.108.0 (the environment of this check refuses the GraphQL API it uses; 2.105.0 did it in decision 44); both commands on Windows, and after this repository is public.
+
+**Considered and left out.**
+
+- *`npx skills add` without a version, with the default branch kept in step with the release.* The command would never change, but every change to the instructions would have to wait for a release or live on another branch.
+- *A plugin or package for each agent product.* One more thing to publish per product (decision 11).
+
+**Revisit if** `skills` can resolve the latest release, or `gh skill` leaves preview.
+
+## 63. The folders of the site definition are the menu
+
+Agreed by the maintainer on 2026-12-23.
+
+The site definition is the folder `site`. Each folder in it is a navigation page, with a page file `_page.yaml` that holds the title, the description, and the choices in their order. A form definition is in the folder of one page, the page the form belongs to, and its file name is the form ID. The format is in [site-definition.md](site-definition.md#structure). Releases up to 2.0.0 had one nested file, `site.yaml`, and every form definition in `forms/`.
+
+**Why.**
+
+- *The files show the site.* The maintainer asked for a structure that is as easy to understand as possible. With `site.yaml`, the tree was visible only by reading that file, and `forms/` said nothing about where a form is. Forms will mostly be written by agents, but people still review them in pull requests, where a path now says which page a change is on. *Occurrences:* not measured.
+- *One place for each fact.* The folders hold the tree, the identifiers, and which forms exist; the page files hold text and order. An identifier written in a file as well could differ from the name. Before, a form definition's file name could differ from its `formId`, and nothing reported it.
+- *A choice still names its target.* Order, label, and description need a place, and a choice can lead to a form of another page. The linter reports a folder or a form that its page does not lead to, so the menu and the folders cannot differ. That stays an error, except for a form that no choice targets at all: opening it only by its URL can be intended, as before.
+- *Every file is read or reported.* A form definition in a subfolder of `forms/` was silently ignored. Now a file with another name or extension is an error.
+- *`_page.yaml`.* An identifier cannot start with `_`, so the name cannot be a form ID, and it sorts before the forms.
+- *One home for a form that several pages lead to, and its trail.* The form still has one file and one URL. Decision 47 showed only the top page on it, because no one of the ways to it stood out. The folder now names one, and the trail follows the folders without an exception. Cost: a requester who came through another page sees a different way back; the trail links are still pages that exist.
+- *Form URLs stay `forms/<form-id>/`.* With the page's path in the URL, every existing link would break, and again whenever a form moves. As it is, moving a form breaks nothing.
+- *`data/`, `checks/`, `schemas/`, and `cases/` stay outside.* The first three are shared by forms and are not pages, and case files are not published.
+- *No support for both layouts.* The linter reports the earlier one as `outdated-layout`. A repository names an exact version (decision 51), so nothing changes for it before its update. Known repositories in the earlier layout besides this one: three, all of the maintainer.
+- *The move is instructions for the agent, not a program.* It is needed once per repository, and a program would stay in every later release. It is checked by the linter and the test cases.
+
+**Cost.** The whole menu is no longer in one file. In the sample, the 80 lines of `site.yaml` became three page files. Renaming a form's file now changes its form ID.
+
+**Verified** on 2026-12-23: the site generated from the sample definitions in the new layout is the same, byte for byte, as the one generated from the earlier layout by the release before, except for the trail of `new-environment`, the one form that two pages lead to.
+
+On the same day, copies of the three other repositories were moved as site-definition.md describes, by a script that follows its steps. Their pages were then the same as before, except for the trail of a form that two pages lead to; their 43 test cases passed; and the linter reported nothing about the site definition. In the local preview, in headless Chromium, the menu led to a form three pages down, and moving a form's file to another folder showed `unlisted-form` until it was moved back.
+
+**Unverified:** the move done by an agent that follows the skill; a deployment to GitHub Pages in the new layout.
+
+**Considered and left out.**
+
+- *`site.yaml` kept, with folders inside `forms/`.* The tree would be written twice.
+- *The file name checked against `formId`, and nothing else.* The folders would still not show the menu.
+- *Order as a number in the name (`01-infrastructure`).* The number would be in the URL, or a second name would have to be derived; inserting a page would rename others.
+- *Labels in the target's own file.* A form can have a different label on each page that leads to it, and the sample does.
+
+**Revisit if** menus grow so that the page files are hard to survey, or a form has to belong to more than one page.

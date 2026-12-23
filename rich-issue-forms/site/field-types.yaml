@@ -1,7 +1,6 @@
 # One field for each input that a form can have. docs/guide/field-types.md shows
 # a picture of each, taken from this form by `npm run field-images`
 # (scripts/field-images.ts). A field's `name` is the name of its picture.
-formId: field-types
 defaultLocale: en
 
 issueTitle: "Input types: {text}"

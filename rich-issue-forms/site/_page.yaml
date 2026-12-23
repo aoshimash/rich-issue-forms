@@ -1,0 +1,38 @@
+# Sample site definition: the top page. The format is described in
+# docs/site-definition.md.
+defaultLocale: en
+title:
+  default: Requests
+  ja: 依頼
+description:
+  default: Choose what you need. Each choice leads to the right form.
+  ja: 必要なものを選んでください。選択に応じて適切なフォームに進みます。
+choices:
+  - label:
+      default: Infrastructure
+      ja: インフラ
+    description:
+      default: Environments and the services they run
+      ja: 環境と、そこで動くサービス
+    page: infrastructure
+  - label:
+      default: Report a bug
+      ja: バグの報告
+    description:
+      default: Something does not work as it should
+      ja: 正しく動かないものがある
+    form: bug-report
+  - label:
+      default: Access
+      ja: アクセス
+    description:
+      default: Access to a system owned by another team
+      ja: 他のチームが所有するシステムへのアクセス
+    form: access-request
+  - label:
+      default: Every input type
+      ja: すべての入力タイプ
+    description:
+      default: One field of each type that a form can have, to try them
+      ja: フォームで使える入力タイプを 1 つずつ試せます
+    form: field-types

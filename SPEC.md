@@ -51,7 +51,7 @@ rich-issue-forms provides forms expressive enough to keep the requester's cognit
 | Form site | The static site, served by GitHub Pages, that renders the repository's navigation pages and forms. A repository has one form site |
 | Navigation page | A page of the form site that presents choices. Each choice leads to another navigation page or to a form |
 | Top page | The navigation page at the root of the form site |
-| Site definition | The single file, one per repository, that defines the navigation pages. It is the single source of truth for the form site's navigation |
+| Site definition | The folders and files, one set per repository, that define the navigation pages. Each folder is one navigation page. It is the single source of truth for the form site's navigation |
 | Default locale | The locale used when no translation matches the display locale. Each form declares one, in which the issue body's human-readable part is also written. The site definition declares one for the navigation pages |
 | Display locale | The locale in which the form site renders a form for a given requester |
 | Issue check | Evaluation of a form's rules against an issue or a draft, without a browser |
@@ -82,8 +82,8 @@ A static site, served by GitHub Pages from the repository. It MUST render the na
 - A form MAY be the target of more than one choice.
 - Every navigation page MUST have its own URL, whose path reflects the page's position in the tree. Opening that URL MUST show that navigation page directly, so that a person can be pointed to a point partway through the navigation.
 - Every form MUST have one canonical URL, independent of the choices that lead to it.
-- These URLs MUST be stable: they are derived from identifiers declared in the site definition and form definitions, not from labels or display order, and do not depend on the display locale.
-- Every navigation page other than the top page, and every form that a choice targets, MUST show the pages that lead to it, from the top page down, each as a link, followed by the current page, marked as such. If more than one choice targets a form, its page MUST show only the top page before the current page. What is shown MUST NOT depend on how the requester arrived.
+- These URLs MUST be stable: they are derived from the identifiers of the navigation pages and the form IDs, not from labels or display order, and do not depend on the display locale. Moving a form to another navigation page MUST NOT change the form's URL.
+- Every navigation page other than the top page, and every form, MUST show the pages that lead to it, from the top page down, each as a link, followed by the current page, marked as such. For a form, these are the navigation page it belongs to (6.2) and the pages above that one, whichever choices target the form. What is shown MUST NOT depend on how the requester arrived.
 - Navigation pages are localized in the same way as forms.
 - A choice made on a navigation page only determines the next page. It MUST NOT be written into the issue or passed to the form as a value.
 
@@ -126,13 +126,14 @@ If the prefilled URL would exceed the usable length, the site MUST still let the
 
 - A repository MUST have exactly one site definition. The form site's navigation MUST be derived from it.
 - It declares the navigation pages, an identifier for each that is used in its URL path, their choices, the translations of their text, and the default locale of the navigation pages. It refers to forms by form ID.
-- A linter MUST report a choice whose target does not exist, and SHOULD report a form that no choice targets.
+- The nesting of its folders MUST be the tree of the navigation pages, and each form definition MUST be in the folder of exactly one navigation page, the page the form *belongs to*. Choices on other navigation pages MAY target the form as well.
+- A linter MUST report a choice whose target does not exist, a navigation page that no choice of its parent targets, and a form that choices target but none on the page it belongs to. It SHOULD report a form that no choice targets.
 - It MUST be editable by hand, without the skill.
 
 **Form definition.**
 
 - Each form MUST be defined by exactly one form definition. The form site, the issue check, and the issue template output MUST all be derived from it.
-- A form definition declares: the form ID, fields, pages, rules, translations, help text, the default locale, fixed values, the issue title, the issue metadata, whether the form emits a GitHub issue form (6.5), and, for a form that changes a record, the record field and which fields have a current value.
+- A form definition declares: the form ID, as its name, fields, pages, rules, translations, help text, the default locale, fixed values, the issue title, the issue metadata, whether the form emits a GitHub issue form (6.5), and, for a form that changes a record, the record field and which fields have a current value.
 - A record field MUST be a required field with a single choice whose choice list comes from reference data. A current value MUST come from the same reference data. The linter MUST report a current value that the field cannot hold.
 - The names and values that a form definition and its reference data write into the data block (6.3) MUST consist only of ASCII characters: field names, the names and values of fixed values, and choice values. The data block then has the same keys and values whatever the default locale. Values the requester enters are written as entered.
 - Custom checks, reference data, and the JSON Schema that a form definition MAY name are the only inputs to a form that live outside its form definition. A JSON Schema adds rules for the form's fields: a value MUST satisfy both the form definition's rules and the schema's, and the form site and the issue check MUST apply both. A form definition MUST NOT loosen a rule of its JSON Schema, and the linter MUST report a keyword of the schema that it does not apply. The supported keywords are enumerated in [docs/json-schema.md](docs/json-schema.md).
@@ -320,7 +321,7 @@ rich-issue-forms is distributed as an Agent Skill.
 - **Setup.** The skill writes the workflows that deploy the form site and that check the definitions in a pull request. They run the actions of one release. The workflow that runs the issue check (6.4) is installed only if the maintainer chooses it. The repository MUST NOT need a copy of the prebuilt files or a package manifest.
 - **Dependency.** The workflows depend on this project when they run. A deployed form site MUST NOT: it MUST NOT load anything from this project or another third party, so that it keeps working when this project is unavailable.
 - **Version.** Each workflow that the skill writes MUST name the exact version of the actions. A repository MUST NOT change to another version unless its maintainer changes the workflow or merges a change to it.
-- **Update.** The skill changes the version that the workflows name, then writes the emitted issue forms and metadata templates (6.5) again with the new version. It MUST NOT change anything else in the workflows, and MUST NOT modify the site definition, form definitions, custom checks, or reference data. Updating is optional. In a repository into which an earlier release copied its files, the update MUST replace them with the workflows above.
+- **Update.** The skill changes the version that the workflows name, then writes the emitted issue forms and metadata templates (6.5) again with the new version. It MUST NOT change anything else in the workflows, and MUST NOT modify the site definition, form definitions, custom checks, or reference data, except to move definitions to a layout that the new version requires, which the maintainer MUST have agreed to. Updating is optional. In a repository into which an earlier release copied its files, the update MUST replace them with the workflows above.
 - **Authoring.** The skill elicits requirements, writes the form definition, adds the form to the site definition, runs the verification below, and confirms the behavior. During authoring, the form author MUST be able to view the form site in a local preview that reloads when the site definition or a form definition changes.
 - **Verification.** (a) Lint: the site definition is consistent (6.2), and each form definition uses only supported field types and features. (b) Fixture tests: given sample inputs, the rules produce the expected results. (c) Parity test: for a form that emits an issue form, both paths produce the same sections for the fields (6.5).
 - **Warnings.** At setup, and whenever reference data is added, the skill MUST warn that a publicly accessible Pages site exposes the site definition, form definitions, and reference data. At setup, if the repository already deploys a Pages site, the skill MUST warn that a repository has one Pages site and that the form site has to share it.

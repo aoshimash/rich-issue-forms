@@ -1,4 +1,4 @@
-import { K as pagesLeadingToForm, V as message, W as DefinitionError, X as checksOf, _ as emittedFiles, c as guardExit, ct as localesOf, f as onObservedError, g as compareEmittedFiles, i as lintDefinitions, it as formTitle, l as installGuard, lt as localize, m as untilIdle, nt as escapeHtml, q as placePages, r as formatFinding, st as defaultText, tt as descriptionHtml, v as issueFormDir } from "./shared.js";
+import { B as message, G as pagesLeadingToForm, K as placePages, U as DefinitionError, Y as checksOf, _ as issueFormDir, c as installGuard, ct as localize, d as onObservedError, et as descriptionHtml, g as emittedFiles, h as compareEmittedFiles, n as lintDefinitions, ot as defaultText, p as untilIdle, rt as formTitle, s as guardExit, st as localesOf, t as formatFinding, tt as escapeHtml } from "./shared.js";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -212,7 +212,7 @@ var CONTENT_TYPES = {
 function isDefinitionChange(relativePath) {
 	if (relativePath === null) return true;
 	const path = relativePath.split(sep).join("/");
-	return path === "site.yaml" || path === "forms" || path.startsWith(`forms/`) || path === "data" || path.startsWith(`data/`) || path === "checks" || path.startsWith(`checks/`) || path === "schemas" || path.startsWith(`schemas/`);
+	return path === "site" || path.startsWith(`site/`) || path === "data" || path.startsWith(`data/`) || path === "checks" || path.startsWith(`checks/`) || path === "schemas" || path.startsWith(`schemas/`);
 }
 function previewAdditions(repository, build) {
 	const { owner, name } = parseRepository(repository);

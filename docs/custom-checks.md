@@ -14,7 +14,7 @@ A custom check decides one thing: whether the values it is given satisfy its rul
 
 ## Files
 
-Each custom check is one file in the `checks` directory of the repository's definitions directory, `rich-issue-forms/` at the root of the repository ([decision 31](decisions.md#31-layout-of-a-repository-and-how-the-vendored-files-are-packaged-and-released)): `rich-issue-forms/checks/`, next to `forms/` and `data/` ([reference-data.md](reference-data.md#files)). Its name is its *check name* followed by `.mjs`.
+Each custom check is one file in the `checks` directory of the repository's definitions directory, `rich-issue-forms/` at the root of the repository ([decision 31](decisions.md#31-layout-of-a-repository-and-how-the-vendored-files-are-packaged-and-released)): `rich-issue-forms/checks/`, next to `site/` and `data/` ([reference-data.md](reference-data.md#files)). Its name is its *check name* followed by `.mjs`.
 
 A check name MUST match `^[a-z0-9]+(-[a-z0-9]+)*$`, the pattern of a form ID ([site-definition.md](site-definition.md#identifiers)). Every regular file in the `checks` directory whose name ends with `.mjs` is a custom check; a directory in it is not read.
 

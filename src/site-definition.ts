@@ -1,6 +1,7 @@
 import type { LocalizableString } from "./locale";
 
-// The structure of docs/site-definition.md.
+// The tree of navigation pages that the linter builds from the folders and page
+// files of docs/site-definition.md.
 export interface SiteDefinition {
   defaultLocale: string;
   top: NavigationPage;
@@ -11,6 +12,8 @@ export interface NavigationPage {
   title: LocalizableString;
   description: LocalizableString;
   choices: Choice[];
+  // The form IDs of the form definitions in the page's folder.
+  forms: string[];
 }
 
 export interface Choice {
@@ -18,6 +21,15 @@ export interface Choice {
   description?: LocalizableString;
   page?: NavigationPage;
   form?: string;
+}
+
+// A page file as written: a choice names a page by its folder's name.
+export interface PageFile {
+  // Only in the file of the top page.
+  defaultLocale?: string;
+  title: LocalizableString;
+  description: LocalizableString;
+  choices: (Omit<Choice, "page"> & { page?: string })[];
 }
 
 // Navigation page identifiers and form IDs. Paths built from them cannot
@@ -66,20 +78,13 @@ export function placePages(site: SiteDefinition): PlacedPage[] {
   return placed;
 }
 
-// The pages that lead to a form, from the top page down. With several choices
-// that target the form, only the top page is on the way to it whichever choice
-// was followed (decision 47).
+// The pages that a form's trail shows, from the top page down: the page whose
+// folder holds the form definition, and the pages that one is below, whatever
+// other pages also lead to the form (decision 63).
 export function pagesLeadingToForm(
   placed: PlacedPage[],
   formId: string,
 ): PlacedPage[] {
-  const parents = placed.flatMap((place) =>
-    place.page.choices
-      .filter((choice) => choice.form === formId)
-      .map(() => place),
-  );
-  const [parent] = parents;
-  if (parent === undefined) return [];
-  if (parents.length > 1) return placed.slice(0, 1);
-  return [...parent.ancestors, parent];
+  const home = placed.find(({ page }) => page.forms.includes(formId));
+  return home === undefined ? [] : [...home.ancestors, home];
 }

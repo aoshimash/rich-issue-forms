@@ -62,11 +62,12 @@ Every item a form MUST support ([SPEC 6.1](../SPEC.md#61-form-site), Forms) and 
 
 ## Form
 
+A form definition is one YAML file in the folder of the navigation page that the form belongs to ([Structure](site-definition.md#structure)). Its name is the form ID followed by `.yaml`; the form ID is not written in the file.
+
 The root of a form definition is the form library's survey object with these properties:
 
 | Property | Required | Value |
 | --- | --- | --- |
-| `formId` | Yes | The form ID ([decision 20](decisions.md#20-a-form-definition-declares-its-form-id-and-default-locale-as-two-added-survey-properties)) |
 | `defaultLocale` | Yes | A locale code, written as in the site definition ([Translations](site-definition.md#translations)). The locale of every `default` text in the file ([decision 20](decisions.md#20-a-form-definition-declares-its-form-id-and-default-locale-as-two-added-survey-properties)) |
 | `title` | When the form emits an issue form ([SPEC 6.5](../SPEC.md#65-issue-template-output)); SHOULD be present otherwise | [Localizable string](#localizable-strings). The form's title: the page's heading and its name in the browser tab. If it is absent, or blank in the default locale, the form site shows the form ID instead |
 | `description` | When the form emits an issue form | [Localizable string](#localizable-strings). Shown under the title. It can have headings, paragraphs, and lists, written as in a navigation page's description ([Descriptions](site-definition.md#descriptions)) |

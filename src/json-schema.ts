@@ -16,7 +16,7 @@ import {
 import { type Issue, type Path, Reporter } from "./lint-rules";
 import { isRecord } from "./lint-values";
 
-// The directory next to `forms` that holds the JSON Schema files.
+// The directory next to `site` that holds the JSON Schema files.
 export const SCHEMAS_DIR = "schemas";
 
 // The `$schema` values accepted. The supported keywords mean the same in each.

@@ -86,7 +86,7 @@ describe("a repository with only the definitions", () => {
     expect(allowed.status).toBe(0);
 
     appendFileSync(
-      join(repository, "rich-issue-forms/forms/bug-report.yaml"),
+      join(repository, "rich-issue-forms/site/bug-report.yaml"),
       "\nnotAProperty: 1\n",
     );
     expect(lint("--allow-warnings").status).toBe(1);
