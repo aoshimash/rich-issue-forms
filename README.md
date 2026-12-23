@@ -115,3 +115,7 @@ A release is a pull request that sets `version` in `package.json`, runs `npm run
 - [SPEC.md](SPEC.md): what the project provides, for whom, and where it stops
 - [docs/decisions.md](docs/decisions.md): technology choices and their reasons
 - [AGENTS.md](AGENTS.md): rules for agents and contributors working in this repository
+
+## License
+
+[MIT](LICENSE). The prebuilt files and every form site include [SurveyJS Form Library](https://github.com/surveyjs/survey-library) and other software, whose licenses are in [public/licenses.txt](public/licenses.txt); a form site carries that file as `_assets/licenses.txt`. When you add or upgrade a dependency, check the license of the new version and of what it includes, and update the file.

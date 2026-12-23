@@ -8,7 +8,8 @@ const PREBUILT_DIR = ".github/rich-issue-forms";
 // .github/rich-issue-forms/form-site/. `vite build --mode node` builds the
 // Node.js programs into .github/rich-issue-forms/, next to the runtime that the
 // site generator copies: one script each, and the code that more than one of
-// them uses in shared.js.
+// them uses in shared.js. The first build also copies public/, which holds the
+// licenses of everything that either build includes.
 export default defineConfig(({ mode }) =>
   mode === "node"
     ? {
@@ -16,6 +17,7 @@ export default defineConfig(({ mode }) =>
           ssr: true,
           outDir: PREBUILT_DIR,
           emptyOutDir: false,
+          copyPublicDir: false,
           target: "node26",
           rolldownOptions: {
             input: {

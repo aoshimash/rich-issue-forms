@@ -15,7 +15,12 @@ import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PageData } from "./page-data";
 import { DefinitionError } from "./site-definition";
-import { generateSite, RUNTIME_SCRIPT, RUNTIME_STYLES } from "./site-generator";
+import {
+  generateSite,
+  RUNTIME_LICENSES,
+  RUNTIME_SCRIPT,
+  RUNTIME_STYLES,
+} from "./site-generator";
 import { parseYaml } from "./yaml";
 
 const sampleDir = fileURLToPath(
@@ -30,7 +35,7 @@ beforeEach(() => {
   // Stands in for the built runtime, which these tests do not need.
   runtimeDir = join(work, "runtime");
   mkdirSync(runtimeDir);
-  for (const file of [RUNTIME_SCRIPT, RUNTIME_STYLES]) {
+  for (const file of [RUNTIME_SCRIPT, RUNTIME_STYLES, RUNTIME_LICENSES]) {
     writeFileSync(join(runtimeDir, file), "");
   }
 });
