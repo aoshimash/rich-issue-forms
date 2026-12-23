@@ -1748,7 +1748,7 @@ Proposed on 2026-12-23 with the correction of two faults that a review of 0.1.0 
 
 **The property that is tested.** The fields and values that the requester sees when they complete a form are those that the issue states, and the issue passes the issue check. [`src/form-to-check.test.ts`](../src/form-to-check.test.ts) tests it with random forms, conditions, rules, and edits; [`src/record-form.test.ts`](../src/record-form.test.ts) does so for record forms.
 
-**What changes for existing forms.** A field that is always hidden and has a `defaultValueExpression` no longer passes its value on to other fields: a condition or an expression that refers to it reads an empty value. The issue never had that value. In the issue check, only record forms with a condition on a date and time can get another result.
+**What changes for existing forms.** A field that is always hidden and has a `defaultValueExpression` no longer passes its value on to other fields: a condition or an expression that refers to it reads an empty value. The issue never had that value. In the issue check, only record forms with a condition on a date and time can get another result. A form that uses such a field to calculate another one worked in 0.1.0, so by [RELEASING.md](../RELEASING.md#which-number-to-raise) this is a breaking change, released in 0.2.0.
 
 **Considered:**
 

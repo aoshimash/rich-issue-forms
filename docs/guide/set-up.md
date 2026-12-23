@@ -23,7 +23,7 @@ The skill goes into one repository or, for all of yours, into your home director
 [`skills`](https://github.com/vercel-labs/skills) is a command from Vercel that installs skills for many agents. It needs Node.js 22.20 or later. Run it in the repository:
 
 ```sh
-npx skills add aoshimash/rich-issue-forms@v0.1.0
+npx skills add aoshimash/rich-issue-forms@v0.2.0
 ```
 
 - **Keep the version.** Without `@v<version>`, the command installs the default branch, whose instructions can describe features that are not released yet.

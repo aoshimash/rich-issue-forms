@@ -6,7 +6,7 @@ Input forms on GitHub Pages that create GitHub issues, for what GitHub Issue For
 
 [Try it](#try-it-in-a-few-minutes) in your browser, or [set it up](#get-started) in your repository.
 
-> **Status: 0.1.0, the first public version.** While the version starts with 0, a release that raises the second number can need changes in your repository ([RELEASING.md](RELEASING.md#which-number-to-raise)). What has not been tried is listed in [SPEC.md](SPEC.md#12-open-questions).
+> **Status: 0.2.0.** While the version starts with 0, a release that raises the second number can need changes in your repository ([RELEASING.md](RELEASING.md#which-number-to-raise)). What has not been tried is listed in [SPEC.md](SPEC.md#12-open-questions).
 
 ## What it is
 
@@ -112,7 +112,7 @@ A rule that the expressions cannot express is written as a small JavaScript file
 You set up rich-issue-forms, and write forms, by asking a coding agent that has its skill. The skill is in the open [Agent Skills](https://agentskills.io) format, and is not tied to one agent. In your repository, install it with [`skills`](https://github.com/vercel-labs/skills), which needs Node.js and asks which agents to install it for:
 
 ```sh
-npx skills add aoshimash/rich-issue-forms@v0.1.0
+npx skills add aoshimash/rich-issue-forms@v0.2.0
 ```
 
 Or with [GitHub CLI](https://cli.github.com/) 2.90.0 or later, which asks the same (`gh skill` is a preview feature):
