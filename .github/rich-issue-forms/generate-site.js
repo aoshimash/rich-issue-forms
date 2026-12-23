@@ -2,7 +2,7 @@ import { B as message, G as pagesLeadingToForm, K as placePages, U as Definition
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -59,6 +59,102 @@ function repositoryFromRemote(url) {
 	if (match?.[1] === void 0) throw new RepositoryError("the remote is not a github.com repository");
 	return parseRepository(match[1]);
 }
+// src/menu-map.ts
+function menuMap(site, forms) {
+	const { defaultLocale } = site;
+	const placed = placePages(site);
+	const locales = /* @__PURE__ */ new Set([defaultLocale]);
+	const text = (value) => {
+		for (const locale of localesOf(value, defaultLocale)) locales.add(locale);
+		return value;
+	};
+	const labels = new Map([[site.top, site.top.title], ...placed.flatMap(({ page }) => page.choices.flatMap((choice) => choice.page === void 0 ? [] : [[choice.page, choice.label]]))]);
+	const labelOf = (page) => text(labels.get(page) ?? page.title);
+	const parents = new Map([...forms.keys()].map((formId) => [formId, placed.map(({ page }) => page).filter((page) => page.choices.some(({ form }) => form === formId))]));
+	const formHref = (formId) => `/forms/${formId}/`;
+	const pageNode = ({ path, page }) => ({
+		kind: "page",
+		href: `/${path.map((segment) => `${segment}/`).join("")}`,
+		label: labelOf(page),
+		choices: page.choices.flatMap((choice) => {
+			if (choice.form !== void 0) {
+				const others = parents.get(choice.form) ?? [];
+				return {
+					kind: "form",
+					formId: choice.form,
+					href: formHref(choice.form),
+					label: text(choice.label),
+					alsoIn: others.filter((other) => other !== page).map(labelOf)
+				};
+			}
+			const target = placed.find((place) => place.page === choice.page);
+			return target === void 0 ? [] : pageNode(target);
+		})
+	});
+	const [top] = placed;
+	if (top === void 0) throw new Error("unreachable: no top page");
+	return {
+		defaultLocale,
+		top: pageNode(top),
+		unlisted: [...forms.values()].filter(({ formId }) => parents.get(formId)?.length === 0).map((definition) => ({
+			kind: "form",
+			formId: definition.formId,
+			href: formHref(definition.formId),
+			label: formTitle(definition) === definition.formId ? definition.formId : text(definition.title ?? definition.formId),
+			alsoIn: []
+		})),
+		locales: [...locales]
+	};
+}
+// src/preview-comments.ts
+var KEYS = [
+	"path",
+	"part",
+	"label",
+	"form",
+	"formPage",
+	"field",
+	"menuPage",
+	"comment"
+];
+var REQUIRED = [
+	"path",
+	"part",
+	"label",
+	"comment"
+];
+function parseComment(text) {
+	let value;
+	try {
+		value = JSON.parse(text);
+	} catch {
+		return;
+	}
+	if (typeof value !== "object" || value === null) return void 0;
+	const comment = {};
+	for (const key of KEYS) {
+		const part = value[key];
+		if (typeof part === "string" && part.trim() !== "") comment[key] = part;
+		else if (part !== void 0 || REQUIRED.includes(key)) return void 0;
+	}
+	return comment;
+}
+function commentFile(path) {
+	appendFileSync(path, "");
+	let id = readFileSync(path, "utf8").split("\n").length - 1;
+	return (comment) => {
+		const line = JSON.stringify({
+			id: id + 1,
+			...comment
+		});
+		appendFileSync(path, `${line}\n`);
+		id += 1;
+		return line;
+	};
+}
+var MENU_MAP_PATH = "/_preview/menu";
+var PREVIEW_NOTICE_ID = "rich-issue-forms-preview";
+var MENU_MAP_DATA_ID = "rich-issue-forms-menu-map";
 // src/page-header.ts
 function trailHtml(trail, current, locale) {
 	if (trail === void 0) return "";
@@ -194,9 +290,17 @@ async function generateSite({ inputDir, outDir, runtimeDir, repository: reposito
 		mkdirSync(dir, { recursive: true });
 		for (const [name, file] of published) copyFileSync(file, join(dir, `${name}.js`));
 	}
+	return {
+		site,
+		forms
+	};
 }
 // src/preview.ts
-var EVENTS_PATH = "/_preview/events";
+var PAGE_FILES = {
+	"/_preview/page.js": "preview-page.js",
+	"/_preview/page.css": "preview-page.css"
+};
+var MAX_COMMENT_LENGTH = 2e4;
 var SETTLE_MS = 100;
 var CONTENT_TYPES = {
 	".html": "text/html; charset=utf-8",
@@ -209,16 +313,12 @@ function isDefinitionChange(relativePath) {
 	const path = relativePath.split(sep).join("/");
 	return path === "site" || path.startsWith(`site/`) || path === "data" || path.startsWith(`data/`) || path === "checks" || path.startsWith(`checks/`) || path === "schemas" || path.startsWith(`schemas/`);
 }
-function previewAdditions(repository, build) {
+function previewAdditions(repository, build, takesComments = false) {
 	const { owner, name } = parseRepository(repository);
 	const issues = `https://github.com/${owner}/${name}/issues`;
-	return `<p id="rich-issue-forms-preview">Local preview. Completing a form opens the real new-issue page of <a href="${escapeHtml(issues)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.</p>
-<script type="module">
-const build = "${build}";
-new EventSource("${EVENTS_PATH}").onmessage = (event) => {
-  if (event.data !== build) location.reload();
-};
-<\/script>
+	return `<p id="${PREVIEW_NOTICE_ID}" data-build="${build}"${takesComments ? " data-takes-comments" : ""}>Local preview. Completing a form opens the real new-issue page of <a href="${escapeHtml(issues)}">${escapeHtml(`${owner}/${name}`)}</a> on GitHub; the issue is created only if you submit it there.</p>
+<link rel="stylesheet" href="/_preview/page.css">
+<script type="module" src="/_preview/page.js"><\/script>
 `;
 }
 function addToPage(html, additions) {
@@ -227,7 +327,7 @@ function addToPage(html, additions) {
 	const end = at + 6;
 	return `${html.slice(0, end)}\n${additions}${html.slice(end)}`;
 }
-var ERROR_PAGE_STYLES = `/${ASSETS_DIR}/${RUNTIME_STYLES}`;
+var SITE_STYLES = `/${ASSETS_DIR}/${RUNTIME_STYLES}`;
 function errorPage(error) {
 	return `<!doctype html>
 <html lang="en">
@@ -235,7 +335,7 @@ function errorPage(error) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Definition errors</title>
-<link rel="stylesheet" href="${ERROR_PAGE_STYLES}">
+<link rel="stylesheet" href="${SITE_STYLES}">
 </head>
 <body>
 <main id="form-site">
@@ -251,12 +351,31 @@ function errorPage(error) {
 </html>
 `;
 }
+function menuMapPage(menu) {
+	const json = JSON.stringify(menu).replaceAll("<", "\\u003c");
+	return `<!doctype html>
+<html lang="${escapeHtml(menu.defaultLocale)}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu map</title>
+<link rel="stylesheet" href="${SITE_STYLES}">
+</head>
+<body>
+<main class="rifp-menu-map"></main>
+<script type="application/json" id="${MENU_MAP_DATA_ID}">${json}<\/script>
+</body>
+</html>
+`;
+}
 async function startPreview(options) {
-	const { inputDir, runtimeDir, repository, port, log } = options;
+	const { inputDir, runtimeDir, repository, port, comments, log } = options;
 	parseRepository(repository);
+	const addComment = comments === void 0 ? void 0 : commentFile(comments);
 	const workDir = mkdtempSync(join(tmpdir(), "rich-issue-forms-preview-"));
 	let build = 0;
 	let siteDir;
+	let menu;
 	let error;
 	const clients = /* @__PURE__ */ new Set();
 	onObservedError((description) => log(`A custom check raised an error after it was loaded: ${description}`));
@@ -270,12 +389,13 @@ async function startPreview(options) {
 		const outDir = join(workDir, String(build));
 		const previous = siteDir;
 		try {
-			await generateSite({
+			const { site, forms } = await generateSite({
 				inputDir,
 				outDir,
 				runtimeDir,
 				repository
 			});
+			menu = menuMap(site, forms);
 			siteDir = outDir;
 			error = void 0;
 			log(`Regenerated the form site (build ${build}).`);
@@ -323,10 +443,40 @@ async function startPreview(options) {
 		}
 	});
 	let hosts = /* @__PURE__ */ new Set();
+	function receiveComment(request, response) {
+		if (request.headers.origin !== `http://${request.headers.host}`) {
+			response.writeHead(403).end();
+			return;
+		}
+		let text = "";
+		request.setEncoding("utf8");
+		request.on("data", (part) => {
+			text += part;
+			if (text.length > MAX_COMMENT_LENGTH) request.destroy();
+		});
+		request.on("end", () => {
+			const comment = parseComment(text);
+			if (comment === void 0 || addComment === void 0) {
+				response.writeHead(400).end();
+				return;
+			}
+			try {
+				log(`Comment: ${addComment(comment)}`);
+				response.writeHead(204).end();
+			} catch (caught) {
+				log(`Could not write to ${comments}: ${caught instanceof Error ? caught.message : caught}`);
+				response.writeHead(500).end();
+			}
+		});
+	}
 	function handle(request, response) {
 		response.setHeader("Cache-Control", "no-store");
 		if (!hosts.has(request.headers.host ?? "")) {
 			response.writeHead(403).end();
+			return;
+		}
+		if (request.url === "/_preview/comments" && request.method === "POST") {
+			receiveComment(request, response);
 			return;
 		}
 		if (request.method !== "GET" && request.method !== "HEAD") {
@@ -348,8 +498,15 @@ async function startPreview(options) {
 			request.on("close", () => clients.delete(response));
 			return;
 		}
-		const additions = previewAdditions(repository, build);
-		if (siteDir === void 0 && pathname === ERROR_PAGE_STYLES) {
+		const pageFile = PAGE_FILES[pathname];
+		if (pageFile !== void 0) {
+			const type = CONTENT_TYPES[extname(pageFile)];
+			const contents = readFileSync(join(runtimeDir, pageFile));
+			response.writeHead(200, { "Content-Type": type }).end(contents);
+			return;
+		}
+		const additions = previewAdditions(repository, build, addComment !== void 0);
+		if (siteDir === void 0 && pathname === SITE_STYLES) {
 			let styles;
 			try {
 				styles = readFileSync(join(runtimeDir, RUNTIME_STYLES));
@@ -362,6 +519,10 @@ async function startPreview(options) {
 		}
 		if (siteDir === void 0) {
 			response.writeHead(500, { "Content-Type": CONTENT_TYPES[".html"] }).end(addToPage(errorPage(error ?? ""), additions));
+			return;
+		}
+		if (pathname === "/_preview/menu" && menu !== void 0) {
+			response.writeHead(200, { "Content-Type": CONTENT_TYPES[".html"] }).end(addToPage(menuMapPage(menu), additions));
 			return;
 		}
 		const file = resolve(siteDir, `.${pathname}`);
@@ -436,7 +597,7 @@ async function startPreview(options) {
 }
 // src/generate-site.ts
 var USAGE = `usage: generate-site <input-dir> <output-dir> [<owner>/<name>]
-       generate-site --preview [--port <port>] <input-dir> [<owner>/<name>]
+       generate-site --preview [--port <port>] [--comments <file>] <input-dir> [<owner>/<name>]
        generate-site --issue-forms <input-dir>`;
 function usage() {
 	console.error(USAGE);
@@ -454,7 +615,8 @@ function parse() {
 				type: "boolean",
 				default: false
 			},
-			port: { type: "string" }
+			port: { type: "string" },
+			comments: { type: "string" }
 		},
 		allowPositionals: true
 	});
@@ -501,7 +663,7 @@ function fail(error) {
 }
 if (values["issue-forms"]) {
 	const [inputDir] = positionals;
-	if (inputDir === void 0 || positionals.length !== 1 || values.preview || values.port !== void 0) usage();
+	if (inputDir === void 0 || positionals.length !== 1 || values.preview || values.port !== void 0 || values.comments !== void 0) usage();
 	guard();
 	try {
 		const { written, removed, unchanged } = await emitIssueForms(inputDir, { settle: untilIdle });
@@ -515,7 +677,7 @@ if (values["issue-forms"]) {
 	}
 } else if (!values.preview) {
 	const [inputDir, outDir, repositoryArg] = positionals;
-	if (inputDir === void 0 || outDir === void 0 || positionals.length > 3 || values.port !== void 0) usage();
+	if (inputDir === void 0 || outDir === void 0 || positionals.length > 3 || values.port !== void 0 || values.comments !== void 0) usage();
 	guard();
 	try {
 		await generateSite({
@@ -541,9 +703,12 @@ if (values["issue-forms"]) {
 			runtimeDir,
 			repository,
 			port,
+			comments: values.comments,
 			log: (message) => console.log(message)
 		});
 		console.log(`Previewing ${inputDir} at ${preview.url}`);
+		console.log(`The menu map is at ${preview.url}${MENU_MAP_PATH.slice(1)}`);
+		if (values.comments !== void 0) console.log(`Comments made on a page are added to ${values.comments}`);
 		console.log(`Completing a form opens the real new-issue page of ${repository} on GitHub; the issue is created only if you submit it there.`);
 		console.log("Press Ctrl+C to stop.");
 		let stopping = false;

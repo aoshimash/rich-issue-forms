@@ -18,6 +18,16 @@ The agent then:
 6. runs the linter, the test cases, and, for a form offered on GitHub's new-issue page, the parity test;
 7. lists scenarios to try in the preview, and shows the issue title and body that one of them creates.
 
+### Say what to change on the page
+
+In the preview, select **Comment** at the bottom right, select the part of the page you want to change, and write what should change. Then tell the agent to read the comments. It knows which field, form, or menu entry each comment is about, so you do not have to describe the place. When a change is saved, the page updates by itself, keeps what you have entered, and marks the fields that changed.
+
+**Menu map**, next to it, shows every page and form of the form site as one tree. Select one to open it. A form that can be opened from several pages names the others. You can comment on the map as well, for example to move a form.
+
+![The menu map of the sample form site, with a comment being written on one of its forms](../images/menu-map.png)
+
+If the agent runs on another machine, such as in the cloud, your browser cannot open its preview. Agents that can take screenshots can show you the page with its parts numbered instead.
+
 Completing a form in the preview opens your repository's real new-issue page. Nothing is created unless you submit the issue there.
 
 When you are satisfied, commit and push to the default branch. The deploy workflow publishes the form site.
@@ -190,7 +200,7 @@ node "$PROGRAMS/generate-site.js" --preview rich-issue-forms
 
 `PROGRAMS` is the directory in [Run the commands yourself](#run-the-commands-yourself).
 
-This serves the form site at the URL it prints, and reloads the open page whenever a file under `rich-issue-forms/` is saved. While a definition has an error, the page shows the linter's findings instead. Add `--port <port>` to choose the port, and `<owner>/<name>` as the last argument to send the forms to another repository's new-issue page. Press Ctrl+C to stop.
+This serves the form site at the URL it prints, and reloads the open page whenever a file under `rich-issue-forms/` is saved. To comment on the pages, add `--comments <file>`: each comment is added to that file as one line of JSON. While a definition has an error, the page shows the linter's findings instead. Add `--port <port>` to choose the port, and `<owner>/<name>` as the last argument to send the forms to another repository's new-issue page. Press Ctrl+C to stop.
 
 ## Change a form without breaking issues and links
 

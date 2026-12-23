@@ -97,10 +97,11 @@ Serve `dist/sample-site/` with any static file server, at the root or under a su
 npm run preview-sample
 ```
 
-This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints. When the site definition, a form definition, reference data, or a custom check under `rich-issue-forms/` changes, it regenerates the site and the open page reloads. A definition error is shown in the terminal and in the page until it is fixed. Press Ctrl+C to stop.
+This serves the sample form site at the `http://127.0.0.1:<port>/` URL it prints. When the site definition, a form definition, reference data, or a custom check under `rich-issue-forms/` changes, it regenerates the site and the open page reloads. The form keeps what you have entered, and marks the fields that changed. "Menu map" shows every page and form as one tree. A definition error is shown in the terminal and in the page until it is fixed. Press Ctrl+C to stop.
 
 - Completing a form opens the real new-issue page of the repository the preview prints. Nothing is created unless you submit the issue there.
 - To choose the port: `npm run preview-sample -- --port 8000`. To choose the repository: `npm run preview-sample -- <owner>/<name>`.
+- To comment on the pages, add `--comments <file>`. Each comment is added to the file as one line of JSON, for a coding agent to read.
 - For other definitions, run the site generator directly: `node .github/rich-issue-forms/generate-site.js --preview <input-dir> [<owner>/<name>]`.
 
 ## Changing the source

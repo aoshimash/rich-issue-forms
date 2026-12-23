@@ -17,46 +17,19 @@ import {
 import { addTypedEntriesOnLeave, typedEntryFields } from "./custom-entries";
 import type { FormDefinition } from "./definition";
 import { descriptionHtml } from "./description";
+import { displayLocale, storeLocale } from "./display-locale";
 import { createForm } from "./form";
 import { drawSteps } from "./form-steps";
 import { keepInput, versionOf } from "./kept-input";
-import { baseLanguage, localize, pickLocale } from "./locale";
+import { baseLanguage, localize } from "./locale";
 import { hasMessages, type MessageKey, message } from "./messages";
 import type { Handover } from "./new-issue";
 import type { FormData, NavigationData, PageData } from "./page-data";
 import { trailHtml } from "./page-header";
+import { PREVIEW_NOTICE_ID } from "./preview-notice";
 import { RecordForm } from "./record-form";
 import { drawRecordNotes } from "./record-notes";
 import { formTheme } from "./theme";
-
-const STORAGE_KEY = "rich-issue-forms:locale";
-
-// The locale the requester chose with the switcher, if any. Storage can be
-// unavailable (private windows, blocked site data); the site works without it.
-function storedLocale(): string | null {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function storeLocale(locale: string): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, locale);
-  } catch {
-    // Not remembered; the switcher still works on this page.
-  }
-}
-
-function displayLocale(
-  available: readonly string[],
-  defaultLocale: string,
-): string {
-  const stored = storedLocale();
-  if (stored !== null && available.includes(stored)) return stored;
-  return pickLocale(navigator.languages, available, defaultLocale);
-}
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -472,6 +445,8 @@ function renderForm(root: HTMLElement, data: FormData, version: string): void {
     () => sessionStorage,
     `rich-issue-forms:input:${location.pathname}`,
     version,
+    // In the local preview the form changes while its author fills it in.
+    document.getElementById(PREVIEW_NOTICE_ID) !== null,
   );
   const restoredArea = element("div", "rif-restored-area");
   let showsRestored = kept.restored;

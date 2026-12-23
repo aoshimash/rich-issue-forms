@@ -13,12 +13,13 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { registeredAttributes } from "./form";
 import {
-  EVENTS_PATH,
   isDefinitionChange,
+  PAGE_FILES,
   type Preview,
   previewAdditions,
   startPreview,
 } from "./preview";
+import { COMMENTS_PATH, EVENTS_PATH, MENU_MAP_PATH } from "./preview-notice";
 import { generateSite, RUNTIME_SCRIPT, RUNTIME_STYLES } from "./site-generator";
 
 const sampleDir = fileURLToPath(
@@ -43,6 +44,8 @@ beforeEach(() => {
   mkdirSync(runtimeDir);
   writeFileSync(join(runtimeDir, RUNTIME_SCRIPT), "// runtime");
   writeFileSync(join(runtimeDir, RUNTIME_STYLES), "");
+  for (const file of Object.values(PAGE_FILES))
+    writeFileSync(join(runtimeDir, file), `/* ${file} */`);
   logs.length = 0;
 });
 
@@ -51,12 +54,13 @@ afterEach(async () => {
   preview = undefined;
 });
 
-async function start(port = 0): Promise<Preview> {
+async function start(port = 0, comments?: string): Promise<Preview> {
   preview = await startPreview({
     inputDir,
     runtimeDir,
     repository: REPOSITORY,
     port,
+    comments,
     log: (message) => logs.push(message),
   });
   return preview;
@@ -175,8 +179,13 @@ describe("startPreview", () => {
       repository: REPOSITORY,
     });
     const html = readFileSync(join(outDir, "index.html"), "utf8");
-    expect(html).not.toContain("EventSource");
+    expect(html).not.toContain("_preview");
     expect(html).not.toContain("rich-issue-forms-preview");
+    expect(readdirSync(join(outDir, "_assets")).sort()).toEqual([
+      "checks",
+      RUNTIME_STYLES,
+      RUNTIME_SCRIPT,
+    ]);
   });
 
   it("answers as a static host does, and only to itself", async () => {
@@ -202,6 +211,82 @@ describe("startPreview", () => {
     expect((await fetch(url, { method: "POST" })).status).toBe(405);
   });
 
+  it("serves the menu map, and the script and styles of its additions", async () => {
+    const { url } = await start();
+    const map = await fetch(new URL(MENU_MAP_PATH, url));
+    expect(map.status).toBe(200);
+    const html = await map.text();
+    expect(html).toContain(previewAdditions(REPOSITORY, 1));
+    expect(html).toContain('"formId":"new-environment"');
+    for (const [path, file] of Object.entries(PAGE_FILES)) {
+      expect(html).toContain(`"${path}"`);
+      const response = await fetch(new URL(path, url));
+      expect(response.headers.get("content-type")).toMatch(
+        /^text\/(css|javascript)/,
+      );
+      expect(await response.text()).toBe(`/* ${file} */`);
+    }
+  });
+
+  describe("comments", () => {
+    const comment = {
+      path: "/forms/new-environment/",
+      part: "field",
+      label: "Stage",
+      form: "new-environment",
+      field: "stage",
+      comment: "Show all three",
+    };
+    const post = (url: string, body: string, origin = new URL(url).origin) =>
+      fetch(new URL(COMMENTS_PATH, url), {
+        method: "POST",
+        headers: { Origin: origin },
+        body,
+      });
+
+    it("adds a comment from its own page to the file", async () => {
+      const file = join(work, "comments.jsonl");
+      const { url } = await start(0, file);
+      expect(await (await fetch(url)).text()).toContain("data-takes-comments");
+      expect(readFileSync(file, "utf8")).toBe("");
+      expect((await post(url, JSON.stringify(comment))).status).toBe(204);
+      const line = JSON.stringify({ id: 1, ...comment });
+      expect(readFileSync(file, "utf8")).toBe(`${line}\n`);
+      expect(logs.at(-1)).toBe(`Comment: ${line}`);
+    });
+
+    it("refuses other origins, and what is not a comment", async () => {
+      const file = join(work, "comments.jsonl");
+      const { url } = await start(0, file);
+      const text = JSON.stringify(comment);
+      expect((await post(url, text, "https://attacker.example")).status).toBe(
+        403,
+      );
+      expect((await post(url, text, "null")).status).toBe(403);
+      expect((await post(url, "{")).status).toBe(400);
+      await expect(
+        post(url, JSON.stringify({ ...comment, comment: "x".repeat(30_000) })),
+      ).rejects.toThrow();
+      expect(readFileSync(file, "utf8")).toBe("");
+    });
+
+    it("takes none without a file", async () => {
+      const { url } = await start();
+      expect(await (await fetch(url)).text()).not.toContain(
+        "data-takes-comments",
+      );
+      expect((await post(url, JSON.stringify(comment))).status).toBe(400);
+    });
+
+    it("fails to start with a file it cannot write", async () => {
+      const before = previewDirs().length;
+      await expect(start(0, join(work, "none", "file"))).rejects.toThrow(
+        /ENOENT/,
+      );
+      expect(previewDirs().length).toBe(before);
+    });
+  });
+
   it("regenerates and announces a new build when a form definition changes", async () => {
     const { url } = await start();
     const events = await openEvents(url);
@@ -220,7 +305,7 @@ describe("startPreview", () => {
         await fetch(new URL("forms/new-environment/", url))
       ).text();
       expect(html).toContain("Request a changed environment");
-      expect(html).toContain('const build = "2"');
+      expect(html).toContain('data-build="2"');
     } finally {
       events.close();
     }
@@ -331,7 +416,7 @@ describe("startPreview", () => {
       expect(html).toContain("The form site cannot be generated");
       expect(html).toContain("unsupported-property");
       // The error page reloads too, so the page recovers on the next build.
-      expect(html).toContain('const build = "2"');
+      expect(html).toContain('data-build="2"');
       // It has the form site's styles, although no site was generated.
       expect(html).toContain('href="/_assets/form-site.css"');
       const styles = await fetch(new URL("_assets/form-site.css", current.url));

@@ -4,11 +4,24 @@ import { defineConfig } from "vitest/config";
 // (decision 31).
 const PREBUILT_DIR = ".github/rich-issue-forms";
 
+const browserBuild = (name: string, emptyOutDir: boolean) => ({
+  outDir: `${PREBUILT_DIR}/form-site`,
+  emptyOutDir,
+  lib: {
+    entry: `src/${name}.ts`,
+    formats: ["es" as const],
+    fileName: () => `${name}.js`,
+    cssFileName: name,
+  },
+});
+
 // `vite build` builds the form site runtime for the browser into
-// .github/rich-issue-forms/form-site/. `vite build --mode node` builds the
-// Node.js programs into .github/rich-issue-forms/, next to the runtime that the
-// site generator copies: one script each, and the code that more than one of
-// them uses in shared.js.
+// .github/rich-issue-forms/form-site/. `vite build --mode preview-page` adds
+// what the local preview adds to a page: a build of its own, so that the two
+// scripts share no file and a deployed form site holds none of it.
+// `vite build --mode node` builds the Node.js programs into
+// .github/rich-issue-forms/, next to the runtime that the site generator copies:
+// one script each, and the code that more than one of them uses in shared.js.
 export default defineConfig(({ mode }) =>
   mode === "node"
     ? {
@@ -40,15 +53,10 @@ export default defineConfig(({ mode }) =>
     : {
         // Preview serves only files that exist, as a static host does.
         appType: "mpa",
-        build: {
-          outDir: `${PREBUILT_DIR}/form-site`,
-          lib: {
-            entry: "src/form-site.ts",
-            formats: ["es"],
-            fileName: () => "form-site.js",
-            cssFileName: "form-site",
-          },
-        },
+        build:
+          mode === "preview-page"
+            ? browserBuild("preview-page", false)
+            : browserBuild("form-site", true),
         test: {
           passWithNoTests: true,
         },

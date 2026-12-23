@@ -1,0 +1,242 @@
+/* What the local preview adds to a page (src/preview-page.ts). It uses the
+   form site's tokens (src/form-site.css), which every page has loaded, and one
+   color of its own, so that the additions can be told apart from the form. */
+:root {
+  --rifp-mark: #6d28d9;
+  --rifp-mark-tint: #f3eefe;
+  --rifp-line: #b9a7e8;
+  --rifp-changed: #15803d;
+  --rifp-changed-tint: #bbf7d0;
+}
+
+.rifp-bar {
+  position: fixed;
+  z-index: 1000;
+  right: var(--rif-space-4);
+  bottom: var(--rif-space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--rif-space-2);
+}
+
+.rifp-status:not(:empty) {
+  padding: var(--rif-space-2) var(--rif-space-3);
+  color: var(--rif-on-accent);
+  border-radius: var(--rif-radius);
+  background: var(--rif-text);
+}
+
+.rifp-button {
+  padding: var(--rif-space-2) var(--rif-space-4);
+  font: inherit;
+  font-weight: 600;
+  color: var(--rifp-mark);
+  text-decoration: none;
+  border: 1px solid var(--rifp-mark);
+  border-radius: var(--rif-radius);
+  background: var(--rif-surface);
+  cursor: pointer;
+}
+
+.rifp-button:hover {
+  background: var(--rifp-mark-tint);
+}
+
+.rifp-button-primary,
+.rifp-commenting .rifp-bar button {
+  color: var(--rif-on-accent);
+  background: var(--rifp-mark);
+}
+
+.rifp-button:focus-visible,
+.rifp-node:focus-visible,
+.rifp-box textarea:focus-visible {
+  outline: 2px solid var(--rifp-mark);
+  outline-offset: 2px;
+}
+
+/* Commenting: every part that takes a comment is outlined and numbered, so that
+   it can also be named from a picture of the page. */
+.rifp-commenting body {
+  counter-reset: rifp-part;
+}
+
+.rifp-commenting :is(.rif-title, .rif-choice, [data-name], .rifp-node) {
+  position: relative;
+  outline: 2px dashed var(--rifp-line);
+  outline-offset: 4px;
+  cursor: crosshair;
+  counter-increment: rifp-part;
+}
+
+.rifp-commenting :is(.rif-title, .rif-choice, [data-name], .rifp-node):hover,
+.rifp-commenting .rifp-target {
+  outline: 3px solid var(--rifp-mark);
+}
+
+.rifp-commenting :is(.rif-title, .rif-choice, [data-name], .rifp-node)::before {
+  position: absolute;
+  z-index: 1;
+  top: -0.875rem;
+  left: -1rem;
+  min-width: 1.5rem;
+  font: 700 var(--rif-text-sm) / 1.5rem var(--rif-font);
+  color: var(--rif-on-accent);
+  text-align: center;
+  letter-spacing: 0;
+  border-radius: 0.75rem;
+  background: var(--rifp-mark);
+  content: counter(rifp-part);
+}
+
+.rifp-box {
+  position: absolute;
+  z-index: 1001;
+  box-sizing: border-box;
+  width: min(22rem, 100vw - 2rem);
+  padding: var(--rif-space-4);
+  border-radius: var(--rif-radius);
+  background: var(--rif-surface);
+  box-shadow: var(--rif-shadow-popup);
+}
+
+.rifp-box strong {
+  display: block;
+  margin-bottom: var(--rif-space-2);
+  overflow-wrap: anywhere;
+}
+
+.rifp-box textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--rif-space-2);
+  font: inherit;
+  border: 1px solid var(--rif-control-border);
+  border-radius: var(--rif-radius);
+}
+
+.rifp-box .rifp-button {
+  margin: var(--rif-space-2) var(--rif-space-2) 0 0;
+}
+
+/* The menu map: a tree from left to right, with lines from a page to each of
+   its choices. */
+.rifp-menu-map {
+  padding: var(--rif-space-6);
+}
+
+.rifp-menu-map h1 {
+  margin: 0;
+  font-size: var(--rif-text-xl);
+  line-height: 1.3;
+}
+
+.rifp-menu-map h2 {
+  margin: var(--rif-space-6) 0 var(--rif-space-2);
+  font-size: var(--rif-text-md);
+}
+
+.rifp-menu-map p {
+  margin: var(--rif-space-2) 0 var(--rif-space-6);
+  color: var(--rif-text-muted);
+}
+
+.rifp-menu-map ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rifp-tree li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: max-content;
+}
+
+.rifp-tree ul {
+  position: relative;
+  margin-inline-start: 4rem;
+}
+
+/* From the page to the vertical line. */
+.rifp-tree ul::before,
+/* From the vertical line to a choice. */
+  .rifp-tree
+  ul
+  > li::before {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: -4rem;
+  width: 2rem;
+  border-top: 2px solid var(--rif-guide-line);
+  content: "";
+}
+
+.rifp-tree ul > li::before {
+  inset-inline-start: -2rem;
+}
+
+/* The vertical line, a part for each choice. */
+.rifp-tree ul > li::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: -2rem;
+  border-inline-start: 2px solid var(--rif-guide-line);
+  content: "";
+}
+
+.rifp-tree ul > li:first-child::after {
+  top: 50%;
+}
+
+.rifp-tree ul > li:last-child::after {
+  bottom: calc(50% - 2px);
+}
+
+.rifp-node {
+  /* Above the lines. */
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  width: 15rem;
+  margin: var(--rif-space-2) 0;
+  padding: var(--rif-space-2) var(--rif-space-3);
+  color: var(--rif-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--rif-control-border);
+  border-radius: var(--rif-radius);
+  background: var(--rif-surface);
+}
+
+.rifp-node-page {
+  border-color: var(--rif-accent);
+  background: var(--rif-accent-tint);
+}
+
+.rifp-node-label {
+  font-weight: 600;
+}
+
+.rifp-node:hover .rifp-node-label {
+  text-decoration: underline;
+}
+
+/* The page the form author came from. */
+.rifp-node[aria-current] {
+  box-shadow: 0 0 0 2px var(--rifp-mark);
+}
+
+.rifp-node-detail {
+  font-family: var(--rif-font-mono);
+  font-size: var(--rif-text-sm);
+  color: var(--rif-text-muted);
+}
+
+.rifp-node-also {
+  margin-top: var(--rif-space-1);
+  font-size: var(--rif-text-sm);
+  color: var(--rif-changed);
+}

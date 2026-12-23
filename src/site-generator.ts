@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { checksOf } from "./custom-check";
-import { formTitle } from "./definition";
+import { type FormDefinition, formTitle } from "./definition";
 import { descriptionHtml } from "./description";
 import { escapeHtml } from "./html";
 import { formatFinding, type LintOptions, lintDefinitions } from "./lint";
@@ -26,6 +26,7 @@ import {
   type PlacedPage,
   pagesLeadingToForm,
   placePages,
+  type SiteDefinition,
 } from "./site-definition";
 
 // Where the form site's own files go. No URL path segment derived from an
@@ -49,6 +50,12 @@ export interface GenerateOptions {
   repository: string;
   // Passed to the linter (src/lint.ts).
   settle?: LintOptions["settle"];
+}
+
+export interface GeneratedSite {
+  site: SiteDefinition;
+  // By form ID.
+  forms: ReadonlyMap<string, FormDefinition>;
 }
 
 // One page of the form site. `root` is the relative path from the page to the
@@ -112,13 +119,14 @@ function collectStrings(page: NavigationPage, into: LocalizableString[]): void {
 // Writes the complete form site: every navigation page and every form as the
 // directory index of its URL path (decision 19), the runtime files, and each
 // custom check a form uses, copied byte for byte (docs/custom-checks.md).
+// Resolves to the definitions it was generated from.
 export async function generateSite({
   inputDir,
   outDir,
   runtimeDir,
   repository: repositoryText,
   settle,
-}: GenerateOptions): Promise<void> {
+}: GenerateOptions): Promise<GeneratedSite> {
   const repository = parseRepository(repositoryText);
   // The definitions are checked by the linter, the one implementation of
   // their rules. Any error stops generation; warnings do not.
@@ -238,4 +246,5 @@ export async function generateSite({
       copyFileSync(file, join(dir, `${name}.js`));
     }
   }
+  return { site, forms };
 }
