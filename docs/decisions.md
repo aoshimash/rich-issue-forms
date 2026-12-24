@@ -1539,7 +1539,9 @@ The README and the setup guide give three ways: `npx skills add aoshimash/rich-i
 - The skill's script, run through the link in `.claude/skills/`, reported the state of an empty repository and set it up.
 - GitHub CLI 2.89.0 has no `gh skill`; 2.90.0 has it. `gh skill install` of 2.108.0, with `--from-local`, put the skill into `.agents/skills/` for Codex, Cursor, Gemini CLI, and GitHub Copilot at project scope, and into `.claude/skills/` for Claude Code.
 
-**Unverified:** an agent product other than Claude Code using the installed skill; `gh skill install` from GitHub with 2.108.0 (the environment of this check refuses the GraphQL API it uses; 2.105.0 did it in decision 44); both commands on Windows, and after this repository is public.
+**Verified** on 2026-12-23, after this repository was made public, on GitHub's Linux, macOS, and Windows runners with Node.js 22 and no credentials for GitHub: `npx skills add aoshimash/rich-issue-forms@v0.2.0`, with the agents and `--yes` given as options, installed the skill of that version.
+
+**Unverified:** an agent product other than Claude Code using the installed skill; `gh skill install` from GitHub with 2.108.0 (the environment of this check refuses the GraphQL API it uses; 2.105.0 did it in decision 44), after this repository is public, or on Windows.
 
 **Considered and left out.**
 
@@ -1689,7 +1691,9 @@ Decided by the maintainer on 2026-12-23: users get a way to try the forms on the
 
 **Verified** on 2026-12-23 on Linux: `try.mjs` started from outside the repository, without `npm ci`, with Node.js 22.24, 24, and 26. In headless Chromium, the page showed the title and the text of a short issue, and a long issue could be pasted into it; the browser sent no request to another host.
 
-**Unverified:** macOS and Windows; the deployed site with its issues going to the test repository. The emitted template that the bug report form names does not exist there, and what GitHub opens then was not tried.
+**Verified** on the same day, after this repository was made public, on GitHub's Linux, macOS, and Windows runners with Node.js 22 and no credentials for GitHub: the two commands of the README started the preview, which served a sample form.
+
+**Unverified:** a browser on macOS and Windows; the deployed site with its issues going to the test repository. The emitted template that the bug report form names does not exist there, and what GitHub opens then was not tried.
 
 **Revisit if** users ask for a site to try without a terminal.
 
