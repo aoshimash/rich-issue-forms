@@ -1,7 +1,7 @@
-import { createRequire, registerHooks } from "node:module";
-import { pathToFileURL } from "node:url";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { createRequire, registerHooks } from "node:module";
+import { pathToFileURL } from "node:url";
 // \0rolldown/runtime.js
 var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
 var __require = /* #__PURE__ */ (() => createRequire(import.meta.url))();
@@ -2739,14 +2739,6 @@ var require_tags = /* @__PURE__ */ __commonJSMin(((exports) => {
 		set: set.set,
 		timestamp: timestamp.timestamp
 	};
-	var coreKnownTags = {
-		"tag:yaml.org,2002:binary": binary.binary,
-		"tag:yaml.org,2002:merge": merge.merge,
-		"tag:yaml.org,2002:omap": omap.omap,
-		"tag:yaml.org,2002:pairs": pairs.pairs,
-		"tag:yaml.org,2002:set": set.set,
-		"tag:yaml.org,2002:timestamp": timestamp.timestamp
-	};
 	function getTags(customTags, schemaName, addMergeTag) {
 		const schemaTags = schemas.get(schemaName);
 		if (schemaTags && !customTags) return addMergeTag && !schemaTags.includes(merge.merge) ? schemaTags.concat(merge.merge) : schemaTags.slice();
@@ -2772,7 +2764,14 @@ var require_tags = /* @__PURE__ */ __commonJSMin(((exports) => {
 			return tags;
 		}, []);
 	}
-	exports.coreKnownTags = coreKnownTags;
+	exports.coreKnownTags = {
+		"tag:yaml.org,2002:binary": binary.binary,
+		"tag:yaml.org,2002:merge": merge.merge,
+		"tag:yaml.org,2002:omap": omap.omap,
+		"tag:yaml.org,2002:pairs": pairs.pairs,
+		"tag:yaml.org,2002:set": set.set,
+		"tag:yaml.org,2002:timestamp": timestamp.timestamp
+	};
 	exports.getTags = getTags;
 }));
 // node_modules/yaml/dist/schema/Schema.js
@@ -2876,7 +2875,11 @@ var require_Document = /* @__PURE__ */ __commonJSMin(((exports) => {
 	var applyReviver = require_applyReviver();
 	var createNode = require_createNode();
 	var directives = require_directives();
-	var Document = class Document {
+	function assertCollection(contents) {
+		if (identity.isCollection(contents)) return true;
+		throw new Error("Expected a YAML collection as document contents");
+	}
+	exports.Document = class Document {
 		constructor(value, replacer, options) {
 			/** A comment before this Document */
 			this.commentBefore = null;
@@ -3137,11 +3140,6 @@ var require_Document = /* @__PURE__ */ __commonJSMin(((exports) => {
 			return stringifyDocument.stringifyDocument(this, options);
 		}
 	};
-	function assertCollection(contents) {
-		if (identity.isCollection(contents)) return true;
-		throw new Error("Expected a YAML collection as document contents");
-	}
-	exports.Document = Document;
 }));
 // node_modules/yaml/dist/errors.js
 var require_errors = /* @__PURE__ */ __commonJSMin(((exports) => {
@@ -8238,7 +8236,7 @@ function getColorFromProperty(varName, element) {
 }
 function mulberry32(seed) {
 	return function() {
-		var t = seed += 1831565813;
+		var t = seed += 0x6d2b79f5;
 		t = Math.imul(t ^ t >>> 15, t | 1);
 		t ^= t + Math.imul(t ^ t >>> 7, t | 61);
 		return ((t ^ t >>> 14) >>> 0) / 4294967296;
@@ -15929,8 +15927,7 @@ var Action = class Action extends BaseAction {
 	initLoadingIndicatorVisibilityObserver(handler) {
 		if (typeof IntersectionObserver !== "undefined") this.intersectionVisibilityObserver = new IntersectionObserver((entries) => {
 			entries.forEach((entry) => {
-				const isIntersecting = entry.isIntersecting;
-				handler(isIntersecting);
+				handler(entry.isIntersecting);
 			});
 		}, {
 			trackVisibility: true,
@@ -17061,8 +17058,7 @@ var mouseInfo = {
 	},
 	hasMouse: true
 };
-var matchMediaMethod = DomWindowHelper.matchMedia;
-mouseInfo.hasMouse = detectMouseSupport(matchMediaMethod);
+mouseInfo.hasMouse = detectMouseSupport(DomWindowHelper.matchMedia);
 var IsTouch = mouseInfo.isTouch;
 var _isTablet = void 0;
 function calculateIsTablet(windowWidth, windowHeight, tabletSizeBreakpoint = 600) {
@@ -27632,7 +27628,7 @@ var QuestionExpressionModel = class QuestionExpressionModel extends Question {
 		return res;
 	}
 	roundValue(val) {
-		if (val === Infinity) return void 0;
+		if (val === 1e400) return void 0;
 		if (this.precision < 0) return val;
 		if (!Helpers.isNumber(val)) return val;
 		return parseFloat(this.getNumberValue(val).toFixed(this.precision));
@@ -31588,8 +31584,7 @@ var RecordsSortDialogModel = class extends Base {
 		if (options.columnName !== fieldColumn) return;
 		const direction = options.getCellQuestion(directionColumn);
 		if (!direction || !direction.value) return;
-		const dataType = getShownSortField(this.owner, this.owner.sortFields, options.value).dataType;
-		direction.value = getFirstSortDirection(dataType);
+		direction.value = getFirstSortDirection(getShownSortField(this.owner, this.owner.sortFields, options.value).dataType);
 	}
 	updateRow(row, index, levels, fields) {
 		const owner = this.owner;
@@ -43189,7 +43184,7 @@ var ExpressionParser = class {
 				this.failOp(pos, OP_POW);
 				this.pos = pos + 5;
 			} else {
-				this.failOp(pos, 12582912);
+				this.failOp(pos, 0xc00000);
 				this.pos = save;
 				break;
 			}
@@ -50657,8 +50652,7 @@ var QuestionRecordsModel = class QuestionRecordsModel extends Question {
 			return true;
 		}
 		if (!list.hasCapability(operation)) {
-			const source = list.assignedSource;
-			const reason = isLocalSource(source) && !list.keyField ? "The data source is written by position by another question, so the records of this question are read-only" : !list.keyField ? "The data source has no keyField, so its records are read-only" : "The data source does not implement " + operation;
+			const reason = isLocalSource(list.assignedSource) && !list.keyField ? "The data source is written by position by another question, so the records of this question are read-only" : !list.keyField ? "The data source has no keyField, so its records are read-only" : "The data source does not implement " + operation;
 			this.reportOperationRefused(operation, reason);
 			return true;
 		}
@@ -89487,7 +89481,7 @@ var QuestionPanelDynamicModel = class extends QuestionRecordsModel {
 				newProps[panelName] = panel;
 				panel.runCondition(newProps);
 				if (!isPanelsCore) this.setPanelRecordVisible(panel);
-				if (panel.isVisible);
+				panel.isVisible;
 			}
 			if (isPanelsCore) this.setItemRecordsVisible(panels.length, (position) => panels[position].visible);
 		})));
