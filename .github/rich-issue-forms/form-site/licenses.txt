@@ -26,7 +26,7 @@ SOFTWARE.
 The files built from rich-issue-forms include the following software.
 
 ==============================================================================
-survey-core 3.2.7, survey-js-ui 3.2.7 (SurveyJS Form Library)
+survey-core 3.4.0, survey-js-ui 3.4.0 (SurveyJS Form Library)
 https://github.com/surveyjs/survey-library
 
 MIT License
