@@ -23,8 +23,8 @@
     "copy-release": "node scripts/prebuilt-files.ts copy-release"
   },
   "dependencies": {
-    "survey-core": "3.2.7",
-    "survey-js-ui": "3.2.7",
+    "survey-core": "3.4.0",
+    "survey-js-ui": "3.4.0",
     "yaml": "2.9.1"
   },
   "devDependencies": {
