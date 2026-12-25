@@ -25,10 +25,7 @@ import { normalizeFieldText } from "./text";
 // and, in a body without a data block, a choice section that names a label
 // the field does not have, or names one twice (SPEC 6.3, "Reading a body").
 export type CheckRule =
-  | Rule
-  | "not-normalized"
-  | "unknown-label"
-  | "repeated-label";
+  Rule | "not-normalized" | "unknown-label" | "repeated-label";
 
 export type Finding =
   // `check` is the check name, for the rule `check` only.
