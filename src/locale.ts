@@ -1,8 +1,7 @@
 // A localizable string as the form library writes one: a plain string in the
 // default locale, or a mapping from locale code to text with a `default` key.
 export type LocalizableString =
-  | string
-  | { default: string; [locale: string]: string };
+  string | { default: string; [locale: string]: string };
 
 // The text in the default locale, or undefined for a value without one, which a
 // definition that is being linted can hold.
