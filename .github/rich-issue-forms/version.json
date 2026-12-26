@@ -1,14 +1,14 @@
 {
   "version": "0.2.0",
   "files": {
-    ".github/rich-issue-forms/check-issue.js": "e2efcee0d8acc04a90510efdc7495d732fd46b0b95ecc3cebb0dc9ba814828f9",
-    ".github/rich-issue-forms/form-site/form-site.css": "73c7f4df0bce0434189919c167350e6bcc1f7510921aee004ab233af0687d51d",
-    ".github/rich-issue-forms/form-site/form-site.js": "e67a72888a0146d3c7c442b2fc151dcb3bb5c99d84ff9b8b428546aa931e6bed",
-    ".github/rich-issue-forms/form-site/licenses.txt": "cfbc4d4f2f78f77bf2b5894cac5c42672d483059f64401c82ecb8fc1653d5989",
+    ".github/rich-issue-forms/check-issue.js": "f195acf3145b5d90a85cf0b61a42fbddac06890d3baed65eccb94f5bd473cbab",
+    ".github/rich-issue-forms/form-site/form-site.css": "8b7b2e5ba9fe93c308e968209c1ad43058e01b85e8fccf3a17767155e64ef4be",
+    ".github/rich-issue-forms/form-site/form-site.js": "8cf3bbd7c752a390638bb66b47fba406805e10a216be14b0dec73a6cdf390ee3",
+    ".github/rich-issue-forms/form-site/licenses.txt": "a3fde08af169207d1682ea66b4288528b305113e2184c682a2d860fcfe1e0ae4",
     ".github/rich-issue-forms/form-site/preview-page.css": "71b32dcb04523927c0b0eb04b1b31d45c89c94511d7e33ccc3114cf9b8688a14",
-    ".github/rich-issue-forms/form-site/preview-page.js": "0a746adbb8f000c4bc6082766fc004268c59924b18b681521bde09127d65c776",
-    ".github/rich-issue-forms/generate-site.js": "7745647c896f949ded0ce4f802edd60f2c9c56dbf1015f730a55527a584e1e6f",
-    ".github/rich-issue-forms/lint-definitions.js": "0f6c96eb3cd246165023c01db8f8062d8b04acb17d6644dc22cbf3c9b05e8adf",
-    ".github/rich-issue-forms/shared.js": "66a7a65e90411498a230d3cc395c1c83f1d6b8d78dde21e4046e8f7cb77f4d43"
+    ".github/rich-issue-forms/form-site/preview-page.js": "a2ee557af76544a5dce4f92e0059fcdddbbbd79ce08cea6ef6a06f852a326f2f",
+    ".github/rich-issue-forms/generate-site.js": "a53ee344781d9c645c7812c4da5bbb7c7baced4e028831aaa15b4c5138a11ea7",
+    ".github/rich-issue-forms/lint-definitions.js": "b0201406c328e8e131c0ad29caf72aacc985f9ca3d174cf93d1b8cc6a3b60f27",
+    ".github/rich-issue-forms/shared.js": "2eb3c24dd5a7f26ca9f88e4761240164c3faf72fa96290ee1d7e94fb69c50eee"
   }
 }

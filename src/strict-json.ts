@@ -8,12 +8,7 @@
 // exhaust the call stack.
 
 export type JsonValue =
-  | null
-  | boolean
-  | number
-  | string
-  | JsonValue[]
-  | JsonObject;
+  null | boolean | number | string | JsonValue[] | JsonObject;
 
 // An object without a prototype. Member order is the order of `Object.keys`,
 // which puts integer-like names first; the parser does not preserve the order
