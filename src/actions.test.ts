@@ -55,6 +55,13 @@ const action = (name: string) =>
 const template = (name: string) =>
   read(`${TEMPLATES}/rich-issue-forms-${name}.yml`);
 
+// Renovate pins an action of this repository as `<action>@<commit> # v7`. This
+// reads it as `<action>@v7`, the form the skill's workflows name it in. A commit
+// without the version in a comment stays as it is, and matches no tag.
+function byTag(source: string): string {
+  return source.replace(/@[0-9a-f]{40} # (v\d+)(?:\.\d+)*$/gm, "@$1");
+}
+
 function expressions(source: string): string[] {
   return [...source.matchAll(/\$\{\{(.*?)\}\}/g)].map((match) =>
     (match[1] ?? "").trim(),
@@ -66,7 +73,7 @@ function fixture(name: string): string {
 }
 
 describe.each(actions)("the action %s", (name) => {
-  const { runs } = action(name);
+  const { runs } = parse(byTag(read(`actions/${name}/action.yml`))) as Action;
 
   it("runs only prebuilt files that exist, on the Node.js version they are built for", () => {
     expect(runs.using).toBe("composite");
@@ -140,7 +147,7 @@ describe("the skill's workflows", () => {
       };
     };
     expect(
-      parts(read(".github/workflows/rich-issue-forms-deploy.yml")),
+      parts(byTag(read(".github/workflows/rich-issue-forms-deploy.yml"))),
     ).toEqual(parts(template("deploy")));
   });
 

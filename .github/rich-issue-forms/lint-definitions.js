@@ -1,6 +1,6 @@
-import { c as installGuard, n as lintDefinitions, p as untilIdle, s as guardExit, t as formatFinding } from "./shared.js";
-import { parseArgs } from "node:util";
 import { statSync } from "node:fs";
+import { parseArgs } from "node:util";
+import { c as installGuard, n as lintDefinitions, p as untilIdle, s as guardExit, t as formatFinding } from "./shared.js";
 // src/lint-definitions.ts
 function readArguments() {
 	try {

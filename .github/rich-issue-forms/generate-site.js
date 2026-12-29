@@ -1,9 +1,9 @@
-import { B as DefinitionError, H as pagesLeadingToForm, K as checksOf, L as message, U as placePages, _ as issueFormDir, c as installGuard, ct as localize, d as onObservedError, et as descriptionHtml, g as emittedFiles, h as compareEmittedFiles, n as lintDefinitions, ot as defaultText, p as untilIdle, rt as formTitle, s as guardExit, st as localesOf, t as formatFinding, tt as escapeHtml } from "./shared.js";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { appendFileSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
+import { B as DefinitionError, H as pagesLeadingToForm, K as checksOf, L as message, U as placePages, _ as issueFormDir, c as installGuard, ct as localize, d as onObservedError, et as descriptionHtml, g as emittedFiles, h as compareEmittedFiles, n as lintDefinitions, ot as defaultText, p as untilIdle, rt as formTitle, s as guardExit, st as localesOf, t as formatFinding, tt as escapeHtml } from "./shared.js";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 // src/emit-issue-forms.ts

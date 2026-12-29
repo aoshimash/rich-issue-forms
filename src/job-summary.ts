@@ -6,8 +6,7 @@
 import type { CheckResult, Finding } from "./issue-check";
 
 export type SummaryInput =
-  | CheckResult
-  | { result: "could-not-run"; message: string };
+  CheckResult | { result: "could-not-run"; message: string };
 
 // At most this many findings are listed; the rest are counted. GitHub refuses
 // a body longer than 65,536 characters, and each character becomes at most 10

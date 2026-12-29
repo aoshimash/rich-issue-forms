@@ -1,8 +1,8 @@
-import { $ as isDateTime, A as fieldNames, C as readBody, D as writeSections, E as writeIssue, F as namedChoices, G as CheckValidator, I as SchemaValidator, J as isIncluded, M as withCurrentValues, N as withoutChanges, O as parseStrictJson, P as createForm, Q as isDate, S as fieldsOf, T as readSections, V as IDENTIFIER, W as formatPath, X as normalizeFieldText, Y as areCustomEntries, Z as assignValues, _ as issueFormDir, at as isMultipleChoice, b as codeBlock, c as installGuard, f as ticks, it as isChoiceType, j as trackedFields, k as currentValuesIn, l as isLoading, lt as require_dist, n as lintDefinitions, nt as fieldElements, p as untilIdle, q as registerCheck, r as parseYamlDocument, t as formatFinding, u as observedErrors, v as issueFormFileName, w as readFormIdSection, x as compareParts, y as UnwritableValueError, z as isRecord } from "./shared.js";
-import { parseArgs } from "node:util";
-import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
 import { Console } from "node:console";
+import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { parseArgs } from "node:util";
+import { $ as isDateTime, A as fieldNames, C as readBody, D as writeSections, E as writeIssue, F as namedChoices, G as CheckValidator, I as SchemaValidator, J as isIncluded, M as withCurrentValues, N as withoutChanges, O as parseStrictJson, P as createForm, Q as isDate, S as fieldsOf, T as readSections, V as IDENTIFIER, W as formatPath, X as normalizeFieldText, Y as areCustomEntries, Z as assignValues, _ as issueFormDir, at as isMultipleChoice, b as codeBlock, c as installGuard, f as ticks, it as isChoiceType, j as trackedFields, k as currentValuesIn, l as isLoading, lt as require_dist, n as lintDefinitions, nt as fieldElements, p as untilIdle, q as registerCheck, r as parseYamlDocument, t as formatFinding, u as observedErrors, v as issueFormFileName, w as readFormIdSection, x as compareParts, y as UnwritableValueError, z as isRecord } from "./shared.js";
+import { join } from "node:path";
 // src/evaluate.ts
 var import_dist = require_dist();
 var rules = [
@@ -435,8 +435,7 @@ function readCaseFile(forms, file, source) {
 	});
 	const document = parseYamlDocument(source, new import_dist.LineCounter());
 	if (document.errors.length > 0) {
-		const error = document.errors[0];
-		report([], "yaml-syntax", error?.message.split("\n")[0] ?? "invalid YAML");
+		report([], "yaml-syntax", document.errors[0]?.message.split("\n")[0] ?? "invalid YAML");
 		return none();
 	}
 	let root;
